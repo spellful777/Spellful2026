@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router';
 import {
@@ -190,7 +190,7 @@ export function GrimoireOnboarding(_props: GrimoireOnboardingProps) {
 
 // ─── Authenticated first-time welcome flow (5-step modal) ─────────────────────
 
-const WELCOME_KEY = 'spellful-grimoire-welcome-v1';
+
 
 const WELCOME_STEPS: Array<{
   id: number;
@@ -220,7 +220,7 @@ const WELCOME_STEPS: Array<{
     id: 3,
     icon: <Plus size={40} style={{ color: 'hsl(var(--primary))' }} />,
     title: 'Add Your First Entry',
-    body: 'Tap the gold + button to create your first entry. Choose a type — Spell, Herb, Crystal, Ritual, Tarot, Dream, or Journal — then give it a title and write freely.',
+    body: 'Tap New entry to create your first entry. Choose a type — Spell, Herb, Crystal, Ritual, Tarot, Dream, or Journal — then give it a title and write freely.',
     tip: 'There are no rules. Write as much or as little as feels right.',
     cta: 'Next',
   },
@@ -228,7 +228,7 @@ const WELCOME_STEPS: Array<{
     id: 4,
     icon: <Star size={40} style={{ color: 'hsl(var(--primary))' }} />,
     title: 'Explore & Organize',
-    body: 'Use the filter bar to browse by type, or search by title and tags. Heart any entry to mark it as a favorite — your starred entries appear in a dedicated view.',
+    body: 'Use Filter to browse by type. Tap the gold star on any item, then choose Starred in Filter to find it again.',
     tip: 'Tags help you find entries later. Try tags like "full moon", "protection", or "rose quartz".',
     cta: 'Next',
   },
@@ -237,7 +237,7 @@ const WELCOME_STEPS: Array<{
     icon: <Moon size={40} style={{ color: 'hsl(var(--primary))' }} />,
     title: 'Make It Yours',
     body: 'Your Grimoire grows with you. Return after rituals, dreams, or readings. The more you add, the richer your record of your path becomes.',
-    tip: 'You can link moon phases, herbs, and crystals across entries to build a connected practice.',
+    tip: 'Open Collections to bring readings, saved replies, and journal entries together.',
     cta: 'Open My Grimoire',
   },
 ];
@@ -261,7 +261,6 @@ export function GrimoireWelcomeFlow({ onComplete }: GrimoireWelcomeFlowProps) {
   }
 
   function finish() {
-    try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* storage blocked */ }
     onComplete();
   }
 
@@ -414,25 +413,3 @@ export function GrimoireWelcomeFlow({ onComplete }: GrimoireWelcomeFlowProps) {
   );
 }
 
-// ─── Hook: should we show the welcome flow? ───────────────────────────────────
-
-export function useGrimoireWelcome(isAuthenticated: boolean) {
-  const [show, setShow] = useState(false);
-
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    try {
-      const seen = localStorage.getItem(WELCOME_KEY);
-      if (!seen) setShow(true);
-    } catch {
-      // storage blocked — don't show
-    }
-  }, [isAuthenticated]);
-
-  function dismiss() {
-    try { localStorage.setItem(WELCOME_KEY, '1'); } catch { /* storage blocked */ }
-    setShow(false);
-  }
-
-  return { show, dismiss };
-}

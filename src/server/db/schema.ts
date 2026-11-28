@@ -195,6 +195,24 @@ export const grimoireEntries = mysqlTable('grimoire_entries', {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Tarot Readings ──────────────────────────────────────────────────────────
+export const grimoireCollections = mysqlTable('grimoire_collections', {
+  id: int('id').primaryKey().autoincrement(),
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 80 }).notNull(),
+}, table => [uniqueIndex('uq_grimoire_collection').on(table.userId, table.name)]);
+
+export const grimoireCollectionItems = mysqlTable('grimoire_collection_items', {
+  collectionId: int('collection_id').notNull().references(() => grimoireCollections.id, { onDelete: 'cascade' }),
+  kind: varchar('kind', { length: 16 }).notNull(),
+  itemId: int('item_id').notNull(),
+}, table => [primaryKey({columns: [table.collectionId, table.kind, table.itemId]})]);
+
+export const grimoireStars = mysqlTable('grimoire_stars', {
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  kind: varchar('kind', { length: 16 }).notNull(),
+  itemId: int('item_id').notNull(),
+}, table => [primaryKey({columns: [table.userId, table.kind, table.itemId]})]);
+
 export const tarotReadings = mysqlTable('tarot_readings', {
   id: int('id').primaryKey().autoincrement(),
   userId: varchar('user_id', { length: 36 })

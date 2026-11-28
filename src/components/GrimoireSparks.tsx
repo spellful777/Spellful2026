@@ -52,13 +52,13 @@ export function GrimoireSparks({ kind }: { kind?: Kind }) {
       });
       window.clearTimeout(timer.current);
       setUndo(null);
-    } catch { setError('Couldn’t restore that Favorite.'); }
+    } catch { setError('Couldn’t restore that like.'); }
     finally { setUndoing(false); }
   }
   if (!kind) return <nav aria-label="Private Spark collections" className="mx-auto grid max-w-xl grid-cols-2 gap-2 px-4 py-3">
     {(['favorite', 'saved'] as const).map(item => {
       const Icon = item === 'favorite' ? Heart : Bookmark;
-      const label = item === 'favorite' ? 'Favorite posts' : 'Saved content';
+      const label = item === 'favorite' ? 'Liked posts' : 'Saved content';
       return <Link key={item} to={item === 'saved' ? '/grimoire?saved=all' : '/grimoire?sparks=favorite'}
         aria-label={label}
         className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 text-sm">
@@ -68,8 +68,8 @@ export function GrimoireSparks({ kind }: { kind?: Kind }) {
   </nav>;
   return <main className="mx-auto min-h-screen max-w-xl space-y-2 px-4 pb-24 pt-4">
     <Link className="text-sm text-muted-foreground" to="/grimoire">← Grimoire</Link>
-    <h1 className="font-heading text-2xl">{kind === 'favorite' ? 'Favorite posts' : 'Saved posts & replies'}</h1>
-    {undo && <p className="flex items-center gap-4 rounded bg-card px-3" role="status">Favorite removed
+    <h1 className="font-heading text-2xl">{kind === 'favorite' ? 'Liked posts' : 'Saved posts & replies'}</h1>
+    {undo && <p className="flex items-center gap-4 rounded bg-card px-3" role="status">Like removed
       <button type="button" className="min-h-11 text-primary" disabled={undoing} onClick={restore}>Undo</button></p>}
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p>Loading…</p>}
@@ -82,7 +82,7 @@ export function GrimoireSparks({ kind }: { kind?: Kind }) {
         if (kind === 'saved' && !saved) remove(post);
         else setData(current => current && { ...current, posts: current.posts?.map(item => item.id === post.id ? { ...item, bookmarked: saved } : item) });
       }} />)}
-    {data && !data.posts?.length && <p>No Sparks in this collection.</p>}
+    {data && !data.posts?.length && <p>No posts in this collection.</p>}
     {data && <div className="flex gap-3">
       {page > 1 && <button onClick={() => setPage(value => value - 1)}>Previous</button>}
       {page * 24 < data.counts[kind] && <button onClick={() => setPage(value => value + 1)}>Next</button>}
