@@ -813,7 +813,7 @@ export default function CommandCenter() {
         <HomeActivity />
         <InnerUniverseGrid />
         <CosmicWeatherStrip forecast={guidance.horoscope} />
-        <Link to="/community" className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm text-primary"><Sparkles className="size-4" /> Public feed <ChevronRight className="ml-auto size-4" /></Link>
+        <Link to="/community" className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm text-primary"><Sparkles className="size-4" /> For You <ChevronRight className="ml-auto size-4" /></Link>
         <CosmicCalendarCard />
       </div>
     </section>

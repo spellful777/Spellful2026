@@ -77,7 +77,7 @@ const NAV: NavItem[] = [
     href: COMMUNITY_FEED,
     authOnly: true,
     children: [
-      { label: 'Public feed', href: COMMUNITY_FEED, icon: 'discussions' },
+      { label: 'For You', href: COMMUNITY_FEED, icon: 'discussions' },
       { label: 'Groups', href: COMMUNITY_GROUPS, authRequired: true, icon: 'discussions' },
       { label: 'Post', href: SPARK_COMPOSE, authRequired: true, icon: 'newpost' },
       { label: 'Messages', href: '/messages', authRequired: true, icon: 'messages' },

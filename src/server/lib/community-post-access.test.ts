@@ -57,7 +57,8 @@ describe('community post and reply audiences', () => {
   });
 
   it('respects friendship, follow choices, blocks and account visibility independently', () => {
-    expect(posts('reader')).toEqual([1,3,12]);
+    db.exec("insert into community_posts (id,user_id,audience,category_id) values (17,'reader','coven',1),(18,'pending','public',1)");
+    expect(posts('reader')).toEqual([1,3,12,17,18]);
     expect(posts('reader', true)).toEqual([1,3]);
     db.exec("insert into user_follows values ('reader','friend')");
     expect(posts('reader', true)).toEqual([1,3]);

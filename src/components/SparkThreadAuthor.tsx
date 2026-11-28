@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import FeedProfilePreview from './FeedProfilePreview';
 import { uploadedMediaUrl } from '@/lib/native-api';
 
 type Author = {
@@ -29,7 +29,7 @@ export function SparkThreadAuthor({ author, edited }: { author: Author; edited?:
   </>;
   return <div className="spark-thread-byline">
     {author.authorUsername
-      ? <Link className="spark-thread-identity" to={'/u/' + encodeURIComponent(author.authorUsername)}>{identity}</Link>
+      ? <FeedProfilePreview className="spark-thread-identity" slug={author.authorUsername} name={name}>{identity}</FeedProfilePreview>
       : <span className="spark-thread-identity">{identity}</span>}
     <span aria-hidden="true">·</span>
     <time dateTime={author.createdAt} title={date.toLocaleString()}>{shortSparkAge(date)}</time>

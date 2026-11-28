@@ -30,6 +30,7 @@ export interface FeedReply {
 }
 
 export interface CommunityPost {
+  feedRank?: number;
   id: number;
   type: 'discussion' | 'question' | 'spark';
   title: string;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import FeedProfilePreview from './FeedProfilePreview';
 import FollowMember from './FollowMember';
 import type { Person } from '@/lib/people-discovery';
 import { guestDismissed } from './PeopleDiscovery';
@@ -30,27 +31,28 @@ export default function FeedDiscovery({ viewer }: { viewer?: string }) {
   const people = useDiscoveryList<Person>('/api/community/people?tab=suggested&limit=3' + (viewer ? '&member=1' : ''), 'people');
   const suggestions = people.rows.filter(person => viewer || !guestDismissed(person.id));
   const topics = useDiscoveryList<Topic>('/api/community/trending-topics', 'topics');
+  const showPeople = suggestions.length > 0 || people.status === 'failed';
+  const showTopics = topics.rows.length > 0 || topics.status === 'failed';
+  if (!showPeople && !showTopics) return null;
   return <aside className="feed-discovery" aria-label="Community discovery">
-    <section aria-labelledby="suggested-heading">
+    {showPeople && <section aria-labelledby="suggested-heading">
       <div className="discovery-title"><h2 id="suggested-heading">Suggested people</h2><Link to="/community/discover">See all</Link></div>
       {suggestions.map(person => <div className="discovery-person" key={person.id}>
-        <Link to={'/u/' + encodeURIComponent(person.username || '~' + person.id)}>
+        <FeedProfilePreview className="discovery-identity" slug={person.username || '~' + person.id} name={person.name || person.username || 'Member'}>
           <img alt="" width="36" height="36" src={uploadedMediaUrl(profileAvatar(person.image))} loading="lazy"
             onError={event => { if (event.currentTarget.getAttribute('src') !== STARTER_AVATAR.src) event.currentTarget.src = STARTER_AVATAR.src; }} />
           <span><strong>{person.name || person.username || 'Member'}</strong>
             <small>{person.reason}</small></span>
-        </Link>
+        </FeedProfilePreview>
         <FollowMember author={person.id} name={person.name || person.username || 'member'} initial={person.following} />
       </div>)}
-      {people.status === 'failed' ? <button onClick={people.retry}>Retry suggestions</button> : !suggestions.length &&
-        <p>{people.status === 'loading' ? 'Finding people…' : 'No new suggestions right now.'}</p>}
-    </section>
-    <section aria-labelledby="trending-heading">
+      {people.status === 'failed' ? <button onClick={people.retry}>Retry suggestions</button> : null}
+    </section>}
+    {showTopics && <section aria-labelledby="trending-heading">
       <div className="discovery-title"><h2 id="trending-heading">Trending topics</h2><small>This week</small></div>
       {topics.rows.length > 0 && <ul className="discovery-topics">{topics.rows.map(topic =>
         <li key={topic.href}><Link to={topic.href}>{topic.label}<small>{topic.posts} {topic.posts === 1 ? 'post' : 'posts'}</small></Link></li>)}</ul>}
-      {topics.status === 'failed' ? <button onClick={topics.retry}>Retry topics</button> : !topics.rows.length &&
-        <p>{topics.status === 'loading' ? 'Loading topics…' : 'No trending discussions yet.'}</p>}
-    </section>
+      {topics.status === 'failed' ? <button onClick={topics.retry}>Retry topics</button> : null}
+    </section>}
   </aside>;
 }

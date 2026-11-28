@@ -1,5 +1,5 @@
 import { memberAvatar } from '@/server/lib/member-avatar.js';
-import { postAudienceAllows, postForumAllows, sharedSourceAllows } from '@/server/lib/community-post-access.js';
+import { authorVisible, postAudienceAllows, postForumAllows, sharedSourceAllows } from '@/server/lib/community-post-access.js';
 import { profileActivity } from '@/server/lib/profile-activity.js';
 import { profileAudience } from '@/server/lib/profile-audience.js';
 import type { Request, Response } from 'express';
@@ -59,12 +59,13 @@ export default async function handler(req: Request<{ username: string }>, res: R
         socialLinksVisibility: user.socialLinksVisibility,
       })
       .from(user)
-      .where(
+      .where(and(
+        req.query.summary === '1' ? authorVisible(user.id, viewerId ?? undefined) : undefined,
         memberId ? eq(user.id, memberId) : or(
           eq(user.usernameNormalized, normalized),
           sql`(username_normalized IS NULL AND LOWER(username) = ${normalized})`,
         )
-      )
+      ))
       .limit(1);
 
     if (!profile) return res.status(404).json({ error: 'Profile not found' });
@@ -72,6 +73,14 @@ export default async function handler(req: Request<{ username: string }>, res: R
     const access = await profileAudience(profile, viewerId, req.query.preview);
     if (!access) return res.status(404).json({ error: 'Profile unavailable' });
     if (!access.allowed) return res.status(403).json({ error: profile.profileVisibility === 'coven' ? 'This profile is coven-only' : 'This profile is private' });
+    if (req.query.summary === '1') {
+      return res.json({
+        name: profile.name, username: profile.username, image: profile.image,
+        avatarPreset: profile.avatarPreset, avatarFrame: profile.avatarFrame,
+        bio: access.allows(profile.bioVisibility) ? profile.bio : null,
+        inCoven: access.coven, isOwn: access.owner,
+      });
+    }
     const tab = req.query.activity;
     if (tab === 'sparks' || tab === 'replies' || tab === 'media') {
       const before = Number(req.query.before);

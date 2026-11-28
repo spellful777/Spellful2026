@@ -15,7 +15,7 @@ import type { CommunityPost } from '@/hooks/useCommunity';
 const positions = new Map<string, { pages: number; y: number }>();
 type Batch = { posts: CommunityPost[]; total: number; newestId: number };
 
-export default function CommunitySocial({ viewer, username, forums }: { viewer?: string; username?: string | null; forums: boolean }) {
+export default function CommunitySocial({ viewer, username, image, forums }: { viewer?: string; username?: string | null; image?: string | null; forums: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
   const key = (viewer ?? 'visitor') + ':' + location.key;
@@ -24,7 +24,7 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
   const params = new URLSearchParams(location.search);
   const following = params.get('view') === 'following' || params.get('filter') === 'following';
   const guestFollowing = following && !viewer;
-  const filter = following ? 'following' : 'public';
+  const filter = following ? 'following' : viewer ? 'for-you' : 'public';
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(true);
@@ -59,6 +59,7 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
         if (cursor.current) {
           params.set('beforeId', String(cursor.current.id));
           params.set('beforeTime', cursor.current.createdAt);
+          if (cursor.current.feedRank != null) params.set('beforeRank', String(cursor.current.feedRank));
         }
         const response = await fetch('/api/community/posts?' + params, { signal: controller.signal, cache: 'no-store' });
         if (!response.ok) throw Error();
@@ -192,15 +193,7 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
       postButton.current?.focus({ preventScroll: true });
     });
     if (id && !forums && !following) {
-      // Ask the public feed which posts belong here. Honor audience, forum and pin ordering.
-      void fetch('/api/community/posts?filter=public&limit=20', { cache: 'no-store' })
-        .then(res => res.ok ? res.json() as Promise<Batch> : null)
-        .then(batch => {
-          if (!batch?.posts.some(post => post.id === id)) return;
-          const ids = new Set(batch.posts.map(post => post.id));
-          setPosts(old => [...batch.posts, ...old.filter(post => !ids.has(post.id))]);
-          setNewest(batch.newestId);
-        }).catch(() => { /* The confirmation still links to the published post. */ });
+      setEpoch(value => value + 1);
     }
   }
 
@@ -213,32 +206,32 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
     <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <Helmet><title>Community | Spellful</title></Helmet>
-    <HomeSocialMenu community visitor={!viewer} username={username} composeAction={viewer && !draft && !keyboard && <button ref={postButton} data-docked={docked || undefined} type="button" className="feed-compose-button" aria-label="New post"
+    <HomeSocialMenu community visitor={!viewer} username={username} memberId={viewer} image={image} composeAction={viewer && !draft && !keyboard && <button ref={postButton} data-docked={docked || undefined} type="button" className="feed-compose-button" aria-label="New post"
         onClick={() => openComposer()}><SquarePen size={20} aria-hidden="true"/><span>Post</span></button>} />
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
-      <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">Public feed</Link>
-      <Link className="home-feed-link" aria-current={following ? 'page' : undefined} to="/community?view=following">Following</Link>
+      <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">For You</Link>
+      <Link className="home-feed-link" aria-current={following ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">Following</Link>
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">Forums</Link>
 
     </nav>
     {!anchorPresent && editorCard}
     {published && <div className="feed-published" role="status">Post published. <Link to={'/community/post/' + published}>View post</Link></div>}
-    {published && receipt.post && !posts.some(post => post.id === published) &&
+    {published && !following && receipt.post && !posts.some(post => post.id === published) &&
       <SparkCard compact post={receipt.post} canInteract={!!viewer}/>}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
       <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=following')}>Sign in to see your following feed</Link>
-      <p><Link to="/community">Back to Public feed</Link></p>
+      <p><Link to="/community">Back to For You</Link></p>
     </section> : <>
       {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setEpoch(e => e + 1); }}>New posts</button>}
       {posts.map((post, index) => <Fragment key={post.id}>
         {draft?.before === post.id && editorCard}
         <SparkCard compact post={post} canInteract={!!viewer} />
-        {index === discoverAfter && <FeedDiscovery viewer={viewer} />}
+        {!following && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
       </Fragment>)}
       <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load()}>Couldn’t load posts. Retry</button>
         : busy ? 'Loading posts…' : !more ? posts.length ? 'You’re all caught up.' : following
-          ? 'Follow someone to see their posts here.' : 'No public posts yet.' : <button onClick={() => void load()}>Load more posts</button>}</div>
-      {!posts.length && !busy && <FeedDiscovery viewer={viewer} />}
+          ? <>Posts from Coven friends and accounts you follow appear here, newest first. <Link className="underline" to="/community/discover">Find people</Link></> : 'No public posts yet.' : <button onClick={() => void load()}>Load more posts</button>}</div>
+      {!following && !posts.length && !busy && <FeedDiscovery viewer={viewer} />}
     </>}
   </main></FeedQuoteContext.Provider>;
 }

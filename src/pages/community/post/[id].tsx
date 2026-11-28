@@ -838,7 +838,7 @@ export default function PostThreadPage() {
                     try {
                       const r=await fetch('/api/admin/community/posts/'+post.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({welcomePinned:!post.welcomePinned})});
                       if (!r.ok) throw Error();
-                      setPinStatus(post.welcomePinned ? 'Welcome unpinned.' : 'Welcome pinned to Public feed.');reloadPost();
+                      setPinStatus(post.welcomePinned ? 'Welcome unpinned.' : 'Welcome pinned to For You.');reloadPost();
                     } catch {setPinStatus('Couldn’t update the welcome pin.');}
                   }}>{post.welcomePinned ? 'Unpin welcome' : 'Pin as public welcome'}</DropdownMenuItem>}
                   {session?.user.id === post.userId && <DropdownMenuItem onSelect={()=>setEditingSettings(true)}>Edit conversation settings</DropdownMenuItem>}

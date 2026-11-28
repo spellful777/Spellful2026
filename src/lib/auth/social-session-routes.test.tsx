@@ -46,9 +46,9 @@ it.each(memberRoutes)('retains %s as the return destination for a signed-out vis
 });
 
 it.each([
-  { member: false, startingPath: '/community', filter: 'discover', tab: 'Explore' },
-  { member: false, startingPath: '/?feed=explore', filter: 'discover', tab: 'Explore' },
-  { member: true, startingPath: '/community', filter: 'following', tab: 'Following' },
+  { member: false, startingPath: '/community' },
+  { member: false, startingPath: '/?feed=explore' },
+  { member: true, startingPath: '/community' },
 ])('opens the Community feed from $startingPath for member=$member', async ({ member, startingPath }) => {
   lookup.mockReturnValue({ data: member ? { user: { id: 'reader', username: 'reader' } } : null, isPending: false });
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
@@ -60,13 +60,13 @@ it.each([
   openPage(startingPath);
 
   const tabs = within(await screen.findByRole('navigation', { name: 'Community' }));
-  expect(tabs.getByRole('link', { name: 'Public feed' })).toHaveAttribute('aria-current', 'page');
+  expect(tabs.getByRole('link', { name: 'For You' })).toHaveAttribute('aria-current', 'page');
   expect(tabs.getByRole('link', { name: 'Forums' })).toHaveAttribute('href', '/community?view=forums');
   expect(tabs.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/community?view=following');
   if (member) expect(screen.getByRole('button', { name: 'New post' })).toBeEnabled();
   else expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
   expect(await screen.findByText('A new moon reading')).toBeVisible();
-  expect(fetch).toHaveBeenCalledWith('/api/community/posts?filter=public&limit=20', expect.anything());
+  expect(fetch).toHaveBeenCalledWith(`/api/community/posts?filter=${member ? 'for-you' : 'public'}&limit=20`, expect.anything());
   if (!member) {
     expect(screen.queryByRole('button', { name: 'Save Spark' })).toBeNull();
     expect(screen.getByRole('button', { name: 'More actions for Juniper’s Post' })).toBeEnabled();
@@ -95,5 +95,5 @@ it('renders the member dashboard and the shared homepage sections alongside the 
   expect(home.getByText('Your Inner Universe')).toBeTruthy();
   expect(home.getByRole('heading', { name: 'Explore the Craft' })).toBeTruthy();
   expect(home.getByRole('link', { name: 'Post' })).toHaveAttribute('href', '/community/new?kind=spark');
-  expect(home.getByRole('link', { name: 'Public feed' })).toHaveAttribute('href', '/community');
+  expect(home.getByRole('link', { name: 'For You' })).toHaveAttribute('href', '/community');
 });

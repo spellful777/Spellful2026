@@ -14,7 +14,7 @@ import { followingFeedAuthor, followsPostAuthor, postAudienceAllows, readableRep
  */
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityPosts, communityReplies, communityCategories, communityLikes, communityBookmarks, communityWelcomePin, user } from '@/server/db/schema.js';
+import { communityPosts, communityReplies, communityCategories, communityLikes, communityBookmarks, communityWelcomePin, peoplePreferences, user } from '@/server/db/schema.js';
 import { eq, and, desc, gt, gte, lt, ne, sql, inArray, notInArray } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
@@ -27,8 +27,13 @@ export default async function handler(req: Request, res: Response) {
   const myId = session?.user?.id;
 
   const filter = (req.query.filter as string) || 'latest';
+  const forYou = filter === 'for-you';
+  const publicFeed = forYou || filter === 'public' || filter === 'feed';
+  if (!myId && (forYou || filter === 'following')) {
+    return res.status(401).json({ error: 'Sign in to view this feed' });
+  }
   // A hidden forum, account or reference can also make a welcome ineligible.
-  if ((filter === 'public' || filter === 'feed') && !req.query.beforeId && !req.query.afterId) {
+  if (publicFeed && !req.query.beforeId && !req.query.afterId) {
     await db.delete(communityWelcomePin).where(sql`not exists(select 1 from ${communityPosts}
       where ${communityPosts.id}=${communityWelcomePin.postId} and ${communityPosts.isHidden}=false and ${postAudienceAllows()})`);
   }
@@ -54,19 +59,36 @@ export default async function handler(req: Request, res: Response) {
   if (filter === 'mine' && myId) conditions.push(eq(communityPosts.userId, myId));
   const follows = myId ? followsPostAuthor(myId) : sql`false`;
   if (filter === 'following' && myId) conditions.push(followingFeedAuthor(myId));
-  if (filter === 'feed' || filter === 'public') conditions.push(postAudienceAllows());
+  if (publicFeed) conditions.push(postAudienceAllows());
   if (filter === 'forums') conditions.push(sql`(${communityPosts.type} <> 'spark' or ${communityPosts.forumPost} = true)`);
   if (categoryId && req.query.forum === '1') conditions.push(sql`(${communityPosts.type} <> 'spark' or ${communityPosts.forumPost} = true)`);
+  // Limit the freshness advantage so a new discovery can outrank an older connection.
+  let rank = sql<number>`floor(unix_timestamp(${communityPosts.createdAt}))`;
+  if (forYou && myId) {
+    const [preferences] = await db.select({ topics: peoplePreferences.topics, personalized: peoplePreferences.personalized })
+      .from(peoplePreferences).where(eq(peoplePreferences.userId, myId)).limit(1);
+    if (preferences?.personalized !== false) {
+      const topics = preferences?.topics ?? [];
+      const matchingTopic = topics.length ? inArray(communityPosts.sparkTopic, topics) : sql`false`;
+      rank = sql<number>`(${rank} + case when ${followingFeedAuthor(myId)} then 43200 else 0 end
+        + case when ${matchingTopic} then 21600 else 0 end)`;
+    }
+  }
   if (req.query.beforeId !== undefined) {
     const id = Number(req.query.beforeId);
     if (!Number.isSafeInteger(id) || id <= 0 || typeof req.query.beforeTime !== 'string') return res.sendStatus(400);
     const date = new Date(req.query.beforeTime);
     if (!Number.isFinite(date.getTime())) return res.sendStatus(400);
-    const isPublic = filter === 'public' || filter === 'feed';
-    if (isPublic) conditions.push(sql`not ${welcomePinned}`);
-    const pinnedCursor = isPublic ? sql`exists (select 1 from community_welcome_pin where slot=1 and post_id=${id})` : sql`false`;
-    conditions.push(sql`(${pinnedCursor} or ${lt(communityPosts.createdAt, date)} or
-      (${eq(communityPosts.createdAt, date)} and ${lt(communityPosts.id, id)}))`);
+    if (publicFeed) conditions.push(sql`not ${welcomePinned}`);
+    const pinnedCursor = publicFeed ? sql`exists (select 1 from community_welcome_pin where slot=1 and post_id=${id})` : sql`false`;
+    if (forYou) {
+      const beforeRank = Number(req.query.beforeRank);
+      if (!Number.isSafeInteger(beforeRank)) return res.sendStatus(400);
+      conditions.push(sql`(${pinnedCursor} or ${rank} < ${beforeRank} or (${rank} = ${beforeRank} and ${communityPosts.id} < ${id}))`);
+    } else {
+      conditions.push(sql`(${pinnedCursor} or ${lt(communityPosts.createdAt, date)} or
+        (${eq(communityPosts.createdAt, date)} and ${lt(communityPosts.id, id)}))`);
+    }
   }
   if (filter === 'discover' && myId) {
     conditions.push(eq(communityPosts.audience, 'public'), ne(communityPosts.userId, myId), sql`not ${follows}`);
@@ -87,6 +109,7 @@ export default async function handler(req: Request, res: Response) {
   let orderBy = [desc(communityPosts.isPinned), ...recent];
   if (['public','feed', 'following', 'chronological'].includes(filter)) orderBy = recent;
   if (filter === 'public' || filter === 'feed') orderBy = [desc(welcomePinned), ...recent];
+  if (forYou) orderBy = [desc(welcomePinned), desc(rank), desc(communityPosts.id)];
   if (filter === 'public' && req.query.preview === '1') {
     orderBy = [desc(replyPermission(myId)), desc(sql`${communityPosts.originalSparkId} is null`), ...recent];
   }
@@ -118,6 +141,7 @@ export default async function handler(req: Request, res: Response) {
   const [posts, [{ total, newestId }]] = await Promise.all([
     db.select({
       id: communityPosts.id,
+      ...(forYou ? { feedRank: rank.mapWith(Number) } : {}),
       type: communityPosts.type, forumPost: communityPosts.forumPost,
       title: communityPosts.title,
       preview: sql<string>`left(${communityPosts.body}, 280)`,

@@ -12,7 +12,7 @@ export function covenWithPostAuthor(viewer: string | SQLWrapper) {
 }
 
 export function followingFeedAuthor(viewer: string) {
-  return sql`(${followsPostAuthor(viewer)} or ${covenWithPostAuthor(viewer)} or (${communityPosts.userId} = ${viewer} and ${communityPosts.audience} = 'coven'))`;
+  return sql`(${followsPostAuthor(viewer)} or ${covenWithPostAuthor(viewer)})`;
 }
 
 export function acceptedFriend(viewer: string | SQLWrapper, author: SQLWrapper) {

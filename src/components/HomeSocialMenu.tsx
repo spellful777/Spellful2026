@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
+import AvatarWithFrame from './AvatarWithFrame';
 import CosmicPulse from './CosmicPulse';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
 import { getMoonPhase, moonGlyph, type MoonPhaseName } from '@/lib/moon-phase-engine';
@@ -39,16 +40,19 @@ function HomeMoonLink({ community = false }: { community?: boolean }) {
 interface HomeSocialMenuProps {
   visitor: boolean;
   username?: string | null;
+  memberId?: string;
+  image?: string | null;
   sparkRef?: Ref<HTMLAnchorElement>;
   floatingSpark?: boolean;
   community?: boolean;
   composeAction?: ReactNode;
 }
 
-export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSpark, community, composeAction }: HomeSocialMenuProps) {
+export default function HomeSocialMenu({ visitor, username, memberId, image, sparkRef, floatingSpark, community, composeAction }: HomeSocialMenuProps) {
   const pendingRequests = useSocialSummary(!visitor)?.pendingRequests ?? 0;
   const location = useLocation();
-  const profile = username ? `/u/${encodeURIComponent(username)}` : '/account/edit-profile';
+  const slug = username || (memberId && '~' + memberId);
+  const profile = slug ? '/u/' + encodeURIComponent(slug) : '/account/edit-profile';
   if (community) return <header className="space-y-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <Link to="/" aria-label="Spellful Home" className="inline-flex min-h-11 items-center">
@@ -56,7 +60,7 @@ export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSp
       </Link>
       <h1 className="sr-only">Community</h1>
       <div className="community-header-controls">
-        <Link to="/community/discover"><Search size={17} aria-hidden="true" />Search</Link>
+        <Link to="/community/discover"><Search size={17} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Search</span></Link>
         {visitor ? <Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in</Link> : <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><button type="button" aria-label={pendingRequests ? `Activity, ${pendingRequests} pending Coven requests` : 'Activity'}>
@@ -70,6 +74,15 @@ export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSp
             </DropdownMenuContent>
           </DropdownMenu>
           <Link to="/messages" aria-label="Messages" title="Messages"><Mail size={20} aria-hidden="true" /></Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><button type="button" aria-label="My profile" title="My profile">
+              <AvatarWithFrame size={30} src={image} alt="" />
+            </button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="home-social-menu [&_[role=menuitem]]:min-h-11">
+              <DropdownMenuItem asChild><Link to={profile}><User aria-hidden="true" />View my profile</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/account/edit-profile"><Pencil aria-hidden="true" />Edit my profile</Link></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </>}
         {composeAction}
       </div>

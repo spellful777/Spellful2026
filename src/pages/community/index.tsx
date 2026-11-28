@@ -375,7 +375,7 @@ export default function CommunityPage() {
   if (!view || ['feed', 'forums', 'groups', 'following'].includes(view)) {
     if (!session && sessionCheckFailed && (view === 'following' || new URLSearchParams(location.search).get('filter') === 'following')) return <SessionCheckRetry />;
     return <CommunitySocial key={(session?.user.id ?? 'guest') + location.key}
-      viewer={session?.user.id} username={(session?.user as {username?: string})?.username}
+      viewer={session?.user.id} image={session?.user.image} username={(session?.user as {username?: string})?.username}
       forums={view === 'groups' || view === 'forums'} />;
   }
   if (!session) {

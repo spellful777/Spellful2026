@@ -1,6 +1,6 @@
 import { formatDistanceToNowStrict } from 'date-fns';
 import { shortSparkAge } from '@/components/SparkThreadAuthor';
-import { Link } from 'react-router';
+import FeedProfilePreview from './FeedProfilePreview';
 import AvatarWithFrame from '@/components/AvatarWithFrame';
 
 export type SparkAuthor = {
@@ -36,7 +36,7 @@ export function SparkByline({ author, createdAt, stacked = false }: { author: Sp
     </>}
   </>;
   return <div className="spark-byline">
-    {slug ? <Link className="spark-byline-author" to={'/u/' + encodeURIComponent(slug)}>{identity}</Link>
+    {slug ? <FeedProfilePreview className="spark-byline-author" slug={slug} name={name}>{identity}</FeedProfilePreview>
       : <div className="spark-byline-author">{identity}</div>}
     {!stacked && timestamp}
   </div>;
