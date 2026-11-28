@@ -142,6 +142,10 @@ export default function AvatarWithFrame({
       >
         <img
           src={uploadedMediaUrl(avatarSrc)}
+          onError={event => {
+            const fallback = profileAvatar(null, avatarPreset);
+            if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback;
+          }}
           alt={alt}
           width={size}
           height={size}

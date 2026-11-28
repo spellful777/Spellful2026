@@ -63,8 +63,8 @@ it.each([
   expect(tabs.getByRole('link', { name: 'Public feed' })).toHaveAttribute('aria-current', 'page');
   expect(tabs.getByRole('link', { name: 'Forums' })).toHaveAttribute('href', '/community?view=forums');
   expect(tabs.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/community?view=following');
-  if (member) expect(screen.getByRole('link', { name: 'New post' })).toHaveAttribute('href', '/community/new?kind=spark');
-  else expect(screen.queryByRole('link', { name: 'New post' })).toBeNull();
+  if (member) expect(screen.getByRole('button', { name: 'New post' })).toBeEnabled();
+  else expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
   expect(await screen.findByText('A new moon reading')).toBeVisible();
   expect(fetch).toHaveBeenCalledWith('/api/community/posts?filter=public&limit=20', expect.anything());
   if (!member) {

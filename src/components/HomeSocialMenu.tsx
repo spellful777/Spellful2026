@@ -1,5 +1,5 @@
 import { useEffect, useState, type Ref } from 'react';
-import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search } from 'lucide-react';
+import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import CosmicPulse from './CosmicPulse';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
@@ -39,8 +39,8 @@ function HomeMoonLink({ community = false }: { community?: boolean }) {
 interface HomeSocialMenuProps {
   visitor: boolean;
   username?: string | null;
-  sparkRef: Ref<HTMLAnchorElement>;
-  floatingSpark: boolean;
+  sparkRef?: Ref<HTMLAnchorElement>;
+  floatingSpark?: boolean;
   community?: boolean;
 }
 
@@ -68,7 +68,7 @@ export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSp
               <DropdownMenuItem asChild><Link to={COMMUNITY_CONNECTIONS}>My Coven</Link></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <SparkItLink label="New post" iconOnly linkRef={sparkRef} inactive={floatingSpark} />
+          <Link to="/messages" aria-label="Messages" title="Messages"><Mail size={20} aria-hidden="true" /></Link>
         </>}
       </div>
     </div>

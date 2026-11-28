@@ -29,7 +29,7 @@ export default async function handler(req: Request, res: Response) {
     conditions.push(or(like(communityPosts.title, `%${q}%`), like(communityPosts.body, `%${q}%`), like(communityPosts.tags, `%${q}%`)));
   }
   if (tag) {
-    conditions.push(sql`locate(concat(',', lower(${tag}), ','), concat(',', replace(replace(lower(trim(${communityPosts.tags})), ', ', ','), ' ,', ','), ',')) > 0`);
+    conditions.push(or(eq(communityPosts.sparkTopic, tag), sql`locate(concat(',', lower(${tag}), ','), concat(',', replace(replace(lower(trim(${communityPosts.tags})), ', ', ','), ' ,', ','), ',')) > 0`));
   }
   if (category) {
     const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(eq(communityCategories.slug, category)).limit(1);
