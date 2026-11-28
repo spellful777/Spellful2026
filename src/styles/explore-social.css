@@ -81,7 +81,12 @@
   .explore-tool-chevron { display: none; }
 }
 
-.explore-resource-header .explore-compass { width: 7rem; height: auto; margin-block: .25rem .45rem; filter: drop-shadow(0 0 3px rgb(215 176 108 / 30%)); }
+.explore-resource-header .explore-compass {
+  width: 7rem;
+  height: auto;
+  margin-block: .25rem .45rem;
+  filter: drop-shadow(0 0 1px rgb(215 176 108 / 18%));
+}
 .explore-page .explore-resources { gap: 0; padding-inline: 1rem; }
 .explore-directory-group { border-top: 1px solid hsl(var(--border)); }
 .explore-directory-group summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 50px; font: 500 1.18rem var(--font-heading); }
