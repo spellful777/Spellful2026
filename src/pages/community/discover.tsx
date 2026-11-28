@@ -3,6 +3,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
+import peopleWordmark from '@/assets/people-wordmark.png';
 import { useSession } from '@/lib/auth/auth-client';
 import { interests, isArea, type Person, type PeopleResult } from '@/lib/people-discovery';
 import { AreaHelp, AreaSelect, dismissPerson, guestDismissed, MemberSignIn, PeopleSettings, PersonRow, readPeople, SettingsButton } from '@/components/PeopleDiscovery';
@@ -73,7 +74,12 @@ function Directory({viewer}:{viewer?:string}) {
   const people=[...unique.values()].filter(p=>q || viewer || !guestDismissed(p.id));
   return <main className="people-page">
     <Helmet><title>People · Explore Spellful</title></Helmet>
-    <header className="people-title"><h1>People</h1>{viewer&&<SettingsButton open={()=>setEditing('interests')}/>}</header>
+    <header className="people-title">
+      <h1>
+        <img src={peopleWordmark} alt="People" width={640} height={201} className="block h-auto w-36 max-w-full" />
+      </h1>
+      {viewer && <SettingsButton open={() => setEditing('interests')} />}
+    </header>
     <div className="people-search"><Search size={18}/><input aria-label="Search people" placeholder="Search names, @handles, or interests" type="search" maxLength={70}
       value={input} onChange={e=>setInput(e.target.value)}/>{input&&<button aria-label="Clear search" onClick={()=>{setInput('');update({q:''});}}><X size={17}/></button>}</div>
     <nav className="people-tabs" aria-label="People discovery filters">{(['suggested','interests','area'] as const).map((key,i)=>
