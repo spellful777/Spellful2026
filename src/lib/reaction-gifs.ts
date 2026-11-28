@@ -1,9 +1,3 @@
-export type ReactionGif = {
-  url: string;
-  title: string;
-  still?: string;
-};
-
 const reactions = [
   ['sparkles', 'Sparkles', 'magic witch sparkle stars witchcraft glitter'],
   ['laugh', 'Laughing', 'lol lmao funny laughter tears happy'],
@@ -19,7 +13,7 @@ const reactions = [
   ['thinking', 'Thinking', 'hmm ponder question curious'],
 ];
 
-export const reactionGifs = reactions.map(([name, title, keywords]) => ({
+const reactionGifs = reactions.map(([name, title, keywords]) => ({
   url: '/assets/media/reactions/' + name + '.gif',
   still: '/assets/media/reactions/' + name + '.png',
   title, keywords,
