@@ -10,6 +10,7 @@ export function ConversationSettings({ policy, allow, audience, onPolicy, onAllo
   return <details className="conversation-settings rounded-lg border border-border px-3 text-sm"
     onFocusCapture={event => {
       const control = event.target;
+      if (!control.matches('select:focus-visible, input:focus-visible')) return;
       const bounds = control.getBoundingClientRect();
       const viewport = window.visualViewport;
       const top = viewport?.offsetTop ?? 0;
