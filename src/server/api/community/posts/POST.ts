@@ -14,8 +14,11 @@ import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityReplies, communityCategories, communityPolls, sparkMediaUploads } from '@/server/db/schema.js';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { visiblePostForMember, forumAllows, postAudienceAllows, readableReplies } from '@/server/lib/community-post-access.js';
+import { visiblePostForMember, forumAllows, readableReplies } from '@/server/lib/community-post-access.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+
+import { validReplyPolicy } from '@/lib/conversation-settings';
+import { redistributionAllowed } from '@/server/lib/conversation-settings.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
@@ -38,6 +41,10 @@ export default async function handler(req: Request, res: Response) {
     poll?: { question: string; choices: string[]; closesAt?: string };
   };
 
+  const { replyPolicy = 'everyone', allowReshares = audience === 'public' } = req.body;
+  if (!validReplyPolicy(replyPolicy) || typeof allowReshares !== 'boolean') {
+    return res.status(400).json({ error: 'Choose valid conversation settings.' });
+  }
   if (type === 'spark') {
     const topic = findTopic(sparkTopic);
     const reading = parseSparkReading(sparkReading);
@@ -67,13 +74,13 @@ export default async function handler(req: Request, res: Response) {
       if (!Number.isSafeInteger(quotedPostId) || quotedPostId < 1 || !body.trim()) return res.status(400).json({ error: 'Add a comment to quote.' });
       const [source] = await db.select({ id: communityPosts.id, original: communityPosts.reshareOf })
         .from(communityPosts).where(and(visiblePostForMember(quotedPostId, session.user.id),
-          eq(communityPosts.type, 'spark'), isNull(communityPosts.originalSparkId), postAudienceAllows(), eq(communityPosts.audience, 'public'))).limit(1);
+          eq(communityPosts.type, 'spark'), isNull(communityPosts.originalSparkId), redistributionAllowed())).limit(1);
       if (!source) return res.status(404).json({ error: 'Original Spark unavailable.' });
       originalSparkId = source.id;
       if (quotedReplyId !== undefined) {
         const [reply] = await db.select({ id: communityReplies.id }).from(communityReplies)
           .where(and(eq(communityReplies.id, quotedReplyId), eq(communityReplies.postId, source.id),
-            sql`${communityReplies.id} in (${readableReplies(session.user.id)})`, sql`${communityReplies.id} in (${readableReplies()})`)).limit(1);
+            sql`${communityReplies.id} in (${readableReplies(session.user.id)})`)).limit(1);
         if (!reply) return res.status(404).json({error: 'Original reply unavailable.'});
       }
       if (mediaIds.length || imageUrl !== undefined) {
@@ -101,6 +108,11 @@ export default async function handler(req: Request, res: Response) {
     const text = body;
     if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
     const {item:spark, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['post', req.body], async tx => {
+      if (originalSparkId !== null) {
+        const [source] = await tx.select({id:communityPosts.id}).from(communityPosts)
+          .where(and(visiblePostForMember(originalSparkId,session.user.id),redistributionAllowed())).for('update');
+        if (!source) return null;
+      }
       const uploads = mediaIds.length ? await tx.select({ id: sparkMediaUploads.id, kind: sparkMediaUploads.kind })
         .from(sparkMediaUploads).where(and(inArray(sparkMediaUploads.id, mediaIds),
           eq(sparkMediaUploads.userId, session.user.id), isNull(sparkMediaUploads.postId)))
@@ -109,7 +121,7 @@ export default async function handler(req: Request, res: Response) {
       const byId = new Map(uploads.map(upload => [upload.id, upload]));
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, forumPost: categoryId !== undefined, type, title: text, body: sparkBodyHtml(text),
-        audience, imageUrl: imageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, sparkTopic: topic, sparkReading: reading,
+        replyPolicy, allowReshares, audience, imageUrl: imageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, sparkTopic: topic, sparkReading: reading,
         sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
       }).$returningId();
       if (uploads.length) await tx.update(sparkMediaUploads).set({ postId: created.id })
@@ -117,6 +129,7 @@ export default async function handler(req: Request, res: Response) {
       return created;
     });
     if (conflict) return res.status(409).json({error:'This submission belongs to a different draft.'});
+    if (!spark && originalSparkId !== null) return res.status(404).json({error:'Original post unavailable.'});
     if (!spark) return res.status(400).json({ error: 'An attachment expired or exceeds the limits. Remove it and try again.' });
     return res.status(201).json({ id: spark.id });
   }
@@ -146,7 +159,7 @@ export default async function handler(req: Request, res: Response) {
       return res.status(400).json({ error: 'Invalid original post' });
     }
     const [source] = await db.select({ id: communityPosts.id }).from(communityPosts)
-      .where(and(visiblePostForMember(quotedPostId, session.user.id), eq(communityPosts.audience, 'public'))).limit(1);
+      .where(and(visiblePostForMember(quotedPostId, session.user.id), redistributionAllowed())).limit(1);
     if (!source) return res.status(404).json({ error: 'Original post unavailable' });
     postBody += `<p><a href="/community/post/${source.id}">View original Coven post</a></p>`;
   }
@@ -160,7 +173,7 @@ export default async function handler(req: Request, res: Response) {
     categoryId,
     type,
     title: title.trim().slice(0, 300),
-    body: postBody,
+    body: postBody, replyPolicy, allowReshares,
     audience,
     tags: tags.slice(0, 500),
     imageUrl: imageUrl ?? null,

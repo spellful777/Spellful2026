@@ -12,7 +12,7 @@ import { publicShareUrl, shareContent } from '@/lib/share-studio';
 
 type SparkActionData = {
   type?: string;
-  id: number; audience?: string | null; reshareOf?: number | null; originalSparkId?: number | null; originalReplyId?: number | null; replyReshare?: boolean; originalSpark?: { id: number } | null;
+  id: number; allowReshares?:boolean; audience?: string | null; reshareOf?: number | null; originalSparkId?: number | null; originalReplyId?: number | null; replyReshare?: boolean; originalSpark?: { id: number } | null;
   likeCount: number; replyCount: number; liked: boolean; bookmarked: boolean;
   reshared?: boolean; reshareCount?: number;
 };
@@ -51,7 +51,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   const [report, setReport] = useState(false);
   const original = post.reshareOf ?? (post.replyReshare ? post.originalSparkId : null) ?? post.id;
   const sourceReply = post.replyReshare ? post.originalReplyId ?? undefined : undefined;
-  const shareable = post.type !== 'discussion' && post.type !== 'question' && post.audience === 'public' && (!post.originalSparkId || Boolean((post.replyReshare || post.reshareOf) && post.originalSpark));
+  const shareable = post.type !== 'discussion' && post.type !== 'question' && (post.allowReshares ?? post.audience === 'public') && (!post.originalSparkId || Boolean((post.replyReshare || post.reshareOf) && post.originalSpark));
   const [savedNotice, setSavedNotice] = useState(false);
   const { saved, pending, failed, toggle } = useSparkFavorite(post.id, post.bookmarked, value => { setSavedNotice(value); onSave?.(value); });
   useEffect(() => { setReshare({ active: !!post.reshared, count: post.reshareCount ?? 0 }); }, [post.id, post.reshared, post.reshareCount]);

@@ -1,3 +1,5 @@
+import { hasRole } from '@/server/lib/require-role.js';
+import { welcomePinned, replyPermission, redistributionAllowed } from '@/server/lib/conversation-settings.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { communityLikePreviews } from '@/server/lib/community-like-previews.js';
 import { sparkReshares } from '@/server/lib/spark-reshares.js';
@@ -25,7 +27,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       sparkMedia: communityPosts.sparkMedia, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading,
       originalSparkId: communityPosts.originalSparkId, originalReplyId: communityPosts.originalReplyId, replyReshare: communityPosts.replyReshare, reshareOf: communityPosts.reshareOf,
     tags: communityPosts.tags,
-    isPinned: communityPosts.isPinned,
+    isPinned: communityPosts.isPinned, welcomePinned, replyPolicy: communityPosts.replyPolicy, allowReshares: redistributionAllowed(), canReply: replyPermission(myId),
     isLocked: communityPosts.isLocked,
     isHidden: communityPosts.isHidden,
     audience: communityPosts.audience,
@@ -89,5 +91,5 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     myId ? communityLikePreviews('post', post.type === 'spark' ? [] : [post.id], myId) : new Map<number, string[]>(),
   ]);
   res.setHeader('Cache-Control', 'private, no-store');
-  res.json({ ...post, ...reshares.get(post.reshareOf ?? post.id), likedBy: previews.get(post.id) ?? [], originalSpark: originals.get(post.id) ?? null, poll, liked, bookmarked, muted, isOwner: myId === post.userId });
+  res.json({ ...post, canPinWelcome:hasRole(session,'moderator'), ...reshares.get(post.reshareOf ?? post.id), likedBy: previews.get(post.id) ?? [], originalSpark: originals.get(post.id) ?? null, poll, liked, bookmarked, muted, isOwner: myId === post.userId });
 }

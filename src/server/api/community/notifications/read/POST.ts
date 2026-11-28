@@ -27,6 +27,13 @@ export default async function handler(req: Request, res: Response) {
     return res.status(400).json({ error: 'Invalid notification ids' });
 
   if (ids?.length) {
+    const groups = await db.select().from(communityNotifications).where(and(eq(communityNotifications.userId,session.user.id),
+      inArray(communityNotifications.id,ids),inArray(communityNotifications.type,['conversation_post_like','conversation_reply_like'])));
+    for (const group of groups) {
+      await db.update(communityNotifications).set({isRead:true}).where(and(eq(communityNotifications.userId,session.user.id),
+        eq(communityNotifications.type,group.type),eq(communityNotifications.postId,group.postId!),
+        group.replyId ? eq(communityNotifications.replyId,group.replyId) : undefined,lte(communityNotifications.id,group.id)));
+    }
     await db.update(communityNotifications).set({ isRead: true })
       .where(and(eq(communityNotifications.userId, session.user.id), inArray(communityNotifications.id, ids)));
   } else {

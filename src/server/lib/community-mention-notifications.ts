@@ -6,13 +6,14 @@ import { getBlockedUserIds } from './block-check.js';
 import { visiblePostForMember } from './community-post-access.js';
 
 export async function notifyCommunityMentions({
-  html, actorId, postId, replyId, alreadyNotified,
+  html, actorId, postId, replyId, alreadyNotified, tx = db,
 }: {
   html: string;
   actorId: string;
   postId: number;
   replyId?: number;
   alreadyNotified?: string | string[];
+  tx?: Pick<typeof db, 'select' | 'insert'>;
 }) {
   const names = communityMentionRecipients(html);
   if (!names.length) return;
@@ -20,8 +21,7 @@ export async function notifyCommunityMentions({
   const excluded = await getBlockedUserIds(actorId);
   excluded.add(actorId);
   for (const id of typeof alreadyNotified === 'string' ? [alreadyNotified] : alreadyNotified ?? []) excluded.add(id);
-  const recipients = await db.select({ id: user.id }).from(user)
-    .innerJoin(communityPosts, visiblePostForMember(postId, user.id))
+  const recipients = await tx.select({ id: user.id }).from(user)
     .where(and(
       inArray(user.usernameNormalized, names),
       eq(user.mentionsAllowed, true),
@@ -30,10 +30,12 @@ export async function notifyCommunityMentions({
       sql`not exists (select 1 from ${communityMutes}
         where ${communityMutes.userId} = ${user.id} and ${communityMutes.postId} = ${postId})`,
     ));
-  if (recipients.length) {
-    await db.insert(communityNotifications).values(recipients.map(({ id }) => ({
-      userId: id, type: 'mention', actorId, postId, replyId,
-      message: replyId ? 'Mentioned you in a Coven reply.' : 'Mentioned you in a Coven post.',
-    })));
+  for (const recipient of recipients) {
+    const [visible] = await tx.select({id:communityPosts.id}).from(communityPosts)
+      .where(visiblePostForMember(postId,recipient.id)).limit(1);
+    if (visible) await tx.insert(communityNotifications).values({
+      userId:recipient.id,type:'mention',actorId,postId,replyId,
+      message:replyId ? 'Mentioned you in a comment.' : 'Mentioned you in a post.',
+    });
   }
 }

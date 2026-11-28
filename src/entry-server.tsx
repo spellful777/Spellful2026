@@ -52,7 +52,12 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
   // createStaticHandler works off a WHATWG Request. We only need the pathname +
   // search; scheme/host don't affect routing. Using a stable sentinel host
   // avoids env-dependent URL parsing.
-  const context = await handler.query(new Request(`http://ssr${url}`));
+  const context = await handler.query(new Request(new URL(url, siteOrigin || 'http://ssr')), {
+    requestContext: {publicPostPreview: async (id:number) => {
+      const { publicPostPreview } = await import('./server/lib/spark-share-meta');
+      return publicPostPreview(id);
+    }},
+  });
 
   // A loader/action that throws a Response (or calls redirect()) surfaces here
   // as a Response instead of a StaticHandlerContext. Forward the redirect.

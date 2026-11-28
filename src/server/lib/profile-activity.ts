@@ -1,3 +1,4 @@
+import { replyPermission, redistributionAllowed } from './conversation-settings.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { sparkReshares } from '@/server/lib/spark-reshares.js';
 import { type SQLWrapper, and, desc, sql, eq, lt, or, isNotNull, inArray } from 'drizzle-orm';
@@ -45,7 +46,7 @@ export async function profileActivity(
   if (tab === 'replies') {
     const rows = await db.select({
       id: communityReplies.id, postId: communityPosts.id, body: communityReplies.body, createdAt: communityReplies.createdAt,
-      gifUrl: communityReplies.gifUrl, likeCount: communityReplies.likeCount, audience: communityPosts.audience,
+      gifUrl: communityReplies.gifUrl, likeCount: communityReplies.likeCount, audience: communityPosts.audience, allowReshares:redistributionAllowed(), canReply:replyPermission(viewingAs),
       liked: viewingAs ? sql`exists(select 1 from community_likes where user_id=${viewingAs} and target_type='reply' and target_id=${communityReplies.id})`.mapWith(Boolean) : sql`false`,
       favorited: viewingAs ? sql`exists(select 1 from community_reply_favorites where user_id=${viewingAs} and reply_id=${communityReplies.id})`.mapWith(Boolean) : sql`false`,
       reshared: viewingAs ? sql`exists(select 1 from community_posts rr where rr.user_id=${viewingAs} and rr.reply_reshare=true and rr.original_reply_id=${communityReplies.id})`.mapWith(Boolean) : sql`false`,
@@ -61,7 +62,7 @@ export async function profileActivity(
   const selection = {
     id: communityPosts.id, title: communityPosts.title, type: communityPosts.type, createdAt: communityPosts.createdAt,
     forumPost: communityPosts.forumPost, categoryName: communityCategories.name, categorySlug: communityCategories.slug,
-    audience: communityPosts.audience, userId: communityPosts.userId, authorName: user.name, authorUsername: user.username, authorImage: memberAvatar,
+    audience: communityPosts.audience, allowReshares:redistributionAllowed(), canReply:replyPermission(viewingAs), userId: communityPosts.userId, authorName: user.name, authorUsername: user.username, authorImage: memberAvatar,
     authorFrame: user.avatarFrame, authorPreset: user.avatarPreset,
     likeCount: communityPosts.likeCount, replyCount: visibleReplyCount(viewingAs), originalSparkId: communityPosts.originalSparkId, originalReplyId: communityPosts.originalReplyId, replyReshare: communityPosts.replyReshare, reshareOf: communityPosts.reshareOf,
     sparkMedia: communityPosts.sparkMedia, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading, imageUrl: communityPosts.imageUrl,

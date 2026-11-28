@@ -1,64 +1,48 @@
 import type { Request, Response } from 'express';
+import { and, count, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
-import { communityMutes, communityNotifications, communityPosts, communityReplies, user } from '@/server/db/schema.js';
-import { and, count, countDistinct, eq, desc, inArray, max, sql } from 'drizzle-orm';
-import { getAuthSession } from '@/server/lib/auth-session.js';
+import { communityNotifications as event, communityPosts, communityMutes, user } from '@/server/db/schema.js';
 import { visibleCommunityNotification } from '@/server/lib/community-notification-access.js';
+import { getAuthSession } from '@/server/lib/auth-session.js';
 
-export default async function handler(req: Request, res: Response) {
-  const viewer = (await getAuthSession(req))?.user?.id;
+export default async function handler(req:Request,res:Response) {
+  const viewer = (await getAuthSession(req))?.user.id;
   if (!viewer) return res.sendStatus(401);
-  const page = Math.max(1, Math.min(10000, parseInt(req.query.page as string) || 1));
-  const limit = 30;
-  const event = communityNotifications;
+  res.setHeader('Cache-Control','private, no-store');
   const visible = visibleCommunityNotification(viewer);
   if (req.query.summary === '1') {
-    const [result] = await db.select({ unreadReplies: countDistinct(event.replyId) }).from(event)
-      .leftJoin(communityPosts, eq(event.postId, communityPosts.id))
-      .where(and(visible, eq(event.isRead, false), inArray(event.type, ['reply', 'direct_reply']),
-        sql`not exists (select 1 from ${communityMutes}
-          where ${communityMutes.userId} = ${viewer} and ${communityMutes.postId} = ${event.postId})`,
-        sql`not exists (select 1 from ${user} where ${user.id} = ${viewer}
-          and json_unquote(json_extract(${user.notificationPreferences}, '$.communityReplies')) = 'false')`));
-    res.setHeader('Cache-Control', 'private, no-store');
-    return res.json({ unreadReplies: result?.unreadReplies ?? 0 });
+    const [row] = await db.select({n:count()}).from(event).leftJoin(communityPosts,eq(event.postId,communityPosts.id))
+      .where(and(visible,eq(event.isRead,false),inArray(event.type,['reply','direct_reply'])));
+    return res.json({unreadReplies:row.n});
   }
-
-  const inConversation = sql`
-    ${event.type} = 'reply' and coalesce(${event.isRead}, false) = false
-    and ${communityPosts.type} = 'spark' and ${communityPosts.userId} = ${viewer}
-    and not exists (select 1 from ${communityReplies} child
-      inner join ${communityReplies} parent on parent.id = child.parent_id
-      where child.id = ${event.replyId} and parent.user_id = ${viewer})
-  `;
-  const groupKey = sql`case when ${inConversation} then concat('spark:', ${event.postId}) else concat('event:', ${event.id}) end`;
-  const accessible = db.$with('visible_notifications').as(db.select({
-    id: event.id,
-    groupKey: sql<string>`${groupKey}`.as('group_key'),
-    unread: sql<string | null>`case when coalesce(${event.isRead}, false) = false then ${groupKey} else null end`.as('unread_key'),
-  }).from(event).leftJoin(communityPosts, eq(event.postId, communityPosts.id)).where(visible));
-  const [groups, [total]] = await Promise.all([
-    db.with(accessible).select({ id: max(accessible.id), size: count(), key: accessible.groupKey }).from(accessible)
-      .groupBy(accessible.groupKey).orderBy(desc(max(accessible.id))).limit(limit).offset((page - 1) * limit),
-    db.with(accessible).select({ unread: countDistinct(accessible.unread) }).from(accessible),
+  const page = Math.max(1,Number.parseInt(String(req.query.page))||1);
+  const like = sql`${event.type} in ('conversation_post_like','conversation_reply_like')`;
+  const group = sql`case when ${like} then concat(${event.type},':',coalesce(${event.replyId},${event.postId})) else concat('event:',${event.id}) end`;
+  const groups = db.$with('activity_groups').as(db.select({
+    id:max(event.id).as('latest_id'), size:count().as('actors'),
+    unread:sql<number>`max(case when ${event.isRead}=false then 1 else 0 end)`.as('unread'),
+  }).from(event).leftJoin(communityPosts,eq(communityPosts.id,event.postId)).where(and(eq(event.userId,viewer),
+    sql`${event.type} not in ('like','favorite','post_like','reply_like','spark_favorite')`,
+    sql`(not ${like} or ${visible})`)).groupBy(group));
+  const [rows,[total]] = await Promise.all([
+    db.with(groups).select({id:event.id,type:event.type,postId:event.postId,replyId:event.replyId,message:event.message,
+      createdAt:event.createdAt,actorName:user.name,actorImage:user.image,actorUsername:user.username,
+      reading:sql<string|null>`json_unquote(json_extract(${communityPosts.sparkReading}, '$.type'))`,
+      muted:sql<number>`exists(select 1 from ${communityMutes} where ${communityMutes.userId}=${viewer} and ${communityMutes.postId}=${event.postId})`,
+      visible:sql<number>`(${visible})`,actors:groups.size,unread:groups.unread,
+    }).from(groups).innerJoin(event,eq(groups.id,event.id)).leftJoin(user,eq(user.id,event.actorId))
+      .leftJoin(communityPosts,eq(event.postId,communityPosts.id)).orderBy(desc(groups.id)).limit(30).offset(30*(page-1)),
+    db.with(groups).select({unread:sql<number>`coalesce(sum(${groups.unread}),0)`}).from(groups),
   ]);
-  const ids = groups.flatMap(group => group.id == null ? [] : [group.id]);
-  const rows = ids.length ? await db.select({
-    id: event.id, type: event.type, postId: event.postId, replyId: event.replyId, message: event.message,
-    isRead: event.isRead, createdAt: event.createdAt, actorName: user.name, actorImage: user.image, actorUsername: user.username,
-    muted: sql<boolean>`exists (select 1 from ${communityMutes} where ${communityMutes.userId} = ${viewer} and ${communityMutes.postId} = ${event.postId})`,
-  }).from(event).leftJoin(user, eq(event.actorId, user.id)).leftJoin(communityPosts, eq(event.postId, communityPosts.id))
-    .where(and(visible, inArray(event.id, ids))) : [];
-  const byId = new Map(rows.map(row => [row.id, row]));
-  res.setHeader('Cache-Control', 'private, no-store');
-  return res.json({
-    notifications: groups.flatMap(group => {
-      const row = byId.get(group.id ?? 0);
-      if (!row) return [];
-      if (!group.key.startsWith('spark:')) return [row];
-      return [{ ...row, type: 'conversation', replyId: row.replyId, actorName: null, actorImage: null, actorUsername: null,
-        message: group.size === 1 ? '1 new reply to your Post.' : `${group.size} new replies to your Post.` }];
-    }),
-    unread: total?.unread ?? 0,
-  });
+  return res.json({unread:Number(total.unread),notifications:rows.map(({visible,reading,actors,unread,...row})=>{
+    const base={id:row.id,isRead:!Number(unread),createdAt:row.createdAt};
+    if (!Number(visible)) return {...base,type:'unavailable',postId:null,replyId:null,actorName:null,actorUsername:null,actorImage:null,message:'This activity is unavailable.'};
+    const grouped = row.type.startsWith('conversation_') && row.type.endsWith('_like');
+    const who = row.actorName || 'A member';
+    const other = Number(actors)-1;
+    const message = grouped ? who+(other ? ' and '+other+(other===1 ? ' other' : ' others') : '')+' liked your '+(row.replyId ? 'comment.' : 'post.')
+      : row.type==='direct_reply' ? who+' replied to your comment.'
+      : row.type==='reply' ? who+' replied to your '+(reading==='tarot' ? 'tarot reading.' : reading==='natal' ? 'astrology reading.' : 'post.') : row.message;
+    return {...row,...base,muted:!!Number(row.muted),message,type:grouped ? 'like' : row.type};
+  })});
 }

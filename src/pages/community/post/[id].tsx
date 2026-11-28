@@ -1,8 +1,9 @@
+import { EditConversation } from '@/components/ConversationSettings';
+import { replyPolicyLabel } from '@/lib/conversation-settings';
 import { sparkReplyPath } from '@/lib/spark-comments';
 import { ReplyComposer, CommentHandle, handleName, type ReplyTarget } from '@/components/CommunityReplyComposer';
 import { hasNativeShare, publicShareUrl, shareContent } from '@/lib/share-studio';
 import { uploadedMediaUrl } from '@/lib/native-api';
-import type { SharedHoroscope } from '@/lib/spark-reading';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { topicPath } from '@/lib/spark-topics';
@@ -148,7 +149,7 @@ function ReplyCard({
   isPostAuthor: boolean;
   postType: 'discussion' | 'question' | 'spark';
   postId: number;
-  sparkContext?: { original: string; parent: string; audience: string | null; locked: boolean; canInteract: boolean };
+  sparkContext?: { original: string; parent: string; audience: string | null; allowReshares?:boolean; locked: boolean; canInteract: boolean };
   onUpdate: (reply: CommunityReply) => void;
   onAccept: (replyId: number) => void;
   onLike: (replyId: number) => void;
@@ -386,7 +387,7 @@ function ReplyCard({
         )}
 
         {/* Footer */}
-        {sparkContext ? <SparkCommentActions reply={reply} onReply={() => onReplyTo(reply)} locked={sparkContext.locked} canInteract={sparkContext.canInteract} audience={sparkContext.audience} onUpdate={changes => onUpdate({...reply, ...changes})} /> : <div className="flex items-center gap-3 mt-3 pt-2 border-t border-border/50">
+        {sparkContext ? <SparkCommentActions reply={reply} onReply={() => onReplyTo(reply)} locked={sparkContext.locked} canInteract={sparkContext.canInteract} audience={sparkContext.audience} allowReshares={sparkContext.allowReshares} onUpdate={changes => onUpdate({...reply, ...changes})} /> : <div className="flex items-center gap-3 mt-3 pt-2 border-t border-border/50">
           <button
             onClick={() => onLike(reply.id)}
             className={`flex items-center gap-1 text-xs transition-colors ${reply.liked ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
@@ -416,7 +417,7 @@ function ReplyCard({
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function PostThreadPage() {
-  const loader = useLoaderData() as { readingPreview: { type: 'natal' | 'tarot' } | SharedHoroscope | null } | undefined;
+  const loader = useLoaderData() as {canonical:string; preview:{title:string;description:string}|null} | undefined;
   const { id } = useParams<{ id: string }>();
   const { session, isPending } = useSession();
   const navigate = useNavigate();
@@ -426,6 +427,8 @@ export default function PostThreadPage() {
   const [sort, setSort] = useState<'chrono' | 'liked'>('chrono');
   const { replies, loading: repliesLoading, error: repliesError, reload: reloadReplies, setReplies } = useReplies(postId, sort, session?.user.id);
   const { hash, pathname } = useLocation();
+  const [editingSettings,setEditingSettings] = useState(false);
+  const [pinStatus,setPinStatus] = useState('');
   const [missingReply, setMissingReply] = useState(false);
   const postedReply = useRef<number | null>(null);
   useEffect(() => {
@@ -445,7 +448,8 @@ export default function PostThreadPage() {
     setMissingReply(!target);
     if (!target) return;
     target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'start' });
+    target.scrollIntoView({ block: 'center' });
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) target.animate([{outline:'2px solid #c9a74a'}, {outline:'2px solid transparent'}],{duration:1600});
   }, [hash, postLoading, repliesLoading, repliesError]);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -611,8 +615,8 @@ export default function PostThreadPage() {
           sparkContext={sparkAuthor && post ? {
             original: sparkAuthor,
             parent: parentId !== null && visibleReplies.has(parentId) ? handleName(visibleReplies.get(parentId)!) : sparkAuthor,
-            audience: post.audience,
-            locked: post.isLocked || !session,
+            audience: post.audience, allowReshares:post.allowReshares,
+            locked: post.canReply === false || post.isLocked || !session,
             canInteract: !!session,
           } : undefined}
           onUpdate={updateReply}
@@ -631,15 +635,14 @@ export default function PostThreadPage() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   const tags = post?.tags ? post.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
-  const horoscope = loader?.readingPreview?.type === 'horoscope' ? loader.readingPreview : null;
-  const readingType = loader?.readingPreview?.type ?? post?.sparkReading?.type;
-  const readingTitle = horoscope ? `${horoscope.sign} · ${horoscope.date} · ${horoscope.headline}`
-    : readingType === 'horoscope' ? 'A shared horoscope on Spellful' : readingType === 'natal' ? 'A shared natal chart on Spellful'
-    : readingType === 'tarot' ? 'A shared tarot spread on Spellful' : null;
-  const pageTitle = readingTitle ?? (post ? `${post.title || 'Post'} — Spellful Community` : 'Discussion — Spellful Community');
+  const pageTitle = loader?.preview?.title ?? 'Spellful';
+  const description = loader?.preview?.description ?? 'Open in Spellful.';
+  const canonical = loader?.canonical;
+  const image = canonical ? new URL('/api/community/posts/'+postId+'/link-image',canonical).href : '/airo-assets/images/pages/og-image';
 
   const composer = <>
-    {post && !session && !isPending && <Link className="text-sm text-primary" to={signInPath}>Sign in to reply</Link>}
+    {post?.replyPolicy && post.replyPolicy !== 'everyone' && <p className="text-sm text-muted-foreground">{replyPolicyLabel(post.replyPolicy)}</p>}
+    {post && !session && !isPending && post.replyPolicy !== 'closed' && <Link className="text-sm text-primary" to={signInPath}>Sign in to reply</Link>}
     {post && session && (
       <ReplyComposer
         key={post.id}
@@ -654,7 +657,7 @@ export default function PostThreadPage() {
           reloadReplies();
           setPost(current => current ? { ...current, replyCount: current.replyCount + 1 } : current);
         }}
-        isLocked={post.isLocked}
+        isLocked={post.isLocked || post.canReply === false}
       />
     )}
   </>;
@@ -667,11 +670,14 @@ export default function PostThreadPage() {
     <>
       <Helmet>
         <title>{pageTitle}</title>
-        <meta name="description" content={readingTitle || post?.sparkReading ? 'A reading shared on Spellful' : post ? `${post.title} — community discussion on Spellful` : 'Community discussion'} />
-        {(readingTitle || post?.sparkReading) && <>
-          <meta property="og:title" content={readingTitle ?? 'A shared reading on Spellful'} />
-          <meta property="og:description" content={horoscope?.body ?? "View the reading the author chose to share on Spellful."} />
-        </>}
+        <meta name="description" content={description} />
+        <meta property="og:title" content={pageTitle}/><meta property="og:description" content={description}/>
+        <meta property="og:site_name" content="Spellful"/><meta property="og:type" content="article"/>
+        <meta property="og:image" content={image}/><meta property="og:image:secure_url" content={image}/>
+        <meta property="og:image:alt" content="Spellful"/><meta name="twitter:image" content={image}/>
+        <meta name="twitter:title" content={pageTitle}/><meta name="twitter:description" content={description}/>
+        {canonical && <link rel="canonical" href={canonical}/>}
+        {canonical && <meta property="og:url" content={canonical}/>}
         <meta name="robots" content="noindex" />
       </Helmet>
 
@@ -811,12 +817,22 @@ export default function PostThreadPage() {
                 </DropdownMenu>
               </div>}
               {muteStatus && <p role="status" className="text-xs text-muted-foreground">{muteStatus}</p>}
+              {editingSettings && post && <EditConversation post={post} onDone={()=>{ setEditingSettings(false); reloadPost(); }}/>}
+              {pinStatus && <p role="status">{pinStatus}</p>}
               {/* Action bar */}
               {spark ? <SparkActions post={post} canInteract={!!session} thread={{
-                locked: post.isLocked,
+                locked: post.canReply === false || post.isLocked,
                 onReply: () => focusReply(null),
                 onShare: sharePost,
                 menu: <>
+                  {post.canPinWelcome && <DropdownMenuItem onSelect={async()=>{
+                    try {
+                      const r=await fetch('/api/admin/community/posts/'+post.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({welcomePinned:!post.welcomePinned})});
+                      if (!r.ok) throw Error();
+                      setPinStatus(post.welcomePinned ? 'Welcome unpinned.' : 'Welcome pinned to Public feed.');reloadPost();
+                    } catch {setPinStatus('Couldn’t update the welcome pin.');}
+                  }}>{post.welcomePinned ? 'Unpin welcome' : 'Pin as public welcome'}</DropdownMenuItem>}
+                  {session?.user.id === post.userId && <DropdownMenuItem onSelect={()=>setEditingSettings(true)}>Edit conversation settings</DropdownMenuItem>}
                   {session && <DropdownMenuItem disabled={muting} onSelect={toggleConversationMute}>{post.muted ? 'Unmute conversation' : 'Mute conversation'}</DropdownMenuItem>}
                   {session?.user.id === post.userId ? <>
                     <DropdownMenuItem onSelect={() => { setPostEditTitle(post.title); setPostEditBody(post.body); setPostEditError(false); setPostEditMode(true); }}>Edit Post</DropdownMenuItem>

@@ -1,3 +1,4 @@
+import { welcomePinned, replyPermission, redistributionAllowed } from '@/server/lib/conversation-settings.js';
 import { getBlockedUserIds } from '@/server/lib/block-check.js';
 import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
@@ -12,7 +13,7 @@ import { followingFeedAuthor, followsPostAuthor, postAudienceAllows, readableRep
  */
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityPosts, communityReplies, communityCategories, communityLikes, communityBookmarks, user } from '@/server/db/schema.js';
+import { communityPosts, communityReplies, communityCategories, communityLikes, communityBookmarks, communityWelcomePin, user } from '@/server/db/schema.js';
 import { eq, and, desc, gt, gte, lt, ne, sql, inArray, notInArray } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
@@ -25,6 +26,11 @@ export default async function handler(req: Request, res: Response) {
   const myId = session?.user?.id;
 
   const filter = (req.query.filter as string) || 'latest';
+  // A hidden forum, account or reference can also make a welcome ineligible.
+  if ((filter === 'public' || filter === 'feed') && !req.query.beforeId && !req.query.afterId) {
+    await db.delete(communityWelcomePin).where(sql`not exists(select 1 from ${communityPosts}
+      where ${communityPosts.id}=${communityWelcomePin.postId} and ${communityPosts.isHidden}=false and ${postAudienceAllows()})`);
+  }
   const categorySlug = req.query.category as string | undefined;
   const page = Math.max(1, parseInt(req.query.page as string) || 1);
   const limit = Math.max(1, Math.min(50, parseInt(req.query.limit as string) || 20));
@@ -55,7 +61,10 @@ export default async function handler(req: Request, res: Response) {
     if (!Number.isSafeInteger(id) || id <= 0 || typeof req.query.beforeTime !== 'string') return res.sendStatus(400);
     const date = new Date(req.query.beforeTime);
     if (!Number.isFinite(date.getTime())) return res.sendStatus(400);
-    conditions.push(sql`(${lt(communityPosts.createdAt, date)} or
+    const isPublic = filter === 'public' || filter === 'feed';
+    if (isPublic) conditions.push(sql`not ${welcomePinned}`);
+    const pinnedCursor = isPublic ? sql`exists (select 1 from community_welcome_pin where slot=1 and post_id=${id})` : sql`false`;
+    conditions.push(sql`(${pinnedCursor} or ${lt(communityPosts.createdAt, date)} or
       (${eq(communityPosts.createdAt, date)} and ${lt(communityPosts.id, id)}))`);
   }
   if (filter === 'discover' && myId) {
@@ -76,6 +85,7 @@ export default async function handler(req: Request, res: Response) {
   const recent = [desc(communityPosts.createdAt), desc(communityPosts.id)];
   let orderBy = [desc(communityPosts.isPinned), ...recent];
   if (['public','feed', 'following', 'chronological'].includes(filter)) orderBy = recent;
+  if (filter === 'public' || filter === 'feed') orderBy = [desc(welcomePinned), ...recent];
   if (filter === 'discover') {
     const fresh = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
     const priority = sql`case
@@ -112,7 +122,7 @@ export default async function handler(req: Request, res: Response) {
       imageUrl: communityPosts.imageUrl,
       sparkMedia: communityPosts.sparkMedia, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading,
       originalSparkId: communityPosts.originalSparkId, originalReplyId: communityPosts.originalReplyId, replyReshare: communityPosts.replyReshare, reshareOf: communityPosts.reshareOf,
-      isPinned: communityPosts.isPinned,
+      isPinned: communityPosts.isPinned, welcomePinned, replyPolicy: communityPosts.replyPolicy, allowReshares: redistributionAllowed(), canReply: replyPermission(myId),
       isLocked: communityPosts.isLocked,
       likeCount: communityPosts.likeCount,
       replyCount: visibleReplyCount(myId),

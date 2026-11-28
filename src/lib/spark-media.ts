@@ -15,6 +15,7 @@ export const isSparkMediaId = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
 
 export interface OriginalSpark {
+  allowReshares?:boolean; canReply?:boolean;
   actions?: {likeCount:number; replyCount:number; liked:boolean; saved:boolean; reshared:boolean};
   replyId?: number;
   replyBody?: string;

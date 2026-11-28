@@ -325,13 +325,15 @@ export const routes: RouteObject[] = [
   { path: '/community/discover', element: <Lazy><CommunityDiscoverPage /></Lazy> },
   { path: '/community/search', element: <Lazy><CommunitySearchPage /></Lazy> },
   { path: '/community/post/:id', element: <Lazy><CommunityPostPage /></Lazy>,
-    loader: async ({ params }) => {
+    loader: async ({ params, request, context }) => {
+      const id = Number(params.id);
+      const canonical = new URL('/community/post/'+id, request.url).href;
       try {
-        const base = typeof window === 'undefined' ? 'http://localhost:3000' : '';
-        const response = await fetch(base + '/api/community/posts/' + encodeURIComponent(params.id ?? '') + '/reading-preview');
-        if (response.ok) return { readingPreview: await response.json() };
-      } catch { /* Keep the standard preview. */ }
-      return { readingPreview: null };
+        if (typeof window === 'undefined') return {canonical, preview:await (context as unknown as {publicPostPreview:(id:number)=>Promise<unknown>}).publicPostPreview(id)};
+        const response = await fetch('/api/community/posts/'+id+'/link-preview', {signal:request.signal,cache:'no-store'});
+        if (response.ok) return {canonical, preview:await response.json()};
+      } catch { /* Render the generic brand card when visibility cannot be verified. */ }
+      return {canonical,preview:null};
     },
   },
   { path: '/community/help/getting-started', element: <Lazy><CommunityHelpGettingStartedPage /></Lazy> },

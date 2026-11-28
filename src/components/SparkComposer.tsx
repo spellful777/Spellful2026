@@ -1,3 +1,5 @@
+import { ConversationSettings } from './ConversationSettings';
+import { validReplyPolicy, type ReplyPolicy } from '@/lib/conversation-settings';
 import { useCommunitySubmission } from '@/lib/use-community-submission';
 import { profileAvatar } from '@/lib/default-avatars';
 import { SPARK_TOPICS } from '@/lib/spark-topics';
@@ -43,8 +45,11 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const attachments = useSparkAttachments(Boolean(session && !quotedPostId && !readingId));
   const canPublish = !attachments.busy && !attachments.replacement &&
     (!!text.trim() || attachments.uploads.length > 0 || !!reading) &&
-    (!quotedReplyId || !!quotedReply) && (!readingId || !!reading) && (!quotedPostId || original?.audience === 'public') && attachments.uploads.every(upload => upload.state === 'ready');
+    (!quotedReplyId || !!quotedReply) && (!readingId || !!reading) && (!quotedPostId || original?.allowReshares === true) && attachments.uploads.every(upload => upload.state === 'ready');
   const [audience, setAudience] = useState<'public' | 'coven'>(readingId ? 'coven' : 'public');
+  const [policy,setPolicy] = useState<ReplyPolicy>('everyone');
+  const [reshareChoice,setReshareChoice] = useState<boolean | null>(null);
+  const allowReshares = reshareChoice ?? (audience === 'public');
   const draftKey = readingId ? 'community:reading-caption:' + readingId : session?.user.id ? 'community:draft:' + session.user.id + ':' + (readingId || (quotedReplyId ? 'reply-' + quotedReplyId : quotedPostId) || 'post') : '';
   const restored = useRef('');
   useEffect(() => {
@@ -55,14 +60,14 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       if (!draft && readingId && session?.user.id) {
         setAudience(localStorage.getItem('spellful:reading-audience:' + session.user.id) === 'public' ? 'public' : 'coven');
       }
-      if (draft) { setIncludeMeanings(draft.includeMeanings === true); attachments.restoreReady(draft.media); setText(draft.text || ''); setAudience(draft.audience === 'coven' ? 'coven' : 'public');
+      if (draft) { if (validReplyPolicy(draft.policy)) setPolicy(draft.policy); setReshareChoice(typeof draft.reshareChoice === 'boolean' ? draft.reshareChoice : null); setIncludeMeanings(draft.includeMeanings === true); attachments.restoreReady(draft.media); setText(draft.text || ''); setAudience(draft.audience === 'coven' ? 'coven' : 'public');
         setDestination(params.get('forum') || draft.destination || ''); setTopic(draft.topic ?? null); }
     } catch { /* Editing remains available if storage is disabled. */ }
   }, [draftKey, params, isPending, session?.user.id, readingId]);
   function saveDraft() {
-    if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,audience,destination,topic,includeMeanings,media:attachments.uploads.filter(u=>u.state==='ready').map(u=>({id:u.id,kind:u.kind,name:u.file.name}))})); } catch { /* optional storage */ }
+    if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,audience,policy,reshareChoice,destination,topic,includeMeanings,media:attachments.uploads.filter(u=>u.state==='ready').map(u=>({id:u.id,kind:u.kind,name:u.file.name}))})); } catch { /* optional storage */ }
   }
-  useEffect(() => { window.addEventListener('pagehide',saveDraft); return () => window.removeEventListener('pagehide',saveDraft); }, [draftKey,text,audience,destination,topic,includeMeanings,attachments.uploads]);
+  useEffect(() => { window.addEventListener('pagehide',saveDraft); return () => window.removeEventListener('pagehide',saveDraft); }, [draftKey,text,audience,policy,reshareChoice,destination,topic,includeMeanings,attachments.uploads]);
   const { submitBody, markSubmitted } = useCommunitySubmission();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -122,7 +127,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       const response = await fetch('/api/community/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, audience, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
+        body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
       });
       const result = await response.json() as { id?: number; error?: string };
       if (!response.ok || !result.id) throw new Error(result.error ?? 'Couldn’t publish your Post.');
@@ -195,6 +200,8 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             </label>
             <span id="spark-count" className={overLimit ? 'text-destructive' : undefined}>{count} / {SPARK_LIMIT}{overLimit && ` · ${count - SPARK_LIMIT} character${count - SPARK_LIMIT === 1 ? '' : 's'} over`}</span>
           </div>
+          <ConversationSettings audience={audience} policy={policy} allow={allowReshares} onPolicy={setPolicy} onAllow={setReshareChoice} />
+
           {audience === 'public' && <p className="text-xs text-muted-foreground">Anyone can see this post</p>}
           <label className="flex min-h-11 items-center justify-between gap-2 text-sm">
             <span>Topic</span>

@@ -624,6 +624,8 @@ export const communityPosts = mysqlTable('community_posts', {
   id: int('id').primaryKey().autoincrement(),
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
   categoryId: int('category_id').notNull().references(() => communityCategories.id, { onDelete: 'cascade' }),
+  replyPolicy: varchar('reply_policy', { length: 12 }),
+  allowReshares: boolean('allow_reshares'),
   forumPost: boolean('forum_post').notNull().default(false),
   type: varchar('type', { length: 20 }).notNull().default('discussion'), // discussion | question | spark
   title: text('title').notNull(),
@@ -779,6 +781,11 @@ export const communityUserBadges = mysqlTable('community_user_badges', {
   badgeId: int('badge_id').notNull().references(() => communityBadges.id, { onDelete: 'cascade' }),
   isHidden: boolean('is_hidden').default(false),
   awardedAt: timestamp('awarded_at').defaultNow(),
+});
+
+export const communityWelcomePin = mysqlTable('community_welcome_pin', {
+  slot: int('slot').primaryKey(),
+  postId: int('post_id').notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
 });
 
 export const communityNotifications = mysqlTable('community_notifications', {

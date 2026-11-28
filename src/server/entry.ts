@@ -1,4 +1,4 @@
-import { sparkShareMeta } from './lib/spark-share-meta';
+import { sparkShareMeta, postLinkPreview, postLinkImage } from './lib/spark-share-meta';
 import { topicMembers } from './lib/topic-members';
 import sparkChartImage from './api/community/posts/[id]/chart/GET';
 import { commentLinkPreview } from './lib/comment-link-preview';
@@ -824,6 +824,8 @@ app.get("/api/community/topics/:topic/members", topicMembers);
 app.get("/api/community/posts", community__posts__get);
 app.post("/api/community/posts", community__posts__post);
 app.delete("/api/community/posts/:id", community__posts__id__delete);
+app.get("/api/community/posts/:id/link-preview", postLinkPreview);
+app.get("/api/community/posts/:id/link-image", postLinkImage);
 app.get("/api/community/posts/:id/reading-preview", sparkShareMeta);
 app.get("/api/community/posts/:id/chart.svg", sparkChartImage);
 app.get("/api/community/posts/:id", community__posts__id__get);
@@ -1268,7 +1270,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			const socialPreviewImage: string | undefined = socialPreviewImageUrl(req);
 			const result = await renderFn(
 				req.url,
-				`${req.protocol}://${req.hostname}`,
+				`${req.protocol}://${req.get("host")}`,
 				socialPreviewImage,
 			);
 			if (result.redirect) {
@@ -1302,7 +1304,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			// crawlers drop them from the index over time; customer-attached
 			// hosts get a self-canonical link so search engines treat them
 			// as authoritative for the rendered content.
-			const seoHead = isSystemHost(req)
+			const seoHead = /^\/community\/post\/\d+\/?$/.test(req.path) ? '' : isSystemHost(req)
 				? `<meta name="robots" content="noindex,nofollow">`
 				: `<link rel="canonical" href="${escapeXml(`${req.protocol}://${req.hostname}${req.path}`)}">`;
 			// Function replacements disable String.replace's $-special sequences
@@ -1316,7 +1318,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			res
 				.status(result.status)
 				.set("Content-Type", "text/html; charset=utf-8")
-				.set("Cache-Control", "no-cache")
+				.set("Cache-Control", /^\/community\/post\//.test(req.path) ? "private, no-store" : "no-cache")
 				.send(out);
 		} catch (err) {
 			// 503 surfaces the failure in CDN/monitoring without caching a broken

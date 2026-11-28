@@ -19,7 +19,7 @@ import { community_notifications } from 'virtual:content';
 
 interface CommunityNotification {
   id: number;
-  type: 'conversation' | 'direct_reply' | 'reply' | 'like' | 'mention' | 'follow_up' | 'answer' | 'follow' | 'system';
+  type: 'unavailable' | 'conversation' | 'direct_reply' | 'reply' | 'like' | 'mention' | 'follow_up' | 'answer' | 'follow' | 'system';
   postId: number | null;
   replyId: number | null;
   message: string | null;
@@ -66,19 +66,22 @@ function NotifRow({
   onRead: (notification: CommunityNotification) => void;
   onToggleMute: (postId: number) => void;
 }) {
+  const isConversation = ['unavailable','direct_reply','reply','like'].includes(notif.type);
   const ago = formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true });
   const isMuted = notif.postId ? mutedPostIds.has(notif.postId) : false;
-  const typeLabel = notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
+  const typeLabel = notif.type === 'unavailable' ? 'Unavailable' : notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
     ? 'Follow-up'
     : community_notifications.types[notif.type] ?? community_notifications.types.system;
 
   const destination = notif.postId ? `/community/post/${notif.postId}${notif.replyId ? `#reply-${notif.replyId}` : ''}` : null;
   const handleClick = () => {
+    window.history.replaceState({...window.history.state, activityY:window.scrollY, activityPages:Math.max(1,Math.ceil(document.querySelectorAll('[data-activity-row]').length/30))},'');
     if (!notif.isRead) onRead(notif);
   };
 
   return (
     <motion.div
+      data-activity-row={notif.id}
       layout
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
@@ -89,6 +92,7 @@ function NotifRow({
           : 'border-primary/30 bg-primary/5'
       }`}
     >
+      {!notif.isRead && <span className="sr-only">Unread activity</span>}
       {/* Unread dot */}
       <div className="mt-1 shrink-0">
         {notif.isRead
@@ -111,7 +115,7 @@ function NotifRow({
 
       {/* Body */}
       <div className="flex-1 min-w-0">
-        <p className="text-sm text-foreground leading-snug">
+        {!isConversation && <p className="text-sm text-foreground leading-snug">
           {notif.actorName && (
             <Link
               to={notif.actorUsername ? `/u/${notif.actorUsername}` : '#'}
@@ -124,6 +128,7 @@ function NotifRow({
           <span className="text-muted-foreground">{typeLabel}</span>
         </p>
 
+        }
         {notif.message && (destination
           ? <Link className="mt-0.5 block text-sm text-foreground hover:underline" to={destination} onClick={handleClick}>{notif.message}</Link>
           : <p className="mt-0.5 text-xs text-muted-foreground">{notif.message}</p>
@@ -199,7 +204,15 @@ export default function NotificationsPage() {
   useEffect(() => {
     if (isPending) return;
     if (!session) { navigate('/login?redirect=/community/notifications'); return; }
-    load(1);
+    let mounted=true;
+    const initial=window.history.state;
+    async function restore() {
+      const pages=initial?.activityPages ?? 1;
+      for(let p=1;mounted && p<=pages;p++) await load(p,p>1);
+      if(mounted) { setPage(pages); if(initial?.activityY) requestAnimationFrame(()=>window.scrollTo(0,initial.activityY)); }
+    }
+    void restore();
+    return ()=>{mounted=false;};
   }, [isPending, session, navigate, load]);
 
   const markRead = async (notif: CommunityNotification) => {

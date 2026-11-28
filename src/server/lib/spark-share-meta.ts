@@ -16,3 +16,36 @@ export async function sparkShareMeta(req: Request<{ id: string }>, res: Response
   if (!reading) return res.sendStatus(404);
   return res.json(reading.type === 'horoscope' ? reading : { type: reading.type });
 }
+
+// This projection is always anonymous, even when a signed-in member requests it.
+export async function publicPostPreview(id:number) {
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  const [post] = await db.select({title:communityPosts.title,reading:communityPosts.sparkReading,media:communityPosts.sparkMedia})
+    .from(communityPosts).where(and(eq(communityPosts.id,id),eq(communityPosts.isHidden,false),postAudienceAllows())).limit(1);
+  if (!post) return null;
+  const reading = parseSparkReading(post.reading);
+  const names:Record<string,string>={tarot:'Tarot reading',natal:'Astrology reading',horoscope:'Daily horoscope',runes:'Rune reading',numerology:'Numerology reading',astrology:'Astrology reading'};
+  const text=Array.from((post.title || '').replace(/\s+/g,' ').trim()).slice(0,180).join('');
+  const tarot=reading?.type==='tarot' ? projectTarot(reading)?.[0] : undefined;
+  const photo=post.media?.find(item=>item.kind==='photo' && isSparkMediaId(item.id));
+  const brand='/airo-assets/images/pages/og-image';
+  const approvedArt=tarot?.image && /^\/(?!\/)/.test(tarot.image) ? tarot.image : undefined;
+  return {
+    title:reading ? (tarot?.name || names[reading.type] || 'Reading')+' on Spellful' : 'A post on Spellful',
+    description:text || (reading?.type==='horoscope' ? Array.from(reading.headline).slice(0,180).join('') : 'Open this conversation on Spellful.'),
+    image: photo ? '/api/community/spark-media/'+photo.id : approvedArt || brand,
+  };
+}
+
+import { projectTarot } from '@/lib/shared-reading';
+import { isSparkMediaId } from '@/lib/spark-media';
+export async function postLinkPreview(req:Request<{id:string}>,res:Response) {
+  res.setHeader('Cache-Control','private, no-store');
+  return res.json(await publicPostPreview(Number(req.params.id)));
+}
+
+export async function postLinkImage(req:Request<{id:string}>,res:Response) {
+  res.setHeader('Cache-Control','private, no-store');
+  const card=await publicPostPreview(Number(req.params.id));
+  return res.redirect(302,card?.image || '/airo-assets/images/pages/og-image');
+}

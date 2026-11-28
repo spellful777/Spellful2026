@@ -56,6 +56,7 @@ export interface CommunityPostDetail {
   originalSpark?: OriginalSpark | null;
   imageUrl: string | null;
   tags: string | null;
+  canPinWelcome?:boolean; welcomePinned?: boolean; replyPolicy?: string | null; allowReshares?: boolean; canReply?: boolean;
   isPinned: boolean;
   isLocked: boolean;
   isHidden: boolean;

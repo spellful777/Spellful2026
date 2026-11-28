@@ -1829,6 +1829,8 @@ export async function runStartupMigration(): Promise<void> {
     }
     for (const statement of [
       'ALTER TABLE community_categories ADD COLUMN members_only BOOLEAN NOT NULL DEFAULT FALSE',
+      'ALTER TABLE community_posts ADD COLUMN reply_policy VARCHAR(12) NULL',
+      'ALTER TABLE community_posts ADD COLUMN allow_reshares BOOLEAN NULL',
       'ALTER TABLE community_posts ADD COLUMN forum_post BOOLEAN NOT NULL DEFAULT FALSE',
       'ALTER TABLE community_replies ADD COLUMN gif_url TEXT NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_media JSON NULL',
@@ -1846,6 +1848,10 @@ export async function runStartupMigration(): Promise<void> {
         if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
       }
     }
+
+    await conn.execute(`CREATE TABLE IF NOT EXISTS community_welcome_pin (
+      slot INT PRIMARY KEY, post_id INT NOT NULL, FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
 
     await conn.execute(`CREATE TABLE IF NOT EXISTS community_write_receipts (
       user_id VARCHAR(36) NOT NULL, token VARCHAR(36) NOT NULL, digest VARCHAR(64) NOT NULL, item_id INT NULL,

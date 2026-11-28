@@ -60,14 +60,18 @@ export function visibleReplyCount(viewer?: string | SQLWrapper) {
 // Reference posts never carry a copy of a source. Limit redistribution to a public,
 // first-party source in a public forum, and re-check it each time the wrapper is read.
 export function sharedSourceAllows(viewer?: string | SQLWrapper) {
+  const sourceAudience = viewer
+    ? sql`(origin.audience = 'public' or origin.user_id = ${viewer} or (origin.audience = 'coven' and ${acceptedFriend(viewer, sql`origin.user_id`)}))`
+    : sql`origin.audience = 'public'`;
+  const sourceForum = viewer ? sql`(cat.members_only = false or exists(select 1 from ${forumMemberships} fm where fm.category_id=cat.id and fm.user_id=${viewer}))` : sql`cat.members_only=false`;
   return sql`(${communityPosts.originalSparkId} is null or exists (
     select 1 from community_posts origin join community_categories cat on cat.id=origin.category_id
     where origin.id=${communityPosts.originalSparkId} and origin.original_spark_id is null
-      and origin.is_hidden=false and origin.audience='public' and cat.is_active=true and cat.members_only=false
-      and ${authorVisible(sql`origin.user_id`, viewer)} and ${authorVisible(sql`origin.user_id`)}
+      and origin.is_hidden=false and (${sourceAudience}) and cat.is_active=true and ${sourceForum}
+      and ${authorVisible(sql`origin.user_id`, viewer)}
       and (${communityPosts.originalReplyId} is null or exists (
         select 1 from community_replies sr where sr.id=${communityPosts.originalReplyId} and sr.post_id=origin.id
-          and sr.id in (${readableReplies(viewer)}) and sr.id in (${readableReplies()})))
+          and sr.id in (${readableReplies(viewer)})))
   ))`;
 }
 

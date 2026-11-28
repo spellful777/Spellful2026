@@ -33,6 +33,7 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
 
   return (
     <article data-feed-post-id={post.id} className={compact ? 'timeline-spark timeline-spark-compact' : 'timeline-spark'}>
+      {post.welcomePinned && <p className="pb-1 text-xs text-primary">Pinned welcome</p>}
       <div className="spark-heading">
         <SparkByline author={post} createdAt={post.createdAt} stacked={compact} />
         {compact && post.authorFollowable && <FollowMember author={post.userId} name={name} initial={post.authorFollowing} />}
@@ -52,21 +53,21 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
       {post.type !== 'spark' && post.preview && <div className="post-excerpt"><CommunityPostBody html={post.preview} /></div>}
       {post.replyReshare && source?.replyId && source.actions ? <SparkCommentActions
         reply={{id:source.replyId,postId:source.id,liked:source.actions.liked,likeCount:source.actions.likeCount,
-          favorited:source.actions.saved,reshared:source.actions.reshared,...replyChange}} canInteract={canInteract} audience="public" locked={false}
+          favorited:source.actions.saved,reshared:source.actions.reshared,...replyChange}} canInteract={canInteract} audience={post.audience ?? 'public'} allowReshares={source.allowReshares} locked={source.canReply === false}
         onReply={() => navigate(sparkReplyPath(source.id,source.replyId!))} onUpdate={setReplyChange}/>
-        : post.reshareOf && source?.actions ? <SparkActions post={{id:source.id,audience:'public',liked:source.actions.liked,
+        : post.reshareOf && source?.actions ? <SparkActions post={{id:source.id,audience:post.audience,allowReshares:source.allowReshares,liked:source.actions.liked,
           likeCount:source.actions.likeCount,replyCount:source.actions.replyCount,bookmarked:source.actions.saved,reshared:source.actions.reshared}}
           canInteract={canInteract} cardAuthor={source.authorName ?? 'Member'} compact={compact} /> :
-      <SparkActions post={{...post, replyCount: (post.replyCount ?? 0) + extra}} onReply={!post.isLocked ? () => reply(null) : undefined} cardAuthor={name} compact={compact} canInteract={canInteract} onFavorite={onFavorite} onSave={onSave} />}
+      <SparkActions post={{...post, replyCount: (post.replyCount ?? 0) + extra}} onReply={!post.isLocked && post.canReply !== false ? () => reply(null) : undefined} cardAuthor={name} compact={compact} canInteract={canInteract} onFavorite={onFavorite} onSave={onSave} />}
       {!!post.replyPreviews?.length && <div className="feed-replies">{post.replyPreviews.map(r => <div key={r.id}>
         <Link to={sparkReplyPath(post.id,r.id)}><strong>{r.username ? '@' + r.username : r.name}</strong></Link>
         <div className="post-excerpt"><CommunityPostBody html={r.body}/></div>
         {r.gifUrl && <ReplyGif url={r.gifUrl} className="reply-preview-gif" />}
-        {canInteract && !post.isLocked && <button onClick={() => reply({id:r.id, authorName:r.name,authorUsername:r.username})}>Reply</button>}
+        {canInteract && !post.isLocked && post.canReply !== false && <button onClick={() => reply({id:r.id, authorName:r.name,authorUsername:r.username})}>Reply</button>}
       </div>)}</div>}
       {compose && <section className="inline-reply"><button className="reply-close" onClick={() => setCompose(false)} aria-label="Close reply">×</button>
         <ReplyComposer postId={post.id} replyTo={target} sparkAuthor={post.authorUsername ? '@'+post.authorUsername : name}
-          fieldRef={field} canFollowUp={false} isLocked={post.isLocked} onClear={() => setTarget(null)}
+          fieldRef={field} canFollowUp={false} isLocked={post.isLocked || post.canReply === false} onClear={() => setTarget(null)}
           onSubmitted={id => {setExtra(n => n+1);setSent(id ?? null);setCompose(false);}} />
       </section>}
       {sent && <Link className="sent-reply" to={sparkReplyPath(post.id,sent)}>Reply posted · View in thread</Link>}

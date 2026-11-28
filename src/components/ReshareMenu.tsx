@@ -12,7 +12,7 @@ export function ReshareMenu({ postId, replyId, allowed, active, busy, onToggle, 
     <DropdownMenuTrigger asChild><button type="button" aria-label="Reshare options" disabled={busy}><Repeat2 size={18} /></button></DropdownMenuTrigger>
     <DropdownMenuContent align="end">
       {!signedIn ? <DropdownMenuItem asChild><Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search + location.hash)}>Sign in to reshare</Link></DropdownMenuItem> : <>
-        {(!allowed && !active) ? <p className="max-w-52 p-2 text-sm">Only an original public post or public reply can be reshared.</p> : <>
+        {(!allowed && !active) ? <p className="max-w-52 p-2 text-sm">Quotes and reshares are unavailable for this conversation.</p> : <>
           <DropdownMenuItem onSelect={onToggle}>{active ? 'Undo reshare' : 'Reshare'}</DropdownMenuItem>
           {allowed && <DropdownMenuItem asChild><Link to={quote}>Quote with a comment</Link></DropdownMenuItem>}
         </>}

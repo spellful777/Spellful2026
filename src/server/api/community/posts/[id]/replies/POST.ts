@@ -1,3 +1,4 @@
+import { replyPermission } from '@/server/lib/conversation-settings.js';
 import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
 import { notifyConversationReply } from '@/server/lib/community-conversation-notification.js';
 import { SPARK_COMMENT_LIMIT, commentGifUrl } from '@/lib/spark-comments';
@@ -76,6 +77,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
   const {item, replay, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['reply', postId, req.body], async tx => {
+    const [allowed] = await tx.select({ canReply: replyPermission(session.user.id) }).from(communityPosts)
+      .where(visiblePostForMember(postId, session.user.id)).limit(1).for('update');
+    if (!allowed?.canReply) return null;
     const [result] = await tx.insert(communityReplies).values({
       postId,
       userId: session.user.id,
@@ -87,15 +91,14 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     });
     await tx.update(communityPosts).set({ replyCount: sql`COALESCE(reply_count, 0) + 1` })
       .where(eq(communityPosts.id, postId));
+    const recipients = await notifyConversationReply({postId,replyId:result.insertId,actor:session.user.id,owner:post.userId,parent:parentAuthor}, tx);
+    if (!followUp) await notifyCommunityMentions({tx,html:replyBody,actorId:session.user.id,postId,replyId:result.insertId,alreadyNotified:recipients});
     return {id: result.insertId};
   });
+  if (!item && !conflict) return res.status(403).json({error:'Replies are restricted by the author.'});
   if (conflict || !item) return res.status(409).json({error:'This submission belongs to a different draft.'});
   const replyId = item.id;
   if (replay) return res.json({id:replyId});
-
-  const recipients = await notifyConversationReply({
-    postId, replyId, actor: session.user.id, owner: post.userId, parent: parentAuthor,
-  }).catch(() => [] as string[]);
 
   if (followUp) {
     await notifyCommunityFollowUp(postId, replyId, session.user.id).catch(() => {
@@ -103,10 +106,6 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     });
     return res.status(201).json({ id: replyId });
   }
-
-  await notifyCommunityMentions({ html: replyBody, actorId: session.user.id, postId, replyId, alreadyNotified: recipients }).catch(() => {
-    console.error('community.mention-notifications.failed');
-  });
 
   res.status(201).json({ id: replyId });
 }

@@ -1,3 +1,4 @@
+import { conversationLike } from '@/server/lib/conversation-like.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityLikes, communityPosts, communityReplies, communityReplyFavorites } from '@/server/db/schema.js';
@@ -22,7 +23,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   const blocked = [...await getBlockedUserIds(viewer)];
   const result = await db.transaction(async (tx) => {
-    const [reply] = await tx.select({ id: communityReplies.id, likeCount: communityReplies.likeCount, type: communityPosts.type })
+    const [reply] = await tx.select({ id: communityReplies.id, likeCount: communityReplies.likeCount, type: communityPosts.type, author:communityReplies.userId, postId:communityPosts.id })
       .from(communityReplies)
       .innerJoin(communityPosts, eq(communityReplies.postId, communityPosts.id))
       .where(and(eq(communityReplies.id, replyId), sql`${communityReplies.id} in (${readableReplies(viewer)})`,
@@ -56,6 +57,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       likeCount = Math.max(0, likeCount - 1);
     }
     if (liked !== Boolean(existing)) {
+      await conversationLike(tx,reply.author,viewer,reply.postId,replyId,liked);
       await tx.update(communityReplies).set({ likeCount }).where(eq(communityReplies.id, replyId));
     }
     return { liked, likeCount };

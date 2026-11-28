@@ -12,7 +12,7 @@ import type { CommunityPost } from '@/hooks/useCommunity';
 
 export type ProfileTab = 'sparks' | 'replies' | 'media' | 'about';
 type Post = CommunityPost & { featured?: boolean };
-type Reply = { id: number; postId: number; body: string; originalAuthor: string | null; originalName: string | null; originalText: string; createdAt: string | null; gifUrl?: string; liked:boolean; likeCount:number; reshared:boolean; favorited:boolean; audience:string };
+type Reply = { id: number; postId: number; body: string; originalAuthor: string | null; originalName: string | null; originalText: string; createdAt: string | null; gifUrl?: string; liked:boolean; likeCount:number; reshared:boolean; favorited:boolean; allowReshares?:boolean; canReply?:boolean; audience:string };
 type MediaItem = {key:number; postId:number; replyId?:number; gifUrl?:string; imageUrl?:string; sparkMedia?:Post['sparkMedia']};
 type Page = { posts?: Post[]; replies?: Reply[]; media?:MediaItem[]; next?: number | string | null };
 
@@ -74,7 +74,7 @@ export function ProfileActivity({ endpoint, tab, preview, canInteract, author }:
           <blockquote>{reply.originalText}</blockquote>
         </Link>
       </div>
-      <SparkCommentActions reply={reply} audience={reply.audience} locked={false} canInteract={canInteract} onReply={() => navigate(sparkReplyPath(reply.postId,reply.id))}
+      <SparkCommentActions reply={reply} audience={reply.audience} allowReshares={reply.allowReshares} locked={reply.canReply === false} canInteract={canInteract} onReply={() => navigate(sparkReplyPath(reply.postId,reply.id))}
         onUpdate={update => setPage(prev => prev && ({...prev, replies:prev.replies?.map(item => item.id === reply.id ? {...item, ...update} : item)}))}/>
     </article>)}
     {tab === 'media' && <div className="profile-media-grid">

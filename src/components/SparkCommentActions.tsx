@@ -8,12 +8,12 @@ import { publicShareUrl, shareContent } from '@/lib/share-studio';
 import { sparkReplyPath } from '@/lib/spark-comments';
 import type { CommunityReply } from '@/hooks/useCommunityPost';
 
-export function SparkCommentActions({ reply, onReply, locked, canInteract = true, audience, onUpdate }: {
+export function SparkCommentActions({ reply, onReply, locked, canInteract = true, audience, allowReshares, onUpdate }: {
   reply: Pick<CommunityReply, 'id' | 'postId' | 'liked' | 'likedBy' | 'favorited' | 'likeCount' | 'reshared'>;
   onReply: () => void;
   locked: boolean;
   canInteract?: boolean;
-  audience: string | null;
+  audience: string | null; allowReshares?:boolean;
   onUpdate: (updates: Pick<CommunityReply, 'id' | 'postId' | 'liked' | 'likeCount' | 'favorited' | 'reshared'>) => void;
 }) {
   const [pending, setPending] = useState(false);
@@ -61,7 +61,7 @@ export function SparkCommentActions({ reply, onReply, locked, canInteract = true
         aria-label={`${reply.liked ? 'Unlike' : 'Like'} · ${reply.likeCount ?? 0} likes`}><Heart />{reply.likeCount ?? 0}</button>
         : <Link to={link} aria-label="Sign in to like reply"><Heart/>{reply.likeCount ?? 0}</Link>}
       <button type="button" onClick={onReply} disabled={locked} aria-label="Reply"><MessageCircle /></button>
-      <ReshareMenu postId={reply.postId} replyId={reply.id} allowed={audience === 'public'} active={!!reply.reshared} busy={pending} signedIn={canInteract} onToggle={toggleReshare}/>
+      <ReshareMenu postId={reply.postId} replyId={reply.id} allowed={allowReshares ?? audience === 'public'} active={!!reply.reshared} busy={pending} signedIn={canInteract} onToggle={toggleReshare}/>
       {canInteract ? <button type="button" onClick={() => change('favorited')} disabled={pending} aria-pressed={Boolean(reply.favorited)}
         aria-label={reply.favorited ? 'Remove from Grimoire' : 'Save reply to Grimoire'}><Bookmark className={reply.favorited ? 'fill-current' : ''}/></button>
         : <Link to={link} aria-label="Sign in to save reply"><Bookmark/></Link>}

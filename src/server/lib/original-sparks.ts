@@ -1,3 +1,4 @@
+import { redistributionAllowed, replyPermission } from './conversation-settings.js';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityReplies, user } from '@/server/db/schema.js';
@@ -12,7 +13,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
   if (!wanted.length) return originals;
   const rows = await db.select({
     id: communityPosts.id,
-    title: communityPosts.title,
+    title: communityPosts.title, allowReshares: redistributionAllowed(), canReply: replyPermission(viewer),
     likeCount: communityPosts.likeCount, replyCount: visibleReplyCount(viewer),
     liked: sql<number>`exists(select 1 from community_likes where target_type='post' and target_id=${communityPosts.id} and user_id=${viewer ?? ''})`.mapWith(Boolean),
     saved: sql<number>`exists(select 1 from community_bookmarks where post_id=${communityPosts.id} and user_id=${viewer ?? ''})`.mapWith(Boolean),
@@ -22,7 +23,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
     imageUrl: communityPosts.imageUrl,
   }).from(communityPosts).leftJoin(user, eq(communityPosts.userId, user.id))
     .where(and(inArray(communityPosts.id, wanted), eq(communityPosts.type, 'spark'),
-      eq(communityPosts.isHidden, false), eq(communityPosts.audience, 'public'), postAudienceAllows(viewer)));
+      eq(communityPosts.isHidden, false), postAudienceAllows(viewer)));
   const byPost = new Map(rows.map(row => [row.id, row]));
   const replyIds = wrappers.flatMap(item => item.originalReplyId ? [item.originalReplyId] : []);
   const replies = replyIds.length ? await db.select({
@@ -36,7 +37,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
       (select post_user.username from user post_user where post_user.id=${communityPosts.userId}))`,
   }).from(communityReplies).innerJoin(communityPosts, eq(communityPosts.id, communityReplies.postId))
     .innerJoin(user, eq(user.id, communityReplies.userId)).where(and(inArray(communityReplies.id, replyIds),
-      sql`${communityReplies.id} in (${readableReplies(viewer)})`, sql`${communityReplies.id} in (${readableReplies()})`)) : [];
+      sql`${communityReplies.id} in (${readableReplies(viewer)})`)) : [];
   const byReply = new Map(replies.map(reply => [reply.id, reply]));
   for (const item of wrappers) {
     const post = byPost.get(item.originalSparkId ?? 0);
@@ -46,7 +47,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
       const reply = byReply.get(item.originalReplyId);
       if (reply?.postId === post.id) originals.set(item.id, { id: post.id, title: '', authorName: reply.authorName,
         actions:{likeCount:reply.likeCount ?? 0, replyCount:0, liked:!!reply.liked,saved:!!reply.saved,reshared:!!reply.reshared},
-        replyId: reply.id, replyBody: reply.body, recipient: reply.recipient, gifUrl: reply.gifUrl, sparkMedia: null, imageUrl: null });
+        allowReshares:post.allowReshares, canReply:post.canReply, replyId: reply.id, replyBody: reply.body, recipient: reply.recipient, gifUrl: reply.gifUrl, sparkMedia: null, imageUrl: null });
     }
   }
   return originals;
