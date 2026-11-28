@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RelatedPeople } from './PeopleDiscovery';
 import { ReplyGif } from './ReplyGif';
 import { SparkCommentActions } from './SparkCommentActions';
 import { Link, useNavigate } from 'react-router';
@@ -16,8 +17,8 @@ type Reply = { id: number; postId: number; body: string; originalAuthor: string 
 type MediaItem = {key:number; postId:number; replyId?:number; gifUrl?:string; imageUrl?:string; sparkMedia?:Post['sparkMedia']};
 type Page = { posts?: Post[]; replies?: Reply[]; media?:MediaItem[]; next?: number | string | null };
 
-export function ProfileActivity({ endpoint, tab, preview, canInteract, author }: {
-  endpoint: string; tab: Exclude<ProfileTab, 'about'>; preview?: string | null; canInteract: boolean; author: SparkAuthor;
+export function ProfileActivity({ endpoint, tab, preview, canInteract, author, discoveryViewer }: {
+  discoveryViewer?:string; endpoint: string; tab: Exclude<ProfileTab, 'about'>; preview?: string | null; canInteract: boolean; author: SparkAuthor;
 }) {
   const [page, setPage] = useState<Page | null>(null);
   const navigate = useNavigate();
@@ -59,6 +60,8 @@ export function ProfileActivity({ endpoint, tab, preview, canInteract, author }:
     {tab === 'sparks' && page?.posts?.map(post => <div key={post.id}>
       {post.featured && <p className="profile-feature-label">Featured Post</p>}
       <SparkCard post={post} canInteract={canInteract} />
+      {!preview && author.userId && post.audience === 'public' && post.id===page.posts?.find(p=>p.audience==='public')?.id &&
+        <RelatedPeople source={author.userId} viewer={discoveryViewer}/>}
     </div>)}
     {tab === 'replies' && page?.replies?.map(reply => <article key={reply.id} className="profile-reply">
       <SparkByline author={author} createdAt={reply.createdAt} />

@@ -264,7 +264,7 @@ export default function ExplorePage() {
         <section className="mx-auto max-w-5xl px-4 py-4" aria-label="Community topics">
           <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="font-heading text-lg">Community topics</h2>
-            <Link to="/community/discover" className="inline-flex min-h-11 shrink-0 items-center text-sm text-primary">Find members</Link>
+            <Link to="/explore/people" className="inline-flex min-h-11 shrink-0 items-center text-sm text-primary">People</Link>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {SPARK_TOPICS.map(topic => <Link key={topic} to={topicPath(topic)} className="inline-flex min-h-10 items-center rounded-full border border-border px-3 text-sm text-primary">{topic}</Link>)}

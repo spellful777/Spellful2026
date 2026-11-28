@@ -1,3 +1,4 @@
+import { interests, peoplePath } from '@/lib/people-discovery';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, Heart, MessageCircle, MoreHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -11,6 +12,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { publicShareUrl, shareContent } from '@/lib/share-studio';
 
 type SparkActionData = {
+  sparkTopic?: string | null;
+  sparkReading?: import('@/lib/spark-reading').SparkReading | null;
   type?: string;
   id: number; allowReshares?:boolean; audience?: string | null; reshareOf?: number | null; originalSparkId?: number | null; originalReplyId?: number | null; replyReshare?: boolean; originalSpark?: { id: number } | null;
   likeCount: number; replyCount: number; liked: boolean; bookmarked: boolean;
@@ -69,6 +72,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
     } catch { setError('Couldn’t update your reshare. Try again.'); }
     finally { setWorking(false); }
   }
+  const peopleTopic = post.audience === 'public' && post.sparkReading && interests.find(topic => topic.toLowerCase() === post.sparkTopic?.replaceAll('-', ' ').toLowerCase());
   const menu = <ReshareMenu postId={original} replyId={sourceReply} allowed={shareable} active={reshare.active}
     busy={working} signedIn={canInteract} onToggle={toggleReshare} />;
   return <>
@@ -79,6 +83,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
       <DropdownMenuContent align="end" onCloseAutoFocus={event => {
         if (shareAfterMenu.current) { event.preventDefault(); shareAfterMenu.current = false; setShareOpen(true); }
       }}>
+        {peopleTopic && <DropdownMenuItem asChild><Link to={peoplePath(peopleTopic)}>Find people into {peopleTopic}</Link></DropdownMenuItem>}
         {!thread && <DropdownMenuItem asChild><Link to={destination}>View Post</Link></DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => { shareAfterMenu.current = true; }}>Share post or copy link</DropdownMenuItem>
         {thread ? thread.menu : canInteract && <DropdownMenuItem onSelect={() => setReport(true)}>Report post</DropdownMenuItem>}

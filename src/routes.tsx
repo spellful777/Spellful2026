@@ -126,6 +126,7 @@ function Lazy({ children }: { children: React.ReactNode }) {
 }
 
 export const routes: RouteObject[] = [
+  { path: '/explore/people', element: <Lazy><CommunityDiscoverPage /></Lazy> },
   { path: '/explore/topics/:topic', element: <Lazy><ExploreTopic /></Lazy> },
   {
     path: '/login',

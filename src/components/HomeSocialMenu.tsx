@@ -104,7 +104,7 @@ export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSp
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="home-social-menu w-52 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]:focus]:text-background">
               <DropdownMenuItem asChild><Link to={COMMUNITY_CONNECTIONS}><Users aria-hidden="true" />My Coven</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/community/discover"><Compass aria-hidden="true" />Find members</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/community/discover"><Compass aria-hidden="true" />Find people</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={HOME_EXPLORE}><Compass aria-hidden="true" />Explore</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={COMMUNITY_REQUESTS}><Bell aria-hidden="true" />Coven requests</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={COMMUNITY_FAVORITES}><Star aria-hidden="true" />Favorites</Link></DropdownMenuItem>

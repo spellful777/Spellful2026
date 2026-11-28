@@ -811,7 +811,7 @@ export default function UserProfilePage() {
         </nav>
         {tab !== 'about' ? <ProfileActivity key={profile.id + tab + previewMode + viewerId + audienceVersion}
           author={{ authorName: profile.name, authorUsername: profile.username, authorImage: profile.image, authorPreset: profile.avatarPreset, authorFrame: profile.avatarFrame, userId: profile.id }}
-          endpoint={profileUrl} tab={tab} preview={previewMode} canInteract={canInteract} /> : <div className="profile-about">
+          discoveryViewer={viewerId || undefined} endpoint={profileUrl} tab={tab} preview={previewMode} canInteract={canInteract} /> : <div className="profile-about">
           {playlist && <div className="profile-about-feature">
             {playlist.coverImage ? <img src={playlist.coverImage} alt="" /> : <img className="profile-playlist-art" src="/airo-assets/images/pages/home/resource-moon-cycles" alt="" />}
             <div><span className="profile-feature-label">Featured playlist</span><strong>{playlist.title}</strong>

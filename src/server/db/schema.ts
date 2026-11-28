@@ -1,7 +1,7 @@
 import type { SparkReading } from '@/lib/spark-reading';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import type { SparkMedia } from '@/lib/spark-media';
-import { mysqlTable, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
 // Note: tinyint imported above; used for TINYINT columns
 
 // ─── BetterAuth tables ───────────────────────────────────────────────────────
@@ -83,6 +83,18 @@ export const user = mysqlTable('user', {
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
+
+export const peoplePreferences = mysqlTable('people_preferences', {
+  userId: varchar('user_id',{length:36}).primaryKey().references(()=>user.id,{onDelete:'cascade'}),
+  topics: json('topics').$type<string[]>(),
+  personalized: boolean('personalized').notNull().default(true),
+  listedArea: varchar('listed_area',{length:40}),
+}, t=>[index('idx_people_area').on(t.listedArea)]);
+
+export const peopleDismissals = mysqlTable('people_dismissals', {
+  viewerId: varchar('viewer_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+  memberId: varchar('member_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+}, t=>[primaryKey({columns:[t.viewerId,t.memberId]})]);
 
 export const session = mysqlTable('session', {
   id: varchar('id', { length: 36 }).primaryKey(),

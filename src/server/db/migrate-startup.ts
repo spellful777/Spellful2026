@@ -1897,6 +1897,18 @@ export async function runStartupMigration(): Promise<void> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
+    step = 'people-discovery';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS people_preferences (
+      user_id VARCHAR(36) PRIMARY KEY, topics JSON NULL, personalized BOOLEAN NOT NULL DEFAULT TRUE,
+      listed_area VARCHAR(40) NULL, INDEX idx_people_area(listed_area),
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS people_dismissals (
+      viewer_id VARCHAR(36) NOT NULL, member_id VARCHAR(36) NOT NULL, PRIMARY KEY (viewer_id,member_id),
+      FOREIGN KEY (viewer_id) REFERENCES user(id) ON DELETE CASCADE,
+      FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
     // An accounts-only restore leaves the category table empty. Respect any
     // categories already configured by an administrator, including disabled ones.
     step = 'initialize-community-categories';

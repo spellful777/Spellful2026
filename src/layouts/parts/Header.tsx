@@ -39,6 +39,7 @@ const NAV: NavItem[] = [
     label: 'Explore',
     mobileLabel: 'Explore',
     children: [
+      { label: 'People', href: '/explore/people' },
       // Divination & Insight
       { label: 'Tarot', href: '/tarot' },
       { label: 'Runes', href: '/runes' },
