@@ -21,12 +21,12 @@ function SparkVideo({ id }: { id: string }) {
   );
 }
 
-export function SparkMediaGallery({ media }: { media?: SparkMedia[] | null }) {
+export function SparkMediaGallery({ media, reply = false }: { media?: SparkMedia[] | null; reply?: boolean }) {
   if (!media?.length) return null;
   if (media[0].kind === 'video') return <div className="mt-2"><SparkVideo key={media[0].id} id={media[0].id} /></div>;
   return <div className={`mt-2 grid gap-1.5 ${media.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
     {media.map(({ id }, index) => <a key={id} href={sparkMediaPath(id)} target="_blank" rel="noopener noreferrer"
-      aria-label={`Open Post photo ${index + 1}`} className="block overflow-hidden rounded-lg bg-black/20">
+      aria-label={`Open ${reply ? 'reply' : 'Post'} photo ${index + 1}`} className="block overflow-hidden rounded-lg bg-black/20">
       <img src={sparkMediaPath(id)} alt="" loading="lazy" className="aspect-video w-full object-cover" />
     </a>)}
   </div>;
@@ -38,6 +38,7 @@ export function OriginalSparkCard({ spark }: { spark?: OriginalSpark | null }) {
     <strong>{spark.authorName || 'Member'}</strong>
     <small className="block">Replying to {spark.recipient ? '@' + spark.recipient : 'the original post'}</small>
     <CommunityPostBody html={spark.replyBody || ''}/>{spark.gifUrl && <ReplyGif url={spark.gifUrl} />}
+    <SparkMediaGallery media={spark.sparkMedia} reply />
     <Link className="inline-flex min-h-11 items-center text-sm underline" to={sparkReplyPath(spark.id, spark.replyId)}>View original reply</Link>
   </div>;
   return <div className="mt-2 rounded-lg border border-border p-2">

@@ -14,7 +14,7 @@ export function librarySources(viewer: string) {
         union all select post_id,created_at from grimoire_community_refs where user_id=${viewer}
       ) saves group by post_id) p join community_posts on community_posts.id=p.id join user u on u.id=community_posts.user_id
       where not community_posts.is_hidden and ${postAudienceAllows(viewer)}`,
-    reply: sql`select 'reply' kind,r.id,b.created_at savedAt,r.body title,cast(r.post_id as char) destination,
+    reply: sql`select 'reply' kind,r.id,b.created_at savedAt,case when r.spark_media is not null and (r.body = '' or r.body = '<p></p>') then 'Photo reply' else r.body end title,cast(r.post_id as char) destination,
       json_object('author',coalesce(nullif(u.username,''),u.name),'context',community_posts.title) detail,0 ownEntry,0 favorite
       from community_reply_favorites b join community_replies r on r.id=b.reply_id join user u on u.id=r.user_id
       join community_posts on community_posts.id=r.post_id where b.user_id=${viewer} and not community_posts.is_hidden

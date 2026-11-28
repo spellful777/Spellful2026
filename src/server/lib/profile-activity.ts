@@ -33,8 +33,8 @@ export async function profileActivity(
           or(isNotNull(communityPosts.sparkMedia), isNotNull(communityPosts.imageUrl)), older(communityPosts.createdAt, communityPosts.id, false)))
         .orderBy(desc(communityPosts.createdAt), desc(communityPosts.id)).limit(limit + 1),
       db.select({id: communityReplies.id, postId: communityReplies.postId, stamp: sql<number>`unix_timestamp(${communityReplies.createdAt})`.mapWith(Number),
-        gifUrl: communityReplies.gifUrl}).from(communityReplies).innerJoin(communityPosts, eq(communityPosts.id, communityReplies.postId))
-        .where(and(visible, eq(communityReplies.userId, profileId), isNotNull(communityReplies.gifUrl),
+        sparkMedia: communityReplies.sparkMedia, gifUrl: communityReplies.gifUrl}).from(communityReplies).innerJoin(communityPosts, eq(communityPosts.id, communityReplies.postId))
+        .where(and(visible, eq(communityReplies.userId, profileId), or(isNotNull(communityReplies.gifUrl), isNotNull(communityReplies.sparkMedia)),
           sql`${communityReplies.id} in (${readableReplies(viewingAs)})`, older(communityReplies.createdAt, communityReplies.id, true)))
         .orderBy(desc(communityReplies.createdAt), desc(communityReplies.id)).limit(limit + 1),
     ]);
@@ -46,7 +46,7 @@ export async function profileActivity(
   if (tab === 'replies') {
     const rows = await db.select({
       id: communityReplies.id, postId: communityPosts.id, body: communityReplies.body, createdAt: communityReplies.createdAt,
-      gifUrl: communityReplies.gifUrl, likeCount: communityReplies.likeCount, audience: communityPosts.audience, allowReshares:redistributionAllowed(), canReply:replyPermission(viewingAs),
+      sparkMedia: communityReplies.sparkMedia, gifUrl: communityReplies.gifUrl, likeCount: communityReplies.likeCount, audience: communityPosts.audience, allowReshares:redistributionAllowed(), canReply:replyPermission(viewingAs),
       liked: viewingAs ? sql`exists(select 1 from community_likes where user_id=${viewingAs} and target_type='reply' and target_id=${communityReplies.id})`.mapWith(Boolean) : sql`false`,
       favorited: viewingAs ? sql`exists(select 1 from community_reply_favorites where user_id=${viewingAs} and reply_id=${communityReplies.id})`.mapWith(Boolean) : sql`false`,
       reshared: viewingAs ? sql`exists(select 1 from community_posts rr where rr.user_id=${viewingAs} and rr.reply_reshare=true and rr.original_reply_id=${communityReplies.id})`.mapWith(Boolean) : sql`false`,

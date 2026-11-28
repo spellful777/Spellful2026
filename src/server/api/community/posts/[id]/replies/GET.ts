@@ -36,7 +36,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     parentId: communityReplies.parentId,
     body: communityReplies.body,
     suppressLinkPreview: communityReplies.suppressLinkPreview,
-    gifUrl: communityReplies.gifUrl,
+    sparkMedia: communityReplies.sparkMedia, gifUrl: communityReplies.gifUrl,
     reshared: myId ? sql<number>`exists(select 1 from community_posts rr where rr.user_id=${myId} and rr.original_reply_id=${communityReplies.id} and rr.reply_reshare=true)`.mapWith(Boolean) : sql`false`,
     likeCount: communityReplies.likeCount,
     depth: communityReplies.depth,

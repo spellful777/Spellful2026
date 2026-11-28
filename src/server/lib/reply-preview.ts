@@ -5,7 +5,7 @@ export const replyPreviewFields = {
   id: communityReplies.id,
   parentId: communityReplies.parentId,
   body: communityReplies.body,
-  gifUrl: communityReplies.gifUrl,
+  sparkMedia: communityReplies.sparkMedia, gifUrl: communityReplies.gifUrl,
   createdAt: communityReplies.createdAt,
   name: user.name,
   username: user.username,

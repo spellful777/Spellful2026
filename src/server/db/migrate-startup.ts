@@ -1833,6 +1833,7 @@ export async function runStartupMigration(): Promise<void> {
       'ALTER TABLE community_posts ADD COLUMN allow_reshares BOOLEAN NULL',
       'ALTER TABLE community_posts ADD COLUMN forum_post BOOLEAN NOT NULL DEFAULT FALSE',
       'ALTER TABLE community_replies ADD COLUMN gif_url TEXT NULL',
+      'ALTER TABLE community_replies ADD COLUMN spark_media JSON NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_media JSON NULL',
       'ALTER TABLE community_posts ADD COLUMN post_location VARCHAR(80) NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_topic VARCHAR(40) NULL',
@@ -1890,6 +1891,13 @@ export async function runStartupMigration(): Promise<void> {
         FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE SET NULL
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+
+    try {
+      await conn.execute(`ALTER TABLE spark_media_uploads ADD COLUMN reply_id INT NULL,
+        ADD CONSTRAINT fk_spark_media_reply FOREIGN KEY (reply_id) REFERENCES community_replies(id) ON DELETE CASCADE`);
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
+    }
 
     await conn.execute(`
       CREATE TABLE IF NOT EXISTS community_reply_favorites (

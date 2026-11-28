@@ -1,3 +1,4 @@
+import { SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { Link } from 'react-router';
 import { CommunityPostBody } from './CommunityPostBody';
 import { ReplyGif } from './ReplyGif';
@@ -12,7 +13,9 @@ export default function InlineReplyList({thread, onReply}: {
       {thread.error ? <button onClick={thread.reload}>Retry loading replies</button> : thread.loading ? <p role="status">Loading replies…</p> :
         thread.replies.map(reply => <div className="explore-reply" key={reply.id} data-nested={!!reply.parentId}>
           <Link to={'/u/'+encodeURIComponent(reply.authorUsername || '~'+reply.userId)}><strong>{reply.authorName || 'Member'}</strong></Link>
-          <CommunityPostBody html={reply.body} autoLink/>{reply.gifUrl && <ReplyGif url={reply.gifUrl}/>}
+          <CommunityPostBody html={reply.body} autoLink/>
+          <SparkMediaGallery media={reply.sparkMedia} reply />
+          {reply.gifUrl && <ReplyGif url={reply.gifUrl}/>}
           {!reply.suppressLinkPreview && <CommentLinkPreview text={reply.body}/>}
           {onReply && <button onClick={() => onReply?.(reply)}>Reply</button>}
         </div>)}

@@ -36,6 +36,7 @@ export interface CommunityReply {
   reshared?: boolean;
   suppressLinkPreview?: boolean;
   gifUrl?: string | null;
+  sparkMedia?: SparkMedia[] | null;
 }
 
 export interface CommunityPostDetail {

@@ -28,6 +28,7 @@ export interface FeedReply {
   createdAt: string;
   body: string;
   gifUrl: string | null;
+  sparkMedia?: SparkMedia[] | null;
 }
 
 export interface CommunityPost {

@@ -1,3 +1,5 @@
+import { isSparkMediaId } from '@/lib/spark-media';
+import { maxSparkPhotos } from '@/server/lib/spark-media.js';
 import { replyPreviewFields } from '@/server/lib/reply-preview.js';
 import { replyPermission } from '@/server/lib/conversation-settings.js';
 import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
@@ -10,8 +12,8 @@ import { notifyCommunityMentions } from '@/server/lib/community-mention-notifica
 import { visiblePostForMember, readableReplies } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityReplies, communityPosts, user } from '@/server/db/schema.js';
-import { and, eq, sql } from 'drizzle-orm';
+import { communityReplies, communityPosts, sparkMediaUploads, user } from '@/server/db/schema.js';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 import { isBlocked } from '@/server/lib/block-check.js';
@@ -29,13 +31,17 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!post) return res.status(404).json({ error: 'Post not found' });
   if (post.isLocked) return res.status(403).json({ error: 'Post is locked' });
 
-  const { suppressLinkPreview, body = '', parentId, followUp = false, sharedReading, gifUrl: rawGif } = req.body as {
-    suppressLinkPreview?: boolean; body?: string; parentId?: number; followUp?: boolean; sharedReading?: unknown; gifUrl?: unknown;
+  const { suppressLinkPreview, body = '', parentId, followUp = false, sharedReading, gifUrl: rawGif, mediaIds = [] } = req.body as {
+    suppressLinkPreview?: boolean; body?: string; parentId?: number; followUp?: boolean; sharedReading?: unknown; gifUrl?: unknown; mediaIds?: unknown;
   };
   const spark = post.type === 'spark';
+  if (!Array.isArray(mediaIds) || mediaIds.length > maxSparkPhotos ||
+      !mediaIds.every(isSparkMediaId) || new Set(mediaIds).size !== mediaIds.length) {
+    return res.status(400).json({ error: 'Invalid reply photos.' });
+  }
   const gifUrl = commentGifUrl(rawGif);
   if (rawGif != null && !gifUrl) return res.status(400).json({ error: 'Invalid GIF link' });
-  if (typeof body !== 'string' || (!body.trim() && !gifUrl && sharedReading === undefined)) {
+  if (typeof body !== 'string' || (!body.trim() && !gifUrl && !mediaIds.length && sharedReading === undefined)) {
     return res.status(400).json({ error: 'body is required' });
   }
   if (spark && countSparkCharacters(body) > SPARK_COMMENT_LIMIT) {
@@ -77,25 +83,37 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   }
 
   if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
+  let invalidPhotos = false;
   const {item, replay, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['reply', postId, req.body], async tx => {
     const [allowed] = await tx.select({ canReply: replyPermission(session.user.id) }).from(communityPosts)
       .where(visiblePostForMember(postId, session.user.id)).limit(1).for('update');
     if (!allowed?.canReply) return null;
+    if (mediaIds.length) {
+      const owned = await tx.select({ id: sparkMediaUploads.id }).from(sparkMediaUploads)
+        .where(and(inArray(sparkMediaUploads.id, mediaIds), eq(sparkMediaUploads.userId, session.user.id),
+          eq(sparkMediaUploads.kind, 'photo'), isNull(sparkMediaUploads.postId), isNull(sparkMediaUploads.replyId)))
+        .orderBy(asc(sparkMediaUploads.id)).for('update');
+      if (owned.length !== mediaIds.length) { invalidPhotos = true; return null; }
+    }
     const [result] = await tx.insert(communityReplies).values({
       postId,
       userId: session.user.id,
       parentId: parentId ?? null,
       body: followUp ? `<p><strong>Author follow-up</strong></p>${replyBody}${readingHtml}` : replyBody,
       gifUrl,
+      sparkMedia: mediaIds.length ? mediaIds.map(id => ({ id, kind: 'photo' as const })) : null,
       suppressLinkPreview: suppressLinkPreview === true,
       depth,
     });
+    if (mediaIds.length) await tx.update(sparkMediaUploads).set({ postId, replyId: result.insertId })
+      .where(inArray(sparkMediaUploads.id, mediaIds));
     await tx.update(communityPosts).set({ replyCount: sql`COALESCE(reply_count, 0) + 1` })
       .where(eq(communityPosts.id, postId));
     const recipients = await notifyConversationReply({postId,replyId:result.insertId,actor:session.user.id,owner:post.userId,parent:parentAuthor}, tx);
     if (!followUp) await notifyCommunityMentions({tx,html:replyBody,actorId:session.user.id,postId,replyId:result.insertId,alreadyNotified:recipients});
     return {id: result.insertId};
   });
+  if (invalidPhotos) return res.status(409).json({error:'A photo is no longer available. Remove it and attach it again.'});
   if (!item && !conflict) return res.status(403).json({error:'Replies are restricted by the author.'});
   if (conflict || !item) return res.status(409).json({error:'This submission belongs to a different draft.'});
   const replyId = item.id;

@@ -1,3 +1,4 @@
+import { SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { useEffect, useState } from 'react';
 import { RelatedPeople } from './PeopleDiscovery';
 import { ReplyGif } from './ReplyGif';
@@ -13,7 +14,7 @@ import type { CommunityPost } from '@/hooks/useCommunity';
 
 export type ProfileTab = 'sparks' | 'replies' | 'media' | 'about';
 type Post = CommunityPost & { featured?: boolean };
-type Reply = { id: number; postId: number; body: string; originalAuthor: string | null; originalName: string | null; originalText: string; createdAt: string | null; gifUrl?: string; liked:boolean; likeCount:number; reshared:boolean; favorited:boolean; allowReshares?:boolean; canReply?:boolean; audience:string };
+type Reply = { id: number; postId: number; body: string; originalAuthor: string | null; originalName: string | null; originalText: string; createdAt: string | null; gifUrl?: string; sparkMedia?:Post['sparkMedia']; liked:boolean; likeCount:number; reshared:boolean; favorited:boolean; allowReshares?:boolean; canReply?:boolean; audience:string };
 type MediaItem = {key:number; postId:number; replyId?:number; gifUrl?:string; imageUrl?:string; sparkMedia?:Post['sparkMedia']};
 type Page = { posts?: Post[]; replies?: Reply[]; media?:MediaItem[]; next?: number | string | null };
 
@@ -52,7 +53,7 @@ export function ProfileActivity({ endpoint, tab, preview, canInteract, author, d
     const files = item.sparkMedia?.map(file => ({src:sparkMediaPath(file.id,file.kind==='video'), label:file.kind})) ?? [];
     if (gif) files.push({src:gif, label:'photo'});
     else if (!files.length && item.imageUrl && /^https:\/\//i.test(item.imageUrl)) files.push({src:item.imageUrl,label:'photo'});
-    return files.map((file,i) => ({...file, key:item.key+'-'+i, label:gif ? 'GIF reply' : file.label, to}));
+    return files.map((file,i) => ({...file, key:item.key+'-'+i, label:gif && gif === file.src ? 'GIF reply' : file.label, to}));
   });
   const empty = tab === 'media' ? !media.length : tab === 'replies' ? !page?.replies?.length : !page?.posts?.length;
 
@@ -70,6 +71,7 @@ export function ProfileActivity({ endpoint, tab, preview, canInteract, author, d
           Replying to a Post by {reply.originalAuthor ? '@' + reply.originalAuthor : reply.originalName ?? 'a member'}
         </Link>
         <CommunityPostBody html={reply.body} />
+        <SparkMediaGallery media={reply.sparkMedia} reply />
         {reply.gifUrl && <ReplyGif url={reply.gifUrl} />}
         <Link to={`/community/post/${reply.postId}`} className="profile-reply-original">
           <strong>{reply.originalName || reply.originalAuthor || 'Member'}</strong>

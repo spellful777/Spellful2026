@@ -695,6 +695,7 @@ export const sparkMediaUploads = mysqlTable('spark_media_uploads', {
   id: varchar('id', { length: 36 }).primaryKey(),
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
   postId: int('post_id').references(() => communityPosts.id, { onDelete: 'set null' }),
+  replyId: int('reply_id').references(() => communityReplies.id, { onDelete: 'cascade' }),
   kind: varchar('kind', { length: 10 }).$type<SparkMedia['kind']>().notNull(),
 });
 
@@ -705,6 +706,7 @@ export const communityReplies = mysqlTable('community_replies', {
   parentId: int('parent_id'),
   body: text('body').notNull(),
   gifUrl: text('gif_url'),
+  sparkMedia: json('spark_media').$type<SparkMedia[]>(),
   suppressLinkPreview: boolean('suppress_link_preview').notNull().default(false),
   isHidden: boolean('is_hidden').default(false),
   likeCount: int('like_count').default(0),

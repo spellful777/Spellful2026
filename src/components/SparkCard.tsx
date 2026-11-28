@@ -91,6 +91,7 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
       {preview && <div className="feed-thread-reply">
         <SparkThreadAuthor author={{authorName:preview.name, authorUsername:preview.username, authorImage:preview.image, createdAt:preview.createdAt}}/>
         <div className="feed-reply-body"><CommunityPostBody html={preview.body} autoLink/>
+          <SparkMediaGallery media={preview.sparkMedia} reply />
           {preview.gifUrl && <ReplyGif url={preview.gifUrl} className="reply-preview-gif"/>}
           {canInteract && !post.isLocked && post.canReply !== false && <button onClick={() => openReplies({id:preview.id, authorName:preview.name, authorUsername:preview.username}, true)}>Reply</button>}
         </div>

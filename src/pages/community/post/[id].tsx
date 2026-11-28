@@ -170,7 +170,7 @@ function ReplyCard({
   const isMyReply = currentUserId === reply.userId;
 
   const saveEdit = async () => {
-    if ((!editBody.trim() && !reply.gifUrl) || editSaving || (sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)) return;
+    if ((!editBody.trim() && !reply.gifUrl && !reply.sparkMedia?.length) || editSaving || (sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)) return;
     setEditSaving(true);
     const response = await fetch(`/api/community/replies/${reply.id}`, {
       method: 'PUT',
@@ -371,7 +371,7 @@ function ReplyCard({
               </button>
               <button
                 onClick={saveEdit}
-                disabled={editSaving || (!editBody.trim() && !reply.gifUrl) || Boolean(sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)}
+                disabled={editSaving || (!editBody.trim() && !reply.gifUrl && !reply.sparkMedia?.length) || Boolean(sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)}
                 className="text-xs px-3 py-1.5 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
                 {editSaving ? 'Saving…' : 'Save'}
@@ -381,6 +381,7 @@ function ReplyCard({
         ) : (
           <>
             <CommunityPostBody html={reply.body} autoLink={!!sparkContext} />
+            <SparkMediaGallery media={reply.sparkMedia} reply />
             {sparkContext && reply.gifUrl && <ReplyGif url={reply.gifUrl} className="spark-thread-gif" />}
             {sparkContext && !reply.suppressLinkPreview && <CommentLinkPreview text={parseFragment(reply.body).childNodes.map(node => "value" in node ? node.value : "").join("") || reply.body} />}
           </>

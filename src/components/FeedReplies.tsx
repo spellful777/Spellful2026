@@ -1,3 +1,4 @@
+import { SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './ui/sheet';
@@ -50,6 +51,7 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
     return <li key={item.id} className="panel-reply" data-nested={nested}>
       <SparkThreadAuthor author={item}/>
       <div className="panel-reply-body"><CommunityPostBody html={item.body} autoLink/>
+        <SparkMediaGallery media={item.sparkMedia} reply />
         {item.gifUrl && <ReplyGif url={item.gifUrl}/>}
       </div>
       <SparkCommentActions compact reply={item} locked={locked} audience={post.audience ?? null}

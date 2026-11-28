@@ -3,6 +3,7 @@ import { profileAvatar } from '@/lib/default-avatars';
 import { useCommunitySubmission } from '@/lib/use-community-submission';
 import { useState, useEffect, useId, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
+import { SparkAttachments, useSparkAttachments } from './SparkAttachments';
 import { ReplyGif } from './ReplyGif';
 import { useSession } from '@/lib/auth/auth-client';
 import { ArrowUp, Plus, Send, X, Lock } from 'lucide-react';
@@ -23,17 +24,7 @@ export function CommentHandle({ name }: { name: string }) {
   return name.startsWith('@') ? <Link className="underline" to={'/u/' + encodeURIComponent(name.slice(1))}>{name}</Link> : <>{name}</>;
 }
 
-export function ReplyComposer({
-  postId,
-  replyTo,
-  onClear,
-  onSubmitted,
-  isLocked,
-  canFollowUp,
-  sparkAuthor,
-  fieldRef,
-  onClose,
-}: {
+type ReplyComposerProps = {
   postId: number;
   replyTo: ReplyTarget | null;
   sparkAuthor?: string;
@@ -43,7 +34,24 @@ export function ReplyComposer({
   onSubmitted: (replyId?: number, reply?: FeedReply) => void;
   isLocked: boolean;
   canFollowUp: boolean;
-}) {
+};
+
+export function ReplyComposer(props: ReplyComposerProps) {
+  const { session } = useSession();
+  return <ReplyDraft key={JSON.stringify([session?.user.id, props.postId, props.replyTo?.id])} {...props} />;
+}
+
+function ReplyDraft({
+  postId,
+  replyTo,
+  onClear,
+  onSubmitted,
+  isLocked,
+  canFollowUp,
+  sparkAuthor,
+  fieldRef,
+  onClose,
+}: ReplyComposerProps) {
   const countId = useId();
   const gifPickerId = useId();
   const gifButton = useRef<HTMLButtonElement>(null);
@@ -60,18 +68,22 @@ export function ReplyComposer({
   const [gifUrl, setGifUrl] = useState<string | null>(null);
   const [gifsEnabled, setGifsEnabled] = useState(false);
   const { session } = useSession();
+  const photos = useSparkAttachments(Boolean(session?.user.id && !isLocked));
+  const photosReady = !photos.busy && photos.uploads.every(upload => upload.state === 'ready');
   const location = useLocation();
   const draftKey = session?.user.id ? `reply-draft:${session.user.id}:${postId}:${replyTo?.id ?? 'root'}` : '';
   const [loadedKey, setLoadedKey] = useState('');
   useEffect(() => {
     let draft;
     try { draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch { /* optional storage */ }
+    photos.restoreReady(draft?.photos);
     setBody(draft?.body || ''); setGifUrl(draft?.gifUrl || null); setRemovedPreview(draft?.removedPreview || null); setLoadedKey(draftKey);
   }, [draftKey]);
   useEffect(() => {
     if (!draftKey || draftKey !== loadedKey) return;
-    try { sessionStorage.setItem(draftKey, JSON.stringify({body, gifUrl, removedPreview})); } catch { /* optional storage */ }
-  }, [draftKey, loadedKey, body, gifUrl, removedPreview]);
+    try { sessionStorage.setItem(draftKey, JSON.stringify({body, gifUrl, removedPreview,
+      photos: photos.uploads.filter(u => u.state === 'ready').map(u => ({ id: u.id, kind: u.kind, name: u.file.name }))})); } catch { /* optional storage */ }
+  }, [draftKey, loadedKey, body, gifUrl, removedPreview, photos.uploads]);
   const count = countSparkCharacters(body);
   const tooLong = !!sparkAuthor && count > SPARK_COMMENT_LIMIT;
   useEffect(() => {
@@ -89,7 +101,7 @@ export function ReplyComposer({
 
   const submit = async () => {
     const trimmed = body.trim();
-    if ((!trimmed && !gifUrl) || lock.current || tooLong) return;
+    if ((!trimmed && !gifUrl && !photos.uploads.length) || !photosReady || lock.current || tooLong) return;
     lock.current = true;
     setSubmitting(true);
     setError('');
@@ -97,7 +109,7 @@ export function ReplyComposer({
       const res = await fetch(`/api/community/posts/${postId}/replies`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: submitBody({ body, suppressLinkPreview: !!activeLink && activeLink === removedPreview, gifUrl: gifUrl ?? undefined, parentId: replyTo?.id ?? null, followUp: canFollowUp && !replyTo && followUp }),
+        body: submitBody({ body, suppressLinkPreview: !!activeLink && activeLink === removedPreview, gifUrl: gifUrl ?? undefined, mediaIds: photos.uploads.map(upload => upload.id), parentId: replyTo?.id ?? null, followUp: canFollowUp && !replyTo && followUp }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({})) as { error?: string };
@@ -106,6 +118,7 @@ export function ReplyComposer({
       const created = await res.json();
       markSubmitted();
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }
+      photos.restoreReady([]);
       setBody('');
       setRemovedPreview(null);
       setGifUrl(null);
@@ -137,7 +150,7 @@ export function ReplyComposer({
   }
 
   const showCount = !!sparkAuthor && count >= SPARK_COMMENT_LIMIT - 40;
-  const disabled = submitting || (!body.trim() && !gifUrl) || tooLong;
+  const disabled = submitting || !photosReady || (!body.trim() && !gifUrl && !photos.uploads.length) || tooLong;
   const input = (<textarea
         ref={fieldRef}
         aria-label="Write a reply"
@@ -184,9 +197,10 @@ export function ReplyComposer({
         </button>}
         <button type="button" className="thread-send" aria-label={error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
       </div>
+      <SparkAttachments attachments={photos} disabled={submitting} photosOnly />
       {showCount && <small id={countId} aria-invalid={tooLong}>{count} / {SPARK_COMMENT_LIMIT}</small>}
       {optionsOpen && <div className="thread-extras">
-        <details><summary>Post options</summary><Link to="/community/new" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: gifUrl ? 'Your GIF stays in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
+        <details><summary>Post options</summary><Link to="/community/new" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: photos.uploads.length || gifUrl ? 'Your attachments stay in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
       </div>}
       {error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}
       {gifsEnabled && gifOpen && <div onKeyDown={event => {
@@ -211,6 +225,7 @@ export function ReplyComposer({
       )}
     {error && <p role="alert">{error}</p>}
     {input}
+    <SparkAttachments attachments={photos} disabled={submitting} photosOnly />
     <div className="flex justify-end mt-2"><Button size="sm" disabled={disabled} onClick={submit}><Send size={14}/>
       {submitting ? community_post.postingLabel : followUp ? 'Post follow-up' : community_post.postReplyLabel}
     </Button></div>

@@ -27,7 +27,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
   const byPost = new Map(rows.map(row => [row.id, row]));
   const replyIds = wrappers.flatMap(item => item.originalReplyId ? [item.originalReplyId] : []);
   const replies = replyIds.length ? await db.select({
-    id: communityReplies.id, postId: communityReplies.postId, body: communityReplies.body, gifUrl: communityReplies.gifUrl,
+    id: communityReplies.id, postId: communityReplies.postId, body: communityReplies.body, sparkMedia: communityReplies.sparkMedia, gifUrl: communityReplies.gifUrl,
     likeCount:communityReplies.likeCount,
     liked:sql<number>`exists(select 1 from community_likes where target_type='reply' and target_id=${communityReplies.id} and user_id=${viewer ?? ''})`.mapWith(Boolean),
     saved:sql<number>`exists(select 1 from community_reply_favorites where reply_id=${communityReplies.id} and user_id=${viewer ?? ''})`.mapWith(Boolean),
@@ -47,7 +47,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
       const reply = byReply.get(item.originalReplyId);
       if (reply?.postId === post.id) originals.set(item.id, { id: post.id, title: '', authorName: reply.authorName,
         actions:{likeCount:reply.likeCount ?? 0, replyCount:0, liked:!!reply.liked,saved:!!reply.saved,reshared:!!reply.reshared},
-        allowReshares:post.allowReshares, canReply:post.canReply, replyId: reply.id, replyBody: reply.body, recipient: reply.recipient, gifUrl: reply.gifUrl, sparkMedia: null, imageUrl: null });
+        allowReshares:post.allowReshares, canReply:post.canReply, replyId: reply.id, replyBody: reply.body, recipient: reply.recipient, gifUrl: reply.gifUrl, sparkMedia: reply.sparkMedia, imageUrl: null });
     }
   }
   return originals;

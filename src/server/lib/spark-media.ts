@@ -4,13 +4,13 @@ import { join, resolve, isAbsolute } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { isSparkMediaId, type SparkMediaKind } from '@/lib/spark-media';
 import { db } from '@/server/db/client.js';
 import { communityPosts, sparkMediaUploads } from '@/server/db/schema.js';
 import { getAuthSession } from './auth-session.js';
 import { mediaProcessors, processSparkMedia, sparkMediaFilename, InvalidMedia } from './spark-media-processing.js';
-import { postAudienceAllows } from './community-post-access.js';
+import { postAudienceAllows, readableReplies } from './community-post-access.js';
 
 const setting = (key: string, fallback: number, ceiling: number) => {
   const value = Number(process.env[key]);
@@ -148,11 +148,12 @@ export async function readSparkMedia(req: Request, res: Response) {
   const viewer = (await getAuthSession(req))?.user?.id;
   const poster = req.path.endsWith('/poster');
   const query = db.select({ kind: sparkMediaUploads.kind }).from(sparkMediaUploads);
-  const [attachment] = poster && req.query.draft === '1' && viewer
+  const [attachment] = req.query.draft === '1' && viewer
     ? await query.where(and(eq(sparkMediaUploads.id, id), eq(sparkMediaUploads.userId, viewer),
         isNull(sparkMediaUploads.postId))).limit(1)
     : await query.innerJoin(communityPosts, eq(communityPosts.id, sparkMediaUploads.postId))
-    .where(and(eq(sparkMediaUploads.id, id), eq(communityPosts.isHidden, false), postAudienceAllows(viewer))).limit(1);
+    .where(and(eq(sparkMediaUploads.id, id), eq(communityPosts.isHidden, false), postAudienceAllows(viewer),
+      or(isNull(sparkMediaUploads.replyId), sql`${sparkMediaUploads.replyId} in (${readableReplies(viewer)})`))).limit(1);
   if (!attachment) return res.sendStatus(404);
   res.set('Cache-Control', 'private, no-store');
   res.set('X-Content-Type-Options', 'nosniff');
