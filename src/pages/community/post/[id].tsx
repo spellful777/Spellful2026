@@ -790,6 +790,7 @@ export default function PostThreadPage() {
                 </div>
               </div>}
 
+              {post.postLocation && <p className="flex items-center gap-1 break-words text-xs text-muted-foreground"><MapPin size={13} className="shrink-0" aria-label="Post location" />{post.postLocation}</p>}
               {/* Hero image */}
               {spark && !post.forumPost && post.sparkTopic && <Link className="inline-flex min-h-8 items-center text-xs text-primary" to={topicPath(post.sparkTopic)}>{post.sparkTopic}</Link>}
               {spark && post.sparkReading && <SparkReadingAttachment reading={post.sparkReading} postId={post.id} />}

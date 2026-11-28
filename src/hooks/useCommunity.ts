@@ -39,6 +39,7 @@ export interface CommunityPost {
   forumPost?: boolean;
   replyPreviews?: FeedReply[];
   audience?: string | null;
+  postLocation?: string | null;
   sparkTopic?: string | null;
   sparkReading?: SparkReading | null;
   sparkMedia?: SparkMedia[] | null;

@@ -24,7 +24,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     title: communityPosts.title,
     body: communityPosts.body,
     imageUrl: communityPosts.imageUrl,
-      sparkMedia: communityPosts.sparkMedia, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading,
+      sparkMedia: communityPosts.sparkMedia, postLocation: communityPosts.postLocation, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading,
       originalSparkId: communityPosts.originalSparkId, originalReplyId: communityPosts.originalReplyId, replyReshare: communityPosts.replyReshare, reshareOf: communityPosts.reshareOf,
     tags: communityPosts.tags,
     isPinned: communityPosts.isPinned, welcomePinned, replyPolicy: communityPosts.replyPolicy, allowReshares: redistributionAllowed(), canReply: replyPermission(myId),

@@ -1834,6 +1834,7 @@ export async function runStartupMigration(): Promise<void> {
       'ALTER TABLE community_posts ADD COLUMN forum_post BOOLEAN NOT NULL DEFAULT FALSE',
       'ALTER TABLE community_replies ADD COLUMN gif_url TEXT NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_media JSON NULL',
+      'ALTER TABLE community_posts ADD COLUMN post_location VARCHAR(80) NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_topic VARCHAR(40) NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_reading JSON NULL',
       'ALTER TABLE community_posts ADD COLUMN original_spark_id INT NULL',

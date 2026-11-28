@@ -1,5 +1,5 @@
-import { createWriteStream } from 'node:fs';
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { constants, createWriteStream, existsSync } from 'node:fs';
+import { access, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve, isAbsolute } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -9,7 +9,7 @@ import { isSparkMediaId, type SparkMediaKind } from '@/lib/spark-media';
 import { db } from '@/server/db/client.js';
 import { communityPosts, sparkMediaUploads } from '@/server/db/schema.js';
 import { getAuthSession } from './auth-session.js';
-import { processSparkMedia, sparkMediaFilename, InvalidMedia } from './spark-media-processing.js';
+import { mediaProcessors, processSparkMedia, sparkMediaFilename, InvalidMedia } from './spark-media-processing.js';
 import { postAudienceAllows } from './community-post-access.js';
 
 const setting = (key: string, fallback: number, ceiling: number) => {
@@ -24,14 +24,26 @@ const limits = {
   videoSeconds: setting('SPARK_MEDIA_VIDEO_SECONDS', 30, 30),
 };
 const storage = () => {
-  const directory = process.env.SPARK_MEDIA_DIR;
+  const directory = process.env.SPARK_MEDIA_DIR ??
+    (existsSync('/shared-storage') ? '/shared-storage/private/spark-media' : undefined);
   return directory && isAbsolute(directory) ? resolve(directory) : null;
 };
 const active = new Map<string, { viewer: string; abort: AbortController; stopped: Promise<void> }>();
 const uploadLifetime = setting('SPARK_MEDIA_DRAFT_HOURS', 24, 168) * 3600000;
 
-export function sparkMediaConfig(_req: Request, res: Response) {
-  res.json({ ...limits, enabled: !!storage() });
+async function canUpload() {
+  const root = storage();
+  if (!root || process.env.SPARK_MEDIA_UPLOADS_ENABLED === 'false') return false;
+  try {
+    await mkdir(root, { recursive: true, mode: 0o700 });
+    await Promise.all([access(root, constants.W_OK | constants.X_OK), mediaProcessors()]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+export async function sparkMediaConfig(_req: Request, res: Response) {
+  res.set('Cache-Control', 'no-store').json({ ...limits, enabled: await canUpload() });
 }
 
 export const maxSparkPhotos = limits.photos;
@@ -45,15 +57,16 @@ export async function uploadSparkMedia(req: Request, res: Response) {
   const viewer = (await getAuthSession(req))?.user?.id;
   if (!viewer) return res.sendStatus(401);
   const root = storage();
-  if (!root) return res.status(503).json({ error: 'Spark uploads are currently unavailable.' });
+  if (!root || !await canUpload()) return res.status(503).json({ error: 'Spark uploads are currently unavailable.' });
   const id = req.params.id;
   const kind = req.query.kind;
   if (!isSparkMediaId(id) || (kind !== 'photo' && kind !== 'video')) return res.sendStatus(400);
   if (!req.is('application/octet-stream')) return res.sendStatus(415);
   const maxBytes = kind === 'photo' ? limits.photoBytes : limits.videoBytes;
-  const size = Number(req.get('content-length'));
-  if (!Number.isSafeInteger(size) || size < 1) return res.sendStatus(411);
-  if (size > maxBytes) return res.status(413).json({ error: 'This file exceeds the size limit.' });
+  const length = req.get('content-length');
+  const size = length === undefined ? null : Number(length);
+  if (size !== null && (!Number.isSafeInteger(size) || size < 1)) return res.sendStatus(400);
+  if (size !== null && size > maxBytes) return res.status(413).json({ error: 'This file exceeds the size limit.' });
   if (active.has(id)) return res.sendStatus(409);
   if (active.size >= 4 || [...active.values()].some(upload => upload.viewer === viewer)) {
     return res.status(429).json({ error: 'An upload is already processing. Try again in a moment.' });
@@ -81,7 +94,7 @@ export async function uploadSparkMedia(req: Request, res: Response) {
       else callback(null, chunk);
     } });
     await pipeline(req, count, createWriteStream(input, { flags: 'wx', mode: 0o600 }), { signal: abort.signal });
-    if (received !== size) throw new InvalidMedia('The upload was incomplete.');
+    if (!received || (size !== null && received !== size)) throw new InvalidMedia('The upload was incomplete.');
     const duration = await processSparkMedia(input, directory, kind, abort.signal, limits.videoSeconds);
     await rm(input);
     abort.signal.throwIfAborted();

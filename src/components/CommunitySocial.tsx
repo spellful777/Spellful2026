@@ -145,22 +145,6 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     return () => window.removeEventListener('spellful:following-changed', refresh);
   }, [following, viewer]);
 
-  const [docked, setDocked] = useState(false);
-  useEffect(() => {
-    if (!viewer) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const moving = () => {
-      setDocked(false);
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        const bounds = nav.current?.previousElementSibling?.firstElementChild?.getBoundingClientRect();
-        setDocked(!!bounds && bounds.top >= 0 && bounds.bottom <= window.innerHeight);
-      }, 650);
-    };
-    window.addEventListener('scroll', moving, { passive:true });
-    window.addEventListener('resize', moving);
-    return () => { clearTimeout(timer); window.removeEventListener('scroll', moving); window.removeEventListener('resize', moving); };
-  }, [viewer]);
   function openComposer(quote?: FeedQuote) {
     if (draft && !quote) return;
     previousY.current = window.scrollY;
@@ -206,8 +190,14 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
     <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <Helmet><title>Community | Spellful</title></Helmet>
-    <HomeSocialMenu community visitor={!viewer} username={username} memberId={viewer} image={image} composeAction={viewer && !draft && !keyboard && <button ref={postButton} data-docked={docked || undefined} type="button" className="feed-compose-button" aria-label="New post"
-        onClick={() => openComposer()}><SquarePen size={20} aria-hidden="true"/><span>Post</span></button>} />
+    <HomeSocialMenu community visitor={!viewer} username={username} memberId={viewer} image={image} />
+    {!draft && !keyboard && (viewer
+      ? <button ref={postButton} type="button" className="feed-compose-button" aria-label="New post" onClick={() => openComposer()}>
+          <SquarePen size={20} aria-hidden="true" />Post
+        </button>
+      : <Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)} className="feed-compose-button" aria-label="Sign in to create a post">
+          <SquarePen size={20} aria-hidden="true" />Post
+        </Link>)}
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
       <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">For You</Link>
       <Link className="home-feed-link" aria-current={following ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">Following</Link>

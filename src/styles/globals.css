@@ -1304,18 +1304,13 @@ body:has(.community-social) { background:hsl(var(--background)); }
 }
 .community-social .feed-navigation { display: flex; align-items: center; border-color: hsl(var(--border)); }
 .feed-navigation .home-feed-link { flex: 1; }
-.community-header-controls .feed-compose-button {
+.feed-compose-button {
   z-index: 35; position: fixed; right: max(1rem, calc((100vw - 42rem) / 2 + 1rem));
   bottom: calc(5rem + env(safe-area-inset-bottom));
   min-height: 48px; min-width: 48px; display: inline-flex; align-items: center; justify-content: center;
   gap: .45rem; padding: .6rem 1rem; border-radius: 2rem; background: hsl(var(--primary)); color: hsl(var(--primary-foreground));
   box-shadow: 0 4px 16px #100c1480; font-weight: 700;
 }
-.community-header-controls .feed-compose-button[data-docked] {
-  position: static; min-height: 44px; min-width: 44px; box-shadow: none; background: transparent; color: hsl(var(--primary)); padding: .45rem;
-}
-.community-header-controls .feed-compose-button[data-docked] span { display: none; }
-.community-social:has(.thread-editor) .feed-compose-button,
 body:has(.feed-compose-button) .back-to-top-btn,
 body:has([role='dialog'][data-state='open']) .feed-compose-button { visibility: hidden; }
 .feed-editor-slot { scroll-margin: 4rem 0 5.5rem; }
@@ -1500,3 +1495,62 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
 .grimoire-saved-row summary { display:list-item; }
 .grimoire-saved-row > button { position:absolute; top:.75rem; right:0; min-width:44px; min-height:44px; display:grid; place-items:center; color:hsl(var(--primary)); }
 .saved-detail { display:grid; gap:.5rem; white-space:pre-wrap; font-size:.9rem; }
+
+/* The backdrop stays in viewport space as the timeline moves across it. */
+.community-social.home-feed {
+  isolation: isolate;
+  position: relative;
+  background: transparent;
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+.community-social::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 12% 18%, hsl(258 38% 24% / .66), transparent 48%),
+    radial-gradient(ellipse at 91% 78%, hsl(279 32% 20% / .68), transparent 52%),
+    hsl(var(--background));
+}
+.community-social .timeline-spark-compact {
+  margin-block: .65rem;
+  padding: .75rem clamp(.7rem, 2.8vw, 1rem) .5rem;
+  border: 1px solid hsl(var(--accent) / .22);
+  border-radius: 15px;
+  background: linear-gradient(145deg, hsl(253 32% 17%), hsl(var(--card)) 72%);
+  box-shadow: inset 0 1px hsl(var(--accent) / .10), 0 4px 12px hsl(248 55% 4% / .42);
+}
+.community-social .feed-draft, .spark-draft:not(.feed-draft) .spark-draft-card {
+  border: 1px solid hsl(var(--primary) / .55);
+  border-radius: 16px;
+  background: linear-gradient(145deg, hsl(266 32% 22%), hsl(var(--card)) 82%);
+  box-shadow: inset 0 1px hsl(var(--primary) / .20), 0 6px 18px hsl(248 55% 4% / .55);
+}
+.spark-draft .spark-draft-card textarea {
+  box-sizing: border-box;
+  min-height: 4rem;
+  border: 1px solid hsl(var(--accent) / .48);
+  border-radius: 10px;
+  padding: .6rem .75rem;
+  background: hsl(var(--background) / .80);
+  color: hsl(var(--foreground));
+}
+.spark-draft textarea::placeholder { color: hsl(265 22% 76%); }
+.spark-draft .spark-draft-media-buttons { gap: .5rem; flex-wrap: wrap; }
+.spark-draft .spark-draft-media-buttons button {
+  border: 1px solid hsl(var(--accent) / .37);
+  border-radius: 10px;
+  padding: 0 .8rem;
+  color: hsl(265 45% 90%);
+  background: hsl(260 28% 24%);
+}
+.spark-draft .draft-toolbar {
+  border-top: 1px solid hsl(var(--accent) / .25);
+  padding-top: .35rem;
+}
+.spark-draft :is(button,textarea,input,select):focus-visible, .feed-compose-button:focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}

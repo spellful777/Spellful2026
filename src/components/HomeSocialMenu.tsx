@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useState, type Ref } from 'react';
 import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import AvatarWithFrame from './AvatarWithFrame';
@@ -45,10 +45,9 @@ interface HomeSocialMenuProps {
   sparkRef?: Ref<HTMLAnchorElement>;
   floatingSpark?: boolean;
   community?: boolean;
-  composeAction?: ReactNode;
 }
 
-export default function HomeSocialMenu({ visitor, username, memberId, image, sparkRef, floatingSpark, community, composeAction }: HomeSocialMenuProps) {
+export default function HomeSocialMenu({ visitor, username, memberId, image, sparkRef, floatingSpark, community }: HomeSocialMenuProps) {
   const pendingRequests = useSocialSummary(!visitor)?.pendingRequests ?? 0;
   const location = useLocation();
   const slug = username || (memberId && '~' + memberId);
@@ -84,7 +83,6 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
             </DropdownMenuContent>
           </DropdownMenu>
         </>}
-        {composeAction}
       </div>
     </div>
     <HomeMoonLink community />

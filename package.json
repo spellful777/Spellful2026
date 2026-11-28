@@ -183,5 +183,9 @@
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.28.2"
     }
+  },
+  "optionalDependencies": {
+    "@ffprobe-installer/linux-x64": "5.2.0",
+    "@seydx/node-av-ffmpeg-linux-x64": "7.1.0"
   }
 }

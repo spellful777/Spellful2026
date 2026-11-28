@@ -1,3 +1,4 @@
+import { MapPin } from 'lucide-react';
 import FeedReplies from './FeedReplies';
 import { SparkThreadAuthor } from './SparkThreadAuthor';
 import { ReplyGif } from './ReplyGif';
@@ -67,6 +68,7 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
         <SparkByline author={post} createdAt={post.createdAt} stacked={compact} community={(post.forumPost || post.type !== 'spark') && post.categorySlug ? {slug:post.categorySlug, name:post.categoryName || post.categorySlug} : undefined} />
         {compact && post.authorFollowable && <FollowMember author={post.userId} name={name} initial={post.authorFollowing} />}
       </div>
+      {post.postLocation && <p className="flex items-center gap-1 break-words text-xs text-muted-foreground"><MapPin size={13} className="shrink-0" aria-label="Post location" />{post.postLocation}</p>}
       {!photoFirst && caption}
       {!post.sparkMedia?.length && post.imageUrl && /^https:\/\//i.test(post.imageUrl) && (
           <Link to={destination} aria-label="Open photo Post"><img src={post.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="mt-2 aspect-video w-full rounded-lg object-cover" /></Link>

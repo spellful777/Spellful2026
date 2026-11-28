@@ -24,7 +24,7 @@ export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.status(401).json({ error: 'Sign in to post' });
 
-  const { categoryId, type = 'discussion', title, body = '', tags = '', imageUrl, poll, audience = 'public', quotedPostId, quotedReplyId, sharedReading, sparkTopic, sparkReading, mediaIds = [] } = req.body as {
+  const { categoryId, type = 'discussion', title, body = '', tags = '', imageUrl, poll, audience = 'public', quotedPostId, quotedReplyId, sharedReading, postLocation, sparkTopic, sparkReading, mediaIds = [] } = req.body as {
     categoryId?: number;
     type?: string;
     title?: string;
@@ -35,6 +35,7 @@ export default async function handler(req: Request, res: Response) {
     quotedPostId?: number;
     quotedReplyId?: number;
     sharedReading?: unknown;
+    postLocation?: unknown;
     sparkTopic?: unknown;
     sparkReading?: unknown;
     mediaIds?: unknown;
@@ -46,6 +47,10 @@ export default async function handler(req: Request, res: Response) {
     return res.status(400).json({ error: 'Choose valid conversation settings.' });
   }
   if (type === 'spark') {
+    if (postLocation != null && (typeof postLocation !== 'string' || postLocation.length > 80 || /[\u0000-\u001f\u007f]/u.test(postLocation))) {
+      return res.status(400).json({ error: 'Enter a city or place of up to 80 characters.' });
+    }
+    const location = typeof postLocation === 'string' ? postLocation.trim() || null : null;
     const topic = findTopic(sparkTopic);
     const reading = parseSparkReading(sparkReading);
     if ((sparkTopic != null && !topic) || (sparkReading != null && !reading))
@@ -124,7 +129,7 @@ export default async function handler(req: Request, res: Response) {
       const byId = new Map(uploads.map(upload => [upload.id, upload]));
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, forumPost: categoryId !== undefined, type, title: text, body: sparkBodyHtml(text),
-        replyPolicy, allowReshares, audience, imageUrl: imageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, sparkTopic: topic, sparkReading: reading,
+        replyPolicy, allowReshares, audience, imageUrl: imageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, postLocation: location, sparkTopic: topic, sparkReading: reading,
         sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
       }).$returningId();
       if (uploads.length) await tx.update(sparkMediaUploads).set({ postId: created.id })

@@ -18,6 +18,27 @@ type Upload = {
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
 
+const photoExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif'];
+const videoExtensions = ['.mp4', '.m4v', '.mov', '.webm'];
+
+async function uploadBody(file: File): Promise<Blob> {
+  if (!/\.hei[cf]$/i.test(file.name) && !/^image\/hei[cf]/i.test(file.type)) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new window.Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw Error();
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error()), 'image/jpeg', .9));
+  } finally { URL.revokeObjectURL(url); }
+}
+
 export function useSparkAttachments(enabled: boolean) {
   const [limits, setLimits] = useState<(SparkMediaLimits & { enabled: boolean }) | null>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -74,7 +95,9 @@ export function useSparkAttachments(enabled: boolean) {
     request.timeout = 310000;
     request.ontimeout = () => finish({ state: 'failed', error: 'Upload timed out. Try again.' });
     update(next.id, { state: 'uploading' });
-    request.send(next.file);
+    void uploadBody(next.file).then(body => {
+      if (active.current?.request === request) request.send(body);
+    }).catch(() => finish({ state: 'failed', error: 'This device couldn’t read the photo. Choose a JPEG or PNG copy.' }));
   }, [uploads, busy, enabled]);
 
   function select(files: FileList | null, kind: SparkMediaKind) {
@@ -82,7 +105,9 @@ export function useSparkAttachments(enabled: boolean) {
     setError('');
     const selected: Upload[] = [];
     for (const file of files) {
-      if (!(kind === 'video' ? videoTypes : photoTypes).includes(file.type)) {
+      const types = kind === 'video' ? videoTypes : [...photoTypes, 'image/heic', 'image/heif'];
+      const extensions = kind === 'video' ? videoExtensions : photoExtensions;
+      if (!types.includes(file.type.toLowerCase()) && !extensions.some(ext => file.name.toLowerCase().endsWith(ext))) {
         setError('Choose JPEG, PNG, WebP, MP4, MOV, or WebM files.');
         return;
       }
@@ -213,9 +238,9 @@ export function SparkAttachments({ attachments, disabled }: {
         aria-describedby="spark-media-limits spark-video-size" onClick={() => video.current?.click()}>
         <Video className="size-5" aria-hidden="true" /> Video
       </button>
-      <input type="file" hidden ref={photos} multiple accept={photoTypes.join(',')}
+      <input type="file" hidden ref={photos} multiple accept={[...photoTypes, 'image/heic', 'image/heif', ...photoExtensions].join(',')}
         onChange={event => { select(event.currentTarget.files, 'photo'); event.currentTarget.value = ''; }} />
-      <input type="file" hidden ref={video} accept={videoTypes.join(',')}
+      <input type="file" hidden ref={video} accept={[...videoTypes, ...videoExtensions].join(',')}
         onChange={event => { select(event.currentTarget.files, 'video'); event.currentTarget.value = ''; }} />
     </div>
     <p id="spark-media-limits">{limits

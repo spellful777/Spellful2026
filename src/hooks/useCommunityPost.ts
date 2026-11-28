@@ -44,6 +44,7 @@ export interface CommunityPostDetail {
   type: 'discussion' | 'question' | 'spark';
   title: string;
   body: string;
+  postLocation?: string | null;
   sparkTopic?: string | null;
   sparkReading?: SparkReading | null;
   sparkMedia?: SparkMedia[] | null;

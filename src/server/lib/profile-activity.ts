@@ -65,7 +65,7 @@ export async function profileActivity(
     audience: communityPosts.audience, allowReshares:redistributionAllowed(), canReply:replyPermission(viewingAs), userId: communityPosts.userId, authorName: user.name, authorUsername: user.username, authorImage: memberAvatar,
     authorFrame: user.avatarFrame, authorPreset: user.avatarPreset,
     likeCount: communityPosts.likeCount, replyCount: visibleReplyCount(viewingAs), originalSparkId: communityPosts.originalSparkId, originalReplyId: communityPosts.originalReplyId, replyReshare: communityPosts.replyReshare, reshareOf: communityPosts.reshareOf,
-    sparkMedia: communityPosts.sparkMedia, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading, imageUrl: communityPosts.imageUrl,
+    sparkMedia: communityPosts.sparkMedia, postLocation: communityPosts.postLocation, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading, imageUrl: communityPosts.imageUrl,
   };
   const rows = await db.select(selection).from(communityPosts).innerJoin(user, eq(user.id, communityPosts.userId))
     .innerJoin(communityCategories, eq(communityCategories.id, communityPosts.categoryId))

@@ -73,12 +73,29 @@ export default async function handler(req: Request<{ username: string }>, res: R
     const access = await profileAudience(profile, viewerId, req.query.preview);
     if (!access) return res.status(404).json({ error: 'Profile unavailable' });
     if (!access.allowed) return res.status(403).json({ error: profile.profileVisibility === 'coven' ? 'This profile is coven-only' : 'This profile is private' });
+    async function socialCounts() {
+      const [[covenRow], [followerRow]] = await Promise.all([
+        db.select({ n: count() }).from(covenConnections).where(
+          and(
+            or(
+              eq(covenConnections.requesterId, profile.id),
+              eq(covenConnections.receiverId, profile.id)
+            ),
+            eq(covenConnections.status, 'accepted')
+          )
+        ),
+        db.select({ n: count() }).from(userFollows).where(
+          eq(userFollows.followingId, profile.id)
+        ),
+      ]);
+      return { covenCount: Number(covenRow?.n ?? 0), followerCount: Number(followerRow?.n ?? 0) };
+    }
     if (req.query.summary === '1') {
       return res.json({
         name: profile.name, username: profile.username, image: profile.image,
         avatarPreset: profile.avatarPreset, avatarFrame: profile.avatarFrame,
         bio: access.allows(profile.bioVisibility) ? profile.bio : null,
-        inCoven: access.coven, isOwn: access.owner,
+        ...await socialCounts(), inCoven: access.coven, isOwn: access.owner,
       });
     }
     const tab = req.query.activity;
@@ -135,19 +152,8 @@ export default async function handler(req: Request<{ username: string }>, res: R
     const connectionId = conn?.id ?? null;
 
     // Coven count (accepted connections)
-    const [[covenRow], [followerRow], [following], [followingRow]] = await Promise.all([
-      db.select({ n: count() }).from(covenConnections).where(
-        and(
-          or(
-            eq(covenConnections.requesterId, profile.id),
-            eq(covenConnections.receiverId, profile.id)
-          ),
-          eq(covenConnections.status, 'accepted')
-        )
-      ),
-      db.select({ n: count() }).from(userFollows).where(
-        eq(userFollows.followingId, profile.id)
-      ),
+    const [{ covenCount, followerCount }, [following], [followingRow]] = await Promise.all([
+      socialCounts(),
       viewerId && !isOwn
         ? db.select({ id: userFollows.id }).from(userFollows).where(and(
             eq(userFollows.followerId, viewerId),
@@ -156,8 +162,6 @@ export default async function handler(req: Request<{ username: string }>, res: R
         : [],
       db.select({ n: count() }).from(userFollows).where(eq(userFollows.followerId, profile.id)),
     ]);
-    const covenCount = Number(covenRow?.n ?? 0);
-    const followerCount = Number(followerRow?.n ?? 0);
 
     const visibleActivity = access.preview && access.coven
       ? and(postForumAllows(), sharedSourceAllows(), or(eq(communityPosts.audience, 'public'), eq(communityPosts.audience, 'coven')))

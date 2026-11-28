@@ -643,6 +643,7 @@ export const communityPosts = mysqlTable('community_posts', {
   title: text('title').notNull(),
   body: text('body').notNull(),
   imageUrl: text('image_url'),
+  postLocation: varchar('post_location', { length: 80 }),
   sparkTopic: varchar('spark_topic', { length: 40 }),
   sparkReading: json('spark_reading').$type<SparkReading>(),
   sparkMedia: json('spark_media').$type<SparkMedia[]>(),
