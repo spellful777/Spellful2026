@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
   BookOpen,
@@ -178,6 +178,7 @@ export function GrimoireCard({ item, onRead, onOrganize, onStar, onEdit, onDelet
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [artFailed, setArtFailed] = useState(false);
+  const afterMenuClose = useRef<(() => void) | null>(null);
   async function change(action: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -221,7 +222,8 @@ export function GrimoireCard({ item, onRead, onOrganize, onStar, onEdit, onDelet
     item.kind === 'reply'
       ? item.title
       : detail.content || detail.intention || detail.summary || card?.name || detail.notes;
-  const preview = item.kind === 'post' && description?.replace(/<[^>]*>/g, '').trim() === title.trim() ? null : description;
+  const preview =
+    item.kind === 'post' && description?.replace(/<[^>]*>/g, '').trim() === title.trim() ? null : description;
   return (
     <li className="grim-card">
       <span className="grim-art" aria-hidden="true">
@@ -268,24 +270,46 @@ export function GrimoireCard({ item, onRead, onOrganize, onStar, onEdit, onDelet
         >
           <Star size={18} fill={item.starred ? 'currentColor' : 'none'} />
         </button>
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <button aria-label={'Options for ' + title} disabled={busy}>
               <Ellipsis size={20} />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={onOrganize}>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              const openDialog = afterMenuClose.current;
+              if (openDialog) {
+                event.preventDefault();
+                afterMenuClose.current = null;
+                openDialog();
+              }
+            }}
+          >
+            <DropdownMenuItem
+              onSelect={() => {
+                afterMenuClose.current = onOrganize;
+              }}
+            >
               <FolderPlus />
               Organize in collections
             </DropdownMenuItem>
             {item.kind === 'entry' && (
               <>
-                <DropdownMenuItem onSelect={onEdit}>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    afterMenuClose.current = onEdit;
+                  }}
+                >
                   <Pencil />
                   Edit entry
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onDelete}>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    afterMenuClose.current = onDelete;
+                  }}
+                >
                   <Trash2 />
                   Delete entry
                 </DropdownMenuItem>

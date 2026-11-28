@@ -265,4 +265,3 @@ export function EntryFormDialog({ open, onClose, onSave, initial }: EntryFormPro
     </Dialog>
   );
 }
-

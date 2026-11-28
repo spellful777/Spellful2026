@@ -412,4 +412,3 @@ export function GrimoireWelcomeFlow({ onComplete }: GrimoireWelcomeFlowProps) {
     </div>
   );
 }
-
