@@ -272,7 +272,10 @@ export default function ExplorePage() {
             borderBottom: '1px solid hsl(var(--border))',
           }}
         >
-          <h2><img className="explore-compass" src={exploreCompass} width={672} height={226} alt="Explore" /></h2>
+          <h2 className="explore-heading">
+            <img className="explore-compass" src={exploreCompass} width={672} height={226} alt="Explore" />
+            <span className="explore-starlight" aria-hidden="true" />
+          </h2>
 
           {/* Search bar */}
           <div className="relative">

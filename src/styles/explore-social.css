@@ -81,6 +81,42 @@
   .explore-tool-chevron { display: none; }
 }
 
+.explore-heading { position: relative; }
+
+.explore-starlight {
+  position: absolute;
+  inset: 0 0 0 7.5rem;
+  max-width: 21rem;
+  pointer-events: none;
+  color: hsl(var(--primary));
+  background:
+    radial-gradient(circle at 8% 62%, hsl(var(--foreground) / .28) .65px, transparent 1.4px),
+    radial-gradient(circle at 51% 33%, hsl(var(--foreground) / .24) .8px, transparent 1.5px),
+    radial-gradient(circle at 91% 24%, hsl(var(--primary) / .35) .65px, transparent 1.4px);
+}
+
+.explore-starlight::before,
+.explore-starlight::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+  clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
+  opacity: .36;
+}
+
+.explore-starlight::before { left: 24%; top: 19%; width: 5px; height: 7px; }
+.explore-starlight::after { left: 73%; top: 57%; width: 4px; height: 5px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .explore-starlight::before { animation: explore-twinkle 7s ease-in-out -2s infinite; }
+  html:not(.reduce-motion) .explore-starlight::after { animation: explore-twinkle 9s ease-in-out -6s infinite; }
+}
+
+@keyframes explore-twinkle {
+  0%, 100% { opacity: .16; }
+  50% { opacity: .65; }
+}
+
 .explore-resource-header .explore-compass {
   width: 7rem;
   height: auto;
