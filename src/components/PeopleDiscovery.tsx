@@ -1,4 +1,5 @@
 import '@/styles/people-discovery.css';
+import discoverySettingsLogo from '@/assets/discovery-settings.png';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -49,7 +50,10 @@ export function PeopleSettings({settings,onClose,onSaved,initial='interests'}:{s
     } catch {setError('Your settings could not be saved. Try again.');} finally {setBusy(false);}
   }
   return <Dialog open onOpenChange={open=>!open&&!busy&&onClose()}><DialogContent className="people-sheet">
-    <DialogTitle>Discovery settings</DialogTitle><DialogDescription>Choose how people discovery works for you.</DialogDescription>
+    <DialogTitle className="pr-10">
+      <img className="block h-auto w-52 max-w-full" src={discoverySettingsLogo} width={882} height={302} alt="Discovery settings" />
+    </DialogTitle>
+    <DialogDescription>Choose how people discovery works for you.</DialogDescription>
     <div className="people-tabs"><button aria-pressed={pane==='interests'} onClick={()=>setPane('interests')}>Your interests</button>
       <button aria-pressed={pane==='area'} onClick={()=>setPane('area')}>Area listing</button></div>
     {pane==='interests' ? <>
