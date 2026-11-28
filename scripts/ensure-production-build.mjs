@@ -11,7 +11,10 @@ const fullBuild = process.argv.includes('--build');
 const needsClient = fullBuild || !existsSync('dist/client/index.html');
 const needsServer = fullBuild || !existsSync('dist/server.bundle.mjs') || !existsSync('dist/bin');
 
-if (needsClient || needsServer || process.env.NOMAD_TASK_DIR) {
+// A complete prebuilt archive can start outside Nomad as well. Its release marker
+// must be available on the first request, including when no build step ran.
+const needsMarker = existsSync('scripts/hosted-build/manifest.json') && !existsSync('dist/client/spellful-build.json');
+if (needsClient || needsServer || needsMarker || process.env.NOMAD_TASK_DIR) {
   let hasVite = true;
   try {
     import.meta.resolve('vite');

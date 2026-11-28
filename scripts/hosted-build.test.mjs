@@ -47,6 +47,14 @@ test('hosted startup repairs missing and damaged compiled files on a warm start'
   assert.deepEqual(JSON.parse(readFileSync(path('dist/client/spellful-build.json'), 'utf8')),
     { revision: sourceRevision, packageSha256: release.sha256 });
 
+  // A complete local extraction uses the same marker as the hosted startup.
+  rmSync(path('dist/client/spellful-build.json'));
+  const localEnv = { ...env };
+  delete localEnv.NOMAD_TASK_DIR;
+  execFileSync(process.execPath, ['scripts/ensure-production-build.mjs'], { cwd: root, env: localEnv });
+  assert.deepEqual(JSON.parse(readFileSync(path('dist/client/spellful-build.json'), 'utf8')),
+    { revision: sourceRevision, packageSha256: release.sha256 });
+
   // A healthy warm start should reuse the installed files.
   utimesSync(script, 1234, 1234);
   start();
