@@ -4,6 +4,7 @@ import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
+import accountWordmark from '@/assets/my-spellful-account.png';
 import { motion, useReducedMotion } from 'motion/react';
 import { useSession, signOut, authClient } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
@@ -740,7 +741,7 @@ export default function AccountPage() {
               <TwinkleStar x="4%" y="80%" delay={0.7} />
 
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
                   {/* Avatar */}
                   <div className="relative flex-shrink-0">
                     <div className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center"
@@ -763,9 +764,15 @@ export default function AccountPage() {
                     </div>
                   </div>
 
-                  <div className="min-w-0">
-                    <h1 className="font-serif text-xl leading-tight truncate" style={{ color: 'hsl(var(--foreground))' }}>
-                      My Spellful Account
+                  <div className="min-w-0 flex-1">
+                    <h1>
+                      <img
+                        src={accountWordmark}
+                        alt="My Spellful Account"
+                        width={960}
+                        height={170}
+                        className="block h-auto w-full max-w-[17rem]"
+                      />
                     </h1>
                     <p className="text-xs mt-0.5 truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       {user.name && <span className="font-medium" style={{ color: 'hsl(var(--accent))' }}>{user.name}</span>}
