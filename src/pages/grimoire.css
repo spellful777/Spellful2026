@@ -1,0 +1,372 @@
+.grim-library {
+  --grim-line: hsl(var(--primary) / 0.18);
+  --grim-dim: hsl(var(--muted-foreground));
+  margin: 0 auto;
+  width: min(100%, 48rem);
+  min-height: 75vh;
+  padding: 1.25rem clamp(0.85rem, 3vw, 2rem) 6rem;
+  color: hsl(var(--foreground));
+}
+.grim-head,
+.grim-heading,
+.grim-toolbar,
+.grim-tabs,
+.grim-list-head,
+.grim-head p,
+.grim-search,
+.grim-filter,
+.grim-filter-panel,
+.grim-list-head > div,
+.grim-list-head button,
+.grim-filter-panel button,
+.grim-folders button,
+.grim-pager {
+  display: flex;
+  align-items: center;
+}
+.grim-head {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1.15rem;
+  border: 1px solid var(--grim-line);
+  border-radius: 1rem;
+  background:
+    radial-gradient(ellipse at 15% 0%, hsl(var(--accent) / 0.14), transparent 62%), hsl(var(--card));
+}
+.grim-head::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.55;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 39% 18%, #e3c788 80%, transparent),
+    radial-gradient(1.3px 1.3px at 60% 55%, #deca9d 80%, transparent),
+    radial-gradient(1px 1px at 68% 20%, #e3c788 80%, transparent),
+    radial-gradient(1px 1px at 52% 80%, #e3c788 80%, transparent),
+    radial-gradient(1px 1px at 92% 67%, #e3c788 80%, transparent);
+}
+.grim-heading,
+.grim-head p,
+.grim-filter,
+.grim-search,
+.grim-list-head button,
+.grim-folders button,
+.grim-filter-panel button {
+  gap: 0.48rem;
+}
+.grim-heading {
+  gap: 0.8rem;
+  min-width: 0;
+}
+.grim-seal,
+.grim-art {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: hsl(var(--primary));
+  border: 1px solid var(--grim-line);
+}
+.grim-seal {
+  width: 2.7rem;
+  height: 2.9rem;
+  border-radius: 0.85rem;
+  background: hsl(var(--primary) / 0.08);
+}
+.grim-head h1,
+.grim-list-head h2,
+.grim-card h2,
+.grim-empty h2 {
+  font-family: var(--font-heading);
+  line-height: 1.14;
+}
+.grim-head h1 {
+  font-size: clamp(1.55rem, 4vw, 2.3rem);
+}
+.grim-head p,
+.grim-context,
+.grim-card time,
+.grim-detail small {
+  font-size: 0.8rem;
+  color: var(--grim-dim);
+}
+.grim-head p {
+  margin-top: 0.25rem;
+}
+.grim-library button,
+.grim-filter-panel a,
+.grim-pager a,
+.grim-folders button {
+  min-height: 44px;
+}
+.grim-new {
+  flex: none;
+  gap: 0.3rem;
+}
+.grim-toolbar {
+  gap: 0.5rem;
+  margin: 1rem 0 0.45rem;
+}
+.grim-search,
+.grim-filter,
+.grim-filter-panel select,
+.grim-filter-panel button,
+.grim-folders button {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.65rem;
+}
+.grim-search {
+  min-width: 0;
+  flex: 1;
+  padding: 0 0.75rem;
+  color: var(--grim-dim);
+}
+.grim-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  color: hsl(var(--foreground));
+  background: transparent;
+  font-size: 1rem;
+  outline: 0;
+}
+.grim-search:focus-within {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+.grim-filter {
+  padding: 0 0.7rem;
+  font-size: 0.9rem;
+}
+.grim-filter[aria-expanded='true'],
+.grim-filter-panel [aria-pressed='true'],
+.grim-card-actions [aria-pressed='true'] {
+  color: hsl(var(--primary));
+}
+.grim-filter-panel {
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  padding: 0.6rem 0;
+  font-size: 0.875rem;
+}
+.grim-filter-panel label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.grim-filter-panel select,
+.grim-filter-panel button {
+  min-height: 44px;
+  padding: 0 0.55rem;
+}
+.grim-filter-panel a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+}
+.grim-tabs {
+  border-bottom: 1px solid hsl(var(--border));
+  gap: 0.5rem;
+}
+.grim-tabs button {
+  padding: 0.45rem 0.8rem;
+  border-bottom: 2px solid transparent;
+  color: var(--grim-dim);
+}
+.grim-tabs [aria-current] {
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary));
+}
+.grim-list-head {
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.5rem 0;
+}
+.grim-list-head h2 {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.grim-list-head button {
+  min-width: 44px;
+  justify-content: center;
+  font-size: 0.875rem;
+  color: var(--grim-dim);
+}
+.grim-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+  list-style: none;
+  padding: 0;
+}
+.grim-card {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.8rem 0.55rem 0.8rem 0.85rem;
+  border-radius: 0.85rem;
+  border: 1px solid hsl(var(--border));
+  background: linear-gradient(115deg, hsl(var(--accent) / 0.075), transparent 72%), hsl(var(--card));
+  box-shadow: 0 3px 12px #08061035;
+}
+.grim-art {
+  position: relative;
+  overflow: hidden;
+  width: 2.5rem;
+  height: 3.2rem;
+  border-radius: 0.48rem;
+  background: hsl(var(--background) / 0.44);
+}
+.grim-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.grim-card-body {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.grim-card-body > small {
+  display: block;
+  font-size: 0.78rem;
+  color: hsl(var(--primary));
+  text-transform: capitalize;
+}
+.grim-card-body > small span {
+  color: var(--grim-dim);
+}
+.grim-card h2 {
+  font-size: 1.2rem;
+  margin: 0.15rem 0;
+}
+.grim-card h2 a,
+.grim-card h2 button {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  min-height: 44px;
+}
+.grim-excerpt,
+.grim-excerpt .prose {
+  font-size: 0.94rem;
+  line-height: 1.45;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.grim-excerpt .prose > * {
+  margin: 0;
+}
+.grim-context {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 0.25rem;
+}
+.grim-card time {
+  display: block;
+  margin-top: 0.25rem;
+}
+.grim-card-actions {
+  display: flex;
+  flex-direction: column;
+  color: var(--grim-dim);
+}
+.grim-card-actions button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.grim-empty {
+  text-align: center;
+  background: hsl(var(--card) / 0.65);
+  border: 1px dashed var(--grim-line);
+  border-radius: 1rem;
+  padding: 2rem 1rem;
+}
+.grim-empty > svg {
+  color: hsl(var(--primary));
+  margin: 0 auto 0.75rem;
+}
+.grim-empty h2 {
+  font-size: 1.5rem;
+}
+.grim-empty p {
+  color: var(--grim-dim);
+  margin: 0.6rem auto 1rem;
+  max-width: 30rem;
+}
+.grim-empty a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: hsl(var(--primary));
+  text-decoration: underline;
+}
+.grim-pager {
+  justify-content: space-between;
+  margin-top: 0.5rem;
+}
+.grim-pager button {
+  padding: 0 1rem;
+}
+.grim-dialog {
+  max-height: 85dvh;
+  overflow-y: auto;
+  max-width: min(30rem, calc(100vw - 1.5rem));
+}
+.grim-dialog p,
+.grim-detail {
+  overflow-wrap: anywhere;
+}
+.grim-detail {
+  display: grid;
+  gap: 0.8rem;
+}
+.grim-detail section,
+.grim-detail p {
+  white-space: pre-line;
+}
+.grim-detail small {
+  display: block;
+}
+.grim-folders {
+  display: grid;
+  gap: 0.35rem;
+}
+.grim-folders button {
+  padding: 0.4rem 0.65rem;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.grim-folders button[aria-pressed='true'] {
+  color: hsl(var(--primary));
+}
+@media (max-width: 390px) {
+  .grim-head {
+    padding: 0.75rem;
+  }
+  .grim-seal {
+    width: 2rem;
+    height: 2.3rem;
+  }
+  .grim-heading {
+    gap: 0.4rem;
+  }
+  .grim-new {
+    padding: 0 0.55rem;
+  }
+  .grim-card {
+    gap: 0.55rem;
+  }
+}

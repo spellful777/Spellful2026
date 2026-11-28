@@ -1850,6 +1850,19 @@ export async function runStartupMigration(): Promise<void> {
       }
     }
 
+    await conn.execute(`CREATE TABLE IF NOT EXISTS grimoire_collections (
+      id INT PRIMARY KEY AUTO_INCREMENT, user_id VARCHAR(36) NOT NULL, name VARCHAR(80) NOT NULL,
+      UNIQUE KEY uq_grimoire_collection (user_id,name), FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS grimoire_collection_items (
+      collection_id INT NOT NULL, kind VARCHAR(16) NOT NULL, item_id INT NOT NULL,
+      PRIMARY KEY (collection_id,kind,item_id), FOREIGN KEY (collection_id) REFERENCES grimoire_collections(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS grimoire_stars (
+      user_id VARCHAR(36) NOT NULL, kind VARCHAR(16) NOT NULL, item_id INT NOT NULL,
+      PRIMARY KEY (user_id,kind,item_id), FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
     await conn.execute(`CREATE TABLE IF NOT EXISTS community_welcome_pin (
       slot INT PRIMARY KEY, post_id INT NOT NULL, FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
