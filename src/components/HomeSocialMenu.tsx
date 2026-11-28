@@ -3,6 +3,7 @@ import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } 
 import { Link, useLocation } from 'react-router';
 import AvatarWithFrame from './AvatarWithFrame';
 import CosmicPulse from './CosmicPulse';
+import socialLogo from '@/assets/spellful-social.webp';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
 import { getMoonPhase, moonGlyph, type MoonPhaseName } from '@/lib/moon-phase-engine';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
@@ -54,8 +55,8 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
   const profile = slug ? '/u/' + encodeURIComponent(slug) : '/account/edit-profile';
   if (community) return <header className="space-y-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Link to="/" aria-label="Spellful Home" className="inline-flex min-h-11 items-center">
-        <img src="/assets/media/logo-official-white-8b86d830.png" alt="" width={82} height={44} className="h-11 w-auto" />
+      <Link to="/" aria-label="Spellful Social — home" className="inline-flex min-h-11 items-center">
+        <img src={socialLogo} alt="" width={146} height={65} className="h-11 w-auto object-contain" />
       </Link>
       <h1 className="sr-only">Community</h1>
       <div className="community-header-controls">
