@@ -38,6 +38,12 @@ function HomeMoonLink({ community = false }: { community?: boolean }) {
   </Dialog>;
 }
 
+export function SocialWordmark() {
+  return <Link to="/" aria-label="Spellful Social — home" className="inline-flex min-h-11 items-center">
+    <img src={socialLogo} alt="" width={146} height={65} className="h-11 w-auto object-contain" />
+  </Link>;
+}
+
 interface HomeSocialMenuProps {
   visitor: boolean;
   username?: string | null;
@@ -55,13 +61,11 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
   const profile = slug ? '/u/' + encodeURIComponent(slug) : '/account/edit-profile';
   if (community) return <header className="space-y-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Link to="/" aria-label="Spellful Social — home" className="inline-flex min-h-11 items-center">
-        <img src={socialLogo} alt="" width={146} height={65} className="h-11 w-auto object-contain" />
-      </Link>
+      <SocialWordmark />
       <h1 className="sr-only">Community</h1>
       <div className="community-header-controls">
-        <Link to="/community/discover"><Search size={17} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Search</span></Link>
-        {visitor ? <Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in</Link> : <>
+        <Link to={visitor ? '/community/search' : '/community/discover'} aria-label={visitor ? 'Search public posts' : 'Search people'}><Search size={17} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Search</span></Link>
+        {visitor ? <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in</Link> : <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><button type="button" aria-label={pendingRequests ? `Activity, ${pendingRequests} pending Coven requests` : 'Activity'}>
               <Bell size={19} aria-hidden="true" /><span className="sr-only">Activity</span>

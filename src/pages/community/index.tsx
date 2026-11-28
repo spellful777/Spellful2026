@@ -13,6 +13,7 @@ import {
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 import SparkCard from '@/components/SparkCard';
 import CommunitySocial from '@/components/CommunitySocial';
+import { SocialWordmark } from '@/components/HomeSocialMenu';
 import { SPARK_COMPOSE, COMMUNITY_FAVORITES } from '@/lib/community-navigation';
 import SparkHeartButton from '@/components/SparkHeartButton';
 import SparkIcon from '@/components/SparkIcon';
@@ -370,7 +371,10 @@ const COMMUNITY_VIEWS = [
 export default function CommunityPage() {
   const { session, isPending, sessionCheckFailed } = useSession();
   const location = useLocation();
-  if (isPending) return <p role="status" className="p-5">Loading Coven…</p>;
+  if (isPending) return <main className="community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
+    <SocialWordmark />
+    <p role="status" className="text-sm text-muted-foreground">Loading Coven…</p>
+  </main>;
   const view = new URLSearchParams(location.search).get('view');
   if (!view || ['feed', 'forums', 'groups', 'following'].includes(view)) {
     if (!session && sessionCheckFailed && (view === 'following' || new URLSearchParams(location.search).get('filter') === 'following')) return <SessionCheckRetry />;

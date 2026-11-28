@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import CommunityPage from '../../pages/community/index';
@@ -54,24 +54,38 @@ it.each([
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
   const fetch = vi.fn(async (path: string) => Response.json(path.startsWith('/api/community/posts?') ? {
     posts: [{ id: 4, type: 'spark', title: 'A new moon reading', audience: 'public',
-      authorName: 'Juniper', createdAt: '2026-11-25T13:00:00Z' }], pages: 1,
+      authorName: 'Juniper', authorUsername: 'juniper', createdAt: '2026-11-25T13:00:00Z' }], pages: 1,
   } : { pendingRequests: 0 }));
   vi.stubGlobal('fetch', fetch);
   openPage(startingPath);
 
   const tabs = within(await screen.findByRole('navigation', { name: 'Community' }));
-  expect(tabs.getByRole('link', { name: 'For You' })).toHaveAttribute('aria-current', 'page');
+  expect(tabs.getByRole('link', { name: member ? 'For You' : 'Public feed' })).toHaveAttribute('aria-current', 'page');
   expect(tabs.getByRole('link', { name: 'Forums' })).toHaveAttribute('href', '/community?view=forums');
-  expect(tabs.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/community?view=following');
+  expect(tabs.getByRole('link', { name: member ? 'Following' : 'People' })).toHaveAttribute('href', member ? '/community?view=following' : '/community/discover');
   if (member) expect(screen.getByRole('button', { name: 'New post' })).toBeEnabled();
   else expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
   expect(await screen.findByText('A new moon reading')).toBeVisible();
   expect(fetch).toHaveBeenCalledWith(`/api/community/posts?filter=${member ? 'for-you' : 'public'}&limit=20`, expect.anything());
   if (!member) {
-    expect(screen.queryByRole('button', { name: 'Save Spark' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Spellful Social — home' })).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Search public posts' })).toHaveAttribute('href', '/community/search');
+    expect(screen.getByRole('link', { name: 'A new moon reading' })).toHaveAttribute('href', '/community/post/4');
+    expect(screen.getByRole('link', { name: /Juniper/i })).toHaveAttribute('href', '/u/juniper');
+    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    expect(await screen.findByRole('link', { name: 'Sign in to reply' })).toHaveAttribute('href', '/login?redirect=%2Fcommunity%2Fpost%2F4');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('button', { name: 'More actions for Juniper’s Post' })).toBeEnabled();
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/account/'))).toBe(false);
   }
+});
+
+it('shows the Social wordmark while the session is loading', () => {
+  lookup.mockReturnValue({ data: null, isPending: true });
+  openPage('/community');
+  expect(screen.getByRole('link', { name: 'Spellful Social — home' })).toBeVisible();
+  expect(screen.getByText('Loading Coven…')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
 });
 
 function homeContent(data: unknown) {

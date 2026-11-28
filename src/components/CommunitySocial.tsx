@@ -189,28 +189,27 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const discoverAfter = Math.min(3, posts.length) - 1;
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
     <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
-    <Helmet><title>Community | Spellful</title></Helmet>
+    <Helmet><title>{viewer ? 'Community | Spellful' : 'Spellful Social · Public community'}</title></Helmet>
     <HomeSocialMenu community visitor={!viewer} username={username} memberId={viewer} image={image} />
-    {!draft && !keyboard && (viewer
-      ? <button ref={postButton} type="button" className="feed-compose-button" aria-label="New post" onClick={() => openComposer()}>
-          <SquarePen size={20} aria-hidden="true" />Post
-        </button>
-      : <Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)} className="feed-compose-button" aria-label="Sign in to create a post">
-          <SquarePen size={20} aria-hidden="true" />Post
-        </Link>)}
+    {viewer && !draft && !keyboard && <button ref={postButton} type="button" className="feed-compose-button" aria-label="New post" onClick={() => openComposer()}>
+      <SquarePen size={20} aria-hidden="true" />Post
+    </button>}
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
-      <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">For You</Link>
-      <Link className="home-feed-link" aria-current={following ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">Following</Link>
+      <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">{viewer ? 'For You' : 'Public feed'}</Link>
+      {viewer
+        ? <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">Following</Link>
+        : <Link className="home-feed-link" to="/community/discover">People</Link>}
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">Forums</Link>
 
     </nav>
+    {!viewer && !forums && !following && <p className="px-1 text-sm text-muted-foreground">Read public posts and replies. Sign in to share yours.</p>}
     {!anchorPresent && editorCard}
     {published && <div className="feed-published" role="status">Post published. <Link to={'/community/post/' + published}>View post</Link></div>}
     {published && !following && receipt.post && !posts.some(post => post.id === published) &&
       <SparkCard compact post={receipt.post} canInteract={!!viewer}/>}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
       <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=following')}>Sign in to see your following feed</Link>
-      <p><Link to="/community">Back to For You</Link></p>
+      <p><Link to="/community">Browse public posts</Link></p>
     </section> : <>
       {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setEpoch(e => e + 1); }}>New posts</button>}
       {posts.map((post, index) => <Fragment key={post.id}>

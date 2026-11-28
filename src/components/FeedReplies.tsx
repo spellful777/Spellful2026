@@ -1,6 +1,6 @@
 import { SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './ui/sheet';
 import { CommunityPostBody } from './CommunityPostBody';
 import { ReplyComposer, type ReplyTarget } from './CommunityReplyComposer';
@@ -16,13 +16,13 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
   onPosted: (reply: FeedReply) => void;
 }) {
   const {replies, loading, error, reload, setReplies} = useReplies(post.id, 'chrono', viewer);
-  const location = useLocation();
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
   const field = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const touch = useRef<number | null>(null);
-  const locked = !!post.isLocked || post.canReply === false;
+  const closed = !!post.isLocked || post.replyPolicy === 'closed';
+  const locked = closed || post.canReply === false;
   const groups = useMemo(() => {
     const ids = new Set(replies.map(row => row.id));
     const result = new Map<number | null, CommunityReply[]>();
@@ -77,8 +77,8 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
       <div className="panel-reply-list">{loading ? <p role="status">Loading replies…</p> : error
         ? <button onClick={reload}>Couldn’t load replies. Retry</button>
         : replies.length ? <ul>{groups.get(null)?.map(item => row(item))}</ul> : <p>No replies yet.</p>}</div>
-      <footer>{!viewer ? <Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in to reply</Link>
-        : locked ? <p>Replies are closed for this post.</p>
+      <footer>{closed || (viewer && locked) ? <p>Replies are closed for this post.</p>
+        : !viewer ? <Link to={'/login?redirect=' + encodeURIComponent('/community/post/' + post.id)}>Sign in to reply</Link>
         : <ReplyComposer postId={post.id} replyTo={target} onClear={() => setTarget(null)}
             fieldRef={field} canFollowUp={false} isLocked={locked} sparkAuthor={post.authorUsername ? '@' + post.authorUsername : post.authorName || 'Member'}
             onSubmitted={(_id, created) => {
