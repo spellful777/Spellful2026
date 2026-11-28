@@ -26,6 +26,7 @@ import {
 import { GrimoireCollections, organize } from '@/components/GrimoireCollections';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import grimoireWordmark from '@/assets/grimoire-wordmark.png';
 import './grimoire.css';
 
 const views = { all: 'All', entries: 'My entries', saved: 'Saved' } as const;
@@ -184,8 +185,16 @@ function Library() {
           <span className="grim-seal">
             <BookOpen size={24} />
           </span>
-          <div>
-            <h1>My Grimoire</h1>
+          <div className="min-w-0">
+            <h1>
+              <img
+                src={grimoireWordmark}
+                alt="Grimoire"
+                width={820}
+                height={160}
+                className="block h-auto w-[clamp(9rem,36vw,14rem)] max-w-full"
+              />
+            </h1>
             <p>
               <LockKeyhole size={13} />
               Only you
