@@ -233,34 +233,9 @@ function SpellfulHome() {
             SIGNED-IN: Command Center shortcut
         ══════════════════════════════════════════════════════════════ */}
         {session && (
-          <section className="pt-8 pb-0 px-6" style={{ background: 'hsl(var(--background))' }}>
-            <div className="max-w-6xl mx-auto">
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                className="flex items-center justify-between mb-6"
-              >
-                <div>
-                  <p className="text-xs uppercase mb-1" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.22em' }}>
-                    Welcome back
-                  </p>
-                  <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', fontWeight: 400, color: 'hsl(var(--foreground))' }}>
-                    {session.user.name?.split(' ')[0] ?? 'Seeker'}'s Sanctuary
-                  </h1>
-                </div>
-                <Link
-                  to="/dashboard"
-                  className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs transition-all duration-200"
-                  style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.06em' }}
-                >
-                  <Sparkles size={13} />
-                  My Sanctuary
-                </Link>
-              </motion.div>
-              <CommandCenter key={session.user.id} />
-            </div>
-          </section>
+          <div className="px-6">
+            <CommandCenter key={session.user.id} name={session.user.name} />
+          </div>
         )}
 
         {/* ══════════════════════════════════════════════════════════════

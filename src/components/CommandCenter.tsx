@@ -1,25 +1,11 @@
-import { uploadedMediaUrl } from '@/lib/native-api';
-/**
- * CommandCenter — signed-in dashboard, mobile-first compact layout.
- *
- * Order (matches design spec):
- *  1. Top header bar — logo left, account and Spark it right
- *  2. Welcome — "Welcome back, [Name] ✦", italic subtitle, moon-phase dot strip
- *  3. Tonight's Moon — compact card, clickable → /moon-ritual
- *  4. Your Daily Guidance — compact card, clickable → /horoscope
- *  5. Your Inner Universe — 3×2 icon grid + "Explore All →"
- *  6. Private Correspondence — full-width row → /messages
- */
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
-import { User, Bell, Mail, Stars, Moon, BookOpen, Orbit, PenLine, CircleDot, ChevronRight, Sparkles } from 'lucide-react';
+import { Bell, Mail, Stars, Moon, BookOpen, Orbit, PenLine, CircleDot, ChevronRight, Sparkles } from 'lucide-react';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
-import { useSession } from '@/lib/auth/auth-client';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import { getUpcomingEvents, formatEventDate, formatEventDay } from '@/lib/astro-feed';
 import type { AstroEvent } from '@/lib/astro-feed';
-import SparkItLink from '@/components/SparkItLink';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
 import { getMoonPhase } from '@/lib/moon-phase-engine';
 import TwinkleStars from '@/components/TwinkleStars';
@@ -658,8 +644,8 @@ function CosmicCalendarCard() {
 
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export default function CommandCenter() {
-  const { session } = useSession();
+export default function CommandCenter({ name }: { name?: string | null }) {
+  const firstName = name?.trim().split(/\s+/)[0];
   const guidance = useDailyGuidance();
 
   // Compute moon data internally — safe on SSR (static initial) and hydrates client-side
@@ -690,13 +676,6 @@ export default function CommandCenter() {
     }
   }, []);
 
-  if (!session) return null;
-
-  const user = session.user;
-  const displayName = user.name ?? user.email?.split('@')[0] ?? 'Witch';
-  const firstName = displayName.split(' ')[0];
-  const userImage = (user as { image?: string | null }).image ?? null;
-
   // Pick a phase dot index based on phase name
   const phaseIndex = (() => {
     const p = moon.phaseName.toLowerCase();
@@ -713,83 +692,41 @@ export default function CommandCenter() {
 
   return (
     <section
-      aria-label="Your magical sanctuary"
+      aria-labelledby="home-sanctuary-title"
+      className="mx-auto max-w-6xl"
       style={{ background: 'hsl(var(--background))' }}
     >
-      {/* ── Top header bar ── */}
-      <div
-        className="sticky top-0 z-30 flex items-center justify-between px-4 py-3"
-        style={{
-          background: 'hsl(var(--background) / 0.92)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          borderBottom: '1px solid hsl(var(--border))',
-        }}
-      >
-        {/* Logo */}
-        <Link to="/" className="flex items-center" aria-label="Spellful home">
-          <img
-            src="/airo-assets/images/logo/horizontal"
-            alt="Spellful"
-            className="h-auto w-auto object-contain"
-            style={{ maxHeight: '32px', maxWidth: '140px' }}
-          />
-        </Link>
-
-        <div className="flex items-center gap-2">
-          <Link to="/account"
-            className="w-9 h-9 flex items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            style={{ color: 'hsl(var(--foreground) / 0.7)' }}
-            aria-label="Account"
-          >
-            {userImage ? (
-              <img
-                src={uploadedMediaUrl(userImage)}
-                alt={user.name ?? 'Profile'}
-                className="w-7 h-7 rounded-full object-cover"
-                style={{ outline: '1.5px solid hsl(var(--primary) / 0.5)', outlineOffset: '1px' }}
-              />
-            ) : (
-              <User className="w-5 h-5" />
-            )}
-          </Link>
-          <SparkItLink />
-        </div>
-      </div>
-
-      {/* ── Welcome + moon dots ── */}
-      <motion.div
+      <motion.header
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
-        className="relative px-5 pt-6 pb-5 text-center overflow-hidden"
+        className="relative overflow-hidden px-4 pb-5 pt-8 text-center sm:text-left"
       >
         <TwinkleStars count={32} opacity={0.55} />
-        <h2
-          className="leading-tight mb-1"
-          style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: 'clamp(1.6rem, 6vw, 2.2rem)',
-            fontWeight: 400,
-            color: 'hsl(var(--foreground))',
-          }}
-        >
-          Welcome back, {firstName} ✦
-        </h2>
-        <p
-          className="mb-4"
-          style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: '0.95rem',
-            fontStyle: 'italic',
-            color: 'hsl(var(--muted-foreground))',
-            fontWeight: 300,
-          }}
-        >
-          The stars are brighter with you here.
-        </p>
+        <div className="relative mb-3 flex items-center justify-center gap-4 sm:justify-between">
+          <div className="min-w-0">
+            <h1
+              id="home-sanctuary-title"
+              className="mb-1 break-words font-normal leading-tight text-foreground"
+              style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}
+            >
+              {firstName ? `${firstName}'s Sanctuary` : 'Your Sanctuary'}
+            </h1>
+            <p className="text-[0.95rem] font-light italic text-muted-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
+              The stars are brighter with you here.
+            </p>
+          </div>
+          <Link
+            to="/dashboard"
+            className="hidden shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs text-primary-foreground sm:inline-flex"
+            style={{ fontFamily: 'var(--font-sans)', letterSpacing: '0.06em' }}
+          >
+            <Sparkles size={13} aria-hidden="true" />
+            My Sanctuary
+          </Link>
+        </div>
         {/* Moon phase dot strip */}
-        <div className="flex items-center justify-center gap-1.5" aria-hidden="true">
+        <div className="flex items-center justify-center gap-1.5 sm:justify-start" aria-hidden="true">
           {PHASE_DOTS.map((dot, i) => (
             <span
               key={i}
@@ -804,7 +741,7 @@ export default function CommandCenter() {
             </span>
           ))}
         </div>
-      </motion.div>
+      </motion.header>
 
       {/* ── Cards stack ── */}
       <div className="px-4 pb-8 flex flex-col gap-3">
