@@ -7,7 +7,17 @@ type Props = {
 };
 export function ConversationSettings({ policy, allow, audience, onPolicy, onAllow }: Props) {
   const differs = policy !== 'everyone' || allow !== (audience === 'public');
-  return <details className="rounded-lg border border-border px-3 text-sm">
+  return <details className="conversation-settings rounded-lg border border-border px-3 text-sm"
+    onFocusCapture={event => {
+      const control = event.target;
+      const bounds = control.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const top = viewport?.offsetTop ?? 0;
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      if (bounds.top < top + 56 || bounds.bottom > bottom - 60) {
+        control.scrollIntoView({block:'center',behavior:'instant'});
+      }
+    }}>
     <summary className="min-h-11 cursor-pointer py-3">Conversation settings
       {differs && <small className="block text-muted-foreground">{replyPolicyLabel(policy)} · {allow ? 'Reshares on' : 'Reshares off'}</small>}
     </summary>

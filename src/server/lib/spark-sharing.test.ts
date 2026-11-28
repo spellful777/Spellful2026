@@ -18,7 +18,7 @@ vi.mock('@/server/db/client.js', () => ({
   },
 }));
 import chartImage from '../api/community/posts/[id]/chart/GET';
-import { sparkShareMeta } from './spark-share-meta';
+import { sparkShareMeta, publicPostPreview } from './spark-share-meta';
 import { notifyConversationReply } from './community-conversation-notification';
 
 const chart = {
@@ -78,6 +78,23 @@ describe('Spark attachment route access', () => {
     expect(condition).toContain("= 'public'");
     expect(condition).toContain('profile_visibility');
     expect(condition).toContain('members_only');
+  });
+});
+
+describe('outbound conversation previews', () => {
+  it('shows approved artwork with the public caption and projects no private fields', async () => {
+    const reading = {type:'tarot',spreadType:'one-card',includePositions:true,includeInterpretations:false,
+      cards:[{cardId:'the-hermit',displayOrder:0,reversed:false}]};
+    mocks.limit.mockResolvedValue([{title:'What does solitude mean to you?',reading,media:[],
+      birthDate:'Private fixture',notes:'Private fixture'}]);
+    expect(await publicPostPreview(12)).toEqual({title:'The Hermit on Spellful',
+      description:'What does solitude mean to you?',image:'/airo-assets/images/tarot/major-arcana/the-hermit'});
+  });
+  it('rechecks anonymous visibility after a share changes audience', async () => {
+    mocks.limit.mockResolvedValueOnce([{title:'Public caption',media:[],reading:null}]).mockResolvedValueOnce([]);
+    expect((await publicPostPreview(12))?.description).toBe('Public caption');
+    expect(await publicPostPreview(12)).toBeNull();
+    expect(query(mocks.where.mock.calls[1][0]).sql).toContain('profile_visibility');
   });
 });
 

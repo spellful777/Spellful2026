@@ -957,6 +957,7 @@ html.high-contrast {
 .spark-comment-branch-compact > .spark-comment-node::before, .spark-comment-branch-compact > .spark-comment-node::after,
 .spark-comment-branch-compact > .spark-comment-node > .spark-comment-row::after,
 .spark-comment-row:has(+ .spark-comment-branch-compact)::before { display: none; }
+.spark-comment-thread [id^="reply-"]:target:focus { outline: 2px solid #c9a74a; outline-offset: 2px; }
 .spark-comment-context { color: var(--thread-muted); font-size: .78rem; line-height: 1.3; margin: .13rem 0; }
 .spark-comments .spark-comment-context a, .spark-thread-dock a { text-decoration: none; }
 .spark-comment-actions { display: flex; flex-wrap: wrap; align-items: center; margin-left: -.65rem; color: var(--thread-muted); }
@@ -1118,6 +1119,8 @@ body:has(.spark-comments) nav[aria-label="Breadcrumb"] { display: none; }
 .spark-draft-media-buttons button:disabled { opacity: .62; }
 .spark-draft-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--draft-lavender); font-size: .75rem; }
 .spark-draft-meta select { min-height: 44px; background: transparent; color: inherit; font-size: 1rem; }
+.conversation-settings :is(input, select, summary):focus-visible { outline: 2px solid #c9a74a; outline-offset: 3px; }
+.conversation-settings :is(input, select, summary) { scroll-margin-block: 5rem; }
 .spark-draft-meta option { background: #281527; }
 .spark-draft-quote { font-size: .85rem; color: var(--draft-lavender); }
 .spark-draft-quote a { color: var(--draft-gold); text-decoration: underline; }
