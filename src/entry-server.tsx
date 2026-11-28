@@ -1,5 +1,5 @@
 import { StrictMode, Suspense } from 'react';
-import { renderToString } from 'react-dom/server';
+import { renderToReadableStream } from 'react-dom/server';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
 import type { HelmetServerState } from '@dr.pogodin/react-helmet';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -79,7 +79,7 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
     },
   });
 
-  const html = renderToString(
+  const stream = await renderToReadableStream(
     <StrictMode>
       <HelmetProvider context={helmetContext}>
         <QueryClientProvider client={queryClient}>
@@ -88,8 +88,12 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
           </JsonLdSiteUrlProvider>
         </QueryClientProvider>
       </HelmetProvider>
-    </StrictMode>
+    </StrictMode>,
+    { signal: AbortSignal.timeout(8000) },
   );
+  // The template needs the complete route and its metadata in one HTML response.
+  await stream.allReady;
+  const html = await new Response(stream).text();
 
   const h = helmetContext.helmet;
   const head = h

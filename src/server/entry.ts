@@ -572,6 +572,7 @@ function normalizeCommerceApiBaseUrlEnv() {
 normalizeCommerceApiBaseUrlEnv();
 
 const app = express();
+let databaseReady: Promise<void> = Promise.resolve();
 
 // Honour x-forwarded-* from the load balancer so req.protocol/req.hostname
 // reflect the public-facing values. Express-maintained parsing respects the
@@ -682,6 +683,9 @@ const apiLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api', apiLimiter);
+app.use('/api', (_req, _res, next) => {
+  databaseReady.then(() => next(), next);
+});
 
 // ── Body size limits ──────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));
@@ -1385,10 +1389,12 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const host = process.env.HOST || "0.0.0.0";
 
 	// Run startup migrations to ensure DB schema matches code (safe to re-run).
-	// Wrapped in void+then to avoid top-level await (not supported in the SSR bundle target).
-	void runStartupMigration().then(startSparkMediaCleanup).catch((e: unknown) => {
+	// Static pages can start immediately. API requests wait for the same migration.
+	databaseReady = runStartupMigration().catch((e: unknown) => {
 		console.error(JSON.stringify({ event: 'startup.migration.uncaught', msg: e instanceof Error ? e.message : String(e) }));
 	});
+
+	void databaseReady.then(startSparkMediaCleanup).catch(() => console.error('spark.media.cleanup.failed'));
 
 	// Boot the Spellful Moments lifecycle email scheduler.
 	// Runs once at boot (after a 10s delay) then every 24 hours.
