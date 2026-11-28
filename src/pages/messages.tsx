@@ -1012,7 +1012,6 @@ export default function MessagesPage() {
   // horoscope state removed — strip removed from inbox per redesign spec
   const bottomRef = useRef<HTMLDivElement>(null);
   const mobileMessageList = useRef<HTMLDivElement>(null);
-  const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -1432,16 +1431,6 @@ export default function MessagesPage() {
     setTimeout(() => setTestNotifStatus('idle'), 4000);
   }
 
-
-  // ── Presence heartbeat ────────────────────────────────────────────────────
-
-  useEffect(() => {
-    if (!myId) return;
-    const ping = () => { void fetch('/api/presence', { method: 'POST', credentials: 'include' }); };
-    ping();
-    heartbeatRef.current = setInterval(ping, 30_000);
-    return () => { if (heartbeatRef.current) clearInterval(heartbeatRef.current); };
-  }, [myId]);
 
   // ── Key setup ─────────────────────────────────────────────────────────────
 

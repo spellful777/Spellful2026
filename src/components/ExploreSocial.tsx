@@ -1,57 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation, useSearchParams } from 'react-router';
-import { ArrowRight, ChevronDown, Mail, Search, SquarePen } from 'lucide-react';
-import { dismissPerson, guestDismissed, PersonRow, readPeople } from './PeopleDiscovery';
-import ExploreConversation from './ExploreConversation';
-import SparkComposer from './SparkComposer';
+import { Link, Navigate, useSearchParams } from 'react-router';
+import { ChevronDown, ChevronRight, Hash, Mail, Search, TrendingUp, UsersRound, X } from 'lucide-react';
+import { readPeople } from './PeopleDiscovery';
+import { AvatarBubble, type ActiveUser } from './ActiveNowStrip';
 import type { CommunityPost } from '@/hooks/useCommunity';
 import { SPARK_TOPICS, topicPath } from '@/lib/spark-topics';
+import socialLogo from '@/assets/spellful-social.webp';
 import '@/styles/explore-social.css';
 
-type DiscussionList = {trending: boolean; discussions: {id:number; title:string; topic:string|null; topicHref:string|null; recentReplies:number}[]};
-type Tab = 'For you' | 'People' | 'Topics';
-const tabs: Tab[] = ['For you','People','Topics'];
+interface Friend extends ActiveUser { online: boolean }
+interface Topic { label: string; href: string; posts: number }
 async function getData<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, {signal, cache:'no-store'});
   if (!response.ok) throw Error('Could not load community content.');
   return response.json();
-}
-
-function People({viewer}: {viewer?:string}) {
-  const [error,setError] = useState('');
-  const people = useQuery({queryKey:['explore-people',viewer ?? null], queryFn:({signal}) =>
-    readPeople(new URLSearchParams({tab:'suggested',limit:'3',...(viewer ? {member:'1'} : {})}),signal)});
-  const rows = people.data?.people.filter(p => viewer || !guestDismissed(p.id));
-  return <section className="explore-panel"><h2>People to follow</h2>
-    {people.isError ? <button onClick={()=>void people.refetch()}>Retry suggestions</button> :
-      people.isPending ? <p role="status">Finding people…</p> : !rows?.length && <p>No new suggestions right now.</p>}
-    {rows?.map(person => <PersonRow key={person.id} person={person} onHide={async p => {
-      try { await dismissPerson(p.id,viewer); await people.refetch(); setError(''); } catch {setError('Couldn’t hide this suggestion. Try again.');}
-    }}/>)}
-    {error && <p role="alert">{error}</p>}
-    <Link className="explore-more" to="/explore/people">Discover more people <ArrowRight size={16}/></Link>
-  </section>;
-}
-
-function Topics({viewer}: {viewer?:string}) {
-  const topics = useQuery({queryKey:['explore-discussions',viewer ?? null],queryFn:({signal}) =>
-    getData<DiscussionList>('/api/community/trending-topics?view=discussions',signal)});
-  const [params, setParams] = useSearchParams();
-  return <section className="explore-panel"><h2>{topics.data?.trending ? 'Trending discussions' : 'Recent discussions'}</h2>
-    {topics.isError ? <button onClick={()=>void topics.refetch()}>Retry discussions</button> :
-      topics.isPending ? <p role="status">Loading discussions…</p> : !topics.data?.discussions.length && <p>No public discussions yet.</p>}
-    {topics.data?.discussions.map(row => <div key={row.id} className="explore-discussion">
-      <Link className="explore-discussion-title" to={'/community/post/'+row.id}>{row.title}</Link>
-      {row.topicHref && <Link className="explore-topic" to={row.topicHref}>{row.topic}</Link>}
-    </div>)}
-    <button className="explore-more" aria-expanded={params.has('allTopics')} onClick={()=>{
-      const next = new URLSearchParams(params); if(next.has('allTopics')) next.delete('allTopics'); else next.set('allTopics','1');
-      setParams(next,{replace:true,preventScrollReset:true});
-    }}>Browse all topics <ChevronDown size={17}/></button>
-    {params.has('allTopics') && <nav aria-label="All community topics" className="explore-topic-list">
-      {SPARK_TOPICS.map(t=><Link key={t} to={topicPath(t)}>{t}</Link>)}</nav>}
-  </section>;
 }
 
 function SocialSearch({term,viewer}:{term:string;viewer?:string}) {
@@ -72,63 +35,93 @@ function SocialSearch({term,viewer}:{term:string;viewer?:string}) {
   </section>;
 }
 
-export default function ExploreSocial({viewer}: {viewer?:string}) {
-  const [params,setParams] = useSearchParams();
-  const location = useLocation();
-  const tab = tabs.find(t=>t.toLowerCase() === params.get('tab')) || 'For you';
-  const [search,setSearch] = useState(() => typeof window !== 'undefined' && window.history.state?.exploreSearch?.viewer === (viewer ?? null) ? window.history.state.exploreSearch.text as string : '');
-  const [term,setTerm] = useState(search.trim());
-  const [composing,setComposing] = useState(false);
-  const [published,setPublished] = useState<number|null>(null);
-  const [onScreen,setOnScreen] = useState(true);
-  const [replying,setReplying] = useState(false);
-  const area = useRef<HTMLElement>(null);
-  const editor = useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    const timer=setTimeout(()=>setTerm(search.trim()),180);
-    return ()=>clearTimeout(timer);
-  },[search]);
-  useEffect(()=>{
-    if (!area.current) return;
-    const observer=new IntersectionObserver(entries=>setOnScreen(entries[0].isIntersecting));
-    observer.observe(area.current); return ()=>observer.disconnect();
-  },[]);
-  useLayoutEffect(()=>{
-    if (!composing) return;
-    editor.current?.querySelector('textarea')?.focus({preventScroll:true});
-    editor.current?.scrollIntoView({block:'nearest'});
-  },[composing]);
 
-  const preview = useQuery({queryKey:['explore-preview',viewer ?? null,published],queryFn:async({signal})=>{
-    if (published) return getData<CommunityPost>('/api/community/posts/'+published,signal);
-    const batch=await getData<{posts:CommunityPost[]}>('/api/community/posts?filter=public&preview=1&limit=1',signal);
-    return batch.posts[0] ?? null;
-  }, enabled: tab==='For you' && !term});
-  function changeSearch(text:string) {
-    setSearch(text);
-    window.history.replaceState({...window.history.state,exploreSearch:{viewer:viewer ?? null,text}},'');
+function Friends({ viewer }: { viewer: string }) {
+  const friends = useQuery({
+    queryKey: ['explore-friends', viewer],
+    queryFn: ({ signal }) => getData<{ friends: Friend[] }>('/api/coven?view=explore', signal),
+    refetchInterval: 30_000,
+    retry: false,
+  });
+
+  if (friends.isError) return <button className="social-text-link" onClick={() => void friends.refetch()}>Retry loading friends</button>;
+  if (friends.isPending) return <p className="social-message" role="status">Loading your Coven…</p>;
+  if (!friends.data.friends.length) return <Link className="social-text-link" to="/explore/people"><UsersRound size={17}/> Find Coven friends</Link>;
+
+  return <nav className="social-friends" aria-label="Coven friends">
+    {friends.data.friends.map(friend => <AvatarBubble key={friend.id} user={friend} online={friend.online}/>)}
+  </nav>;
+}
+
+export default function ExploreSocial({ viewer }: { viewer?: string }) {
+  const [params, setParams] = useSearchParams();
+  const showTopics = params.get('tab') === 'topics' || params.has('allTopics');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [term, setTerm] = useState('');
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const trends = useQuery({
+    queryKey: ['explore-trending-topic', viewer ?? null],
+    queryFn: ({ signal }) => getData<{ topics: Topic[] }>('/api/community/trending-topics', signal),
+    staleTime: 60_000,
+  });
+  const leading = trends.data?.topics[0];
+
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(search.trim()), 180);
+    return () => clearTimeout(timer);
+  }, [search]);
+  useEffect(() => {
+    if (searchOpen) searchInput.current?.focus({ preventScroll: true });
+  }, [searchOpen]);
+  function closeSearch() {
+    setSearchOpen(false);
+    setSearch('');
+    searchButton.current?.focus({ preventScroll: true });
   }
-  const returnUrl=location.pathname+location.search;
-  return <section ref={area} className="explore-social" aria-labelledby="explore-social-title">
-    <header className="explore-social-header"><h1 id="explore-social-title">Spellful Social</h1>
-      <Link className="explore-inbox" aria-label="Messages" to={viewer ? '/messages' : '/login?redirect=%2Fmessages'}><Mail size={21}/></Link></header>
-    <label className="explore-search"><Search size={17} aria-hidden="true"/><input type="search" aria-label="Search people, posts, or topics" placeholder="Search people, posts, or topics" value={search} onChange={e=>changeSearch(e.target.value)}/></label>
-    <nav className="explore-tabs" aria-label="Social views">{tabs.map(t=><button key={t} aria-pressed={t===tab && !search} onClick={()=>{
-      changeSearch('');setTerm('');setComposing(false);setReplying(false);
-      const next=new URLSearchParams(params); next.delete('allTopics');
-      if(t==='For you') next.delete('tab'); else next.set('tab',t.toLowerCase());
-      setParams(next,{replace:true,preventScrollReset:true});
-    }}><span>{t}</span></button>)}</nav>
-    {search.trim() ? term===search.trim() ? <SocialSearch term={term} viewer={viewer}/> : <p role="status">Searching the community…</p> :
-      tab==='People' ? <People viewer={viewer}/> : tab==='Topics' ? <Topics viewer={viewer}/> : <>
-      {composing && <div ref={editor} className="feed-editor-slot"><SparkComposer inline onClose={()=>setComposing(false)} onPublished={id=>{setComposing(false);setPublished(id);}}/></div>}
-      {preview.isError ? <button className="explore-more" onClick={()=>void preview.refetch()}>Couldn’t load the conversation. Retry</button> :
-        preview.isPending ? <p className="explore-status" role="status">Loading conversation…</p> :
-        preview.data ? <ExploreConversation key={preview.data.id} post={preview.data} viewer={viewer} onThread={setReplying}/> :
-        <p className="explore-status">No public conversations yet.</p>}
-      <div className="explore-footer"><Link className="explore-more" to="/community">View more conversations <ArrowRight size={17}/></Link>
-      {onScreen && !composing && !replying && (viewer ? <button className="feed-compose-button explore-pencil" aria-label="New post" onClick={()=>setComposing(true)}><SquarePen size={21}/></button> :
-        <Link className="feed-compose-button explore-pencil" aria-label="Sign in to post" to={'/login?redirect='+encodeURIComponent(returnUrl)}><SquarePen size={21}/></Link>)}</div>
-    </>}
+  function toggleTopics() {
+    const next = new URLSearchParams(params);
+    next.delete('allTopics');
+    if (showTopics) next.delete('tab');
+    else next.set('tab', 'topics');
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
+
+  if (params.get('tab') === 'people') return <Navigate replace to="/explore/people"/>;
+  return <section className="explore-social" aria-labelledby="explore-social-title">
+    <header className="explore-social-header">
+      <h1 id="explore-social-title"><img src={socialLogo} alt="Spellful Social" width="146" height="65"/></h1>
+      <div className="social-utilities">
+        <button ref={searchButton} aria-expanded={searchOpen} aria-controls="explore-social-search" aria-label="Search the community"
+          onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}>{searchOpen ? <X size={19}/> : <Search size={19}/>}</button>
+        <Link aria-label="Messages" to={viewer ? '/messages' : '/login?redirect=%2Fmessages'}><Mail size={20}/></Link>
+      </div>
+    </header>
+
+    {searchOpen && <div id="explore-social-search" onKeyDown={event => { if (event.key === 'Escape') closeSearch(); }}>
+      <label className="explore-search"><Search size={17} aria-hidden="true"/>
+        <input ref={searchInput} type="search" aria-label="Search people, posts, or topics" placeholder="Search people, posts, or topics"
+          value={search} onChange={event => setSearch(event.target.value)}/>
+      </label>
+      {search.trim() ? (term === search.trim() ? <SocialSearch term={term} viewer={viewer}/> : <p role="status">Searching…</p>) :
+        <Link className="social-text-link" to="/explore/people">Discover people</Link>}
+    </div>}
+
+    {viewer ? <Friends viewer={viewer}/> : <Link className="social-text-link" to="/explore/people"><UsersRound size={17}/> Discover people</Link>}
+
+    <div className="social-trend">
+      {trends.isError ? <button onClick={() => void trends.refetch()}>Retry trending topic</button> :
+        leading ? <Link className="social-trend-link" to={leading.href}>
+          <TrendingUp size={20} aria-hidden="true"/>
+          <span><small>Trending topic</small><strong>{leading.label}</strong></span>
+          <ChevronRight size={16} aria-hidden="true"/>
+        </Link> :
+        <span className="social-message">{trends.isPending ? 'Loading trending topic…' : 'No trending topic yet'}</span>}
+      <button className="social-topics-toggle" aria-expanded={showTopics} onClick={toggleTopics}>Topics <ChevronDown size={14}/></button>
+    </div>
+    {showTopics && <nav aria-label="All community topics" className="explore-topic-list">
+      {SPARK_TOPICS.map(topic => <Link key={topic} to={topicPath(topic)}><Hash size={14}/>{topic}</Link>)}
+    </nav>}
   </section>;
 }

@@ -325,7 +325,7 @@ export default function ExplorePage() {
           ) : (
             <>
               {/* Recently visited */}
-              {(viewer || recentItems.length > 0) && (
+              {recentItems.length > 0 && (
                 <section className="explore-shortcuts" aria-labelledby="explore-recent">
                   <div className="explore-shortcut-label flex items-center gap-2 mb-3">
                     <Clock className="w-3.5 h-3.5" style={{ color: 'hsl(var(--muted-foreground))' }} aria-hidden="true" />
@@ -334,7 +334,6 @@ export default function ExplorePage() {
                     </h3>
                   </div>
                   <div className="explore-shortcut-links flex flex-wrap gap-2">
-                    {!recentItems.length && <p className="text-sm text-muted-foreground">Tools you open here will appear here.</p>}
                     {recentItems.map((item) => (
                       <Link
                         key={item.href}

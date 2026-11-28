@@ -431,16 +431,6 @@ function MemberCommunity({ session }: { session: NonNullable<ReturnType<typeof u
     return () => { controller.abort(); clearInterval(timer); };
   }, [isFeed, session?.user?.id, feedPage, newestId, postsLoading, postsError]);
 
-  // Presence heartbeat — registers this user as online so the live count is accurate.
-  // Fires immediately on mount and refreshes every 4 minutes (well within the 5-min window).
-  useEffect(() => {
-    if (!session?.user?.id) return;
-    const ping = () => { void fetch('/api/presence', { method: 'POST', credentials: 'include' }); };
-    ping();
-    const interval = setInterval(ping, 4 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, [session?.user?.id]);
-
   // Advance community feed cursor — marks all current posts as seen, clearing the badge.
   // Called on mount AND when the user dismisses the since-you-were-away banner.
   const advanceCursor = () => {

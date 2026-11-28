@@ -1,5 +1,5 @@
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { type ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { ScrollRestoration, useLocation } from 'react-router';
 import { useCovenPressGlow } from '@/hooks/useCovenPressGlow';
 import { useSession } from '@/lib/auth/auth-client';
@@ -35,6 +35,26 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   // On mobile, the header hides itself when logged in (hidden md:block).
   // Only apply top padding when the header is actually visible.
   const { pathname, search } = useLocation();
+  const viewerId = session?.user.id;
+  const socialPresence = pathname === '/community' || pathname === '/messages';
+  useEffect(() => {
+    if (!viewerId) return;
+    const abort = new AbortController();
+    function ping() {
+      if (document.visibilityState !== 'visible') return;
+      // Only the original social routes notify open conversations.
+      const url = socialPresence ? '/api/presence' : '/api/presence?activity=1';
+      void fetch(url, { method: 'POST', credentials: 'include', signal: abort.signal }).catch(() => {});
+    }
+    ping();
+    const interval = window.setInterval(ping, 45_000);
+    document.addEventListener('visibilitychange', ping);
+    return () => {
+      abort.abort();
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', ping);
+    };
+  }, [viewerId, socialPresence]);
   const feed = new URLSearchParams(search).get('feed');
   const communityHome = pathname === '/community' && [null,'feed','following','groups','forums'].includes(new URLSearchParams(search).get('view'));
   const exploreHome = pathname === '/explore';

@@ -15,7 +15,7 @@ export function followingFeedAuthor(viewer: string) {
   return sql`(${followsPostAuthor(viewer)} or ${covenWithPostAuthor(viewer)} or (${communityPosts.userId} = ${viewer} and ${communityPosts.audience} = 'coven'))`;
 }
 
-function acceptedFriend(viewer: string | SQLWrapper, author: SQLWrapper) {
+export function acceptedFriend(viewer: string | SQLWrapper, author: SQLWrapper) {
   return sql`exists (select 1 from ${covenConnections}
     where ${covenConnections.status} = 'accepted' and
       ((${covenConnections.requesterId} = ${viewer} and ${covenConnections.receiverId} = ${author}) or
