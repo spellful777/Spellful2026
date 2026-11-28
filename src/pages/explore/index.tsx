@@ -175,14 +175,14 @@ function SearchResults({ query, onNavigate }: { query: string; onNavigate: (href
 
 function CategorySection({ category, onNavigate }: { category: ExploreCategory; onNavigate: (href: string) => void }) {
   return (
-    <div>
-      <p
+    <section className="explore-directory-group" aria-labelledby={category.id + "-label"}>
+      <h3 id={category.id + "-label"}
         className="text-xs uppercase tracking-widest mb-3"
         style={{ color: category.color, fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}
       >
         {category.label}
-      </p>
-      <div className="grid grid-cols-1 gap-2">
+      </h3>
+      <div className="explore-directory-grid grid grid-cols-1 gap-2">
         {category.items.map((item, i) => (
           <motion.div
             key={item.href}
@@ -193,11 +193,11 @@ function CategorySection({ category, onNavigate }: { category: ExploreCategory; 
             <Link
               to={item.href}
               onClick={() => onNavigate(item.href)}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="explore-tool flex items-center gap-3 px-4 py-3 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
             >
               <span
-                className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                className="explore-tool-icon w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: `${category.color.replace(')', ' / 0.12)')}`, color: category.color }}
               >
                 {item.icon}
@@ -210,12 +210,12 @@ function CategorySection({ category, onNavigate }: { category: ExploreCategory; 
                   {item.desc}
                 </p>
               </div>
-              <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />
+              <ChevronRight aria-hidden="true" className="explore-tool-chevron w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />
             </Link>
           </motion.div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -269,7 +269,7 @@ export default function ExplorePage() {
         {!isPending && <ExploreSocial key={viewer ?? 'guest'} viewer={viewer}/>}
         {/* Header */}
         <div
-          className="px-4 pt-4 pb-3"
+          className="explore-resource-header px-4 pt-4 pb-3"
           style={{
             background: 'hsl(var(--background) / 0.96)',
             backdropFilter: 'blur(12px)',
@@ -319,21 +319,21 @@ export default function ExplorePage() {
           </div>
         </div>
 
-        <div className="px-4 pt-5 flex flex-col gap-8">
+        <div className="explore-resources px-4 pt-5 flex flex-col gap-8">
           {isSearching ? (
             <SearchResults query={query} onNavigate={handleNavigate} />
           ) : (
             <>
               {/* Recently visited */}
               {(viewer || recentItems.length > 0) && (
-                <div>
-                  <div className="flex items-center gap-2 mb-3">
+                <section className="explore-shortcuts" aria-labelledby="explore-recent">
+                  <div className="explore-shortcut-label flex items-center gap-2 mb-3">
                     <Clock className="w-3.5 h-3.5" style={{ color: 'hsl(var(--muted-foreground))' }} aria-hidden="true" />
-                    <p className="text-xs uppercase tracking-widest" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
+                    <h3 id="explore-recent" className="text-xs uppercase tracking-widest" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                       {explore.recentLabel}
-                    </p>
+                    </h3>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="explore-shortcut-links flex flex-wrap gap-2">
                     {!recentItems.length && <p className="text-sm text-muted-foreground">Tools you open here will appear here.</p>}
                     {recentItems.map((item) => (
                       <Link
@@ -353,15 +353,15 @@ export default function ExplorePage() {
                       </Link>
                     ))}
                   </div>
-                </div>
+                </section>
               )}
 
               {/* Quick access chips */}
-              <div>
-                <p className="text-xs uppercase tracking-widest mb-3" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
+              <section className="explore-shortcuts" aria-labelledby="explore-popular">
+                <h3 id="explore-popular" className="explore-shortcut-label text-xs uppercase tracking-widest mb-3" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
                   {explore.popularLabel}
-                </p>
-                <div className="flex flex-wrap gap-2">
+                </h3>
+                <div className="explore-shortcut-links flex flex-wrap gap-2">
                   {[
                     { label: 'Daily Tarot', href: '/tarot' },
                     { label: 'Moon Phase', href: '/moon-calendar' },
@@ -387,7 +387,7 @@ export default function ExplorePage() {
                     </Link>
                   ))}
                 </div>
-              </div>
+              </section>
 
               {/* All categories */}
               {CATEGORIES.map((cat) => (

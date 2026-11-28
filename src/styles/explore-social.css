@@ -62,3 +62,71 @@
 .explore-social:has(input:focus) .explore-pencil { visibility:hidden; }
 .explore-page .resource-chip { min-height:44px; display:inline-flex; align-items:center; }
 @media (min-width:768px){.explore-social { border-radius:1rem; margin:1rem 0; }}
+
+@media (max-width: 767px) {
+  .explore-social {
+    padding: max(.25rem, env(safe-area-inset-top)) .875rem 0;
+  }
+  .explore-social-header { margin-bottom: 0; }
+  .explore-social h1 { font-size: 1.55rem; }
+  .explore-inbox { border: 0; background: transparent; }
+  .explore-tabs { margin: 0 0 .25rem; }
+  .explore-conversation { padding: .25rem .65rem 0; border-radius: .7rem; }
+  .explore-conversation .spark-byline-meta { font-size: .75rem; line-height: 1.25; }
+  .explore-post-text { font-size: 1rem; line-height: 1.35; margin: .125rem 0; }
+  .explore-reading { margin-top: .25rem; }
+  .explore-reading summary { min-height: 44px; padding-block: .125rem; }
+  .explore-actions { margin-top: .125rem; border: 0; }
+  .explore-footer { min-height: 44px; }
+  .explore-resource-header { padding: .5rem .875rem .375rem; }
+  .explore-resource-header h2 { margin-bottom: .25rem; font-size: 1.3rem; line-height: 1.25; }
+  .explore-resources { gap: .75rem; padding: .375rem .875rem 0; }
+  .explore-shortcuts {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr);
+    gap: .375rem;
+    align-items: center;
+  }
+  .explore-shortcuts + .explore-shortcuts { margin-top: -.5rem; }
+  .explore-shortcut-label { margin: 0; }
+  .explore-shortcut-label svg { display: none; }
+  .explore-shortcuts h3, .explore-directory-group h3 {
+    font-size: .75rem;
+    line-height: 1.25;
+    letter-spacing: .055em;
+  }
+  .explore-shortcut-links {
+    flex-wrap: nowrap;
+    gap: .375rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  .explore-shortcut-links .resource-chip {
+    flex: none;
+    white-space: nowrap;
+    padding: 0 .625rem;
+    border-radius: .65rem;
+  }
+  .explore-directory-group h3 { margin-bottom: .25rem; }
+  .explore-directory-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: .25rem .5rem;
+  }
+  .explore-directory-grid > div { min-width: 0; }
+  .explore-tool {
+    min-height: 44px;
+    height: 100%;
+    gap: .4rem;
+    padding: .375rem .45rem;
+    border-radius: .55rem;
+  }
+  .explore-tool-icon { width: 1.5rem; height: 1.5rem; }
+  .explore-tool-icon svg { width: 1rem; height: 1rem; }
+  .explore-tool p:first-child { line-height: 1.2; }
+  .explore-tool .truncate { white-space: normal; line-height: 1.2; }
+  .explore-tool, .explore-shortcut-links a { scroll-margin-block: 1rem calc(4rem + env(safe-area-inset-bottom)); }
+  .explore-tool-chevron { display: none; }
+}
