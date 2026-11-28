@@ -1,0 +1,13 @@
+import { communityReplies, user } from '@/server/db/schema.js';
+import { memberAvatar } from './member-avatar.js';
+
+export const replyPreviewFields = {
+  id: communityReplies.id,
+  parentId: communityReplies.parentId,
+  body: communityReplies.body,
+  gifUrl: communityReplies.gifUrl,
+  createdAt: communityReplies.createdAt,
+  name: user.name,
+  username: user.username,
+  image: memberAvatar.as('preview_image'),
+};

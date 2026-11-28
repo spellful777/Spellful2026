@@ -1,0 +1,44 @@
+import * as Dialog from '@radix-ui/react-dialog';
+import { Check, ChevronDown, Globe2, UsersRound } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+type Audience = 'public' | 'coven';
+
+export default function PostOptionsSheet({ audience, onChange, onDone, forumLink, children }: {
+  audience: Audience;
+  onChange: (audience: Audience) => void;
+  onDone: () => void;
+  forumLink: ReactNode;
+  children: ReactNode;
+}) {
+  const publicPost = audience === 'public';
+  const Icon = publicPost ? Globe2 : UsersRound;
+  return <Dialog.Root>
+    <Dialog.Trigger asChild>
+      <button type="button" className="audience-chip" aria-label={'Post options, ' + (publicPost ? 'Public' : 'My Coven')}>
+        <Icon size={15}/>{publicPost ? 'Public' : 'My Coven'}<ChevronDown size={13}/>
+      </button>
+    </Dialog.Trigger>
+    <Dialog.Portal>
+      <Dialog.Overlay className="post-options-shade"/>
+      <Dialog.Content className="post-options-sheet" onCloseAutoFocus={event => { event.preventDefault(); onDone(); }}>
+        <header><Dialog.Title>Post options</Dialog.Title><Dialog.Close asChild><button type="button">Done</button></Dialog.Close></header>
+        <Dialog.Description>Who can see this post?</Dialog.Description>
+        <div className="audience-choices">
+          {(['public', 'coven'] as const).map(value => {
+            const isPublic = value === 'public';
+            const ChoiceIcon = isPublic ? Globe2 : UsersRound;
+            return <button key={value} type="button" aria-pressed={audience === value} onClick={() => onChange(value)}>
+              <ChoiceIcon size={20}/><span><strong>{isPublic ? 'Public' : 'My Coven'}</strong>
+              <small>{isPublic ? 'Everyone in the public feed' : 'Only you and your confirmed Coven friends'}</small></span>
+              {audience === value && <Check size={19} aria-hidden="true"/>}
+            </button>;
+          })}
+        </div>
+        <div className="options-secondary">{forumLink}
+          <details><summary>More settings</summary>{children}</details>
+        </div>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}

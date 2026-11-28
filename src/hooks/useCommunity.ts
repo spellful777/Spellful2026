@@ -18,13 +18,24 @@ export interface CommunityCategory {
   joined?: boolean;
 }
 
+export interface FeedReply {
+  id: number;
+  parentId: number | null;
+  name: string | null;
+  username: string | null;
+  image: string | null;
+  createdAt: string;
+  body: string;
+  gifUrl: string | null;
+}
+
 export interface CommunityPost {
   id: number;
   type: 'discussion' | 'question' | 'spark';
   title: string;
   preview?: string;
   forumPost?: boolean;
-  replyPreviews?: { id: number; name: string | null; username: string | null; body: string; gifUrl: string | null }[];
+  replyPreviews?: FeedReply[];
   audience?: string | null;
   sparkTopic?: string | null;
   sparkReading?: SparkReading | null;

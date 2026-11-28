@@ -1,3 +1,4 @@
+import { replyPreviewFields } from '@/server/lib/reply-preview.js';
 import { welcomePinned, replyPermission, redistributionAllowed } from '@/server/lib/conversation-settings.js';
 import { getBlockedUserIds } from '@/server/lib/block-check.js';
 import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
@@ -168,19 +169,24 @@ export default async function handler(req: Request, res: Response) {
   }
 
   const activePosts = posts.filter(p => p.replyCount).map(p => p.id);
-  const replyPreviews = new Map<number, {id: number; body: string; gifUrl: string | null; name: string | null; username: string | null}[]>();
+  const previewQuery = () => db.select({ ...replyPreviewFields, postId: communityReplies.postId })
+    .from(communityReplies).innerJoin(user, eq(user.id, communityReplies.userId));
+  type PreviewRow = Awaited<ReturnType<typeof previewQuery>>[number];
+  const replyPreviews = new Map<number, PreviewRow[]>();
   if (activePosts.length) {
-    const ranked = db.select({ id: communityReplies.id, postId: communityReplies.postId,
-      body: communityReplies.body, gifUrl: communityReplies.gifUrl, name: user.name, username: user.username,
-      rank: sql<number>`row_number() over(partition by ${communityReplies.postId} order by ${communityReplies.id})`.as('reply_rank'),
-    }).from(communityReplies).innerJoin(user, eq(user.id, communityReplies.userId))
-      .where(and(inArray(communityReplies.postId, activePosts), sql`${communityReplies.id} in (${readableReplies(myId)})`,
-        blocked.length ? notInArray(communityReplies.userId, blocked) : undefined)).as('ranked');
-    const rows = await db.select().from(ranked).where(sql`${ranked.rank} <= 2`).orderBy(ranked.id);
-    for (const { postId, rank, ...reply } of rows) {
-      const group = replyPreviews.get(postId) ?? [];
+    const readable = sql`${communityReplies.id} in (${readableReplies(myId)})`;
+    const ranked = db.select({ id: communityReplies.id, rank: sql<number>`row_number() over
+      (partition by ${communityReplies.postId} order by ${communityReplies.id} desc)`.as('reply_rank') })
+      .from(communityReplies).where(and(inArray(communityReplies.postId, activePosts), readable)).as('ranked');
+    const recent = await previewQuery().where(inArray(communityReplies.id,
+      db.select({ id: ranked.id }).from(ranked).where(sql`${ranked.rank} <= 2`)));
+    const shown = new Set(recent.map(reply => reply.id));
+    const missing = recent.flatMap(reply => reply.parentId && !shown.has(reply.parentId) ? [reply.parentId] : []);
+    const parents = missing.length ? await previewQuery().where(and(inArray(communityReplies.id, missing), readable)) : [];
+    for (const reply of [...recent, ...parents].sort((a, b) => a.id - b.id)) {
+      const group = replyPreviews.get(reply.postId) ?? [];
       group.push(reply);
-      replyPreviews.set(postId, group);
+      replyPreviews.set(reply.postId, group);
     }
   }
   const originals = await loadOriginalSparks(posts, myId);

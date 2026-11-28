@@ -1,3 +1,4 @@
+import { replyPreviewFields } from '@/server/lib/reply-preview.js';
 import { replyPermission } from '@/server/lib/conversation-settings.js';
 import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
 import { notifyConversationReply } from '@/server/lib/community-conversation-notification.js';
@@ -9,7 +10,7 @@ import { notifyCommunityMentions } from '@/server/lib/community-mention-notifica
 import { visiblePostForMember, readableReplies } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityReplies, communityPosts } from '@/server/db/schema.js';
+import { communityReplies, communityPosts, user } from '@/server/db/schema.js';
 import { and, eq, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
@@ -98,14 +99,13 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!item && !conflict) return res.status(403).json({error:'Replies are restricted by the author.'});
   if (conflict || !item) return res.status(409).json({error:'This submission belongs to a different draft.'});
   const replyId = item.id;
-  if (replay) return res.json({id:replyId});
-
-  if (followUp) {
+  if (followUp && !replay) {
     await notifyCommunityFollowUp(postId, replyId, session.user.id).catch(() => {
       console.error('community.follow-up-notifications.failed');
     });
-    return res.status(201).json({ id: replyId });
   }
 
-  res.status(201).json({ id: replyId });
+  const [reply] = await db.select(replyPreviewFields).from(communityReplies)
+    .innerJoin(user, eq(user.id, communityReplies.userId)).where(eq(communityReplies.id, replyId)).limit(1);
+  res.status(replay ? 200 : 201).json({ id: replyId, reply });
 }

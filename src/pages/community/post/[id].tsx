@@ -452,19 +452,25 @@ export default function PostThreadPage() {
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) target.animate([{outline:'2px solid #c9a74a'}, {outline:'2px solid transparent'}],{duration:1600});
   }, [hash, postLoading, repliesLoading, repliesError]);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const threadRef = useRef<HTMLElement>(null);
   function focusReply(target: ReplyTarget | null) {
     if (!postId) return;
     if (!session) { navigate('/login?redirect=' + encodeURIComponent(target ? sparkReplyPath(postId, target.id) : '/community/post/' + postId)); return; }
+    setEditorOpen(true);
     setReplyTo(target);
     fieldRef.current?.focus({ preventScroll: post?.type === 'spark' });
   }
   useEffect(() => {
     const draft = window.history.state?.replyDraft;
     setReplyTo(draft?.postId === postId && draft.viewer === session?.user.id ? draft.replyTo : null);
+    setEditorOpen(draft?.postId === postId && draft.viewer === session?.user.id);
     postedReply.current = null;
   }, [postId, session?.user.id]);
+  useEffect(() => {
+    if (editorOpen) fieldRef.current?.focus({preventScroll:true});
+  }, [editorOpen, replyTo]);
   const [showShareToast, setShowShareToast] = useState(false);
 
   const [muting, setMuting] = useState(false);
@@ -627,6 +633,7 @@ export default function PostThreadPage() {
           currentUserId={session?.user?.id}
           depth={depth}
         >
+          {spark && editorOpen && replyTo?.id === r.id && composer}
           {items.some(item => item.parentId === r.id) ? buildTree(items, r.id, depth + 1) : null}
         </ReplyCard>
       ));
@@ -647,12 +654,14 @@ export default function PostThreadPage() {
       <ReplyComposer
         key={post.id}
         fieldRef={fieldRef}
-        sparkAuthor={sparkAuthor}
+        sparkAuthor={spark ? sparkAuthor : undefined}
+        onClose={spark ? () => { setEditorOpen(false); setReplyTo(null); } : undefined}
         canFollowUp={!spark && session?.user?.id === post.userId}
         postId={post.id}
         replyTo={replyTo}
         onClear={() => setReplyTo(null)}
         onSubmitted={replyId => {
+          setEditorOpen(false);
           postedReply.current = replyId ?? null;
           reloadReplies();
           setPost(current => current ? { ...current, replyCount: current.replyCount + 1 } : current);
@@ -929,6 +938,7 @@ export default function PostThreadPage() {
             </article>
           ) : null}
 
+          {spark && editorOpen && !replyTo && composer}
           {/* Post confirm delete */}
           <AnimatePresence>
             {postConfirmDelete && post && (
@@ -1082,7 +1092,7 @@ export default function PostThreadPage() {
 
 
         </div>
-        <div className="spark-thread-dock">{composer}</div>
+        <div className="spark-thread-dock">{(!spark || !session || post?.canReply === false || post?.isLocked) && composer}</div>
       </main>
     </>
   );

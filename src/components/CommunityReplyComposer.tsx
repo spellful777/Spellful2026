@@ -1,9 +1,11 @@
+import type { FeedReply } from '@/hooks/useCommunity';
+import { profileAvatar } from '@/lib/default-avatars';
 import { useCommunitySubmission } from '@/lib/use-community-submission';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ReplyGif } from './ReplyGif';
 import { useSession } from '@/lib/auth/auth-client';
-import { Send, Lock } from 'lucide-react';
+import { ArrowUp, Plus, Send, X, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CommentGifPicker } from '@/components/CommentGifPicker';
 import { CommentLinkPreview } from '@/components/CommentLinkPreview';
@@ -30,16 +32,21 @@ export function ReplyComposer({
   canFollowUp,
   sparkAuthor,
   fieldRef,
+  onClose,
 }: {
   postId: number;
   replyTo: ReplyTarget | null;
   sparkAuthor?: string;
   fieldRef: React.RefObject<HTMLTextAreaElement | null>;
   onClear: () => void;
-  onSubmitted: (replyId?: number) => void;
+  onClose?: () => void;
+  onSubmitted: (replyId?: number, reply?: FeedReply) => void;
   isLocked: boolean;
   canFollowUp: boolean;
 }) {
+  const countId = useId();
+  const lock = useRef(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [body, setBody] = useState('');
   const { submitBody, markSubmitted } = useCommunitySubmission();
   const [submitting, setSubmitting] = useState(false);
@@ -79,7 +86,8 @@ export function ReplyComposer({
 
   const submit = async () => {
     const trimmed = body.trim();
-    if ((!trimmed && !gifUrl) || submitting || tooLong) return;
+    if ((!trimmed && !gifUrl) || lock.current || tooLong) return;
+    lock.current = true;
     setSubmitting(true);
     setError('');
     try {
@@ -92,6 +100,7 @@ export function ReplyComposer({
         const data = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(data.error ?? 'Could not post your reply.');
       }
+      const created = await res.json();
       markSubmitted();
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }
       setBody('');
@@ -99,15 +108,22 @@ export function ReplyComposer({
       setGifUrl(null);
       setGifOpen(false);
       setFollowUp(false);
+      onSubmitted(created.id, created.reply);
       onClear();
-      const created = await res.json().catch(() => null);
-      onSubmitted(typeof created?.id === 'number' ? created.id : undefined);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not post your reply.');
     } finally {
+      lock.current = false;
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    const input = fieldRef.current;
+    if (!sparkAuthor || !input || CSS.supports('field-sizing', 'content')) return;
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
+  }, [body, sparkAuthor, fieldRef]);
 
   if (isLocked) {
     return (
@@ -117,29 +133,14 @@ export function ReplyComposer({
     );
   }
 
-  return (
-    <div className={sparkAuthor ? 'spark-comment-composer' : 'rounded-xl border border-border bg-card p-4'}>
-      {(replyTo || sparkAuthor) && (
-        <div className="flex items-center justify-between mb-2 text-xs text-accent">
-          <span>Replying to <CommentHandle name={replyTo ? handleName(replyTo) : sparkAuthor!} />{sparkAuthor && replyTo && <> · Post by <CommentHandle name={sparkAuthor} /></>}</span>
-          {replyTo && <button onClick={onClear} aria-label="Clear reply target" className="text-muted-foreground hover:text-foreground transition-colors">✕</button>}
-        </div>
-      )}
-      {canFollowUp && !replyTo && (
-        <label className="mb-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={followUp} onChange={event => setFollowUp(event.target.checked)} />
-          Post an author follow-up
-        </label>
-      )}
-      {error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}
-      {gifOpen && <CommentGifPicker onCancel={() => setGifOpen(false)} onPick={url => { setGifUrl(url); setGifOpen(false); }} />}
-      {gifUrl && <div className="mb-2"><ReplyGif url={gifUrl} /><button onClick={() => setGifUrl(null)} className="min-h-11 text-xs">Remove GIF</button></div>}
-      {sparkAuthor && activeLink && activeLink !== removedPreview && <CommentLinkPreview text={body} onRemove={() => setRemovedPreview(activeLink)} />}
-      <div className={sparkAuthor ? 'spark-comment-input' : undefined}>
-      <textarea
+  const showCount = !!sparkAuthor && count >= SPARK_COMMENT_LIMIT - 40;
+  const disabled = submitting || (!body.trim() && !gifUrl) || tooLong;
+  const input = (<textarea
         ref={fieldRef}
         aria-label="Write a reply"
-        aria-describedby={sparkAuthor ? 'spark-comment-count' : undefined}
+        readOnly={submitting}
+        aria-describedby={showCount ? countId : undefined}
+        aria-invalid={tooLong}
         value={body}
         onPaste={event => {
           if (!sparkAuthor || !gifsEnabled) return;
@@ -163,21 +164,44 @@ export function ReplyComposer({
         placeholder={sparkAuthor ? "Write a reply…" : community_post.replyPlaceholder}
         rows={sparkAuthor ? 1 : 4}
         className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-1 focus:ring-primary"
-      />
-      <div className={sparkAuthor ? 'flex items-center gap-2' : 'flex justify-end mt-2'}>
-        {sparkAuthor && gifsEnabled && <Button size="sm" variant="outline" aria-label="Choose a GIF" aria-expanded={gifOpen} onClick={() => setGifOpen(open => !open)}><span>GIF</span></Button>}
-        <Button
-          size="sm"
-          disabled={(!body.trim() && !gifUrl) || submitting || tooLong}
-          onClick={submit}
-          className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          {!sparkAuthor && <Send className="w-3.5 h-3.5" />}
-          {submitting ? community_post.postingLabel : canFollowUp && !replyTo && followUp ? 'Post follow-up' : sparkAuthor ? 'Reply' : community_post.postReplyLabel}
-        </Button>
+      />);
+  if (sparkAuthor) return <section className="thread-editor" aria-label="Inline reply">
+    <img className="thread-editor-avatar" src={profileAvatar(session?.user.image, (session?.user as {avatarPreset?:string})?.avatarPreset)} alt=""/>
+    <div className="thread-editor-content">
+      <div className="thread-recipient"><span>Replying to <CommentHandle name={replyTo ? handleName(replyTo) : sparkAuthor}/></span>
+        {(onClose || replyTo) && <button aria-label="Close reply" disabled={submitting} onClick={onClose || onClear}><X size={15}/></button>}
       </div>
+      <div className="thread-entry">
+        <button type="button" aria-label="Reply options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(open => !open)}><Plus size={18}/></button>
+        {input}
+        <button type="button" className="thread-send" aria-label={error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
       </div>
-      {sparkAuthor && <div className="reply-compose-meta"><Link to="/community/new" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: gifUrl ? 'Your GIF stays in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link><p id="spark-comment-count" className={`text-right text-xs ${tooLong ? 'text-destructive' : 'text-muted-foreground'}`}>{count} / {SPARK_COMMENT_LIMIT}{tooLong && ` · ${count - SPARK_COMMENT_LIMIT} character${count - SPARK_COMMENT_LIMIT === 1 ? '' : 's'} over`}</p></div>}
+      {showCount && <small id={countId} aria-invalid={tooLong}>{count} / {SPARK_COMMENT_LIMIT}</small>}
+      {optionsOpen && <div className="thread-extras">
+        {gifsEnabled && <button onClick={() => setGifOpen(open => !open)} aria-expanded={gifOpen}>Choose a GIF</button>}
+        <details><summary>Post options</summary><Link to="/community/new" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: gifUrl ? 'Your GIF stays in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
+      </div>}
+      {error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}
+      {gifOpen && <CommentGifPicker onCancel={() => setGifOpen(false)} onPick={url => { setGifUrl(url); setGifOpen(false); }} />}
+      {gifUrl && <div className="mb-2"><ReplyGif url={gifUrl} /><button onClick={() => setGifUrl(null)} className="min-h-11 text-xs">Remove GIF</button></div>}
+      {sparkAuthor && activeLink && activeLink !== removedPreview && <CommentLinkPreview text={body} onRemove={() => setRemovedPreview(activeLink)} />}
     </div>
-  );
+  </section>;
+
+  return <div className="rounded-xl border border-border bg-card p-4">
+    {replyTo && <div className="flex items-center justify-between mb-2 text-xs">
+      <span>Replying to <CommentHandle name={handleName(replyTo)}/></span><button onClick={onClear} aria-label="Clear reply target"><X size={16}/></button>
+    </div>}
+      {canFollowUp && !replyTo && (
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={followUp} onChange={event => setFollowUp(event.target.checked)} />
+          Post an author follow-up
+        </label>
+      )}
+    {error && <p role="alert">{error}</p>}
+    {input}
+    <div className="flex justify-end mt-2"><Button size="sm" disabled={disabled} onClick={submit}><Send size={14}/>
+      {submitting ? community_post.postingLabel : followUp ? 'Post follow-up' : community_post.postReplyLabel}
+    </Button></div>
+  </div>;
 }

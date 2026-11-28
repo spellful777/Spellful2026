@@ -1,4 +1,4 @@
-import { useEffect, useState, type Ref } from 'react';
+import { useEffect, useState, type ReactNode, type Ref } from 'react';
 import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import CosmicPulse from './CosmicPulse';
@@ -42,9 +42,10 @@ interface HomeSocialMenuProps {
   sparkRef?: Ref<HTMLAnchorElement>;
   floatingSpark?: boolean;
   community?: boolean;
+  composeAction?: ReactNode;
 }
 
-export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSpark, community }: HomeSocialMenuProps) {
+export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSpark, community, composeAction }: HomeSocialMenuProps) {
   const pendingRequests = useSocialSummary(!visitor)?.pendingRequests ?? 0;
   const location = useLocation();
   const profile = username ? `/u/${encodeURIComponent(username)}` : '/account/edit-profile';
@@ -70,6 +71,7 @@ export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSp
           </DropdownMenu>
           <Link to="/messages" aria-label="Messages" title="Messages"><Mail size={20} aria-hidden="true" /></Link>
         </>}
+        {composeAction}
       </div>
     </div>
     <HomeMoonLink community />

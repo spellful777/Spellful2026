@@ -1,12 +1,11 @@
 import { useReplies } from '@/hooks/useCommunityPost';
-import InlineReplyList from './InlineReplyList';
+import { SparkThreadAuthor } from './SparkThreadAuthor';
 import { ReplyGif } from './ReplyGif';
 import { useSession } from '@/lib/auth/auth-client';
 import FollowMember from './FollowMember';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CommunityPostBody } from './CommunityPostBody';
 import { ReplyComposer, type ReplyTarget } from './CommunityReplyComposer';
-import { sparkReplyPath } from '@/lib/spark-comments';
 import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { topicPath } from '@/lib/spark-topics';
 import { OriginalSparkCard, SparkMediaGallery } from '@/components/SparkMediaGallery';
@@ -14,7 +13,8 @@ import { SparkByline } from '@/components/SparkByline';
 import { SparkCommentActions } from './SparkCommentActions';
 import { Link, useNavigate } from 'react-router';
 import { SparkActions } from '@/components/SparkActions';
-import type { CommunityPost } from '@/hooks/useCommunity';
+import { sparkReplyPath } from '@/lib/spark-comments';
+import type { CommunityPost, FeedReply } from '@/hooks/useCommunity';
 
 export default function SparkCard({ post, compact = false, canInteract = true, onFavorite, onSave }: { post: CommunityPost; compact?: boolean; canInteract?: boolean; onFavorite?: (value: { liked: boolean; likeCount: number }) => void; onSave?: (value: boolean) => void }) {
   const navigate = useNavigate();
@@ -25,22 +25,63 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
   const returned = !!session && draft?.viewer === session.user.id && draft?.postId === post.id;
   const [target, setTarget] = useState<ReplyTarget | null>(returned ? draft.replyTo : null);
   const [compose, setCompose] = useState(returned);
-  const thread = useReplies(compose ? post.id : null, 'chrono', session?.user.id);
-  const [sent, setSent] = useState<number | null>(null);
-  const [extra, setExtra] = useState(0);
+  const [allReplies, setAllReplies] = useState(false);
+  const thread = useReplies(allReplies ? post.id : null, 'chrono', session?.user.id);
+  const [published, setPublished] = useState<FeedReply[]>([]);
+  const [initialCount] = useState(post.replyCount ?? 0);
+  const count = Math.max(post.replyCount ?? 0, initialCount + published.length);
   const field = useRef<HTMLTextAreaElement>(null);
   function reply(to: ReplyTarget | null) { setTarget(to); setCompose(true); }
   useEffect(() => {
     if (!compose || !field.current) return;
     const input = field.current;
     input.focus({preventScroll:true});
-    const reveal = () => { if (document.activeElement === input) input.scrollIntoView({block:'nearest'}); };
+    const reveal = () => {
+      if (document.activeElement !== input) return;
+      input.scrollIntoView({block:'nearest'});
+      const viewport = window.visualViewport;
+      const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+      const bar = document.querySelector('nav[aria-label="Mobile bottom navigation"]')?.getBoundingClientRect();
+      const edge = bar?.height ? Math.min(bottom, bar.top) : bottom;
+      const offset = input.getBoundingClientRect().bottom + 8 - edge;
+      if (offset > 0) window.scrollBy({top:offset, behavior:'instant'});
+    };
     reveal();
     window.visualViewport?.addEventListener('resize',reveal);
     return () => window.visualViewport?.removeEventListener('resize',reveal);
   }, [compose, target]);
   const name = post.authorName ?? post.authorUsername ?? 'Member';
   const destination = `/community/post/${post.id}`;
+
+  function closeReply() {
+    setCompose(false);
+    setTarget(null);
+    if (returned) window.history.replaceState({...window.history.state, replyDraft: undefined}, '');
+  }
+  const editor = compose && <ReplyComposer key={target?.id ?? 'root'} postId={post.id} replyTo={target}
+    sparkAuthor={post.authorUsername ? '@' + post.authorUsername : name} fieldRef={field}
+    canFollowUp={false} isLocked={post.isLocked || post.canReply === false} onClose={closeReply} onClear={closeReply}
+    onSubmitted={(_id, reply) => { if (reply) setPublished(items => items.some(item => item.id === reply.id) ? items : [reply, ...items]); }}/>;
+  const visible = new Map<number, FeedReply>();
+  for (const reply of post.replyPreviews ?? []) visible.set(reply.id, reply);
+  if (allReplies) for (const r of thread.replies) visible.set(r.id, {
+    id:r.id, parentId:r.parentId, name:r.authorName, username:r.authorUsername, image:r.authorImage,
+    createdAt:r.createdAt, body:r.body, gifUrl:r.gifUrl ?? null,
+  });
+  for (const reply of published) visible.set(reply.id, reply);
+  const rows = [...visible.values()].sort((a,b) => b.id - a.id);
+  function renderReplies(parent: number | null, depth = 0): ReactNode {
+    return rows.filter(r => (r.parentId && visible.has(r.parentId) ? r.parentId : null) === parent).map(r =>
+      <div className="feed-thread-reply" data-reply-id={r.id} data-nested={depth > 0} key={r.id}>
+        <SparkThreadAuthor author={{authorName:r.name, authorUsername:r.username, authorImage:r.image, createdAt:r.createdAt}}/>
+        <div className="feed-reply-body"><CommunityPostBody html={r.body} autoLink/>
+          {r.gifUrl && <ReplyGif url={r.gifUrl} className="reply-preview-gif"/>}
+          {canInteract && !post.isLocked && post.canReply !== false && <button onClick={() => reply({id:r.id, authorName:r.name, authorUsername:r.username})}>Reply</button>}
+        </div>
+        {target?.id === r.id && editor}
+        {renderReplies(r.id, depth + 1)}
+      </div>);
+  }
 
   return (
     <article data-feed-post-id={post.id} className={compact ? 'timeline-spark timeline-spark-compact' : 'timeline-spark'}>
@@ -69,20 +110,12 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
         : post.reshareOf && source?.actions ? <SparkActions post={{id:source.id,audience:post.audience,allowReshares:source.allowReshares,liked:source.actions.liked,
           likeCount:source.actions.likeCount,replyCount:source.actions.replyCount,bookmarked:source.actions.saved,reshared:source.actions.reshared}}
           canInteract={canInteract} cardAuthor={source.authorName ?? 'Member'} compact={compact} /> :
-      <SparkActions post={{...post, replyCount: (post.replyCount ?? 0) + extra}} onReply={!post.isLocked && post.canReply !== false ? () => reply(null) : undefined} cardAuthor={name} compact={compact} canInteract={canInteract} onFavorite={onFavorite} onSave={onSave} />}
-      {!compose && !!post.replyPreviews?.length && <div className="feed-replies">{post.replyPreviews.map(r => <div key={r.id}>
-        <Link to={sparkReplyPath(post.id,r.id)}><strong>{r.username ? '@' + r.username : r.name}</strong></Link>
-        <div className="post-excerpt"><CommunityPostBody html={r.body}/></div>
-        {r.gifUrl && <ReplyGif url={r.gifUrl} className="reply-preview-gif" />}
-        {canInteract && !post.isLocked && post.canReply !== false && <button onClick={() => reply({id:r.id, authorName:r.name,authorUsername:r.username})}>Reply</button>}
-      </div>)}</div>}
-      {compose && <section className="inline-reply"><button className="reply-close" onClick={() => setCompose(false)} aria-label="Close reply">×</button>
-        <InlineReplyList thread={thread} onReply={r=>reply(r)}/>
-        <ReplyComposer postId={post.id} replyTo={target} sparkAuthor={post.authorUsername ? '@'+post.authorUsername : name}
-          fieldRef={field} canFollowUp={false} isLocked={post.isLocked || post.canReply === false} onClear={() => setTarget(null)}
-          onSubmitted={id => {setExtra(n => n+1);setSent(id ?? null);thread.reload();}} />
-      </section>}
-      {sent && <Link className="sent-reply" to={sparkReplyPath(post.id,sent)}>Reply posted · View in thread</Link>}
+      <SparkActions post={{...post, replyCount: count}} onReply={!post.isLocked && post.canReply !== false ? () => reply(null) : undefined} cardAuthor={name} compact={compact} canInteract={canInteract} onFavorite={onFavorite} onSave={onSave} />}
+      {!target && editor}
+      {renderReplies(null)}
+      {allReplies && thread.error ? <button className="more-feed-replies" onClick={thread.reload}>Retry loading replies</button> :
+        !allReplies && count > visible.size && <button className="more-feed-replies" onClick={() => setAllReplies(true)}>View all {count} replies</button>}
+      {allReplies && thread.loading && <span role="status">Loading replies…</span>}
     </article>
   );
 }

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigationType } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { returningFollow } from './FollowMember';
 import HomeSocialMenu from './HomeSocialMenu';
@@ -17,6 +17,7 @@ type Batch = { posts: CommunityPost[]; total: number; newestId: number };
 
 export default function CommunitySocial({ viewer, username, forums }: { viewer?: string; username?: string | null; forums: boolean }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const key = (viewer ?? 'visitor') + ':' + location.key;
   const back = useNavigationType() === 'POP';
   const [restore] = useState(() => returningFollow() ?? (back ? positions.get(key) : undefined));
@@ -39,7 +40,7 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
   type Draft = { before: number | null; quote?: FeedQuote };
   const [draft, setDraft] = useState<Draft | null>(() => back && viewer && typeof window !== 'undefined' && window.history.state?.feedEditor?.viewer === viewer
     ? window.history.state.feedEditor.draft : null);
-  const [published, setPublished] = useState<number | null>(null);
+  const [published, setPublished] = useState<number | null>(location.state?.publishedPost ?? null);
   const receipt = usePostDetail(published,viewer);
   const [keyboard, setKeyboard] = useState(false);
   const pages = useRef(0);
@@ -121,12 +122,19 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
       positions.set(key, { y: window.scrollY, pages: pages.current });
     };
     const viewport = window.visualViewport;
-    const resize = () => setKeyboard(!!viewport && window.innerHeight - viewport.height > 100);
+    let width = window.innerWidth;
+    let fullHeight = window.innerHeight;
+    const resize = () => {
+      if (width !== window.innerWidth) { width = window.innerWidth; fullHeight = window.innerHeight; }
+      fullHeight = Math.max(fullHeight, window.innerHeight);
+      setKeyboard(!!viewport && fullHeight - viewport.height > 120);
+    };
     window.addEventListener('scroll', remember, { passive: true });
     document.addEventListener('click', remember, true);
+    window.addEventListener('resize', resize);
     viewport?.addEventListener('resize', resize);
     return () => { window.removeEventListener('scroll', remember); document.removeEventListener('click', remember, true);
-      viewport?.removeEventListener('resize', resize); };
+      window.removeEventListener('resize', resize); viewport?.removeEventListener('resize', resize); };
   }, [key]);
 
   useEffect(() => {
@@ -136,6 +144,22 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
     return () => window.removeEventListener('spellful:following-changed', refresh);
   }, [following, viewer]);
 
+  const [docked, setDocked] = useState(false);
+  useEffect(() => {
+    if (!viewer) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const moving = () => {
+      setDocked(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const bounds = nav.current?.previousElementSibling?.firstElementChild?.getBoundingClientRect();
+        setDocked(!!bounds && bounds.top >= 0 && bounds.bottom <= window.innerHeight);
+      }, 650);
+    };
+    window.addEventListener('scroll', moving, { passive:true });
+    window.addEventListener('resize', moving);
+    return () => { clearTimeout(timer); window.removeEventListener('scroll', moving); window.removeEventListener('resize', moving); };
+  }, [viewer]);
   function openComposer(quote?: FeedQuote) {
     if (draft && !quote) return;
     previousY.current = window.scrollY;
@@ -155,9 +179,13 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
     editor.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [draft, !!(draft?.before && posts.some(p => p.id === draft.before))]);
 
-  function closeComposer(id?: number) {
+  function closeComposer(id?: number, audience?: string) {
     window.history.replaceState({ ...window.history.state, feedEditor: undefined }, '');
     setDraft(null);
+    if (id && audience === 'coven' && !following) {
+      navigate('/community?view=following', {state:{publishedPost:id}});
+      return;
+    }
     setPublished(id ?? null);
     requestAnimationFrame(() => {
       window.scrollTo({ top: id ? 0 : previousY.current, behavior: 'instant' });
@@ -183,15 +211,15 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
   const anchorPresent = draft?.before != null && posts.some(post => post.id === draft.before);
   const discoverAfter = Math.min(3, posts.length) - 1;
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
-    <main data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
+    <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <Helmet><title>Community | Spellful</title></Helmet>
-    <HomeSocialMenu community visitor={!viewer} username={username} />
+    <HomeSocialMenu community visitor={!viewer} username={username} composeAction={viewer && !draft && !keyboard && <button ref={postButton} data-docked={docked || undefined} type="button" className="feed-compose-button" aria-label="New post"
+        onClick={() => openComposer()}><SquarePen size={20} aria-hidden="true"/><span>Post</span></button>} />
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
       <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">Public feed</Link>
       <Link className="home-feed-link" aria-current={following ? 'page' : undefined} to="/community?view=following">Following</Link>
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">Forums</Link>
-      {viewer && !draft && !keyboard && <button ref={postButton} type="button" className="feed-compose-button" aria-label="New post"
-        onClick={() => openComposer()}><SquarePen size={20} aria-hidden="true"/><span>Post</span></button>}
+
     </nav>
     {!anchorPresent && editorCard}
     {published && <div className="feed-published" role="status">Post published. <Link to={'/community/post/' + published}>View post</Link></div>}
