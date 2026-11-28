@@ -538,11 +538,11 @@ function DesktopThread({
                         {msg.replyToId && (() => {
                           const quoted = messages.find(m => m.id === msg.replyToId);
                           return quoted ? (
-                            <div className="mb-1 px-3 py-1.5 rounded-xl text-xs opacity-70 border-l-2"
+                            <div className="mb-1 px-3 py-1.5 rounded-xl text-xs border-l-2"
                               style={{
-                                background: isMine ? 'hsl(var(--primary) / 0.3)' : 'hsl(var(--card))',
+                                background: 'hsl(var(--card))',
                                 borderLeftColor: 'hsl(var(--accent))',
-                                color: isMine ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))',
+                                color: 'hsl(var(--muted-foreground))',
                               }}>
                               <span className="font-medium mr-1">{quoted.senderId === myId ? 'You' : (activeOtherUser?.name ?? activeOtherUser?.username ?? 'Them')}:</span>
                               <span className="line-clamp-1">{quoted.deletedAt ? 'Message deleted' : (quoted.plaintext ?? '🔒')}</span>
@@ -2397,7 +2397,7 @@ export default function MessagesPage() {
                 void loadMessageRequests();
               }}
               aria-pressed={inboxFilter === 'requests'}
-              className="rounded-full border border-border px-3 py-2 text-xs font-semibold text-primary">
+              className="rounded-full border border-border px-3 py-2 text-xs font-semibold text-primary aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground">
               Requests{msgRequests.length > 0 ? ` (${msgRequests.length})` : ''}
             </button>
           </div>
@@ -2412,7 +2412,7 @@ export default function MessagesPage() {
                 value={inboxSearch}
                 onChange={e => setInboxSearch(e.target.value)}
                 placeholder="Search conversations…"
-                className="w-full pl-9 pr-4 py-2.5 text-sm rounded-2xl outline-none transition-colors"
+                className="w-full pl-9 pr-4 py-2.5 text-sm rounded-2xl outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 style={{
                   background: 'hsl(var(--muted))',
                   color: 'hsl(var(--foreground))',
@@ -3258,11 +3258,11 @@ export default function MessagesPage() {
                                 {msg.replyToId && (() => {
                                   const quoted = messages.find(m => m.id === msg.replyToId);
                                   return quoted ? (
-                                    <div className="mb-1 px-3 py-1.5 rounded-xl text-xs opacity-70 border-l-2"
+                                    <div className="mb-1 px-3 py-1.5 rounded-xl text-xs border-l-2"
                                       style={{
-                                        background: isMine ? 'hsl(var(--primary) / 0.3)' : 'hsl(var(--card))',
+                                        background: 'hsl(var(--card))',
                                         borderLeftColor: 'hsl(var(--accent))',
-                                        color: isMine ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))',
+                                        color: 'hsl(var(--muted-foreground))',
                                       }}>
                                       <span className="font-medium mr-1">{quoted.senderId === myId ? 'You' : 'Them'}:</span>
                                       <span className="line-clamp-1">{quoted.deletedAt ? 'Message deleted' : (quoted.plaintext ?? '🔒')}</span>
