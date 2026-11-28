@@ -614,6 +614,7 @@ app.use(
         mediaSrc: ["'self'", "blob:", "https:"],
         connectSrc: [
           "'self'",
+          "https://api.giphy.com",
           "https://csp.secureserver.net",
           "https://csp.test-secureserver.net",
         ],

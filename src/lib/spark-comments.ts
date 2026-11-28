@@ -1,3 +1,5 @@
+import { reactionByUrl } from './reaction-gifs';
+
 export const SPARK_COMMENT_LIMIT = 280;
 export const COMMENT_GIF_SETTING = 'spellful-comment-gifs';
 
@@ -10,6 +12,7 @@ export const CANDLELIGHT_GIF = '/assets/media/candlelight-reply.gif';
 export function commentGifUrl(value: unknown) {
   if (value === CANDLELIGHT_GIF) return CANDLELIGHT_GIF;
   if (typeof value !== 'string' || value.length > 2048) return null;
+  if (reactionByUrl.has(value)) return value;
   try {
     const url = new URL(value);
     const host = url.hostname;

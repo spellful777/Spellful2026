@@ -45,6 +45,8 @@ export function ReplyComposer({
   canFollowUp: boolean;
 }) {
   const countId = useId();
+  const gifPickerId = useId();
+  const gifButton = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [body, setBody] = useState('');
@@ -75,12 +77,13 @@ export function ReplyComposer({
   useEffect(() => {
     if (!sparkAuthor) return;
     const abort = new AbortController();
+    let localEnabled = true;
+    try { localEnabled = localStorage.getItem(COMMENT_GIF_SETTING) !== 'false'; } catch { /* Storage is optional. */ }
     fetch('/api/account/privacy-settings', { signal: abort.signal })
       .then(response => response.ok ? response.json() : null)
       .then(data => {
-        if (!abort.signal.aborted) setGifsEnabled(data?.settings?.commentGifsEnabled ??
-          (localStorage.getItem(COMMENT_GIF_SETTING) !== 'false'));
-      }).catch(() => {});
+        if (!abort.signal.aborted) setGifsEnabled(data?.settings?.commentGifsEnabled ?? localEnabled);
+      }).catch(() => { if (!abort.signal.aborted) setGifsEnabled(localEnabled); });
     return () => abort.abort();
   }, [sparkAuthor]);
 
@@ -174,15 +177,23 @@ export function ReplyComposer({
       <div className="thread-entry">
         <button type="button" aria-label="Reply options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(open => !open)}><Plus size={18}/></button>
         {input}
+        {gifsEnabled && <button ref={gifButton} type="button" aria-label={gifUrl ? 'Change GIF' : 'Choose a GIF'}
+          aria-expanded={gifOpen} aria-controls={gifOpen ? gifPickerId : undefined} disabled={submitting}
+          onClick={() => setGifOpen(open => !open)}>
+          <span aria-hidden="true" className="rounded border border-current px-1 text-xs font-semibold">GIF</span>
+        </button>}
         <button type="button" className="thread-send" aria-label={error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
       </div>
       {showCount && <small id={countId} aria-invalid={tooLong}>{count} / {SPARK_COMMENT_LIMIT}</small>}
       {optionsOpen && <div className="thread-extras">
-        {gifsEnabled && <button onClick={() => setGifOpen(open => !open)} aria-expanded={gifOpen}>Choose a GIF</button>}
         <details><summary>Post options</summary><Link to="/community/new" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: gifUrl ? 'Your GIF stays in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
       </div>}
       {error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}
-      {gifOpen && <CommentGifPicker onCancel={() => setGifOpen(false)} onPick={url => { setGifUrl(url); setGifOpen(false); }} />}
+      {gifsEnabled && gifOpen && <div onKeyDown={event => {
+        if (event.key === 'Escape') { event.stopPropagation(); setGifOpen(false); gifButton.current?.focus(); }
+      }}><CommentGifPicker id={gifPickerId} onPick={url => {
+        setGifUrl(url); setGifOpen(false); gifButton.current?.focus();
+      }} /></div>}
       {gifUrl && <div className="mb-2"><ReplyGif url={gifUrl} /><button onClick={() => setGifUrl(null)} className="min-h-11 text-xs">Remove GIF</button></div>}
       {sparkAuthor && activeLink && activeLink !== removedPreview && <CommentLinkPreview text={body} onRemove={() => setRemovedPreview(activeLink)} />}
     </div>
