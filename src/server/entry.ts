@@ -1,3 +1,4 @@
+import { createMediaAssetsMiddleware } from "../../export-plugins/media-assets-plugin";
 import { sparkShareMeta, postLinkPreview, postLinkImage } from './lib/spark-share-meta';
 import { topicMembers } from './lib/topic-members';
 import sparkChartImage from './api/community/posts/[id]/chart/GET';
@@ -1168,6 +1169,9 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const indexNowKey = loadIndexNowKey(__dirname);
 
 	registerAdSenseTextRoutes(app, adSenseRuntimeConfig);
+
+	// Resolve approved artwork before the HTML fallback handles a public image URL.
+	app.get(/^\/airo-assets\/images\//, createMediaAssetsMiddleware(() => dirname(__dirname)));
 
 	if (indexNowKey !== null) {
 		app.get(`/${indexNowKey}.txt`, (_req, res) => {
