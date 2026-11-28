@@ -12,10 +12,10 @@ import { motion } from 'motion/react';
 import {
   Search, Star, Moon, Sparkles, Leaf, GraduationCap,
   Globe, BookOpen, Scroll, Heart, CalendarDays, Layers,
-  ChevronRight, Clock, X,
+  ChevronRight, ChevronDown, X,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { explore } from 'virtual:content';
+import exploreCompass from '@/assets/explore-compass.webp';
 
 // ─── Category data ────────────────────────────────────────────────────────────
 
@@ -175,13 +175,8 @@ function SearchResults({ query, onNavigate }: { query: string; onNavigate: (href
 
 function CategorySection({ category, onNavigate }: { category: ExploreCategory; onNavigate: (href: string) => void }) {
   return (
-    <section className="explore-directory-group" aria-labelledby={category.id + "-label"}>
-      <h3 id={category.id + "-label"}
-        className="text-xs uppercase tracking-widest mb-3"
-        style={{ color: category.color, fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}
-      >
-        {category.label}
-      </h3>
+    <details className="explore-directory-group">
+      <summary>{category.label}<ChevronDown size={17} aria-hidden="true"/></summary>
       <div className="explore-directory-grid grid grid-cols-1 gap-2">
         {category.items.map((item, i) => (
           <motion.div
@@ -215,7 +210,7 @@ function CategorySection({ category, onNavigate }: { category: ExploreCategory; 
           </motion.div>
         ))}
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -277,12 +272,7 @@ export default function ExplorePage() {
             borderBottom: '1px solid hsl(var(--border))',
           }}
         >
-          <h2
-            className="text-2xl mb-3"
-            style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}
-          >
-            Explore Spellful
-          </h2>
+          <h2><img className="explore-compass" src={exploreCompass} alt="Explore"/></h2>
 
           {/* Search bar */}
           <div className="relative">
@@ -294,7 +284,7 @@ export default function ExplorePage() {
             <Input
               ref={inputRef}
               type="search"
-              placeholder="Search spells, herbs, tarot, moon…"
+              placeholder="Search Spellful"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="min-h-11 pl-9 pr-9 text-base"
@@ -324,67 +314,16 @@ export default function ExplorePage() {
             <SearchResults query={query} onNavigate={handleNavigate} />
           ) : (
             <>
-              {/* Recently visited */}
-              {recentItems.length > 0 && (
-                <section className="explore-shortcuts" aria-labelledby="explore-recent">
-                  <div className="explore-shortcut-label flex items-center gap-2 mb-3">
-                    <Clock className="w-3.5 h-3.5" style={{ color: 'hsl(var(--muted-foreground))' }} aria-hidden="true" />
-                    <h3 id="explore-recent" className="text-xs uppercase tracking-widest" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                      {explore.recentLabel}
-                    </h3>
-                  </div>
-                  <div className="explore-shortcut-links flex flex-wrap gap-2">
-                    {recentItems.map((item) => (
-                      <Link
-                        key={item.href}
-                        to={item.href}
-                        onClick={() => handleNavigate(item.href)}
-                        className="resource-chip flex items-center gap-2 px-3 py-2 rounded-full text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        style={{
-                          background: 'hsl(var(--card))',
-                          border: '1px solid hsl(var(--border))',
-                          color: 'hsl(var(--foreground))',
-                          fontFamily: 'var(--font-sans)',
-                        }}
-                      >
-                        <span style={{ color: 'hsl(var(--primary))' }}>{item.icon}</span>
-                        {item.label}
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {/* Quick access chips */}
-              <section className="explore-shortcuts" aria-labelledby="explore-popular">
-                <h3 id="explore-popular" className="explore-shortcut-label text-xs uppercase tracking-widest mb-3" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
-                  {explore.popularLabel}
+              <section aria-labelledby="explore-shortcut-title">
+                <h3 id="explore-shortcut-title" className="text-sm text-muted-foreground">
+                  {recentItems.length ? 'Recently used' : 'Popular'}
                 </h3>
-                <div className="explore-shortcut-links flex flex-wrap gap-2">
-                  {[
-                    { label: 'Daily Tarot', href: '/tarot' },
-                    { label: 'Moon Phase', href: '/moon-calendar' },
+                <div className="flex flex-wrap gap-x-5">
+                  {(recentItems.length ? recentItems.slice(0, 3) : [
+                    { label: 'Tarot', href: '/tarot' }, { label: 'Moon Calendar', href: '/moon-calendar' },
                     { label: 'Spell Library', href: '/spells' },
-                    { label: 'Horoscope', href: '/horoscope' },
-                    { label: 'Herbs', href: '/herbs' },
-                    { label: 'Birth Chart', href: '/birth-chart' },
-                    { label: 'Academy', href: '/learn' },
-                  ].map((chip) => (
-                    <Link
-                      key={chip.href}
-                      to={chip.href}
-                      onClick={() => handleNavigate(chip.href)}
-                      className="resource-chip px-3 py-1.5 rounded-full text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      style={{
-                        background: 'hsl(var(--primary) / 0.1)',
-                        border: '1px solid hsl(var(--primary) / 0.25)',
-                        color: 'hsl(var(--primary))',
-                        fontFamily: 'var(--font-sans)',
-                      }}
-                    >
-                      {chip.label}
-                    </Link>
-                  ))}
+                  ]).map(item => <Link key={item.href} className="resource-chip" to={item.href}
+                    onClick={() => handleNavigate(item.href)}>{item.label}</Link>)}
                 </div>
               </section>
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useSearchParams } from 'react-router';
-import { ChevronDown, ChevronRight, Hash, Mail, Search, TrendingUp, UsersRound, X } from 'lucide-react';
+import { ChevronDown, Hash, Mail, Search, TrendingUp, UsersRound, X } from 'lucide-react';
 import { readPeople } from './PeopleDiscovery';
 import { AvatarBubble, type ActiveUser } from './ActiveNowStrip';
 import type { CommunityPost } from '@/hooks/useCommunity';
@@ -110,16 +110,10 @@ export default function ExploreSocial({ viewer }: { viewer?: string }) {
 
     {viewer ? <Friends viewer={viewer}/> : <Link className="social-text-link" to="/explore/people"><UsersRound size={17}/> Discover people</Link>}
 
-    <div className="social-trend">
-      {trends.isError ? <button onClick={() => void trends.refetch()}>Retry trending topic</button> :
-        leading ? <Link className="social-trend-link" to={leading.href}>
-          <TrendingUp size={20} aria-hidden="true"/>
-          <span><small>Trending topic</small><strong>{leading.label}</strong></span>
-          <ChevronRight size={16} aria-hidden="true"/>
-        </Link> :
-        <span className="social-message">{trends.isPending ? 'Loading trending topic…' : 'No trending topic yet'}</span>}
-      <button className="social-topics-toggle" aria-expanded={showTopics} onClick={toggleTopics}>Topics <ChevronDown size={14}/></button>
-    </div>
+    {leading && <Link className="social-trend-link" to={leading.href}><TrendingUp size={16} aria-hidden="true"/>
+      <span>Trending in Coven · {leading.label}</span></Link>}
+    {trends.isError && <button className="social-text-link" onClick={() => void trends.refetch()}>Retry trending topic</button>}
+    {(searchOpen || showTopics) && (<button className="social-topics-toggle" aria-expanded={showTopics} onClick={toggleTopics}>Topics <ChevronDown size={14}/></button>)}
     {showTopics && <nav aria-label="All community topics" className="explore-topic-list">
       {SPARK_TOPICS.map(topic => <Link key={topic} to={topicPath(topic)}><Hash size={14}/>{topic}</Link>)}
     </nav>}
