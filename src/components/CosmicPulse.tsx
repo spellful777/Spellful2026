@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CosmicPulseData } from '@/server/lib/cosmic-pulse';
 
-export default function CosmicPulse() {
+export default function CosmicPulse({ expanded = false }: { expanded?: boolean }) {
   const [pulse, setPulse] = useState<CosmicPulseData | null>(null);
   const [failed, setFailed] = useState(false);
   const [zone, setZone] = useState('');
@@ -27,7 +27,7 @@ export default function CosmicPulse() {
     timeZone: zone || undefined, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   }).format(new Date(time));
   const moon = pulse?.positions.find(p => p.body === 'Moon');
-  return <details className="rounded-xl border border-border bg-card p-4 mb-4">
+  return <details open={expanded || undefined} className="rounded-xl border border-border bg-card p-4 mb-4">
     <summary className="cursor-pointer font-semibold">Cosmic Pulse {moon && <span className="font-normal text-muted-foreground"> · Moon in {moon.sign}</span>}</summary>
     {failed && <p role="status">Current sky data is unavailable.</p>}
     {!pulse && !failed && <p>Calculating the sky…</p>}

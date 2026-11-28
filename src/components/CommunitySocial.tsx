@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { Users } from 'lucide-react';
+import { returningFollow } from './FollowMember';
 import HomeSocialMenu from './HomeSocialMenu';
 import SparkCard from './SparkCard';
 import SparkItLink from './SparkItLink';
 import { ForumDirectory } from './ForumDirectory';
 import type { CommunityPost } from '@/hooks/useCommunity';
-import { COMMUNITY_CONNECTIONS } from '@/lib/community-navigation';
 
 const positions = new Map<string, { pages: number; y: number }>();
 type Batch = { posts: CommunityPost[]; total: number; newestId: number };
@@ -16,9 +15,11 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
   const location = useLocation();
   const key = (viewer ?? 'visitor') + ':' + location.key;
   const back = useNavigationType() === 'POP';
-  const [restore] = useState(() => back ? positions.get(key) : undefined);
-  const following = !!viewer && new URLSearchParams(location.search).get('filter') === 'following';
-  const filter = following ? 'following' : 'feed';
+  const [restore] = useState(() => returningFollow() ?? (back ? positions.get(key) : undefined));
+  const params = new URLSearchParams(location.search);
+  const following = params.get('view') === 'following' || params.get('filter') === 'following';
+  const guestFollowing = following && !viewer;
+  const filter = following ? 'following' : 'public';
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(true);
@@ -67,13 +68,13 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
     finally { if (request.current === controller) { request.current = null; setBusy(false); } }
   }, [filter]);
   useEffect(() => {
-    if (forums) return;
+    if (forums || guestFollowing) return;
     pages.current = 0;
     cursor.current = undefined;
     setPosts([]); setMore(true); setFresh(false);
     void load(epoch === 0 ? restore?.pages || 1 : 1);
     return () => { request.current?.abort(); request.current = null; };
-  }, [load, forums, restore, epoch]);
+  }, [load, forums, guestFollowing, restore, epoch]);
 
   useLayoutEffect(() => {
     if (!busy && restoreY.current !== undefined) {
@@ -82,13 +83,13 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
   }, [busy]);
 
   useEffect(() => {
-    if (forums || error || busy || !more || !marker.current) return;
+    if (guestFollowing || forums || error || busy || !more || !marker.current) return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) void load();
     }, { rootMargin: '280px' });
     observer.observe(marker.current);
     return () => observer.disconnect();
-  }, [forums, error, busy, more, load]);
+  }, [guestFollowing, forums, error, busy, more, load]);
 
   useEffect(() => {
     if (forums || !pages.current) return;
@@ -105,12 +106,11 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
 
   useEffect(() => {
     const button = header.current;
-    if (!button) return;
-    const observer = new IntersectionObserver(() => setHidden(button.getBoundingClientRect().bottom <= 0));
-    observer.observe(button);
+    const observer = button ? new IntersectionObserver(() => setHidden(button.getBoundingClientRect().bottom <= 0)) : null;
+    if (button) observer?.observe(button);
     let timer: ReturnType<typeof setTimeout>;
     const remember = () => {
-      if (!pages.current || restoreY.current !== undefined) return;
+      if (restoreY.current !== undefined) return;
       if (positions.size > 48) positions.delete(positions.keys().next().value!);
       positions.set(key, { y: window.scrollY, pages: pages.current });
     };
@@ -120,30 +120,38 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
     window.addEventListener('scroll', scroll, { passive: true });
     document.addEventListener('click', remember, true);
     viewport?.addEventListener('resize', resize);
-    return () => { observer.disconnect(); window.removeEventListener('scroll', scroll); document.removeEventListener('click', remember, true);
+    return () => { observer?.disconnect(); window.removeEventListener('scroll', scroll); document.removeEventListener('click', remember, true);
       viewport?.removeEventListener('resize', resize); clearTimeout(timer); };
   }, [key]);
 
-  return <main className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
+  useEffect(() => {
+    if (!following || !viewer) return;
+    const refresh = () => setEpoch(value => value + 1);
+    window.addEventListener('spellful:following-changed', refresh);
+    return () => window.removeEventListener('spellful:following-changed', refresh);
+  }, [following, viewer]);
+
+  return <main data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <Helmet><title>Community | Spellful</title></Helmet>
     <HomeSocialMenu community visitor={!viewer} username={username} sparkRef={header} floatingSpark={hidden} />
-    <nav aria-label="Community" className="home-feed-tabs sticky top-0 z-30 grid grid-cols-2 md:top-16">
-      <Link className="home-feed-link" aria-current={!forums ? 'page' : undefined} to="/community">Feed</Link>
+    <nav aria-label="Community" className="home-feed-tabs sticky top-0 z-30 grid grid-cols-3 md:top-20">
+      <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">Public feed</Link>
+      <Link className="home-feed-link" aria-current={following ? 'page' : undefined} to="/community?view=following">Following</Link>
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">Forums</Link>
     </nav>
-    {forums ? <ForumDirectory viewer={viewer} /> : <>
-      <div className="feed-tools">
-        {viewer && <div aria-label="Feed filter"><Link aria-current={!following ? 'true' : undefined} to="/community">All</Link>
-          <Link aria-current={following ? 'true' : undefined} to="/community?filter=following">Following</Link></div>}
-        <Link className="coven-shortcut" to={COMMUNITY_CONNECTIONS}><Users size={15} /> My Coven</Link>
-      </div>
+    {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
+      <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=following')}>Sign in to see your following feed</Link>
+      <p><Link to="/community">Back to Public feed</Link></p>
+    </section> : <>
       {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setEpoch(e => e + 1); }}>New posts</button>}
       {posts.map(post => <SparkCard key={post.id} compact post={post} canInteract={!!viewer} />)}
       <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load()}>Couldn’t load posts. Retry</button>
-        : busy ? 'Loading posts…' : !more ? 'You’re all caught up.' : <button onClick={() => void load()}>Load more posts</button>}</div>
+        : busy ? 'Loading posts…' : !more ? posts.length ? 'You’re all caught up.' : following
+          ? <><p>No posts in Following yet.</p><Link className="social-primary" to="/community/discover">Find people</Link></>
+          : 'No public posts yet.' : <button onClick={() => void load()}>Load more posts</button>}</div>
     </>}
-    {hidden && !keyboard && <div className="home-floating-spark community-compose fixed right-4 z-[45] md:hidden" data-scrolling={moving || undefined}>
-      <SparkItLink iconOnly inactive={moving} />
+    {viewer && hidden && !keyboard && <div className="home-floating-spark community-compose fixed right-4 z-[45] md:hidden" data-scrolling={moving || undefined}>
+      <SparkItLink label="New post" iconOnly inactive={moving} />
     </div>}
   </main>;
 }

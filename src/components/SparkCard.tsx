@@ -1,3 +1,6 @@
+import { ReplyGif } from './ReplyGif';
+import { useSession } from '@/lib/auth/auth-client';
+import FollowMember from './FollowMember';
 import { useEffect, useRef, useState } from 'react';
 import { CommunityPostBody } from './CommunityPostBody';
 import { ReplyComposer, type ReplyTarget } from './CommunityReplyComposer';
@@ -6,13 +9,20 @@ import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { topicPath } from '@/lib/spark-topics';
 import { OriginalSparkCard, SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { SparkByline } from '@/components/SparkByline';
-import { Link } from 'react-router';
+import { SparkCommentActions } from './SparkCommentActions';
+import { Link, useNavigate } from 'react-router';
 import { SparkActions } from '@/components/SparkActions';
 import type { CommunityPost } from '@/hooks/useCommunity';
 
 export default function SparkCard({ post, compact = false, canInteract = true, onFavorite, onSave }: { post: CommunityPost; compact?: boolean; canInteract?: boolean; onFavorite?: (value: { liked: boolean; likeCount: number }) => void; onSave?: (value: boolean) => void }) {
-  const [target, setTarget] = useState<ReplyTarget | null>(null);
-  const [compose, setCompose] = useState(false);
+  const navigate = useNavigate();
+  const source = post.originalSpark;
+  const [replyChange, setReplyChange] = useState<Partial<{liked:boolean; likeCount:number; favorited:boolean; reshared:boolean}>>({});
+  const {session} = useSession();
+  const draft = typeof window !== 'undefined' ? window.history.state?.replyDraft : null;
+  const returned = !!session && draft?.viewer === session.user.id && draft?.postId === post.id;
+  const [target, setTarget] = useState<ReplyTarget | null>(returned ? draft.replyTo : null);
+  const [compose, setCompose] = useState(returned);
   const [sent, setSent] = useState<number | null>(null);
   const [extra, setExtra] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -25,6 +35,7 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
     <article data-feed-post-id={post.id} className={compact ? 'timeline-spark timeline-spark-compact' : 'timeline-spark'}>
       <div className="spark-heading">
         <SparkByline author={post} createdAt={post.createdAt} stacked={compact} />
+        {compact && post.authorFollowable && <FollowMember author={post.userId} name={name} initial={post.authorFollowing} />}
       </div>
       {(post.forumPost || post.type !== 'spark') && post.categorySlug && <Link className="forum-tag" to={'/community/' + post.categorySlug}>{post.categoryName}</Link>}
       <Link to={destination} className="spark-text">
@@ -36,14 +47,21 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
       {!post.forumPost && post.sparkTopic && <Link className="inline-flex min-h-8 items-center text-xs text-primary" to={topicPath(post.sparkTopic)}>{post.sparkTopic}</Link>}
       <SparkMediaGallery media={post.sparkMedia} />
       {post.sparkReading && <SparkReadingAttachment reading={post.sparkReading} postId={post.id} />}
-      {post.reshareOf && <p className="text-xs text-muted-foreground">Reshared by {name}</p>}
+      {(post.reshareOf || post.replyReshare) && <p className="text-xs text-muted-foreground">Reshared by {name}</p>}
       {post.originalSparkId && <OriginalSparkCard spark={post.originalSpark} />}
       {post.type !== 'spark' && post.preview && <div className="post-excerpt"><CommunityPostBody html={post.preview} /></div>}
-      <SparkActions post={{...post, replyCount: (post.replyCount ?? 0) + extra}} onReply={!post.isLocked ? () => reply(null) : undefined} cardAuthor={name} compact={compact} canInteract={canInteract} onFavorite={onFavorite} onSave={onSave} />
+      {post.replyReshare && source?.replyId && source.actions ? <SparkCommentActions
+        reply={{id:source.replyId,postId:source.id,liked:source.actions.liked,likeCount:source.actions.likeCount,
+          favorited:source.actions.saved,reshared:source.actions.reshared,...replyChange}} canInteract={canInteract} audience="public" locked={false}
+        onReply={() => navigate(sparkReplyPath(source.id,source.replyId!))} onUpdate={setReplyChange}/>
+        : post.reshareOf && source?.actions ? <SparkActions post={{id:source.id,audience:'public',liked:source.actions.liked,
+          likeCount:source.actions.likeCount,replyCount:source.actions.replyCount,bookmarked:source.actions.saved,reshared:source.actions.reshared}}
+          canInteract={canInteract} cardAuthor={source.authorName ?? 'Member'} compact={compact} /> :
+      <SparkActions post={{...post, replyCount: (post.replyCount ?? 0) + extra}} onReply={!post.isLocked ? () => reply(null) : undefined} cardAuthor={name} compact={compact} canInteract={canInteract} onFavorite={onFavorite} onSave={onSave} />}
       {!!post.replyPreviews?.length && <div className="feed-replies">{post.replyPreviews.map(r => <div key={r.id}>
         <Link to={sparkReplyPath(post.id,r.id)}><strong>{r.username ? '@' + r.username : r.name}</strong></Link>
         <div className="post-excerpt"><CommunityPostBody html={r.body}/></div>
-        {r.gifUrl && <img src={r.gifUrl} alt="GIF reply" className="reply-preview-gif" loading="lazy" />}
+        {r.gifUrl && <ReplyGif url={r.gifUrl} className="reply-preview-gif" />}
         {canInteract && !post.isLocked && <button onClick={() => reply({id:r.id, authorName:r.name,authorUsername:r.username})}>Reply</button>}
       </div>)}</div>}
       {compose && <section className="inline-reply"><button className="reply-close" onClick={() => setCompose(false)} aria-label="Close reply">×</button>

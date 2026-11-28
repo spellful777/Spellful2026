@@ -153,17 +153,24 @@ export default function BookmarksPage() {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
   const [bookmarks, setBookmarks] = useState<BookmarkedPost[]>([]);
+  const viewer = session?.user.id;
+  const [loadedFor, setLoadedFor] = useState('');
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (isPending) return;
-    if (!session) { navigate('/login?redirect=/community/bookmarks'); return; }
-    fetch('/api/community/bookmarks')
-      .then((r) => r.ok ? r.json() : [])
-      .then((data: BookmarkedPost[]) => setBookmarks(data))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [isPending, session, navigate]);
+    if (!viewer) { navigate('/login?redirect=/community/bookmarks'); return; }
+    const abort = new AbortController();
+    setLoading(true); setError(false); setBookmarks([]);
+    fetch('/api/community/bookmarks',{signal:abort.signal,cache:'no-store'})
+      .then((r) => { if (!r.ok) throw Error(); return r.json(); })
+      .then((data: BookmarkedPost[]) => { if (!abort.signal.aborted) {setBookmarks(data); setLoadedFor(viewer);} })
+      .catch(() => { if (!abort.signal.aborted) setError(true); })
+      .finally(() => { if (!abort.signal.aborted) setLoading(false); });
+    return () => abort.abort();
+  }, [isPending, viewer, attempt, navigate]);
 
   const handleRemove = (item: BookmarkedPost) => {
     setBookmarks((prev) => prev.filter((b) => b.bookmarkId !== item.bookmarkId || b.replyId !== item.replyId));
@@ -172,7 +179,7 @@ export default function BookmarksPage() {
   return (
     <>
       <Helmet>
-        <title>{community_bookmarks.pageTitle} — Spellful Community</title>
+        <title>Saved posts &amp; replies — Spellful Community</title>
         <meta name="description" content={community_bookmarks.pageSubtitle} />
         <meta name="robots" content="noindex" />
       </Helmet>
@@ -182,23 +189,23 @@ export default function BookmarksPage() {
         <div className="border-b border-border bg-[hsl(var(--card-deep))]">
           <div className="max-w-2xl mx-auto px-4 py-6">
             <Link
-              to="/community"
+              to="/grimoire"
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> {community_bookmarks.backLabel}
+              <ArrowLeft className="w-3.5 h-3.5" /> Grimoire
             </Link>
             <div className="flex items-center gap-3">
               <Bookmark className="w-6 h-6 text-primary" />
               <div>
-                <h1 className="font-heading text-2xl text-foreground">{community_bookmarks.pageTitle}</h1>
-                <p className="text-sm text-muted-foreground mt-0.5">{community_bookmarks.pageSubtitle}</p>
+                <h1 className="font-heading text-2xl text-foreground">Saved posts &amp; replies</h1>
+                <p className="text-sm text-muted-foreground mt-0.5">Only you can see this collection.</p>
               </div>
             </div>
           </div>
         </div>
 
         <div className="max-w-2xl mx-auto px-4 py-8">
-          {loading ? (
+          {error ? <button onClick={() => setAttempt(x => x+1)}>Couldn’t load saved items. Retry</button> : (loading || loadedFor !== viewer) ? (
             <div className="space-y-3">
               {[...Array(4)].map((_, i) => (
                 <Skeleton key={i} className="h-24 rounded-xl" />

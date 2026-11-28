@@ -1,3 +1,4 @@
+import BookmarksPage from './community/bookmarks';
 import { GrimoireSparks } from '@/components/GrimoireSparks';
 import { grimoire } from 'virtual:content';
 import { useState, useEffect, useCallback } from 'react';
@@ -652,7 +653,8 @@ export default function GrimoirePage() {
   // Authenticated welcome flow — rendered as overlay after the page mounts
 
   const totalCount = total || entries.length;
-  if (session && (kind === 'favorite' || kind === 'saved')) return <GrimoireSparks key={kind} kind={kind} />;
+  if (session && kind === 'saved') return <BookmarksPage />;
+  if (session && kind === 'favorite') return <GrimoireSparks key={kind} kind={kind} />;
   const favCount = entries.filter((e) => e.isFavorite).length;
 
   return (

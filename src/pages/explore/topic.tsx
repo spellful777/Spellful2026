@@ -58,10 +58,10 @@ export function TopicActivity({ topic }: { topic: string }) {
           {!members.length && <p className="text-sm text-muted-foreground">No discoverable members yet.</p>}
         </div>
       </section>
-      <section className="space-y-2" aria-label="Topic Sparks">
-        <h2 className="font-semibold">Sparks</h2>
+      <section className="space-y-2" aria-label="Topic Posts">
+        <h2 className="font-semibold">Posts</h2>
         {posts.map(post => <SparkCard key={post.id} post={post} canInteract={!!user} />)}
-        {!posts.length && <p className="text-sm text-muted-foreground">No Sparks yet.</p>}
+        {!posts.length && <p className="text-sm text-muted-foreground">No posts yet.</p>}
       </section>
       <div className="flex gap-4">
         {page > 1 && <button onClick={() => setPage(value => value - 1)}>Previous</button>}

@@ -36,7 +36,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   // Only apply top padding when the header is actually visible.
   const { pathname, search } = useLocation();
   const feed = new URLSearchParams(search).get('feed');
-  const communityHome = pathname === '/community' && [null,'feed','groups','forums'].includes(new URLSearchParams(search).get('view'));
+  const communityHome = pathname === '/community' && [null,'feed','following','groups','forums'].includes(new URLSearchParams(search).get('view'));
   const hasFeedHeader = communityHome || (pathname === '/' && (feed === 'following' || feed === 'explore'));
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
@@ -67,10 +67,9 @@ function RootLayoutInner({ children }: RootLayoutProps) {
         {!communityHome && <Breadcrumbs />}
         {children}
       </div>
-      <Footer />
+      {communityHome ? <div className="hidden md:block"><Footer /></div> : <Footer />}
       <MobileBottomNav />
-      <BackToTop />
-      <RecentlyVisited />
+      {!communityHome && <><BackToTop /><RecentlyVisited /></>}
       <SolarReturnModal />
       <CovenAlertToast />
     </Website>

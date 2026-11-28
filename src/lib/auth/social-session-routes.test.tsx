@@ -60,11 +60,13 @@ it.each([
   openPage(startingPath);
 
   const tabs = within(await screen.findByRole('navigation', { name: 'Community' }));
-  expect(tabs.getByRole('link', { name: 'Feed' })).toHaveAttribute('aria-current', 'page');
+  expect(tabs.getByRole('link', { name: 'Public feed' })).toHaveAttribute('aria-current', 'page');
   expect(tabs.getByRole('link', { name: 'Forums' })).toHaveAttribute('href', '/community?view=forums');
-  expect(screen.getByRole('link', { name: 'Post' })).toHaveAttribute('href', '/community/new?kind=spark');
+  expect(tabs.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/community?view=following');
+  if (member) expect(screen.getByRole('link', { name: 'New post' })).toHaveAttribute('href', '/community/new?kind=spark');
+  else expect(screen.queryByRole('link', { name: 'New post' })).toBeNull();
   expect(await screen.findByText('A new moon reading')).toBeVisible();
-  expect(fetch).toHaveBeenCalledWith('/api/community/posts?filter=feed&limit=20', expect.anything());
+  expect(fetch).toHaveBeenCalledWith('/api/community/posts?filter=public&limit=20', expect.anything());
   if (!member) {
     expect(screen.queryByRole('button', { name: 'Save Spark' })).toBeNull();
     expect(screen.getByRole('button', { name: 'More actions for Juniper’s Post' })).toBeEnabled();
@@ -81,11 +83,11 @@ function homeContent(data: unknown) {
   return within(element);
 }
 
-it('keeps the public reading directory and adds an independent link to Sparks', () => {
+it('opens the public feed from the homepage invitation', () => {
   const home = homeContent(null);
   expect(home.getByRole('link', { name: 'Explore Spellful' })).toHaveAttribute('href', '#explore');
-  expect(home.getByRole('link', { name: 'Explore public Sparks' })).toHaveAttribute('href', '/?feed=explore');
-  expect(home.getByRole('heading', { name: 'A community of seekers' })).toBeTruthy();
+  expect(home.getByRole('link', { name: 'Enter the feed' })).toHaveAttribute('href', '/community');
+  expect(home.getByRole('heading', { name: 'Connect with the Spellful community' })).toBeTruthy();
 });
 
 it('renders the member dashboard and the shared homepage sections alongside the Spark composer link', () => {
@@ -93,5 +95,5 @@ it('renders the member dashboard and the shared homepage sections alongside the 
   expect(home.getByText('Your Inner Universe')).toBeTruthy();
   expect(home.getByRole('heading', { name: 'Explore the Craft' })).toBeTruthy();
   expect(home.getByRole('link', { name: 'Post' })).toHaveAttribute('href', '/community/new?kind=spark');
-  expect(home.getByRole('link', { name: 'Open Spark feed' })).toHaveAttribute('href', '/?feed=following');
+  expect(home.getByRole('link', { name: 'Public feed' })).toHaveAttribute('href', '/community');
 });

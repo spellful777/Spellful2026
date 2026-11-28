@@ -1,3 +1,4 @@
+import FollowMember from '@/components/FollowMember';
 import { findTopic, topicPath } from '@/lib/spark-topics';
 import { ProfileActivity, type ProfileTab } from '@/components/ProfileActivity';
 import { ACCENTS } from '@/lib/profile-look';
@@ -423,8 +424,6 @@ export default function UserProfilePage() {
 
   // UI state
   const [covenActionLoading, setCovenActionLoading] = useState(false);
-  const [followLoading, setFollowLoading] = useState(false);
-  const [followError, setFollowError] = useState('');
   const [covenError, setCovenError] = useState('');
   const [guestbookText, setGuestbookText] = useState('');
   const [guestbookSubmitting, setGuestbookSubmitting] = useState(false);
@@ -454,7 +453,6 @@ export default function UserProfilePage() {
     if (!username) return;
     setLoading(true);
     setError(null);
-    setFollowError('');
     setCovenError('');
     const controller = new AbortController();
     const { signal } = controller;
@@ -462,7 +460,10 @@ export default function UserProfilePage() {
     const pq = previewMode ? `?preview=${encodeURIComponent(previewMode)}` : '';
 
     Promise.all([
-      fetch(`/api/profile/${u}${pq}`, { signal }).then(r => r.json()),
+      fetch(`/api/profile/${u}${pq}`, { signal }).then(response => {
+        if (!response.ok && response.status !== 403 && response.status !== 404) throw Error('Profile service unavailable');
+        return response.json();
+      }),
       fetch(`/api/profile/${u}/identity${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/gallery${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/featured${pq}`, { signal }).then(r => r.ok ? r.json() : null),
@@ -499,7 +500,7 @@ export default function UserProfilePage() {
   const acceptedConnection = profileData?.connectionStatus === 'accepted';
 
   useEffect(() => {
-    if (!profileUrl || loading || error || followLoading || covenActionLoading || previewMode) return;
+    if (!profileUrl || loading || error || covenActionLoading || previewMode) return;
     const controller = new AbortController();
     let refreshing = false;
     async function updateRelationships() {
@@ -533,30 +534,7 @@ export default function UserProfilePage() {
       clearInterval(timer);
       window.removeEventListener('focus', updateRelationships);
     };
-  }, [profileUrl, viewerId, loading, error, followLoading, covenActionLoading, previewMode, acceptedConnection]);
-
-  async function handleFollow() {
-    if (!profileData || followLoading) return;
-    const { profile, isFollowing } = profileData;
-    setFollowLoading(true);
-    setFollowError('');
-    try {
-      const response = await fetch('/api/community/follows', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetUserId: profile.id, following: !isFollowing }),
-      });
-      if (!response.ok) throw new Error('Follow action failed');
-      const { following, followersCount } = await response.json() as { following: boolean; followersCount: number };
-      setProfileData(current => current?.profile.id === profile.id
-        ? { ...current, isFollowing: following, followerCount: followersCount }
-        : current);
-    } catch {
-      setFollowError(isFollowing ? 'Couldn’t unfollow. Try again.' : 'Couldn’t follow. Try again.');
-    } finally {
-      setFollowLoading(false);
-    }
-  }
+  }, [profileUrl, viewerId, loading, error, covenActionLoading, previewMode, acceptedConnection]);
 
   async function handleCovenAction() {
     if (!profileData || covenActionLoading) return;
@@ -635,6 +613,7 @@ export default function UserProfilePage() {
 
   // ── Error / access-denied state ─────────────────────────────────────────────
   if (error || !profileData) {
+    const retryable = error === 'Failed to load profile';
     const isPrivate = error === 'This profile is private';
     const isCovenOnly = error === 'This profile is coven-only';
     return (
@@ -642,11 +621,12 @@ export default function UserProfilePage() {
         <div className="text-center max-w-sm">
           <Lock className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
           <h1 className="text-xl font-semibold text-foreground mb-2">
-            {isPrivate ? pageContent.privateTitle : isCovenOnly ? pageContent.covenOnlyTitle : pageContent.notFoundTitle}
+            {retryable ? 'Couldn’t load this profile' : isPrivate ? pageContent.privateTitle : isCovenOnly ? pageContent.covenOnlyTitle : pageContent.notFoundTitle}
           </h1>
           <p className="text-muted-foreground text-sm mb-6">
-            {isPrivate ? pageContent.privateDesc : isCovenOnly ? pageContent.covenOnlyDesc : pageContent.notFoundDesc}
+            {retryable ? 'Try again to load the profile.' : isPrivate ? pageContent.privateDesc : isCovenOnly ? pageContent.covenOnlyDesc : pageContent.notFoundDesc}
           </p>
+          {retryable && <Button className="mr-2" onClick={() => setAudienceVersion(version => version + 1)}>Retry</Button>}
           <Button variant="outline" onClick={() => navigate(-1)}>Go Back</Button>
         </div>
       </main>
@@ -786,18 +766,8 @@ export default function UserProfilePage() {
             {!isOwn && canInteract && (
               <>
                 <div data-coven-controls className="mb-1 flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant={isFollowing ? 'outline' : 'default'}
-                    onClick={handleFollow}
-                    disabled={followLoading}
-                    aria-label={isFollowing ? 'Unfollow' : 'Follow'}
-                    title={isFollowing ? 'Unfollow' : 'Follow'}
-                    className="min-h-10"
-                  >
-                    <UserPlus className="h-4 w-4" aria-hidden="true" />
-                    {followLoading ? 'Saving…' : isFollowing ? 'Following' : 'Follow'}
-                  </Button>
+                  {profile.profileVisibility === 'public' && <FollowMember author={profile.id} name={profile.name || 'this member'} initial={isFollowing}
+                    onChanged={state => setProfileData(current => current ? {...current,isFollowing:state.following,followerCount:state.followersCount ?? current.followerCount} : current)} />}
                   {connectionStatus === 'accepted' ? (
                     <span role="status" className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm">
                       <Check className="h-4 w-4" aria-hidden="true" /> In Coven
@@ -820,7 +790,6 @@ export default function UserProfilePage() {
                   {connectionStatus === 'pending_sent' && 'Coven request sent.'}
                   {connectionStatus === 'declined' && 'Coven request declined.'}
                 </div>
-                {followError && <p role="alert" className="text-sm text-destructive">{followError}</p>}
                 {covenError && <p role="alert" className="text-sm text-destructive">{covenError}</p>}
               </>
             )}
@@ -830,7 +799,7 @@ export default function UserProfilePage() {
               {isCovenMember ? <span className="profile-preview-action"><Check size={16} /> In Coven</span> : canRequestCoven && <button disabled className="profile-preview-action"><CirclePlus size={16} /> Add to Coven</button>}
             </div>}
             {!isOwn && !viewerId && <div className="profile-visitor-actions">
-              <Link className="profile-gold" to={`/login?redirect=${encodeURIComponent('/u/' + username)}`}><UserPlus size={16} /> Follow</Link>
+              <FollowMember author={profile.id} name={profile.name || 'this member'} />
               {canRequestCoven && <Link to={`/login?redirect=${encodeURIComponent('/u/' + username)}`}><CirclePlus size={16} /> Add to Coven</Link>}
             </div>}
             {links.length > 0 && <div className="profile-social">{renderSocial(links.slice(0, 3))}</div>}

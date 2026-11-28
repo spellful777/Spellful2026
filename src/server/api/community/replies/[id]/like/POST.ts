@@ -1,10 +1,10 @@
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityLikes, communityPosts, communityReplies, communityReplyFavorites } from '@/server/db/schema.js';
-import { and, eq, notInArray } from 'drizzle-orm';
+import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { getBlockedUserIds } from '@/server/lib/block-check.js';
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { postAudienceAllows, readableReplies } from '@/server/lib/community-post-access.js';
 
 export default async function handler(req: Request<{ id: string }>, res: Response) {
   const session = await getAuthSession(req);
@@ -25,7 +25,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     const [reply] = await tx.select({ id: communityReplies.id, likeCount: communityReplies.likeCount, type: communityPosts.type })
       .from(communityReplies)
       .innerJoin(communityPosts, eq(communityReplies.postId, communityPosts.id))
-      .where(and(eq(communityReplies.id, replyId), eq(communityReplies.isHidden, false),
+      .where(and(eq(communityReplies.id, replyId), sql`${communityReplies.id} in (${readableReplies(viewer)})`,
         eq(communityPosts.isHidden, false), postAudienceAllows(viewer),
         blocked.length ? notInArray(communityReplies.userId, blocked) : undefined))
       .limit(1).for('update');

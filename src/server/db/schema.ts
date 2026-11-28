@@ -625,8 +625,8 @@ export const communityPosts = mysqlTable('community_posts', {
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
   categoryId: int('category_id').notNull().references(() => communityCategories.id, { onDelete: 'cascade' }),
   forumPost: boolean('forum_post').notNull().default(false),
-  type: varchar('type', { length: 20 }).notNull().default('discussion'), // discussion | question
-  title: varchar('title', { length: 300 }).notNull(),
+  type: varchar('type', { length: 20 }).notNull().default('discussion'), // discussion | question | spark
+  title: text('title').notNull(),
   body: text('body').notNull(),
   imageUrl: text('image_url'),
   sparkTopic: varchar('spark_topic', { length: 40 }),
@@ -634,6 +634,8 @@ export const communityPosts = mysqlTable('community_posts', {
   sparkMedia: json('spark_media').$type<SparkMedia[]>(),
   reshareOf: int('reshare_of'),
   originalSparkId: int('original_spark_id'),
+  originalReplyId: int('original_reply_id'),
+  replyReshare: boolean('reply_reshare').notNull().default(false),
   tags: varchar('tags', { length: 500 }).default(''),
   isPinned: boolean('is_pinned').default(false),
   isLocked: boolean('is_locked').default(false),
@@ -648,6 +650,13 @@ export const communityPosts = mysqlTable('community_posts', {
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
+
+export const communityWriteReceipts = mysqlTable('community_write_receipts', {
+  userId: varchar('user_id', {length:36}).notNull().references(() => user.id, {onDelete:'cascade'}),
+  token: varchar('token', {length:36}).notNull(),
+  digest: varchar('digest', {length:64}).notNull(),
+  itemId: int('item_id'),
+}, table => [uniqueIndex('uq_community_write').on(table.userId,table.token)]);
 
 export const sparkMediaUploads = mysqlTable('spark_media_uploads', {
   id: varchar('id', { length: 36 }).primaryKey(),

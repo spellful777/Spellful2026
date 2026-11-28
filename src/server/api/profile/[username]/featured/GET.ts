@@ -8,7 +8,7 @@ import { db } from '@/server/db/client.js';
 import { user, profileFeatured, communityPosts } from '@/server/db/schema.js';
 import { eq, and, or, inArray } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { postAudienceAllows, postForumAllows, sharedSourceAllows } from '@/server/lib/community-post-access.js';
 
 export default async function handler(req: Request<{ username: string }>, res: Response) {
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
@@ -38,7 +38,9 @@ export default async function handler(req: Request<{ username: string }>, res: R
     posts = await db
       .select({ id: communityPosts.id, title: communityPosts.title, createdAt: communityPosts.createdAt, audience: communityPosts.audience })
       .from(communityPosts)
-      .where(and(inArray(communityPosts.id, postIds), eq(communityPosts.isHidden, false), access.preview ? (access.coven ? or(eq(communityPosts.audience, 'public'), and(eq(communityPosts.audience, 'coven'), eq(communityPosts.userId, profile.id))) : eq(communityPosts.audience, 'public')) : postAudienceAllows(viewerId ?? undefined)));
+      .where(and(inArray(communityPosts.id, postIds), eq(communityPosts.isHidden, false), access.preview && access.coven
+        ? and(postForumAllows(), sharedSourceAllows(), or(postAudienceAllows(), and(eq(communityPosts.audience, 'coven'), eq(communityPosts.userId, profile.id))))
+        : postAudienceAllows(access.preview ? undefined : viewerId ?? undefined)));
   }
 
   const visiblePostIds = new Set(posts.map(post => post.id));

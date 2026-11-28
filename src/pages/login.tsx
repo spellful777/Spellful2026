@@ -87,7 +87,7 @@ const GLYPH_DATA = Array.from({ length: 8 }, (_, i) => {
 
 type Step = 'form' | 'twofa';
 
-export default function LoginPage() {
+export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () => void; returnTo?: string } = {}) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { session, isPending, refetch } = useSession();
@@ -115,8 +115,10 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
 
   useEffect(() => {
-    if (!isPending && session) navigate(safeRedirect(), { replace: true });
-  }, [session, isPending, navigate, safeRedirect]);
+    if (isPending || !session) return;
+    if (onSignedIn) onSignedIn();
+    else navigate(safeRedirect(), { replace: true });
+  }, [session, isPending, navigate, safeRedirect, onSignedIn]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -411,7 +413,7 @@ export default function LoginPage() {
 
                   <p style={{ textAlign: 'center', fontFamily: 'var(--font-sans)', fontSize: '0.82rem', color: 'hsl(var(--muted-foreground))' }}>
                     <span>{c.noAccount}</span>{' '}
-                    <Link to="/signup" style={{ color: 'hsl(var(--accent))', fontWeight: 500, textDecoration: 'none' }}
+                    <Link to={returnTo || searchParams.get('redirect') ? '/signup?redirect=' + encodeURIComponent(toSafeInternalPath(returnTo || searchParams.get('redirect')) || '/sanctuary') : '/signup'} style={{ color: 'hsl(var(--accent))', fontWeight: 500, textDecoration: 'none' }}
                       className="hover:opacity-80 transition-opacity">
                       {c.createAccount}
                     </Link>

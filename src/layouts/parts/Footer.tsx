@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
-import { COMMUNITY_GROUPS, HOME_EXPLORE } from '@/lib/community-navigation';
+import { COMMUNITY_FEED } from '@/lib/community-navigation';
 import { useSession } from '@/lib/auth/auth-client';
 import { getMoonPhase } from '@/lib/moon-phase-engine';
 
@@ -57,7 +57,6 @@ export default function Footer() {
     setMoonIllum(Math.round(data.illumination));
   }, []);
 
-  const communityDest = isAuthenticated ? COMMUNITY_GROUPS : '/login?redirect=' + encodeURIComponent(COMMUNITY_GROUPS);
   const grimDest = isAuthenticated ? '/grimoire' : '/login?redirect=/grimoire';
   const glyph = PHASE_GLYPHS[moonPhase] ?? '\u{1F315}';
 
@@ -168,7 +167,7 @@ export default function Footer() {
         transition={{ duration: 0.6, delay: 0.15, ease: 'easeOut' as const }}
       >
         <Link
-          to={communityDest}
+          to={COMMUNITY_FEED}
           className="group relative inline-flex items-center gap-2 px-8 py-3.5 rounded-full text-sm font-medium transition-all duration-300"
           style={{
             fontFamily: 'var(--font-sans)',
@@ -225,8 +224,7 @@ export default function Footer() {
         <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
           {[
             { label: 'Explore', href: '/spells' },
-            { label: 'Community', href: communityDest },
-            { label: 'Posts', href: HOME_EXPLORE },
+            { label: 'Community', href: COMMUNITY_FEED },
             { label: 'My Grimoire', href: grimDest },
           ].map((l) => (
             <Link

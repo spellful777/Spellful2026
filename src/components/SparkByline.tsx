@@ -8,6 +8,7 @@ export type SparkAuthor = {
   authorUsername: string | null;
   authorImage: string | null;
   authorFrame?: string | null;
+  audience?: string | null;
   authorPreset?: string | null;
   userId?: string;
 };
@@ -22,11 +23,11 @@ export function SparkByline({ author, createdAt, stacked = false }: { author: Sp
   </time>;
   const identity = <>
     <AvatarWithFrame src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
-      frameKey={author.authorFrame ?? ''} size={stacked ? 44 : 36} alt="" className="spark-byline-avatar" />
+      frameKey={author.authorFrame ?? ''} size={36} alt="" className="spark-byline-avatar" />
     {stacked ? <span className="spark-byline-stack">
       <strong>{name}</strong>
       <span className="spark-byline-meta">
-        {timestamp}
+        {timestamp}{author.audience && <span>· {author.audience === "public" ? "Public" : "Coven"}</span>}
         {author.authorUsername && <span className="spark-byline-handle">@{author.authorUsername}</span>}
       </span>
     </span> : <>

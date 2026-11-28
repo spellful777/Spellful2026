@@ -1836,6 +1836,8 @@ export async function runStartupMigration(): Promise<void> {
       'ALTER TABLE community_posts ADD COLUMN spark_reading JSON NULL',
       'ALTER TABLE community_posts ADD COLUMN original_spark_id INT NULL',
       'ALTER TABLE community_posts ADD COLUMN reshare_of INT NULL',
+      'ALTER TABLE community_posts ADD COLUMN original_reply_id INT NULL',
+      'ALTER TABLE community_posts ADD COLUMN reply_reshare BOOLEAN NOT NULL DEFAULT FALSE',
       'ALTER TABLE community_replies ADD COLUMN suppress_link_preview BOOLEAN NOT NULL DEFAULT FALSE',
     ]) {
       try {
@@ -1843,6 +1845,19 @@ export async function runStartupMigration(): Promise<void> {
       } catch (error) {
         if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
       }
+    }
+
+    await conn.execute(`CREATE TABLE IF NOT EXISTS community_write_receipts (
+      user_id VARCHAR(36) NOT NULL, token VARCHAR(36) NOT NULL, digest VARCHAR(64) NOT NULL, item_id INT NULL,
+      UNIQUE KEY uq_community_write (user_id,token), FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+    // A 280-grapheme post can exceed 300 database characters.
+    const [shortTitles] = await conn.execute(
+      "SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='community_posts' AND column_name='title' AND data_type='varchar'"
+    );
+    if (Array.isArray(shortTitles) && shortTitles.length) {
+      await conn.execute('ALTER TABLE community_posts MODIFY title TEXT NOT NULL');
     }
 
     await conn.execute(`

@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { communityPosts } from '@/server/db/schema.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
@@ -14,10 +14,10 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const result = await db.transaction(async tx => {
     const [source] = await tx.select({ categoryId: communityPosts.categoryId }).from(communityPosts)
       .where(and(visiblePostForMember(id, viewer), eq(communityPosts.type, 'spark'),
-        eq(communityPosts.audience, 'public'))).limit(1).for('update');
+        eq(communityPosts.audience, 'public'), isNull(communityPosts.originalSparkId), postAudienceAllows())).limit(1).for('update');
     if (!source && desired) return null;
     const owned = and(eq(communityPosts.reshareOf, id), eq(communityPosts.userId, viewer));
-    const [existing] = await tx.select({ id: communityPosts.id }).from(communityPosts).where(owned).limit(1);
+    const [existing] = await tx.select({ id: communityPosts.id }).from(communityPosts).where(owned).limit(1).for('update');
     if (source && desired && !existing) await tx.insert(communityPosts).values({
       userId: viewer, categoryId: source.categoryId, type: 'spark', title: '', body: '', audience: 'public',
       originalSparkId: id, reshareOf: id,

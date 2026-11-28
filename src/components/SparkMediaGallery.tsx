@@ -1,3 +1,6 @@
+import { CommunityPostBody } from './CommunityPostBody';
+import { ReplyGif } from './ReplyGif';
+import { sparkReplyPath } from '@/lib/spark-comments';
 import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -31,6 +34,12 @@ export function SparkMediaGallery({ media }: { media?: SparkMedia[] | null }) {
 
 export function OriginalSparkCard({ spark }: { spark?: OriginalSpark | null }) {
   if (!spark) return <p className="mt-2 text-sm text-muted-foreground">Original Post unavailable.</p>;
+  if (spark.replyId) return <div className="mt-2 rounded-lg border border-border p-2">
+    <strong>{spark.authorName || 'Member'}</strong>
+    <small className="block">Replying to {spark.recipient ? '@' + spark.recipient : 'the original post'}</small>
+    <CommunityPostBody html={spark.replyBody || ''}/>{spark.gifUrl && <ReplyGif url={spark.gifUrl} />}
+    <Link className="inline-flex min-h-11 items-center text-sm underline" to={sparkReplyPath(spark.id, spark.replyId)}>View original reply</Link>
+  </div>;
   return <div className="mt-2 rounded-lg border border-border p-2">
     <Link to={`/community/post/${spark.id}`} className="block break-words text-sm hover:underline">
       <span className="font-semibold">{spark.authorName ?? 'Spellful member'}</span>

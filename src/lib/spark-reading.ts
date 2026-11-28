@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ALL_RUNES } from './rune-data';
 import { SPREADS } from './tarot-data';
 import { sharedReadingSchema, projectTarot } from './shared-reading';
 
@@ -26,13 +27,31 @@ export function horoscopeSnapshot(forecast: Omit<SharedHoroscope, 'type'>): Shar
   return { type: 'horoscope', sign: forecast.sign, date: forecast.date, headline: forecast.headline, body: forecast.body };
 }
 
+const runes = z.object({
+  type:z.literal('runes'), spread:z.enum(['daily','path','wisdom']),
+  stones:z.array(z.object({symbol:z.string().regex(/^[ᚠ-ᛟ]$/u),reversed:z.boolean()}).strict()).min(1).max(5),
+}).strict();
+const planetReading = z.object({
+  type:z.literal('planet'), planet:z.enum(['sun','moon','mercury','venus','mars','jupiter','saturn','uranus','neptune','pluto']),
+  sign:horoscope.shape.sign,
+}).strict();
 const numerology = z.object({
   type: z.literal('numerology'), label: z.enum(['Life Path', 'Expression']),
   number: z.number().int().refine(n => (n >= 1 && n <= 9) || [11,22,33].includes(n)),
 }).strict();
-export type SparkReading = z.infer<typeof numerology> | z.infer<typeof natal> | z.infer<typeof sharedReadingSchema> | SharedHoroscope;
+export type SparkReading = z.infer<typeof runes> | z.infer<typeof planetReading> | z.infer<typeof numerology> | z.infer<typeof natal> | z.infer<typeof sharedReadingSchema> | SharedHoroscope;
 
 export function parseSparkReading(value: unknown): SparkReading | null {
+  const rune = runes.safeParse(value);
+  if (rune.success) {
+    const {spread,stones}=rune.data;
+    const expected = {daily:1,path:3,wisdom:5}[spread];
+    if (stones.length !== expected || new Set(stones.map(s => s.symbol)).size !== expected ||
+      stones.some(s => !ALL_RUNES.some(r => r.symbol === s.symbol && !(r.noReversed && s.reversed)))) return null;
+    return rune.data;
+  }
+  const planet = planetReading.safeParse(value);
+  if (planet.success) return planet.data;
   const number = numerology.safeParse(value);
   if (number.success) return number.data;
   const daily = horoscope.safeParse(value);

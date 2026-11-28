@@ -30,10 +30,22 @@ test('hosted startup repairs missing and damaged compiled files on a warm start'
   const env = { ...process.env, NOMAD_TASK_DIR: root };
   const run = (...args) => execFileSync(process.execPath, args, { cwd: root, env, encoding: 'utf8' });
   const start = () => run('scripts/ensure-production-build.mjs');
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('add', 'scripts', 'src', 'export-plugins', 'index.html', 'package-lock.json', 'airo-media.json',
+    'vite.config.ts', 'tailwind.config.js', 'postcss.config.js', 'tsconfig.json', 'tsconfig.node.json');
+  git('-c', 'user.name=Tester', '-c', 'user.email=qa@example.invalid', 'commit', '-qm', 'Synthetic release source');
+  const sourceRevision = git('rev-parse', 'HEAD');
   run('scripts/hosted-build.mjs', '--pack-hosted-build');
+  // Uploaded code archives contain the release manifest without the Git checkout.
+  rmSync(path('.git'), { recursive: true });
+  const release = JSON.parse(readFileSync(path('scripts/hosted-build/manifest.json'), 'utf8'));
   rmSync(path('dist'), { recursive: true });
   start();
   assert.equal(readFileSync(script, 'utf8'), 'client');
+
+  assert.deepEqual(JSON.parse(readFileSync(path('dist/client/spellful-build.json'), 'utf8')),
+    { revision: sourceRevision, packageSha256: release.sha256 });
 
   // A healthy warm start should reuse the installed files.
   utimesSync(script, 1234, 1234);

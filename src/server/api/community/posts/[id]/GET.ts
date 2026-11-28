@@ -2,7 +2,7 @@ import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { communityLikePreviews } from '@/server/lib/community-like-previews.js';
 import { sparkReshares } from '@/server/lib/spark-reshares.js';
 import { loadOriginalSparks } from '@/server/lib/original-sparks.js';
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { postAudienceAllows, visibleReplyCount } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityCategories, communityPolls, communityPollVotes, communityLikes, communityBookmarks, communityMutes, user } from '@/server/db/schema.js';
@@ -23,7 +23,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     body: communityPosts.body,
     imageUrl: communityPosts.imageUrl,
       sparkMedia: communityPosts.sparkMedia, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading,
-      originalSparkId: communityPosts.originalSparkId, reshareOf: communityPosts.reshareOf,
+      originalSparkId: communityPosts.originalSparkId, originalReplyId: communityPosts.originalReplyId, replyReshare: communityPosts.replyReshare, reshareOf: communityPosts.reshareOf,
     tags: communityPosts.tags,
     isPinned: communityPosts.isPinned,
     isLocked: communityPosts.isLocked,
@@ -31,7 +31,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     audience: communityPosts.audience,
     acceptedReplyId: communityPosts.acceptedReplyId,
     likeCount: communityPosts.likeCount,
-    replyCount: communityPosts.replyCount,
+    replyCount: visibleReplyCount(myId),
     viewCount: communityPosts.viewCount,
     createdAt: communityPosts.createdAt,
     updatedAt: communityPosts.updatedAt,
@@ -47,7 +47,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     .from(communityPosts)
     .leftJoin(user, eq(communityPosts.userId, user.id))
     .leftJoin(communityCategories, eq(communityPosts.categoryId, communityCategories.id))
-    .where(and(eq(communityPosts.id, postId), postAudienceAllows(myId)))
+    .where(and(eq(communityPosts.id, postId), eq(communityPosts.isHidden,false), postAudienceAllows(myId)))
     .limit(1);
 
   if (!post) return res.status(404).json({ error: 'Post not found' });
@@ -83,11 +83,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     muted = !!muteRow[0];
   }
 
-  const originals = await loadOriginalSparks([post.originalSparkId], myId);
+  const originals = await loadOriginalSparks([post], myId);
   const [reshares, previews] = await Promise.all([
     sparkReshares(post.type === 'spark' ? [post.reshareOf ?? post.id] : [], myId),
     myId ? communityLikePreviews('post', post.type === 'spark' ? [] : [post.id], myId) : new Map<number, string[]>(),
   ]);
   res.setHeader('Cache-Control', 'private, no-store');
-  res.json({ ...post, ...reshares.get(post.reshareOf ?? post.id), likedBy: previews.get(post.id) ?? [], originalSpark: originals.get(post.originalSparkId ?? 0) ?? null, poll, liked, bookmarked, muted, isOwner: myId === post.userId });
+  res.json({ ...post, ...reshares.get(post.reshareOf ?? post.id), likedBy: previews.get(post.id) ?? [], originalSpark: originals.get(post.id) ?? null, poll, liked, bookmarked, muted, isOwner: myId === post.userId });
 }

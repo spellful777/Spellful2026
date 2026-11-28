@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityBlocks, communityMutes, communityNotifications, communityPosts, communityReplies, user } from '@/server/db/schema.js';
+import { communityMutes, communityNotifications, communityPosts, communityReplies, user } from '@/server/db/schema.js';
 import { and, count, countDistinct, eq, desc, inArray, max, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { visibleCommunityNotification } from '@/server/lib/community-notification-access.js';
 
 export default async function handler(req: Request, res: Response) {
   const viewer = (await getAuthSession(req))?.user?.id;
@@ -11,16 +11,7 @@ export default async function handler(req: Request, res: Response) {
   const page = Math.max(1, Math.min(10000, parseInt(req.query.page as string) || 1));
   const limit = 30;
   const event = communityNotifications;
-  const visible = and(eq(event.userId, viewer),
-    sql`${event.type} not in ('like', 'favorite', 'post_like', 'reply_like', 'spark_favorite')`,
-    sql`not exists (select 1 from ${communityBlocks} where
-      (${communityBlocks.blockerId} = ${viewer} and ${communityBlocks.blockedId} = ${event.actorId}) or
-      (${communityBlocks.blockedId} = ${viewer} and ${communityBlocks.blockerId} = ${event.actorId}))`,
-    sql`(${event.postId} is null or (${communityPosts.id} is not null
-      and ${communityPosts.isHidden} = false and ${postAudienceAllows(viewer)}))`,
-    sql`(${event.replyId} is null or exists (select 1 from ${communityReplies}
-      where ${communityReplies.id} = ${event.replyId} and ${communityReplies.postId} = ${event.postId}
-        and ${communityReplies.isHidden} = false))`);
+  const visible = visibleCommunityNotification(viewer);
   if (req.query.summary === '1') {
     const [result] = await db.select({ unreadReplies: countDistinct(event.replyId) }).from(event)
       .leftJoin(communityPosts, eq(event.postId, communityPosts.id))
@@ -56,8 +47,8 @@ export default async function handler(req: Request, res: Response) {
     id: event.id, type: event.type, postId: event.postId, replyId: event.replyId, message: event.message,
     isRead: event.isRead, createdAt: event.createdAt, actorName: user.name, actorImage: user.image, actorUsername: user.username,
     muted: sql<boolean>`exists (select 1 from ${communityMutes} where ${communityMutes.userId} = ${viewer} and ${communityMutes.postId} = ${event.postId})`,
-  }).from(event).leftJoin(user, eq(event.actorId, user.id))
-    .where(and(eq(event.userId, viewer), inArray(event.id, ids))) : [];
+  }).from(event).leftJoin(user, eq(event.actorId, user.id)).leftJoin(communityPosts, eq(event.postId, communityPosts.id))
+    .where(and(visible, inArray(event.id, ids))) : [];
   const byId = new Map(rows.map(row => [row.id, row]));
   res.setHeader('Cache-Control', 'private, no-store');
   return res.json({

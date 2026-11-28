@@ -1,3 +1,4 @@
+import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
 import { generateDailyHoroscope } from '@/lib/horoscope-engine';
 import { findTopic } from '@/lib/spark-topics';
 import { parseSparkReading } from '@/lib/spark-reading';
@@ -11,16 +12,16 @@ import { notifyCommunityMentions } from '@/server/lib/community-mention-notifica
  */
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityPosts, communityCategories, communityPolls, sparkMediaUploads } from '@/server/db/schema.js';
+import { communityPosts, communityReplies, communityCategories, communityPolls, sparkMediaUploads } from '@/server/db/schema.js';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { visiblePostForMember, forumAllows } from '@/server/lib/community-post-access.js';
+import { visiblePostForMember, forumAllows, postAudienceAllows, readableReplies } from '@/server/lib/community-post-access.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.status(401).json({ error: 'Sign in to post' });
 
-  const { categoryId, type = 'discussion', title, body = '', tags = '', imageUrl, poll, audience = 'public', quotedPostId, sharedReading, sparkTopic, sparkReading, mediaIds = [] } = req.body as {
+  const { categoryId, type = 'discussion', title, body = '', tags = '', imageUrl, poll, audience = 'public', quotedPostId, quotedReplyId, sharedReading, sparkTopic, sparkReading, mediaIds = [] } = req.body as {
     categoryId?: number;
     type?: string;
     title?: string;
@@ -29,6 +30,7 @@ export default async function handler(req: Request, res: Response) {
     imageUrl?: string;
     audience?: string;
     quotedPostId?: number;
+    quotedReplyId?: number;
     sharedReading?: unknown;
     sparkTopic?: unknown;
     sparkReading?: unknown;
@@ -59,14 +61,21 @@ export default async function handler(req: Request, res: Response) {
     }
     if (reading && (mediaIds.length || imageUrl !== undefined || quotedPostId !== undefined))
       return res.status(400).json({ error: 'A reading Spark can contain one reading attachment.' });
+    if (quotedReplyId !== undefined && (!Number.isSafeInteger(quotedReplyId) || quotedReplyId < 1 || !quotedPostId)) return res.sendStatus(400);
     let originalSparkId: number | null = null;
     if (quotedPostId !== undefined) {
-      if (!Number.isSafeInteger(quotedPostId) || quotedPostId < 1) return res.sendStatus(400);
+      if (!Number.isSafeInteger(quotedPostId) || quotedPostId < 1 || !body.trim()) return res.status(400).json({ error: 'Add a comment to quote.' });
       const [source] = await db.select({ id: communityPosts.id, original: communityPosts.reshareOf })
         .from(communityPosts).where(and(visiblePostForMember(quotedPostId, session.user.id),
-          eq(communityPosts.type, 'spark'), eq(communityPosts.audience, 'public'))).limit(1);
+          eq(communityPosts.type, 'spark'), isNull(communityPosts.originalSparkId), postAudienceAllows(), eq(communityPosts.audience, 'public'))).limit(1);
       if (!source) return res.status(404).json({ error: 'Original Spark unavailable.' });
-      originalSparkId = source.original ?? source.id;
+      originalSparkId = source.id;
+      if (quotedReplyId !== undefined) {
+        const [reply] = await db.select({ id: communityReplies.id }).from(communityReplies)
+          .where(and(eq(communityReplies.id, quotedReplyId), eq(communityReplies.postId, source.id),
+            sql`${communityReplies.id} in (${readableReplies(session.user.id)})`, sql`${communityReplies.id} in (${readableReplies()})`)).limit(1);
+        if (!reply) return res.status(404).json({error: 'Original reply unavailable.'});
+      }
       if (mediaIds.length || imageUrl !== undefined) {
         return res.status(400).json({ error: 'Quotes and reshares use the original Spark’s attachments.' });
       }
@@ -89,8 +98,9 @@ export default async function handler(req: Request, res: Response) {
       .limit(1);
     if (!category) return res.status(503).json({ error: 'Sparks are temporarily unavailable' });
 
-    const text = body.trim();
-    const spark = await db.transaction(async tx => {
+    const text = body;
+    if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
+    const {item:spark, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['post', req.body], async tx => {
       const uploads = mediaIds.length ? await tx.select({ id: sparkMediaUploads.id, kind: sparkMediaUploads.kind })
         .from(sparkMediaUploads).where(and(inArray(sparkMediaUploads.id, mediaIds),
           eq(sparkMediaUploads.userId, session.user.id), isNull(sparkMediaUploads.postId)))
@@ -99,13 +109,14 @@ export default async function handler(req: Request, res: Response) {
       const byId = new Map(uploads.map(upload => [upload.id, upload]));
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, forumPost: categoryId !== undefined, type, title: text, body: sparkBodyHtml(text),
-        audience, imageUrl: imageUrl ?? null, originalSparkId, sparkTopic: topic, sparkReading: reading,
+        audience, imageUrl: imageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, sparkTopic: topic, sparkReading: reading,
         sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
       }).$returningId();
       if (uploads.length) await tx.update(sparkMediaUploads).set({ postId: created.id })
         .where(inArray(sparkMediaUploads.id, mediaIds));
       return created;
     });
+    if (conflict) return res.status(409).json({error:'This submission belongs to a different draft.'});
     if (!spark) return res.status(400).json({ error: 'An attachment expired or exceeds the limits. Remove it and try again.' });
     return res.status(201).json({ id: spark.id });
   }

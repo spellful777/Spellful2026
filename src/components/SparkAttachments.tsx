@@ -4,7 +4,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useEffect, useRef, useState } from 'react';
-import { sparkMediaPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
+import { isSparkMediaId, sparkMediaPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
 
 type Upload = {
   id: string;
@@ -138,8 +138,13 @@ export function useSparkAttachments(enabled: boolean) {
     void fetch(sparkMediaPath(upload.id), { method: 'DELETE', credentials: 'include' }).catch(() => {});
     update(upload.id, { id: crypto.randomUUID(), state: 'queued', progress: 0, error: undefined });
   };
+  function restoreReady(value: unknown) {
+    if (!Array.isArray(value)) return;
+    setUploads(value.filter(item => item && isSparkMediaId(item.id) && ['photo', 'video'].includes(item.kind))
+      .map(item => ({id:item.id,kind:item.kind,file:new File([], String(item.name || 'Attachment')), state:'ready',progress:100})));
+  }
   return {
-    limits, uploads, error, select, discard, retry, busy,
+    restoreReady, limits, uploads, error, select, discard, retry, busy,
     replacement, confirmReplacement, cancelReplacement: () => setReplacement(null),
   };
 }
@@ -152,13 +157,13 @@ function AttachmentThumbnail({ upload, disabled, onRemove, onRetry }: {
 }) {
   const [preview, setPreview] = useState('');
   useEffect(() => {
-    if (upload.kind !== 'photo') return;
+    if (upload.kind !== 'photo' || !upload.file.size) return;
     const url = URL.createObjectURL(upload.file);
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [upload.file, upload.kind]);
 
-  const source = upload.kind === 'photo' ? preview
+  const source = upload.kind === 'photo' ? preview || (upload.state === 'ready' ? sparkMediaPath(upload.id) + '?draft=1' : '')
     : upload.state === 'ready' ? sparkMediaPath(upload.id, true) + '?draft=1' : '';
   const duration = upload.duration ? Math.ceil(upload.duration) : null;
   return (

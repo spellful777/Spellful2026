@@ -1,8 +1,9 @@
+import { useCommunitySubmission } from '@/lib/use-community-submission';
 import { profileAvatar } from '@/lib/default-avatars';
 import { SPARK_TOPICS } from '@/lib/spark-topics';
 import { loadSparkReadingDraft, clearSparkReadingDraft } from '@/lib/spark-reading-draft';
 import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
-import { usePostDetail } from '@/hooks/useCommunityPost';
+import { usePostDetail, useReplies } from '@/hooks/useCommunityPost';
 import { OriginalSparkCard } from '@/components/SparkMediaGallery';
 import { SparkAttachments, useSparkAttachments } from '@/components/SparkAttachments';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -14,7 +15,9 @@ import { SPARK_COMPOSE } from '@/lib/community-navigation';
 import { SPARK_LIMIT, countSparkCharacters } from '@/lib/sparks';
 import { useSession } from '@/lib/auth/auth-client';
 
-export default function SparkComposer() {
+export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn}: {
+  readingDraft?:string; onSignIn?:()=>void; onClose?:()=>void; onPublished?:(id:number)=>void;
+} = {}) {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
   const [text, setText] = useState('');
@@ -22,7 +25,7 @@ export default function SparkComposer() {
   const { categories } = useCommunityCategories();
   const [destination, setDestination] = useState(params.get('forum') ?? '');
   const selectedForum = categories.find(c => c.slug === destination);
-  const readingId = params.get('reading');
+  const readingId = readingDraft || params.get('reading');
   const [sourceReading, setSourceReading] = useState(() => loadSparkReadingDraft(readingId));
   useEffect(() => { setSourceReading(loadSparkReadingDraft(readingId)); }, [readingId]);
   const [includeMeanings, setIncludeMeanings] = useState(false);
@@ -32,26 +35,35 @@ export default function SparkComposer() {
   const quote = Number(params.get('quote'));
   const quotedPostId = Number.isSafeInteger(quote) && quote > 0 ? quote : undefined;
   const { post: original, loading: originalLoading } = usePostDetail(quotedPostId ?? null, session?.user.id);
+  const replyParam = Number(params.get('quoteReply'));
+  const quotedReplyId = Number.isSafeInteger(replyParam) && replyParam > 0 ? replyParam : undefined;
+  const { replies } = useReplies(quotedReplyId ? quotedPostId ?? null : null, 'chrono', session?.user.id);
+  const quotedReply = replies.find(item => item.id === quotedReplyId);
+  const recipient = quotedReply?.parentId ? replies.find(item => item.id === quotedReply.parentId)?.authorUsername : original?.authorUsername;
   const attachments = useSparkAttachments(Boolean(session && !quotedPostId && !readingId));
   const canPublish = !attachments.busy && !attachments.replacement &&
     (!!text.trim() || attachments.uploads.length > 0 || !!reading) &&
-    (!readingId || !!reading) && (!quotedPostId || original?.audience === 'public') && attachments.uploads.every(upload => upload.state === 'ready');
+    (!quotedReplyId || !!quotedReply) && (!readingId || !!reading) && (!quotedPostId || original?.audience === 'public') && attachments.uploads.every(upload => upload.state === 'ready');
   const [audience, setAudience] = useState<'public' | 'coven'>(readingId ? 'coven' : 'public');
-  const draftKey = session?.user.id ? 'community:draft:' + session.user.id + ':' + (readingId || quotedPostId || 'post') : '';
+  const draftKey = readingId ? 'community:reading-caption:' + readingId : session?.user.id ? 'community:draft:' + session.user.id + ':' + (readingId || (quotedReplyId ? 'reply-' + quotedReplyId : quotedPostId) || 'post') : '';
   const restored = useRef('');
   useEffect(() => {
-    if (!draftKey || restored.current === draftKey) return;
+    if (!draftKey || isPending || restored.current === draftKey) return;
     restored.current = draftKey;
     try {
       const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
-      if (draft) { setText(draft.text || ''); setAudience(draft.audience === 'coven' ? 'coven' : 'public');
+      if (!draft && readingId && session?.user.id) {
+        setAudience(localStorage.getItem('spellful:reading-audience:' + session.user.id) === 'public' ? 'public' : 'coven');
+      }
+      if (draft) { setIncludeMeanings(draft.includeMeanings === true); attachments.restoreReady(draft.media); setText(draft.text || ''); setAudience(draft.audience === 'coven' ? 'coven' : 'public');
         setDestination(params.get('forum') || draft.destination || ''); setTopic(draft.topic ?? null); }
     } catch { /* Editing remains available if storage is disabled. */ }
-  }, [draftKey, params]);
+  }, [draftKey, params, isPending, session?.user.id, readingId]);
   function saveDraft() {
-    if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,audience,destination,topic})); } catch { /* optional storage */ }
+    if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,audience,destination,topic,includeMeanings,media:attachments.uploads.filter(u=>u.state==='ready').map(u=>({id:u.id,kind:u.kind,name:u.file.name}))})); } catch { /* optional storage */ }
   }
-  useEffect(() => { window.addEventListener('pagehide',saveDraft); return () => window.removeEventListener('pagehide',saveDraft); }, [draftKey,text,audience,destination,topic]);
+  useEffect(() => { window.addEventListener('pagehide',saveDraft); return () => window.removeEventListener('pagehide',saveDraft); }, [draftKey,text,audience,destination,topic,includeMeanings,attachments.uploads]);
+  const { submitBody, markSubmitted } = useCommunitySubmission();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const submitLock = useRef(false);
@@ -89,13 +101,19 @@ export default function SparkComposer() {
     return () => window.removeEventListener('resize', resize);
   }, [text]);
 
-  if (!isPending && !session && (!readingId || typeof window !== 'undefined')) {
-    const redirect = SPARK_COMPOSE + (quotedPostId ? '&quote=' + quotedPostId : '') + (readingId ? '&reading=' + readingId : '');
+  if (!readingDraft && !isPending && !session && (!readingId || typeof window !== 'undefined')) {
+    const redirect = SPARK_COMPOSE + (quotedPostId ? '&quote=' + quotedPostId : '') + (quotedReplyId ? '&quoteReply=' + quotedReplyId : '') + (readingId ? '&reading=' + readingId : '');
     return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
   }
 
   async function publish(event: FormEvent) {
     event.preventDefault();
+    if (!session && readingId) {
+      saveDraft();
+      if (onSignIn) { onSignIn(); return; }
+      navigate('/login?redirect='+encodeURIComponent(SPARK_COMPOSE + '&reading=' + readingId));
+      return;
+    }
     if (!session || submitLock.current || !canPublish || overLimit || (destination && !selectedForum)) return;
     submitLock.current = true;
     setSubmitting(true);
@@ -104,13 +122,16 @@ export default function SparkComposer() {
       const response = await fetch('/api/community/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'spark', categoryId: selectedForum?.id, body: text, audience, quotedPostId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
+        body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, audience, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
       });
       const result = await response.json() as { id?: number; error?: string };
       if (!response.ok || !result.id) throw new Error(result.error ?? 'Couldn’t publish your Post.');
+      markSubmitted();
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }
+      if (readingId) try { localStorage.setItem('spellful:reading-audience:' + session.user.id, audience); } catch { /* optional storage */ }
       clearSparkReadingDraft(readingId);
-      navigate(`/community/post/${result.id}`, { replace: true });
+      if (onPublished) onPublished(result.id);
+      else navigate(`/community/post/${result.id}`, { replace: true });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Couldn’t publish your Post.');
       submitLock.current = false;
@@ -124,11 +145,11 @@ export default function SparkComposer() {
       <form ref={form} onSubmit={publish} className="spark-draft-form">
         <header className="spark-draft-header">
           <button type="button" className="spark-draft-close" aria-label="Close composer" disabled={submitting}
-            onClick={() => { saveDraft(); if (window.history.state?.idx > 0) navigate(-1); else navigate('/', { replace: true }); }}>
+            onClick={() => { saveDraft(); if (onClose) {onClose(); return;} if (window.history.state?.idx > 0) navigate(-1); else navigate('/', { replace: true }); }}>
             <X aria-hidden="true" className="size-6" />
           </button>
-          <h1>Post</h1>
-          <button type="submit" disabled={!session || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
+          <h1>{readingDraft ? 'Share to feed' : 'Post'}</h1>
+          <button type="submit" disabled={(!session && !readingDraft) || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
             aria-busy={submitting} className="spark-draft-post coven-press">
             {submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : 'Post'}
           </button>
@@ -141,7 +162,7 @@ export default function SparkComposer() {
           </div>}
           <label htmlFor="spark-text" className="sr-only">Your Post</label>
           <textarea ref={field} id="spark-text" value={text} readOnly={submitting}
-            onChange={event => setText(event.target.value)} rows={1} placeholder={reading ? "Add a caption (optional)…" : "What’s on your mind?"}
+            onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading ? "Add a caption (optional)…" : "What’s on your mind?"}
             aria-describedby="spark-count" aria-invalid={overLimit} />
           {readingId ? reading ? <>
             <p className="text-xs text-muted-foreground">Feed preview · {audience === 'public' ? 'Public' : 'Coven only'}</p>
@@ -153,9 +174,9 @@ export default function SparkComposer() {
             <p className="text-xs text-muted-foreground">{reading.type === 'natal'
               ? 'Shares the wheel without your birth details.'
               : reading.type === 'tarot' ? 'Shares the spread and any selected card meanings. Your question and private notes stay out.'
-              : reading.type === 'numerology' ? 'Shares only the calculated number and its type.' : 'Shares the sign, forecast date, headline, and horoscope paragraph.'}</p>
+              : reading.type === 'runes' ? 'Shares the selected runes, positions and meanings.' : reading.type === 'planet' ? 'Shares this planet and sign interpretation.' : reading.type === 'numerology' ? 'Shares the calculated number and its meaning.' : 'Shares the sign, forecast date, headline, and horoscope paragraph.'}</p>
           </> : <p role="status" className="text-sm">This reading draft is unavailable. Open Post from the completed reading again.</p>
-          : quotedPostId ? originalLoading ? <p>Loading original Post…</p> : <OriginalSparkCard spark={original?.audience === 'public' ? {
+          : quotedPostId ? originalLoading ? <p>Loading original Post…</p> : <OriginalSparkCard spark={original?.audience === 'public' && quotedReply ? {id: original.id, title: '', authorName: quotedReply.authorName, replyId: quotedReply.id, replyBody: quotedReply.body, recipient, gifUrl: quotedReply.gifUrl, sparkMedia: null, imageUrl: null} : original?.audience === 'public' && !quotedReplyId ? {
             id: original.id, title: original.title, authorName: original.authorName, imageUrl: original.imageUrl,
             sparkMedia: original.sparkMedia ?? null, sparkReading: original.sparkReading,
           } : null} /> : <SparkAttachments attachments={attachments} disabled={submitting} />}
@@ -172,8 +193,9 @@ export default function SparkComposer() {
                 <option value="coven">Coven</option>
               </select>
             </label>
-            <span id="spark-count" className={overLimit ? 'text-destructive' : undefined}>{count}/{SPARK_LIMIT} characters</span>
+            <span id="spark-count" className={overLimit ? 'text-destructive' : undefined}>{count} / {SPARK_LIMIT}{overLimit && ` · ${count - SPARK_LIMIT} character${count - SPARK_LIMIT === 1 ? '' : 's'} over`}</span>
           </div>
+          {audience === 'public' && <p className="text-xs text-muted-foreground">Anyone can see this post</p>}
           <label className="flex min-h-11 items-center justify-between gap-2 text-sm">
             <span>Topic</span>
             <select className="min-w-0 rounded border border-border bg-background px-2 py-2" value={topic}
@@ -184,7 +206,7 @@ export default function SparkComposer() {
           </label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
-        {!submitting && <Link onClick={saveDraft} to={'/community/new' + (selectedForum ? '?category=' + selectedForum.id : '')} state={{ discussionBody: text }} className="spark-draft-discussion">Start a discussion</Link>}
+        {!submitting && !attachments.uploads.some(u => u.state !== 'ready') && <Link onClick={saveDraft} to={'/community/new' + (selectedForum ? '?category=' + selectedForum.id : '')} state={{ discussionBody: text, discussionAudience: audience, handoff: true, attachmentNote: (attachments.uploads.length || reading || quotedPostId) ? 'Your attachment or quoted source stays in the original draft.' : '', returnTo: '/community/new?' + params.toString() }} className="spark-draft-discussion">Continue in Forums</Link>}
       </form>
     </main>
   );

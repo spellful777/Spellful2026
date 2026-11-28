@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
+import { sparkBodyHtml } from '@/lib/sparks';
 import { renderSharedReading, sharedReadingSchema } from '@/lib/shared-reading';
 import { community_new } from 'virtual:content';
 
@@ -275,7 +276,8 @@ function DiscussionComposer() {
   const [body, setBody] = useState(() => typeof location.state?.discussionBody === 'string' ? location.state.discussionBody : '');
   const [tags, setTags] = useState('');
   const [imageUrl, setImageUrl] = useState(() => typeof location.state?.discussionImage === 'string' ? location.state.discussionImage : '');
-  const [audience, setAudience] = useState<'public' | 'coven'>('public');
+  const [audience, setAudience] = useState<'public' | 'coven'>(location.state?.discussionAudience === 'coven' ? 'coven' : 'public');
+  function returnToDraft(event: React.MouseEvent) { if (location.state?.handoff && window.history.state?.idx > 0) { event.preventDefault(); navigate(-1); } }
   const [showPoll, setShowPoll] = useState(false);
   const [poll, setPoll] = useState<PollDraft>({ question: '', choices: ['', ''], closesAt: '' });
   const [showPreview, setShowPreview] = useState(false);
@@ -303,7 +305,7 @@ function DiscussionComposer() {
     if (title.trim().length < 5) return community_new.errors.titleTooShort;
     if (!reading) {
       if (!body.trim()) return community_new.errors.bodyRequired;
-      if (body.trim().length < 20) return community_new.errors.bodyTooShort;
+      // Forum discussions can also be short.
     }
     if (showPoll) {
       if (!poll.question.trim()) return community_new.errors.pollQuestion;
@@ -324,7 +326,7 @@ function DiscussionComposer() {
       categoryId: Number(categoryId),
       type: postType,
       title: title.trim(),
-      body: body.trim(),
+      body: location.state?.handoff ? sparkBodyHtml(body) : body.trim(),
       tags,
       audience,
       quotedPostId,
@@ -373,13 +375,14 @@ function DiscussionComposer() {
         <div className="border-b border-border bg-[hsl(var(--card-deep))]">
           <div className="max-w-2xl mx-auto px-4 py-6">
             <Link
-              to={destination}
+              to={destination} onClick={returnToDraft}
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> {community_new.backLabel}
             </Link>
             <h1 className="font-heading text-2xl md:text-3xl text-foreground">{followUpPostId ? 'Post a reading follow-up' : community_new.pageTitle}</h1>
             <p className="text-sm text-muted-foreground mt-1">{community_new.pageSubtitle}</p>
+            {location.state?.attachmentNote && <p role="status">{location.state.attachmentNote}</p>}
           </div>
         </div>
 
@@ -652,7 +655,7 @@ function DiscussionComposer() {
                     <Sparkles className="size-4" />
                     {submitting ? community_new.submittingLabel : followUpPostId ? 'Post follow-up' : community_new.submitLabel}
                   </Button>
-                  <Link to={destination}>
+                  <Link to={destination} onClick={returnToDraft}>
                     <Button type="button" variant="ghost" className="text-muted-foreground">
                       {community_new.cancelLabel}
                     </Button>

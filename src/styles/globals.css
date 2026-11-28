@@ -1313,3 +1313,43 @@ body:has(.community-social) { background:#15101a; }
 .forum-join[aria-pressed=true] { background:#3c2c46; color:#e4cfea; }
 .destination-picker { justify-content:space-between; font-size:.85rem; }
 .number-reading { text-align:center; }.number-reading strong { display:block; font:600 2rem var(--font-heading); color:#edd49b; }
+
+/* Community timeline and member relationship controls */
+.community-social { color: #f5f5f5; font-family: var(--font-sans); }
+body:has(.community-social), .community-social .home-feed-tabs { background: #0c0b19; }
+.community-social .home-feed-tabs { border-bottom: 1px solid #2d2550; }
+.community-social .home-feed-link { min-height: 44px; padding-inline: .25rem; text-align: center; }
+.community-social .home-feed-link[aria-current='page'] { border-color: #c9a74a; color: #f5f5f5; }
+.community-social .timeline-spark { background: #1b1632; color: #f5f5f5; border-color: #2d2550; padding: 12px 12px 0; }
+.community-social .spark-text { font: 400 1rem/1.5 var(--font-sans); overflow-wrap: anywhere; }
+.community-social .spark-heading { justify-content: space-between; gap: .4rem; }
+.community-social .spark-byline { flex: 1; overflow: hidden; }
+.community-social .spark-byline-stack strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.community-social .spark-byline-meta { flex-wrap: wrap; gap: .25rem; }
+.community-social .spark-byline-avatar { flex: none; }
+.community-header-controls, .social-prompt-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.community-header-controls :is(a,button), .social-primary, .follow-capsule { display: inline-flex; align-items: center; justify-content: center; gap: .35em; min-height: 44px; min-width: 44px; }
+.community-header-controls button { position: relative; }
+.follow-control { flex: none; }
+.follow-capsule { padding: .3rem .75rem; border: 1px solid #80758f; color: #f5f5f5; border-radius: 100vw; font: 600 .875rem/1.2 var(--font-sans); }
+.follow-capsule[aria-pressed=true] { border-color: #c9a74a; }
+.social-primary { background: #c9a74a; color: #0c0b19; padding: .4em 1em; border-radius: 100vw; font-weight: 600; }
+.community-social :is(button,a,input):focus-visible, .follow-capsule:focus-visible, .social-prompt :focus-visible { outline: 2px solid #c9a74a; outline-offset: 2px; }
+.social-prompt { max-width: min(24rem, calc(100% - 2rem)); background: #1b1632; color: #f5f5f5; }
+.community-social .spark-actions > :is(a,button) { min-width: 44px; min-height: 44px; }
+
+/* Community posts and replies share a compact action row at all text sizes. */
+.timeline-spark, .community-social .timeline-spark { padding: 10px 12px; }
+.timeline-spark .spark-text, .community-social .spark-text { display:block; margin:4px 0 0; font-size:1rem; line-height:1.35; overflow-wrap:anywhere; }
+.timeline-spark .spark-actions, .spark-comment-actions { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+.spark-actions > :is(a,button), .spark-comment-actions > :is(a,button) { min-width:44px; min-height:44px; display:inline-flex; gap:4px; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; }
+.reply-share-link { display:inline-grid; place-items:center; min-width:44px; min-height:44px; }
+.reply-compose-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; font-size:.75rem; }
+.reply-compose-meta a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; }
+.reply-gif { position:relative; display:block; width:min(100%,160px); min-height:90px; overflow:hidden; border-radius:8px; margin:4px 0; }
+.reply-gif img { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; }
+.reply-gif button { position:absolute; right:0; bottom:0; min-height:44px; min-width:44px; background:#161323df; color:#f5f5f5; font-size:.7rem; border-radius:5px; padding:3px 5px; }
+
+.reading-share-dialog { max-height: min(90dvh,800px); padding:0; overflow-y:auto; }
+.reading-share-dialog .spark-draft { min-height:0; }
+.reading-share-dialog > button:last-child { display:none; }

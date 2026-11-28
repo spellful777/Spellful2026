@@ -1,7 +1,8 @@
 import { DEFAULT_AVATARS, STARTER_AVATAR } from '@/lib/default-avatars';
 import { signup } from 'virtual:content';
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router';
+import { useNavigate, useSearchParams, Link } from 'react-router';
+import { toSafeInternalPath } from '@/lib/auth/safe-redirect';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { authClient, useSession } from '@/lib/auth/auth-client';
@@ -31,15 +32,17 @@ type Step = 'form' | 'verify' | 'avatar';
 
 export default function SignupPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const returnTo = toSafeInternalPath(params.get('redirect'));
   const { session, isPending } = useSession();
   const [step, setStep] = useState<Step>('form');
 
   // Redirect already-authenticated users away from signup
   useEffect(() => {
     if (!isPending && session && step === 'form') {
-      navigate('/', { replace: true });
+      navigate(returnTo ?? '/', { replace: true });
     }
-  }, [session, isPending, navigate, step]);
+  }, [session, isPending, navigate, step, returnTo]);
 
   // Core auth fields
   const [name, setName] = useState('');
@@ -185,7 +188,7 @@ export default function SignupPage() {
         if (!signedIn.data?.user) {
           const login = await authClient.signIn.email({ email, password });
           if (login.error || !login.data?.user) {
-            navigate('/login?redirect=/account/edit-profile');
+            navigate('/login?redirect=' + encodeURIComponent(returnTo ?? '/account/edit-profile'));
             return;
           }
         }
@@ -210,7 +213,7 @@ export default function SignupPage() {
         body: JSON.stringify({ avatarPreset: selectedAvatar }),
       });
       if (!res.ok) throw new Error();
-      navigate('/');
+      navigate(returnTo ?? '/');
     } catch {
       setError('Your hat could not be saved. Please try again.');
     } finally {
@@ -448,7 +451,7 @@ export default function SignupPage() {
 
                 <p className="text-center text-sm text-muted-foreground">
                   <span>{signup.signInPrompt}</span>{' '}
-                  <Link to="/login" className="font-medium text-primary hover:text-primary/80 transition-colors">{signup.signInLink}</Link>
+                  <Link to={returnTo ? '/login?redirect=' + encodeURIComponent(returnTo) : '/login'} className="font-medium text-primary hover:text-primary/80 transition-colors">{signup.signInLink}</Link>
                 </p>
               </>
             ) : step === 'avatar' ? (

@@ -1,5 +1,5 @@
 import { memberAvatar } from '@/server/lib/member-avatar.js';
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { postAudienceAllows, visibleReplyCount } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityCategories, user } from '@/server/db/schema.js';
@@ -8,8 +8,8 @@ import { getAuthSession } from '@/server/lib/auth-session.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
-  if (!session?.user?.id) return res.status(401).json({ error: 'Sign in to search the community' });
-  const myId = session.user.id;
+  const myId = session?.user?.id;
+  res.setHeader("Cache-Control","private, no-store");
 
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 200) : '';
   const tag = typeof req.query.tag === 'string' ? req.query.tag.trim().slice(0, 500) : '';
@@ -24,6 +24,7 @@ export default async function handler(req: Request, res: Response) {
     eq(communityPosts.isHidden, false),
     postAudienceAllows(myId),
   ];
+  if (req.query.scope === 'forums') conditions.push(sql`(${communityPosts.forumPost} = true or ${communityPosts.type} <> 'spark')`);
   if (q) {
     conditions.push(or(like(communityPosts.title, `%${q}%`), like(communityPosts.body, `%${q}%`), like(communityPosts.tags, `%${q}%`)));
   }
@@ -41,7 +42,7 @@ export default async function handler(req: Request, res: Response) {
     title: communityPosts.title,
     tags: communityPosts.tags,
     likeCount: communityPosts.likeCount,
-    replyCount: communityPosts.replyCount,
+    replyCount: visibleReplyCount(myId),
     createdAt: communityPosts.createdAt,
     authorName: user.name,
     authorImage: memberAvatar,

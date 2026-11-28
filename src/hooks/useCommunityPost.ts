@@ -33,6 +33,7 @@ export interface CommunityReply {
   likedBy?: string[];
   liked: boolean;
   favorited?: boolean;
+  reshared?: boolean;
   suppressLinkPreview?: boolean;
   gifUrl?: string | null;
 }
@@ -49,6 +50,8 @@ export interface CommunityPostDetail {
   reshareOf?: number | null;
   reshareCount?: number;
   reshared?: boolean;
+  originalReplyId?: number | null;
+  replyReshare?: boolean;
   originalSparkId?: number | null;
   originalSpark?: OriginalSpark | null;
   imageUrl: string | null;

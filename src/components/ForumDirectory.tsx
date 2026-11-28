@@ -45,6 +45,7 @@ export function ForumDirectory({viewer}: {viewer?: string}) {
   return <section className="forum-directory">
     {joined.length > 0 && <><h2>Joined forums</h2>{joined.map(row)}</>}
     <label><Search size={16}/><input type="search" aria-label="Search forums" placeholder="Search forums" value={search} onChange={e => setSearch(e.target.value)} /></label>
+    <Link className="inline-flex min-h-11 items-center text-sm text-primary" to={'/community/search?' + new URLSearchParams({scope:'forums',q:search.trim()})}>Search forum threads</Link>
     <h2>Discover forums</h2>{matches.map(row)}
     {state === 'loading' && <p>Loading forums…</p>}
     {state === 'error' && <button onClick={() => setRetry(n => n + 1)}>Couldn’t load forums. Retry</button>}

@@ -1,45 +1,92 @@
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
-import { sql } from 'drizzle-orm';
+import { beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { sql, type SQL } from 'drizzle-orm';
 import { MySqlDialect } from 'drizzle-orm/mysql-core';
-import { followsPostAuthor, postAudienceAllows } from './community-post-access';
+import { followingFeedAuthor, postAudienceAllows, visibleReplyCount, readableReplies } from './community-post-access';
 
-// Exercise the generated predicates with real rows and bound parameters.
-describe('community post audience', () => {
-  function posts(viewer?: string, followingFeed = false) {
-    const db = new DatabaseSync(':memory:');
-    try {
-      db.exec(`
-        create table community_categories(id integer, is_active integer, members_only integer);
-        create table community_forum_memberships(category_id integer,user_id text);
-        insert into community_categories values(1,1,0),(2,1,1);
-        create table community_posts(user_id text, audience text, category_id integer default 1);
-        create table community_blocks(blocker_id text, blocked_id text);
-        create table user_follows(follower_id text, following_id text);
-        create table coven_connections(requester_id text, receiver_id text, status text);
-        insert into community_posts(user_id,audience) values ('reader','coven'),('ally','coven'),('other','public'),
-          ('unfollowedAlly','coven'),('pending','coven'),('stranger','coven'),('blocked','public'),('blocker','public');
-        insert into community_posts values ('restricted','public',2);
-        insert into community_blocks values ('reader','blocked'),('blocker','reader');
-        insert into coven_connections values ('ally','reader','accepted'),('reader','pending','pending'),('reader','unfollowedAlly','accepted');
-        insert into user_follows values ('reader','ally'),('reader','stranger');
-      `);
-      const order = viewer ? followsPostAuthor(viewer) : sql`0 + 0`;
-      const feed = viewer && followingFeed ? sql`and ${order}` : sql``;
-      const query = new MySqlDialect().sqlToQuery(sql`select user_id from community_posts
-        where ${postAudienceAllows(viewer)} ${feed} order by ${order} desc, user_id`);
-      return db.prepare(query.sql).all(...query.params as string[]).map(row => row.user_id);
-    } finally {
-      db.close();
-    }
+describe('community post and reply audiences', () => {
+  let db: DatabaseSync;
+
+  beforeEach(() => {
+    db = new DatabaseSync(':memory:');
+    db.exec(`
+      create table user(id text primary key, profile_visibility text, deletion_requested_at text, platform_role text);
+      create table community_categories(id integer primary key, is_active integer, members_only integer);
+      create table community_forum_memberships(category_id integer, user_id text);
+      create table community_posts(id integer primary key, user_id text, audience text, category_id integer, is_hidden integer default 0);
+      create table community_replies(id integer primary key, post_id integer, parent_id integer, user_id text, is_hidden integer);
+      create table community_blocks(blocker_id text, blocked_id text);
+      create table user_follows(follower_id text, following_id text);
+      create table coven_connections(requester_id text, receiver_id text, status text);
+
+      insert into community_categories values (1,1,0),(2,1,1),(3,0,0);
+      insert into user values ('reader','private',null,'member'),('author','public',null,'member'),
+        ('friend','coven',null,'member'),('pending','public',null,'member'),('private','private',null,'member'),
+        ('blocked','public',null,'member'),('banned','public',null,'banned'),('gone','public','2026-01-01','member');
+      insert into community_posts(id,user_id,audience,category_id) values
+        (1,'author','public',1),(2,'author','coven',1),(3,'friend','coven',1),(4,'pending','coven',1),
+        (5,'private','public',1),(6,'blocked','public',1),(7,'banned','public',1),(8,'gone','public',1),
+        (9,'author',null,1),(10,'author','public',2),(11,'author','public',3),(12,'reader','private',1),
+        (13,'unknown','public',1),(14,'author','mystery',1);
+      insert into community_posts values (15,'author','public',1,1);
+      alter table community_posts add column original_spark_id integer;
+      alter table community_posts add column original_reply_id integer;
+      insert into user_follows values ('reader','author'),('reader','blocked');
+      insert into coven_connections values ('friend','reader','accepted'),('reader','pending','pending');
+      insert into community_blocks values ('blocked','reader');
+      insert into community_replies values (1,1,null,'author',0),(2,1,1,'pending',0),
+        (3,1,1,'author',1),(4,1,3,'author',0),(5,1,null,'private',0),(6,1,5,'author',0),
+        (7,1,null,'blocked',0),(8,1,7,'author',0),(9,1,null,'gone',0),(10,2,1,'author',0);
+    `);
+  });
+  afterEach(() => db.close());
+
+  function values(query: SQL) {
+    const compiled = new MySqlDialect().sqlToQuery(query);
+    return db.prepare(compiled.sql).all(...compiled.params as (string | number)[]).map(row => row.value);
   }
-  it('prioritizes followed authors after enforcing blocks and accepted membership', () => {
-    expect(posts('reader')).toEqual(['ally', 'other', 'reader', 'unfollowedAlly']);
+
+  function posts(viewer?: string, following = false) {
+    return values(sql`select id as value from community_posts where is_hidden = 0
+      and ${postAudienceAllows(viewer)} and ${viewer && following ? followingFeedAuthor(viewer) : sql`true`}
+      order by id`);
+  }
+
+  it('opens explicitly public posts from visible authors and public forums to guests', () => {
+    expect(posts()).toEqual([1,6]);
   });
-  it('includes only explicitly followed authors in Following', () => {
-    expect(posts('reader', true)).toEqual(['ally']);
+
+  it('respects friendship, follow choices, blocks and account visibility independently', () => {
+    expect(posts('reader')).toEqual([1,3,12]);
+    expect(posts('reader', true)).toEqual([1,3]);
+    db.exec("insert into user_follows values ('reader','friend')");
+    expect(posts('reader', true)).toEqual([1,3]);
+    db.exec("delete from user_follows where follower_id = 'reader' and following_id = 'friend'");
+    expect(posts('reader', true)).toEqual([1,3]);
   });
-  it('only returns public posts for an anonymous viewer', () => {
-    expect(posts()).toEqual(['blocked', 'blocker', 'other']);
+
+  it('removes an embedded reply when the source, its parent, or its author becomes inaccessible', () => {
+    db.exec("insert into community_posts(id,user_id,audience,category_id,original_spark_id,original_reply_id) values(16,'author','public',1,1,2)");
+    expect(posts()).toContain(16);
+    db.exec('update community_replies set is_hidden=1 where id=1');
+    expect(posts()).not.toContain(16);
+    db.exec("update community_replies set is_hidden=0 where id=1; update user set profile_visibility='private' where id='pending'");
+    expect(posts()).not.toContain(16);
+  });
+
+  it('requires forum membership even when a viewer follows the author', () => {
+    db.exec("insert into community_forum_memberships values (2,'reader')");
+    expect(posts('reader', true)).toEqual([1,3,10]);
+    expect(posts()).toEqual([1,6]);
+  });
+
+  it('counts only replies connected to a readable root in the same post', () => {
+    const replies = (viewer?: string) => values(sql`select id as value from community_replies
+      where id in (${readableReplies(viewer)}) order by id`);
+    const count = (viewer?: string) => values(sql`select ${visibleReplyCount(viewer)} as value from community_posts where id = 1`);
+    expect(replies()).toEqual([1,2,7,8]);
+    expect(count()).toEqual([4]);
+    expect(replies('reader')).toEqual([1,2]);
+    expect(count('reader')).toEqual([2]);
   });
 });

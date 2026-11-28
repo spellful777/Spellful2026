@@ -1,10 +1,11 @@
+import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
 import { notifyConversationReply } from '@/server/lib/community-conversation-notification.js';
 import { SPARK_COMMENT_LIMIT, commentGifUrl } from '@/lib/spark-comments';
 import { countSparkCharacters, sparkBodyHtml } from '@/lib/sparks';
 import { renderSharedReading, sharedReadingSchema } from '@/lib/shared-reading';
 import { notifyCommunityFollowUp } from '@/server/lib/community-follow-up.js';
 import { notifyCommunityMentions } from '@/server/lib/community-mention-notifications.js';
-import { visiblePostForMember } from '@/server/lib/community-post-access.js';
+import { visiblePostForMember, readableReplies } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityReplies, communityPosts } from '@/server/db/schema.js';
@@ -38,7 +39,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (spark && countSparkCharacters(body) > SPARK_COMMENT_LIMIT) {
     return res.status(400).json({ error: 'Comments can be up to 280 characters.' });
   }
-  const replyBody = spark ? sparkBodyHtml(body.trim()) : body.trim();
+  const replyBody = spark ? sparkBodyHtml(body) : body.trim();
 
   if (typeof followUp !== 'boolean' || (followUp && parentId != null)) {
     return res.status(400).json({ error: 'A follow-up must be a top-level reply' });
@@ -64,7 +65,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     }
     const [parent] = await db.select({ depth: communityReplies.depth, userId: communityReplies.userId })
       .from(communityReplies)
-      .where(and(eq(communityReplies.id, parentId), eq(communityReplies.postId, postId), eq(communityReplies.isHidden, false)))
+      .where(and(eq(communityReplies.id, parentId), eq(communityReplies.postId, postId), sql`${communityReplies.id} in (${readableReplies(session.user.id)})`))
       .limit(1);
     if (!parent || await isBlocked(session.user.id, parent.userId)) {
       return res.status(404).json({ error: 'Parent reply not found' });
@@ -73,7 +74,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     depth = Math.min((parent.depth ?? 0) + 1, MAX_DEPTH);
   }
 
-  const replyId = await db.transaction(async (tx) => {
+  if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
+  const {item, replay, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['reply', postId, req.body], async tx => {
     const [result] = await tx.insert(communityReplies).values({
       postId,
       userId: session.user.id,
@@ -85,8 +87,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     });
     await tx.update(communityPosts).set({ replyCount: sql`COALESCE(reply_count, 0) + 1` })
       .where(eq(communityPosts.id, postId));
-    return result.insertId;
+    return {id: result.insertId};
   });
+  if (conflict || !item) return res.status(409).json({error:'This submission belongs to a different draft.'});
+  const replyId = item.id;
+  if (replay) return res.json({id:replyId});
 
   const recipients = await notifyConversationReply({
     postId, replyId, actor: session.user.id, owner: post.userId, parent: parentAuthor,

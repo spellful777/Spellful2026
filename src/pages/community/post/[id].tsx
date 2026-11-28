@@ -1,3 +1,4 @@
+import { sparkReplyPath } from '@/lib/spark-comments';
 import { ReplyComposer, CommentHandle, handleName, type ReplyTarget } from '@/components/CommunityReplyComposer';
 import { hasNativeShare, publicShareUrl, shareContent } from '@/lib/share-studio';
 import { uploadedMediaUrl } from '@/lib/native-api';
@@ -8,6 +9,7 @@ import { topicPath } from '@/lib/spark-topics';
 import { SparkThreadAuthor } from '@/components/SparkThreadAuthor';
 import { SparkActions } from '@/components/SparkActions';
 import { CommentLinkPreview } from '@/components/CommentLinkPreview';
+import { ReplyGif } from '@/components/ReplyGif';
 import { OriginalSparkCard, SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { parseFragment } from 'parse5';
 import { SparkCommentActions } from '@/components/SparkCommentActions';
@@ -15,7 +17,7 @@ import { SPARK_COMMENT_LIMIT } from '@/lib/spark-comments';
 import { SPARK_LIMIT, countSparkCharacters } from '@/lib/sparks';
 import SparkHeartButton from '@/components/SparkHeartButton';
 import { useState, useRef, useEffect } from 'react';
-import { Link, useParams, useNavigate, useLocation, useLoaderData } from 'react-router';
+import { Link, Navigate, useParams, useNavigate, useLocation, useLoaderData } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -172,7 +174,7 @@ function ReplyCard({
     const response = await fetch(`/api/community/replies/${reply.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ body: editBody.trim() }),
+      body: JSON.stringify({ body: sparkContext ? editBody : editBody.trim() }),
     });
     setEditSaving(false);
     if (!response.ok) return;
@@ -378,13 +380,13 @@ function ReplyCard({
         ) : (
           <>
             <CommunityPostBody html={reply.body} autoLink={!!sparkContext} />
-            {sparkContext && reply.gifUrl && <figure className="spark-thread-gif"><img src={reply.gifUrl} alt="Attached GIF" loading="lazy" referrerPolicy="no-referrer" /><figcaption aria-hidden="true">GIF</figcaption></figure>}
+            {sparkContext && reply.gifUrl && <ReplyGif url={reply.gifUrl} className="spark-thread-gif" />}
             {sparkContext && !reply.suppressLinkPreview && <CommentLinkPreview text={parseFragment(reply.body).childNodes.map(node => "value" in node ? node.value : "").join("") || reply.body} />}
           </>
         )}
 
         {/* Footer */}
-        {sparkContext ? <SparkCommentActions reply={reply} onReply={() => onReplyTo(reply)} locked={sparkContext.locked} canInteract={sparkContext.canInteract} audience={sparkContext.audience} onUpdate={onUpdate} /> : <div className="flex items-center gap-3 mt-3 pt-2 border-t border-border/50">
+        {sparkContext ? <SparkCommentActions reply={reply} onReply={() => onReplyTo(reply)} locked={sparkContext.locked} canInteract={sparkContext.canInteract} audience={sparkContext.audience} onUpdate={changes => onUpdate({...reply, ...changes})} /> : <div className="flex items-center gap-3 mt-3 pt-2 border-t border-border/50">
           <button
             onClick={() => onLike(reply.id)}
             className={`flex items-center gap-1 text-xs transition-colors ${reply.liked ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
@@ -449,11 +451,14 @@ export default function PostThreadPage() {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const threadRef = useRef<HTMLElement>(null);
   function focusReply(target: ReplyTarget | null) {
+    if (!postId) return;
+    if (!session) { navigate('/login?redirect=' + encodeURIComponent(target ? sparkReplyPath(postId, target.id) : '/community/post/' + postId)); return; }
     setReplyTo(target);
     fieldRef.current?.focus({ preventScroll: post?.type === 'spark' });
   }
   useEffect(() => {
-    setReplyTo(null);
+    const draft = window.history.state?.replyDraft;
+    setReplyTo(draft?.postId === postId && draft.viewer === session?.user.id ? draft.replyTo : null);
     postedReply.current = null;
   }, [postId, session?.user.id]);
   const [showShareToast, setShowShareToast] = useState(false);
@@ -484,7 +489,7 @@ export default function PostThreadPage() {
     if (!post || postEditSaving || (post.type === 'spark' && countSparkCharacters(postEditTitle) > SPARK_LIMIT)) return;
     setPostEditSaving(true);
     setPostEditError(false);
-    const title = post.type === 'spark' ? postEditTitle.trim() : postEditTitle;
+    const title = postEditTitle;
     try {
       const response = await fetch(`/api/community/posts/${post.id}`, {
         method: 'PUT',
@@ -654,6 +659,10 @@ export default function PostThreadPage() {
     )}
   </>;
 
+  if (post?.originalSpark && (post.reshareOf || post.replyReshare)) {
+    const source = post.originalSpark;
+    return <Navigate replace to={source.replyId ? sparkReplyPath(source.id, source.replyId) : '/community/post/' + source.id}/>;
+  }
   return (
     <>
       <Helmet>

@@ -32,6 +32,8 @@ export interface CommunityPost {
   reshareOf?: number | null;
   reshareCount?: number;
   reshared?: boolean;
+  originalReplyId?: number | null;
+  replyReshare?: boolean;
   originalSparkId?: number | null;
   originalSpark?: OriginalSpark | null;
   imageUrl?: string | null;
@@ -45,6 +47,8 @@ export interface CommunityPost {
   createdAt: string;
   categoryId: number;
   userId: string;
+  authorFollowing?: boolean;
+  authorFollowable?: boolean;
   authorName: string | null;
   authorImage: string | null;
   authorPreset?: string | null;

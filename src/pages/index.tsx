@@ -1,4 +1,4 @@
-import { HOME_EXPLORE, HOME_FEED, COMMUNITY_GROUPS } from '@/lib/community-navigation';
+import { HOME_FEED, COMMUNITY_FEED } from '@/lib/community-navigation';
 import { useRef, useState, useEffect } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -670,7 +670,7 @@ function SpellfulHome() {
               >
                 <Lock size={18} style={{ color: 'hsl(var(--muted-foreground))', flexShrink: 0 }} />
                 <p className="text-sm leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
-                  All tools on Spellful are free to explore without an account. Creating a free account unlocks saving, personalization, the community, and your private Grimoire — no credit card, no subscription required.
+                  All tools on Spellful are free to explore without an account. You can read public Community posts as a guest. A free account lets you post, follow members, and save items in your private Grimoire — no credit card, no subscription required.
                 </p>
               </motion.div>
 
@@ -698,74 +698,21 @@ function SpellfulHome() {
           </section>
         )}
 
-        {/* ══════════════════════════════════════════════════════════════
-            6. COMMUNITY — guests only
-        ══════════════════════════════════════════════════════════════ */}
-        {!session && (
-          <section className="py-xxl px-6 relative overflow-hidden" style={{ background: 'hsl(var(--card))' }}>
-            <div className="max-w-5xl mx-auto">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-                <motion.div
-                  initial={{ opacity: 0, x: -20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.7 }}
-                >
-                  <SectionLabel>{home.communityBanner.eyebrow}</SectionLabel>
-                  <h2 className="mb-5" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 400, color: 'hsl(var(--foreground))', lineHeight: 1.15 }}>
-                    {home.communityBanner.heading}
-                  </h2>
-                  <p className="text-sm leading-relaxed mb-8" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
-                    {home.communityBanner.body}
-                  </p>
-                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
-                    <Link
-                      to={COMMUNITY_GROUPS}
-                      className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-sm transition-all duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.04em' }}
-                    >
-                      <Users size={14} />
-                      {home.communityBanner.cta}
-                    </Link>
-                    <Link
-                      to="/about"
-                      className="inline-flex items-center gap-2 px-7 py-3 rounded-full text-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                      style={{ background: 'transparent', border: '1px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.04em' }}
-                    >
-                      {home.communityBanner.ctaSecondary}
-                    </Link>
-                    <Link to={HOME_EXPLORE} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline">
-                      Explore public Sparks <ArrowRight size={14} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </motion.div>
-
-                <motion.div
-                  initial={{ opacity: 0, x: 20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.7, delay: 0.15 }}
-                  className="relative"
-                >
-                  <div
-                    className="rounded-2xl overflow-hidden aspect-[4/3]"
-                    style={{ border: '1px solid hsl(var(--border))' }}
-                  >
-                    <img
-                      src="/airo-assets/images/pages/home/community-banner"
-                      alt="Spellful community — witches and seekers gathered together"
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                      width={600}
-                      height={450}
-                    />
-                    <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(to top, hsl(var(--card) / 0.6) 0%, transparent 50%)' }} />
-                  </div>
-                </motion.div>
-              </div>
+        <section aria-labelledby="home-community-title" className="px-4 py-8">
+          <div className="mx-auto grid max-w-3xl items-center gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-[9rem_1fr]">
+            <img src="/airo-assets/images/pages/home/community-banner" alt="" loading="lazy" width={240} height={150}
+              className="h-24 w-full rounded-lg object-cover sm:h-full" />
+            <div>
+              <h2 id="home-community-title" className="font-heading text-2xl text-foreground">Connect with the Spellful community</h2>
+              <p className="my-2 text-sm leading-relaxed text-muted-foreground">
+                Browse public posts, follow people you connect with, and share a tarot pull or astrology reading of your own.
+              </p>
+              <Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground">
+                Enter the feed <ArrowRight size={16} aria-hidden="true" />
+              </Link>
             </div>
-          </section>
-        )}
+          </div>
+        </section>
 
         {/* ══════════════════════════════════════════════════════════════
             7. EXPLORE THE CRAFT — all users (editorial cards)

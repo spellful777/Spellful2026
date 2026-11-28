@@ -14,7 +14,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { User, Bell, Mail, Stars, Moon, BookOpen, Orbit, PenLine, CircleDot, ChevronRight, Sparkles } from 'lucide-react';
-import { HOME_FEED } from '@/lib/community-navigation';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import { useSession } from '@/lib/auth/auth-client';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
@@ -814,7 +813,7 @@ export default function CommandCenter() {
         <HomeActivity />
         <InnerUniverseGrid />
         <CosmicWeatherStrip forecast={guidance.horoscope} />
-        <Link to={HOME_FEED} className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm text-primary"><Sparkles className="size-4" /> Open Spark feed <ChevronRight className="ml-auto size-4" /></Link>
+        <Link to="/community" className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm text-primary"><Sparkles className="size-4" /> Public feed <ChevronRight className="ml-auto size-4" /></Link>
         <CosmicCalendarCard />
       </div>
     </section>

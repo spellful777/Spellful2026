@@ -1,3 +1,4 @@
+import FollowMember from '@/components/FollowMember';
 import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * /community/discover — Discover Members
@@ -7,7 +8,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
-import { Search, Users, Sparkles, X, UserPlus, UserCheck } from 'lucide-react';
+import { Search, Users, Sparkles, X } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
 import { community_discover } from 'virtual:content';
@@ -57,7 +58,6 @@ export default function DiscoverPage() {
   const [hasMore, setHasMore] = useState(false);
   const [offset, setOffset] = useState(0);
   const [covenLoading, setCovenLoading] = useState<string | null>(null);
-  const [followLoading, setFollowLoading] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const fetchMembers = useCallback(async (reset = false) => {
@@ -142,36 +142,6 @@ export default function DiscoverPage() {
       }
     } finally {
       setCovenLoading(null);
-    }
-  }
-
-  // ── Follow action ─────────────────────────────────────────────────────────
-
-  async function toggleFollow(memberId: string, currentlyFollowing: boolean) {
-    // Optimistic update
-    setMembers((prev) =>
-      prev.map((m) => m.id === memberId ? { ...m, isFollowing: !currentlyFollowing } : m)
-    );
-    setFollowLoading(memberId);
-    try {
-      const res = await fetch('/api/community/follows', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ targetUserId: memberId }),
-      });
-      if (!res.ok) {
-        // Rollback on failure
-        setMembers((prev) =>
-          prev.map((m) => m.id === memberId ? { ...m, isFollowing: currentlyFollowing } : m)
-        );
-      }
-    } catch {
-      setMembers((prev) =>
-        prev.map((m) => m.id === memberId ? { ...m, isFollowing: currentlyFollowing } : m)
-      );
-    } finally {
-      setFollowLoading(null);
     }
   }
 
@@ -344,24 +314,9 @@ export default function DiscoverPage() {
                   </div>
                 </div>
 
-                {/* Actions */}
+                <FollowMember author={m.id} name={m.name || m.username || 'this member'} initial={m.isFollowing} />
                 {session && (
                   <div className="flex gap-2 mt-3 pt-3" style={{ borderTop: '1px solid hsl(var(--border))' }}>
-                    {/* Follow button */}
-                    <Button
-                      size="sm"
-                      variant={m.isFollowing ? 'outline' : 'outline'}
-                      className="text-xs h-7 px-2.5"
-                      disabled={followLoading === m.id}
-                      onClick={() => toggleFollow(m.id, m.isFollowing)}
-                      aria-label={m.isFollowing ? 'Unfollow' : 'Follow'}
-                    >
-                      {m.isFollowing
-                        ? <><UserCheck className="w-3 h-3 mr-1" style={{ color: accent }} />Following</>
-                        : <><UserPlus className="w-3 h-3 mr-1" />Follow</>
-                      }
-                    </Button>
-
                     {/* View profile */}
                     <Link to={m.username ? '/u/' + m.username : '#'} className="flex-1">
                       <Button variant="outline" size="sm" className="w-full text-xs h-7">{community_discover.viewProfile}</Button>

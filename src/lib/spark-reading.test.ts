@@ -32,6 +32,17 @@ describe('Spark reading projections', () => {
     expect(projectTarot({ ...spread, includeInterpretations: true })?.[0].interpretation).toBeTruthy();
   });
 
+  it('shares only selected rune and planetary results', () => {
+    const daily = { type: 'runes', spread: 'daily', stones: [{ symbol: 'ᚠ', reversed: true }] };
+    expect(parseSparkReading(daily)).toEqual(daily);
+    expect(parseSparkReading({ ...daily, intention: 'Personal reflection' })).toBeNull();
+    expect(parseSparkReading({ ...daily, spread: 'wisdom' })).toBeNull();
+    const planet = { type: 'planet', planet: 'venus', sign: 'Aries' };
+    expect(parseSparkReading(planet)).toEqual(planet);
+    expect(parseSparkReading({ ...planet, birthTime: '01:00' })).toBeNull();
+    expect(parseSparkReading({ ...planet, planet: 'unknown' })).toBeNull();
+  });
+
   it('uses the same topic URLs for existing profile interests and Spark labels', () => {
     expect(findTopic('moon-magic')).toBe('Moon Magic');
     expect(findTopic('  astrology ')).toBe('Astrology');

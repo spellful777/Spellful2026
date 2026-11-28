@@ -1,5 +1,5 @@
 import { and, eq, sql, type SQLWrapper } from 'drizzle-orm';
-import { forumMemberships, communityCategories, communityBlocks, userFollows, communityPosts, covenConnections } from '@/server/db/schema.js';
+import { forumMemberships, communityCategories, userFollows, communityPosts, covenConnections } from '@/server/db/schema.js';
 
 export function followsPostAuthor(viewer: string) {
   return sql`exists (select 1 from ${userFollows}
@@ -8,7 +8,14 @@ export function followsPostAuthor(viewer: string) {
 }
 
 export function covenWithPostAuthor(viewer: string | SQLWrapper) {
-  const author = communityPosts.userId;
+  return acceptedFriend(viewer, communityPosts.userId);
+}
+
+export function followingFeedAuthor(viewer: string) {
+  return sql`(${followsPostAuthor(viewer)} or ${covenWithPostAuthor(viewer)})`;
+}
+
+function acceptedFriend(viewer: string | SQLWrapper, author: SQLWrapper) {
   return sql`exists (select 1 from ${covenConnections}
     where ${covenConnections.status} = 'accepted' and
       ((${covenConnections.requesterId} = ${viewer} and ${covenConnections.receiverId} = ${author}) or
@@ -25,18 +32,53 @@ export function postForumAllows(viewer?: string | SQLWrapper) {
   return sql`exists(select 1 from ${communityCategories} where ${communityCategories.id} = ${communityPosts.categoryId} and ${forumAllows(viewer)})`;
 }
 
+export function authorVisible(author: SQLWrapper, viewer?: string | SQLWrapper) {
+  const audience = viewer ? sql`(a.profile_visibility = 'public' or a.id = ${viewer} or
+    (a.profile_visibility = 'coven' and ${acceptedFriend(viewer, author)}))` : sql`a.profile_visibility = 'public'`;
+  const unblocked = viewer ? sql`not exists(select 1 from community_blocks b where
+    (b.blocker_id = ${viewer} and b.blocked_id = a.id) or (b.blocked_id = ${viewer} and b.blocker_id = a.id))` : sql`true`;
+  return sql`exists(select 1 from user a where a.id = ${author} and a.deletion_requested_at is null
+    and coalesce(a.platform_role, 'member') <> 'banned' and ${audience} and ${unblocked})`;
+}
+
+// Only descend from readable roots. Removing a parent hides its entire branch.
+export function readableReplies(viewer?: string | SQLWrapper) {
+  const eligible = authorVisible(sql`r.user_id`, viewer);
+  return sql`with recursive eligible as (
+    select r.id,r.parent_id,r.post_id from community_replies r where r.is_hidden = false and ${eligible}
+  ), tree(id,post_id) as (
+    select id,post_id from eligible where parent_id is null
+    union all select r.id,r.post_id from eligible r join tree t on r.parent_id=t.id and r.post_id=t.post_id
+  ) select id from tree`;
+}
+
+export function visibleReplyCount(viewer?: string | SQLWrapper) {
+  return sql<number>`(select count(*) from community_replies replies where replies.post_id=${communityPosts.id}
+    and replies.id in (${readableReplies(viewer)}))`.mapWith(Number);
+}
+
+// Reference posts never carry a copy of a source. Limit redistribution to a public,
+// first-party source in a public forum, and re-check it each time the wrapper is read.
+export function sharedSourceAllows(viewer?: string | SQLWrapper) {
+  return sql`(${communityPosts.originalSparkId} is null or exists (
+    select 1 from community_posts origin join community_categories cat on cat.id=origin.category_id
+    where origin.id=${communityPosts.originalSparkId} and origin.original_spark_id is null
+      and origin.is_hidden=false and origin.audience='public' and cat.is_active=true and cat.members_only=false
+      and ${authorVisible(sql`origin.user_id`, viewer)} and ${authorVisible(sql`origin.user_id`)}
+      and (${communityPosts.originalReplyId} is null or exists (
+        select 1 from community_replies sr where sr.id=${communityPosts.originalReplyId} and sr.post_id=origin.id
+          and sr.id in (${readableReplies(viewer)}) and sr.id in (${readableReplies()})))
+  ))`;
+}
+
 // The caller separately decides whether a moderated post can be viewed by its author.
 export function postAudienceAllows(viewer?: string | SQLWrapper) {
   const publicPost = sql`${communityPosts.audience} = 'public'`;
-  const activeForum = postForumAllows(viewer);
+  const activeForum = and(postForumAllows(viewer), authorVisible(communityPosts.userId, viewer), sharedSourceAllows(viewer));
   if (!viewer) return sql`(${publicPost} and ${activeForum})`;
 
   const author = communityPosts.userId;
-  const block = communityBlocks;
-  return sql`(${activeForum} and not exists (select 1 from ${block} where
-    (${block.blockerId} = ${viewer} and ${block.blockedId} = ${author}) or
-    (${block.blockedId} = ${viewer} and ${block.blockerId} = ${author}))
-    and (${publicPost} or ${author} = ${viewer} or
+  return sql`(${activeForum} and (${publicPost} or ${author} = ${viewer} or
       (${communityPosts.audience} = 'coven' and ${covenWithPostAuthor(viewer)})))`;
 }
 

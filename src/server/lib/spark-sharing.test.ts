@@ -74,7 +74,10 @@ describe('Spark attachment route access', () => {
     await sparkShareMeta(request, restricted);
     expect(open.json).toHaveBeenCalledWith({ type: 'natal' });
     expect(restricted.sendStatus).toHaveBeenCalledWith(404);
-    expect(query(mocks.where.mock.calls[0][0]).params).toContain('public');
+    const condition = query(mocks.where.mock.calls[0][0]).sql;
+    expect(condition).toContain("= 'public'");
+    expect(condition).toContain('profile_visibility');
+    expect(condition).toContain('members_only');
   });
 });
 

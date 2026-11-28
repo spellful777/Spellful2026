@@ -8,7 +8,9 @@ import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import { user } from '@/server/db/schema.js';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
+import { authorVisible } from '@/server/lib/community-post-access.js';
+import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
 import { isBlocked } from '@/server/lib/block-check.js';
 
 export default async function handler(req: Request, res: Response) {
@@ -20,7 +22,7 @@ export default async function handler(req: Request, res: Response) {
   if (following !== undefined && typeof following !== 'boolean') {
     return res.status(400).json({ error: 'Invalid following state' });
   }
-  if (!targetUserId || targetUserId === myId) {
+  if (typeof targetUserId !== 'string' || !targetUserId || targetUserId === myId) {
     return res.status(400).json({ error: 'Valid targetUserId required' });
   }
 
@@ -34,14 +36,6 @@ export default async function handler(req: Request, res: Response) {
   } catch {
     return res.status(503).json({ error: 'Service temporarily unavailable' });
   }
-
-  // Verify target exists and has public profile
-  const [target] = await db
-    .select({ id: user.id, profileVisibility: user.profileVisibility })
-    .from(user)
-    .where(eq(user.id, targetUserId))
-    .limit(1);
-  if (!target) return res.status(404).json({ error: 'User not found' });
 
   try {
     let nextFollowing = following;
@@ -58,10 +52,12 @@ export default async function handler(req: Request, res: Response) {
         DELETE FROM user_follows WHERE follower_id = ${myId} AND following_id = ${targetUserId}
       `);
     } else {
-      // Follow
-      await db.execute(sql`
-        INSERT IGNORE INTO user_follows (follower_id, following_id) VALUES (${myId}, ${targetUserId})
-      `);
+      const eligible = and(eq(user.id, targetUserId), ne(user.id, SPELLFUL_TEAM_ID), eq(user.profileVisibility, 'public'),
+        authorVisible(user.id, myId));
+      await db.execute(sql`insert ignore into user_follows (follower_id, following_id)
+        select ${myId}, ${user.id} from ${user} where ${eligible}`);
+      const [eligibleTarget] = await db.select({ id: user.id }).from(user).where(eligible).limit(1);
+      if (!eligibleTarget) return res.status(404).json({ error: 'Member unavailable' });
     }
 
     // Get updated follower count for target
@@ -70,6 +66,7 @@ export default async function handler(req: Request, res: Response) {
     `) as unknown as [Array<{ cnt: number }>, unknown];
     const followersCount = Number((countRow as unknown as Array<{ cnt: number }>)[0]?.cnt ?? 0);
 
+    res.setHeader('Cache-Control', 'private, no-store');
     res.json({ following: nextFollowing, followersCount });
   } catch {
     // user_follows table may not exist yet

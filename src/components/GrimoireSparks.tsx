@@ -58,17 +58,17 @@ export function GrimoireSparks({ kind }: { kind?: Kind }) {
   if (!kind) return <nav aria-label="Private Spark collections" className="mx-auto grid max-w-xl grid-cols-2 gap-2 px-4 py-3">
     {(['favorite', 'saved'] as const).map(item => {
       const Icon = item === 'favorite' ? Heart : Bookmark;
-      const label = item === 'favorite' ? 'Favorite Sparks' : 'Saved Sparks';
+      const label = item === 'favorite' ? 'Favorite posts' : 'Saved posts & replies';
       return <Link key={item} to={'/grimoire?sparks=' + item}
-        aria-label={data ? label + ', ' + data.counts[item] + ' Sparks' : label}
+        aria-label={label}
         className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 text-sm">
-        <Icon size={17} aria-hidden="true" /><span>{label}</span>{data && <span>{data.counts[item]}</span>}
+        <Icon size={17} aria-hidden="true" /><span>{label}</span>{data && item === 'favorite' && <span>{data.counts[item]}</span>}
       </Link>;
     })}
   </nav>;
   return <main className="mx-auto min-h-screen max-w-xl space-y-2 px-4 pb-24 pt-4">
     <Link className="text-sm text-muted-foreground" to="/grimoire">← Grimoire</Link>
-    <h1 className="font-heading text-2xl">{kind === 'favorite' ? 'Favorite Sparks' : 'Saved Sparks'}</h1>
+    <h1 className="font-heading text-2xl">{kind === 'favorite' ? 'Favorite posts' : 'Saved posts & replies'}</h1>
     {undo && <p className="flex items-center gap-4 rounded bg-card px-3" role="status">Favorite removed
       <button type="button" className="min-h-11 text-primary" disabled={undoing} onClick={restore}>Undo</button></p>}
     {error && <p role="alert">{error}</p>}

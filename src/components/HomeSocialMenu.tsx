@@ -1,13 +1,15 @@
 import { useEffect, useState, type Ref } from 'react';
-import { ChevronRight, Bell, Compass, Pencil, Star, User, Users } from 'lucide-react';
-import { Link } from 'react-router';
+import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search } from 'lucide-react';
+import { Link, useLocation } from 'react-router';
+import CosmicPulse from './CosmicPulse';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
 import { getMoonPhase, moonGlyph, type MoonPhaseName } from '@/lib/moon-phase-engine';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import SparkItLink from '@/components/SparkItLink';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { COMMUNITY_CONNECTIONS, HOME_FEED, COMMUNITY_REQUESTS, COMMUNITY_FAVORITES, HOME_EXPLORE } from '@/lib/community-navigation';
 
-function HomeMoonLink() {
+function HomeMoonLink({ community = false }: { community?: boolean }) {
   const [phase, setPhase] = useState<MoonPhaseName | null>(null);
 
   useEffect(() => {
@@ -21,13 +23,17 @@ function HomeMoonLink() {
     };
   }, []);
 
-  return (
-    <Link to="/moon-calendar" className="home-social-surface coven-press flex min-h-11 items-center gap-2 rounded-lg px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-primary">
+  const contents = <>
       <span className="flex size-6 shrink-0 items-center justify-center text-xl leading-none" aria-hidden="true">{moonGlyph(phase ?? undefined)}</span>
       <span className="min-w-0 flex-1 font-semibold text-foreground">{phase ?? 'Moon calendar'}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </Link>
-  );
+  </>;
+  const className = "home-social-surface coven-press flex min-h-11 items-center gap-2 rounded-lg px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-primary";
+  if (!community) return <Link to="/moon-calendar" className={className}>{contents}</Link>;
+  return <Dialog>
+    <DialogTrigger asChild><button type="button" className={className + ' w-full text-left'} aria-label={`Open Cosmic Pulse, ${phase ?? 'current moon phase'}`}>{contents}</button></DialogTrigger>
+    <DialogContent className="max-h-[80dvh] overflow-auto"><DialogTitle>Cosmic Pulse</DialogTitle><CosmicPulse expanded /></DialogContent>
+  </Dialog>;
 }
 
 interface HomeSocialMenuProps {
@@ -40,7 +46,34 @@ interface HomeSocialMenuProps {
 
 export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSpark, community }: HomeSocialMenuProps) {
   const pendingRequests = useSocialSummary(!visitor)?.pendingRequests ?? 0;
+  const location = useLocation();
   const profile = username ? `/u/${encodeURIComponent(username)}` : '/account/edit-profile';
+  if (community) return <header className="space-y-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <Link to="/" aria-label="Spellful Home" className="inline-flex min-h-11 items-center">
+        <img src="/assets/media/logo-official-white-8b86d830.png" alt="" width={82} height={44} className="h-11 w-auto" />
+      </Link>
+      <h1 className="sr-only">Community</h1>
+      <div className="community-header-controls">
+        <Link to="/community/discover"><Search size={17} aria-hidden="true" />Search</Link>
+        {visitor ? <Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in</Link> : <>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><button type="button" aria-label={pendingRequests ? `Activity, ${pendingRequests} pending Coven requests` : 'Activity'}>
+              <Bell size={19} aria-hidden="true" /><span className="sr-only">Activity</span>
+              {pendingRequests > 0 && <span className="social-count">{pendingRequests}</span>}
+            </button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="home-social-menu [&_[role=menuitem]]:min-h-11">
+              <DropdownMenuItem asChild><Link to="/community/notifications">Replies and mentions</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={COMMUNITY_REQUESTS}>Coven requests</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={COMMUNITY_CONNECTIONS}>My Coven</Link></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <SparkItLink label="New post" iconOnly linkRef={sparkRef} inactive={floatingSpark} />
+        </>}
+      </div>
+    </div>
+    <HomeMoonLink community />
+  </header>;
   return (
     <header className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -54,9 +87,7 @@ export default function HomeSocialMenu({ visitor, username, sparkRef, floatingSp
               className="inline-flex size-11 items-center justify-center rounded-md text-foreground focus-visible:outline focus-visible:outline-primary">
               <User className="size-5" strokeWidth={1.75} aria-hidden="true" />
             </Link>
-          ) : community ? <Link to={COMMUNITY_REQUESTS} aria-label={`Coven requests, ${pendingRequests} pending`} className="relative grid size-11 place-items-center">
-            <Users size={21} />{pendingRequests > 0 && <span className="social-count">{pendingRequests}</span>}
-          </Link> : <DropdownMenu>
+          ) : <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"

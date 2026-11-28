@@ -73,11 +73,12 @@ const NAV: NavItem[] = [
   {
     label: 'Coven',
     mobileLabel: 'Coven',
+    href: COMMUNITY_FEED,
     authOnly: true,
     children: [
-      { label: 'Feed', href: COMMUNITY_FEED, authRequired: true, icon: 'discussions' },
+      { label: 'Public feed', href: COMMUNITY_FEED, icon: 'discussions' },
       { label: 'Groups', href: COMMUNITY_GROUPS, authRequired: true, icon: 'discussions' },
-      { label: 'Spark it', href: SPARK_COMPOSE, authRequired: true, icon: 'newpost' },
+      { label: 'Post', href: SPARK_COMPOSE, authRequired: true, icon: 'newpost' },
       { label: 'Messages', href: '/messages', authRequired: true, icon: 'messages' },
       { label: 'Favorites', href: COMMUNITY_FAVORITES, authRequired: true, icon: 'bookmark' },
       { label: 'Notifications', href: '/community/notifications', authRequired: true, icon: 'bell' },

@@ -22,7 +22,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   if (reply.type === 'spark' && countSparkCharacters(body) > SPARK_COMMENT_LIMIT)
     return res.status(400).json({ error: 'Comments can be up to 280 characters.' });
-  const saved = reply.type === 'spark' ? sparkBodyHtml(body.trim()) : body.trim();
+  const saved = reply.type === 'spark' ? sparkBodyHtml(body) : body.trim();
   await db.update(communityReplies).set({ body: saved }).where(eq(communityReplies.id, replyId));
   res.json({ ok: true, body: saved });
 }

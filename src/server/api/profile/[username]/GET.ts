@@ -1,5 +1,5 @@
 import { memberAvatar } from '@/server/lib/member-avatar.js';
-import { postAudienceAllows, postForumAllows } from '@/server/lib/community-post-access.js';
+import { postAudienceAllows, postForumAllows, sharedSourceAllows } from '@/server/lib/community-post-access.js';
 import { profileActivity } from '@/server/lib/profile-activity.js';
 import { profileAudience } from '@/server/lib/profile-audience.js';
 import type { Request, Response } from 'express';
@@ -75,7 +75,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
     const tab = req.query.activity;
     if (tab === 'sparks' || tab === 'replies' || tab === 'media') {
       const before = Number(req.query.before);
-      return res.json(await profileActivity(profile.id, access, viewerId, tab, Number.isSafeInteger(before) && before > 0 ? before : 0));
+      return res.json(await profileActivity(profile.id, access, viewerId, tab, Number.isSafeInteger(before) && before > 0 ? before : 0, typeof req.query.before === 'string' ? req.query.before : undefined));
     }
     const isOwn = access.owner;
     const canViewFollowing = isOwn || !!profile.shareFollowing;
@@ -151,7 +151,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
     const followerCount = Number(followerRow?.n ?? 0);
 
     const visibleActivity = access.preview && access.coven
-      ? and(postForumAllows(), or(eq(communityPosts.audience, 'public'), eq(communityPosts.audience, 'coven')))
+      ? and(postForumAllows(), sharedSourceAllows(), or(eq(communityPosts.audience, 'public'), eq(communityPosts.audience, 'coven')))
       : postAudienceAllows(access.preview ? undefined : viewerId ?? undefined);
     const selected = profile.featuredAbout;
     let featuredAbout = selected;
