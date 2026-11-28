@@ -1,3 +1,5 @@
+import { useReplies } from '@/hooks/useCommunityPost';
+import InlineReplyList from './InlineReplyList';
 import { ReplyGif } from './ReplyGif';
 import { useSession } from '@/lib/auth/auth-client';
 import FollowMember from './FollowMember';
@@ -23,11 +25,20 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
   const returned = !!session && draft?.viewer === session.user.id && draft?.postId === post.id;
   const [target, setTarget] = useState<ReplyTarget | null>(returned ? draft.replyTo : null);
   const [compose, setCompose] = useState(returned);
+  const thread = useReplies(compose ? post.id : null, 'chrono', session?.user.id);
   const [sent, setSent] = useState<number | null>(null);
   const [extra, setExtra] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
   function reply(to: ReplyTarget | null) { setTarget(to); setCompose(true); }
-  useEffect(() => { if (compose) field.current?.focus({preventScroll: true}); }, [compose, target]);
+  useEffect(() => {
+    if (!compose || !field.current) return;
+    const input = field.current;
+    input.focus({preventScroll:true});
+    const reveal = () => { if (document.activeElement === input) input.scrollIntoView({block:'nearest'}); };
+    reveal();
+    window.visualViewport?.addEventListener('resize',reveal);
+    return () => window.visualViewport?.removeEventListener('resize',reveal);
+  }, [compose, target]);
   const name = post.authorName ?? post.authorUsername ?? 'Member';
   const destination = `/community/post/${post.id}`;
 
@@ -59,16 +70,17 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
           likeCount:source.actions.likeCount,replyCount:source.actions.replyCount,bookmarked:source.actions.saved,reshared:source.actions.reshared}}
           canInteract={canInteract} cardAuthor={source.authorName ?? 'Member'} compact={compact} /> :
       <SparkActions post={{...post, replyCount: (post.replyCount ?? 0) + extra}} onReply={!post.isLocked && post.canReply !== false ? () => reply(null) : undefined} cardAuthor={name} compact={compact} canInteract={canInteract} onFavorite={onFavorite} onSave={onSave} />}
-      {!!post.replyPreviews?.length && <div className="feed-replies">{post.replyPreviews.map(r => <div key={r.id}>
+      {!compose && !!post.replyPreviews?.length && <div className="feed-replies">{post.replyPreviews.map(r => <div key={r.id}>
         <Link to={sparkReplyPath(post.id,r.id)}><strong>{r.username ? '@' + r.username : r.name}</strong></Link>
         <div className="post-excerpt"><CommunityPostBody html={r.body}/></div>
         {r.gifUrl && <ReplyGif url={r.gifUrl} className="reply-preview-gif" />}
         {canInteract && !post.isLocked && post.canReply !== false && <button onClick={() => reply({id:r.id, authorName:r.name,authorUsername:r.username})}>Reply</button>}
       </div>)}</div>}
       {compose && <section className="inline-reply"><button className="reply-close" onClick={() => setCompose(false)} aria-label="Close reply">×</button>
+        <InlineReplyList thread={thread} onReply={r=>reply(r)}/>
         <ReplyComposer postId={post.id} replyTo={target} sparkAuthor={post.authorUsername ? '@'+post.authorUsername : name}
           fieldRef={field} canFollowUp={false} isLocked={post.isLocked || post.canReply === false} onClear={() => setTarget(null)}
-          onSubmitted={id => {setExtra(n => n+1);setSent(id ?? null);setCompose(false);}} />
+          onSubmitted={id => {setExtra(n => n+1);setSent(id ?? null);thread.reload();}} />
       </section>}
       {sent && <Link className="sent-reply" to={sparkReplyPath(post.id,sent)}>Reply posted · View in thread</Link>}
     </article>

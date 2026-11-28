@@ -1,3 +1,4 @@
+import { exploreDiscussions } from '@/server/lib/explore-discussions.js';
 import type { Request, Response } from 'express';
 import { and, desc, eq, gte, isNull } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
@@ -9,6 +10,7 @@ import { getTrendingTopics } from '@/lib/community-trending-topics';
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'private, no-store');
   const viewer = (await getAuthSession(req))?.user.id;
+  if (req.query.view === 'discussions') return res.json(await exploreDiscussions(viewer));
   const since = new Date(Date.now() - 7 * 86400000);
   const rows = await db.select({
     tags: communityPosts.tags, topic: communityPosts.sparkTopic,

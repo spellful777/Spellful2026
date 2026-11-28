@@ -37,7 +37,8 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const { pathname, search } = useLocation();
   const feed = new URLSearchParams(search).get('feed');
   const communityHome = pathname === '/community' && [null,'feed','following','groups','forums'].includes(new URLSearchParams(search).get('view'));
-  const hasFeedHeader = communityHome || (pathname === '/' && (feed === 'following' || feed === 'explore'));
+  const exploreHome = pathname === '/explore';
+  const hasFeedHeader = exploreHome || communityHome || (pathname === '/' && (feed === 'following' || feed === 'explore'));
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
     <Website>
@@ -64,12 +65,13 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
       <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
-        {!communityHome && <Breadcrumbs />}
+        {!communityHome && !exploreHome && <Breadcrumbs />}
         {children}
       </div>
       {communityHome ? <div className="hidden md:block"><Footer /></div> : <Footer />}
       <MobileBottomNav />
-      {!communityHome && <><BackToTop /><RecentlyVisited /></>}
+      {!communityHome && !exploreHome && <BackToTop />}
+      {!communityHome && <RecentlyVisited />}
       <SolarReturnModal />
       <CovenAlertToast />
     </Website>

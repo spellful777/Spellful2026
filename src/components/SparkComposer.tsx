@@ -174,7 +174,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           <Heading>{readingDraft ? 'Share to feed' : inline ? 'New post' : 'Post'}</Heading>
           <button type="submit" disabled={(!session && !readingDraft) || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
             aria-busy={submitting} className="spark-draft-post coven-press">
-            {submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : 'Post'}
+            {submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : error ? 'Retry post' : 'Post'}
           </button>
         </header>
         <div className="spark-draft-card">

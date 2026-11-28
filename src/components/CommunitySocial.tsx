@@ -9,6 +9,7 @@ import FeedDiscovery from './FeedDiscovery';
 import { SquarePen } from 'lucide-react';
 import { FeedQuoteContext, type FeedQuote } from '@/lib/feed-composer';
 import { ForumDirectory } from './ForumDirectory';
+import { usePostDetail } from '@/hooks/useCommunityPost';
 import type { CommunityPost } from '@/hooks/useCommunity';
 
 const positions = new Map<string, { pages: number; y: number }>();
@@ -35,11 +36,11 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
   const postButton = useRef<HTMLButtonElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const previousY = useRef(0);
-  const [docked, setDocked] = useState(false);
   type Draft = { before: number | null; quote?: FeedQuote };
   const [draft, setDraft] = useState<Draft | null>(() => back && viewer && typeof window !== 'undefined' && window.history.state?.feedEditor?.viewer === viewer
     ? window.history.state.feedEditor.draft : null);
   const [published, setPublished] = useState<number | null>(null);
+  const receipt = usePostDetail(published,viewer);
   const [keyboard, setKeyboard] = useState(false);
   const pages = useRef(0);
   const cursor = useRef<CommunityPost | undefined>(undefined);
@@ -114,25 +115,18 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
   }, [filter, newest, forums, busy]);
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
     const remember = () => {
       if (restoreY.current !== undefined) return;
       if (positions.size > 48) positions.delete(positions.keys().next().value!);
       positions.set(key, { y: window.scrollY, pages: pages.current });
     };
-    const scroll = () => {
-      remember();
-      setDocked(false);
-      clearTimeout(timer);
-      timer = setTimeout(() => setDocked(window.scrollY > 0), 650);
-    };
     const viewport = window.visualViewport;
     const resize = () => setKeyboard(!!viewport && window.innerHeight - viewport.height > 100);
-    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('scroll', remember, { passive: true });
     document.addEventListener('click', remember, true);
     viewport?.addEventListener('resize', resize);
-    return () => { window.removeEventListener('scroll', scroll); document.removeEventListener('click', remember, true);
-      viewport?.removeEventListener('resize', resize); clearTimeout(timer); };
+    return () => { window.removeEventListener('scroll', remember); document.removeEventListener('click', remember, true);
+      viewport?.removeEventListener('resize', resize); };
   }, [key]);
 
   useEffect(() => {
@@ -166,7 +160,7 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
     setDraft(null);
     setPublished(id ?? null);
     requestAnimationFrame(() => {
-      window.scrollTo({ top: previousY.current, behavior: 'instant' });
+      window.scrollTo({ top: id ? 0 : previousY.current, behavior: 'instant' });
       postButton.current?.focus({ preventScroll: true });
     });
     if (id && !forums && !following) {
@@ -192,7 +186,7 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
     <main data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <Helmet><title>Community | Spellful</title></Helmet>
     <HomeSocialMenu community visitor={!viewer} username={username} />
-    <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20" data-docked={!!viewer && docked && !draft && !keyboard || undefined}>
+    <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
       <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">Public feed</Link>
       <Link className="home-feed-link" aria-current={following ? 'page' : undefined} to="/community?view=following">Following</Link>
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">Forums</Link>
@@ -201,6 +195,8 @@ export default function CommunitySocial({ viewer, username, forums }: { viewer?:
     </nav>
     {!anchorPresent && editorCard}
     {published && <div className="feed-published" role="status">Post published. <Link to={'/community/post/' + published}>View post</Link></div>}
+    {published && receipt.post && !posts.some(post => post.id === published) &&
+      <SparkCard compact post={receipt.post} canInteract={!!viewer}/>}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
       <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=following')}>Sign in to see your following feed</Link>
       <p><Link to="/community">Back to Public feed</Link></p>

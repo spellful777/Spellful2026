@@ -1,4 +1,5 @@
-import { SPARK_TOPICS, topicPath } from '@/lib/spark-topics';
+import ExploreSocial from '@/components/ExploreSocial';
+import { useSession } from '@/lib/auth/auth-client';
 /**
  * /explore — Unified Explore landing page.
  * Search first, then categories, recently visited, favorites, recommended topics.
@@ -90,18 +91,19 @@ const ALL_ITEMS: ExploreItem[] = CATEGORIES.flatMap((c) => c.items);
 const RECENT_KEY = 'spellful_explore_recent';
 const MAX_RECENT = 5;
 
-function getRecent(): string[] {
+function getRecent(key: string): string[] {
   try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as string[];
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
   } catch {
     return [];
   }
 }
 
-function addRecent(href: string) {
+function addRecent(key: string, href: string) {
   try {
-    const prev = getRecent().filter((h) => h !== href);
-    localStorage.setItem(RECENT_KEY, JSON.stringify([href, ...prev].slice(0, MAX_RECENT)));
+    const prev = getRecent(key).filter((h) => h !== href);
+    localStorage.setItem(key, JSON.stringify([href, ...prev].slice(0, MAX_RECENT)));
   } catch { /* ignore */ }
 }
 
@@ -220,18 +222,21 @@ function CategorySection({ category, onNavigate }: { category: ExploreCategory; 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function ExplorePage() {
+  const {session, isPending} = useSession();
+  const viewer = session?.user.id;
+  const recentKey = viewer ? RECENT_KEY + ':member:' + viewer : RECENT_KEY + ':guest';
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setRecent(getRecent());
-  }, []);
+    setRecent(getRecent(recentKey));
+  }, [recentKey]);
 
   const handleNavigate = useCallback((href: string) => {
-    addRecent(href);
-    setRecent(getRecent());
-  }, []);
+    addRecent(recentKey,href);
+    setRecent(getRecent(recentKey));
+  }, [recentKey]);
 
   const clearQuery = useCallback(() => {
     setQuery('');
@@ -260,20 +265,11 @@ export default function ExplorePage() {
         <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/og-image" />
       </Helmet>
 
-      <main className="min-h-screen pb-24" style={{ background: 'hsl(var(--background))' }}>
-        <section className="mx-auto max-w-5xl px-4 py-4" aria-label="Community topics">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="font-heading text-lg">Community topics</h2>
-            <Link to="/explore/people" className="inline-flex min-h-11 shrink-0 items-center text-sm text-primary">People</Link>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {SPARK_TOPICS.map(topic => <Link key={topic} to={topicPath(topic)} className="inline-flex min-h-10 items-center rounded-full border border-border px-3 text-sm text-primary">{topic}</Link>)}
-          </div>
-        </section>
-
+      <main className="explore-page min-h-screen" style={{ background: 'hsl(var(--background))' }}>
+        {!isPending && <ExploreSocial key={viewer ?? 'guest'} viewer={viewer}/>}
         {/* Header */}
         <div
-          className="sticky top-0 z-10 px-4 pt-4 pb-3"
+          className="px-4 pt-4 pb-3"
           style={{
             background: 'hsl(var(--background) / 0.96)',
             backdropFilter: 'blur(12px)',
@@ -281,12 +277,12 @@ export default function ExplorePage() {
             borderBottom: '1px solid hsl(var(--border))',
           }}
         >
-          <h1
+          <h2
             className="text-2xl mb-3"
             style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}
           >
-            {explore.heading}
-          </h1>
+            Explore Spellful
+          </h2>
 
           {/* Search bar */}
           <div className="relative">
@@ -301,7 +297,7 @@ export default function ExplorePage() {
               placeholder="Search spells, herbs, tarot, moon…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="pl-9 pr-9"
+              className="min-h-11 pl-9 pr-9 text-base"
               style={{
                 background: 'hsl(var(--card))',
                 border: '1px solid hsl(var(--border))',
@@ -314,7 +310,7 @@ export default function ExplorePage() {
               <button
                 onClick={clearQuery}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
               >
                 <X className="w-3 h-3" />
@@ -329,7 +325,7 @@ export default function ExplorePage() {
           ) : (
             <>
               {/* Recently visited */}
-              {recentItems.length > 0 && (
+              {(viewer || recentItems.length > 0) && (
                 <div>
                   <div className="flex items-center gap-2 mb-3">
                     <Clock className="w-3.5 h-3.5" style={{ color: 'hsl(var(--muted-foreground))' }} aria-hidden="true" />
@@ -338,12 +334,13 @@ export default function ExplorePage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    {!recentItems.length && <p className="text-sm text-muted-foreground">Tools you open here will appear here.</p>}
                     {recentItems.map((item) => (
                       <Link
                         key={item.href}
                         to={item.href}
                         onClick={() => handleNavigate(item.href)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-full text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="resource-chip flex items-center gap-2 px-3 py-2 rounded-full text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         style={{
                           background: 'hsl(var(--card))',
                           border: '1px solid hsl(var(--border))',
@@ -378,7 +375,7 @@ export default function ExplorePage() {
                       key={chip.href}
                       to={chip.href}
                       onClick={() => handleNavigate(chip.href)}
-                      className="px-3 py-1.5 rounded-full text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="resource-chip px-3 py-1.5 rounded-full text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       style={{
                         background: 'hsl(var(--primary) / 0.1)',
                         border: '1px solid hsl(var(--primary) / 0.25)',

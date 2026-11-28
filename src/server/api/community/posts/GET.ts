@@ -86,6 +86,9 @@ export default async function handler(req: Request, res: Response) {
   let orderBy = [desc(communityPosts.isPinned), ...recent];
   if (['public','feed', 'following', 'chronological'].includes(filter)) orderBy = recent;
   if (filter === 'public' || filter === 'feed') orderBy = [desc(welcomePinned), ...recent];
+  if (filter === 'public' && req.query.preview === '1') {
+    orderBy = [desc(replyPermission(myId)), desc(sql`${communityPosts.originalSparkId} is null`), ...recent];
+  }
   if (filter === 'discover') {
     const fresh = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
     const priority = sql`case

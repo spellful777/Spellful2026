@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { CommentGifPicker } from '@/components/CommentGifPicker';
 import { CommentLinkPreview } from '@/components/CommentLinkPreview';
 import { commentUrl } from '@/lib/comment-links';
-import { SPARK_COMMENT_LIMIT, COMMENT_GIF_SETTING } from '@/lib/spark-comments';
+import { SPARK_COMMENT_LIMIT, COMMENT_GIF_SETTING, commentGifUrl } from '@/lib/spark-comments';
 import { countSparkCharacters } from '@/lib/sparks';
 import type { CommunityReply } from '@/hooks/useCommunityPost';
 import { community_post } from 'virtual:content';
@@ -141,7 +141,25 @@ export function ReplyComposer({
         aria-label="Write a reply"
         aria-describedby={sparkAuthor ? 'spark-comment-count' : undefined}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onPaste={event => {
+          if (!sparkAuthor || !gifsEnabled) return;
+          const clipboard = event.clipboardData;
+          const html = clipboard.getData('text/html');
+          const source = html ? new DOMParser().parseFromString(html, 'text/html').querySelector('img')?.getAttribute('src') : null;
+          const url = commentGifUrl(source) || commentGifUrl(clipboard.getData('text/uri-list').trim()) || commentGifUrl(clipboard.getData('text/plain').trim());
+          if (url) { event.preventDefault(); setGifUrl(url); }
+        }}
+        onChange={event => {
+          const value = event.target.value;
+          const inserted = (event.nativeEvent as InputEvent).data?.trim();
+          const url = sparkAuthor && gifsEnabled && commentGifUrl(inserted);
+          if (url && inserted && value.includes(inserted)) {
+            setGifUrl(url);
+            const end = event.currentTarget.selectionStart;
+            const start = value.lastIndexOf(inserted, end);
+            setBody(value.slice(0,start) + value.slice(start + inserted.length));
+          } else setBody(value);
+        }}
         placeholder={sparkAuthor ? "Write a reply…" : community_post.replyPlaceholder}
         rows={sparkAuthor ? 1 : 4}
         className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-1 focus:ring-primary"
