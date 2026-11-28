@@ -28,8 +28,12 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const [destination, setDestination] = useState(params.get('forum') ?? '');
   const selectedForum = categories.find(c => c.slug === destination);
   const readingId = readingDraft || params.get('reading');
-  const [sourceReading, setSourceReading] = useState(() => loadSparkReadingDraft(readingId));
-  useEffect(() => { setSourceReading(loadSparkReadingDraft(readingId)); }, [readingId]);
+  const [loadedDraft, setLoadedDraft] = useState<{id: string; reading: ReturnType<typeof loadSparkReadingDraft>} | null>(null);
+  useEffect(() => {
+    if (readingId) setLoadedDraft({id: readingId, reading: loadSparkReadingDraft(readingId)});
+  }, [readingId]);
+  const sourceReading = loadedDraft?.id === readingId ? loadedDraft.reading : null;
+  const readingReady = !readingId || (loadedDraft?.id === readingId && !isPending);
   const [includeMeanings, setIncludeMeanings] = useState(false);
   const reading = sourceReading?.type === 'tarot' ? { ...sourceReading, includeInterpretations: includeMeanings } : sourceReading;
   const [topicChoice, setTopic] = useState<string | null>(null);
@@ -92,7 +96,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       viewport.removeEventListener('resize', sync);
       viewport.removeEventListener('scroll', sync);
     };
-  }, []);
+  }, [readingReady]);
 
   useEffect(() => {
     const textarea = field.current;
@@ -104,7 +108,9 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     resize();
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
-  }, [text]);
+  }, [text, readingReady]);
+
+  if (!readingReady) return <p role="status" className="p-3 text-sm">Loading your reading…</p>;
 
   if (!readingDraft && !isPending && !session && (!readingId || typeof window !== 'undefined')) {
     const redirect = SPARK_COMPOSE + (quotedPostId ? '&quote=' + quotedPostId : '') + (quotedReplyId ? '&quoteReply=' + quotedReplyId : '') + (readingId ? '&reading=' + readingId : '');
