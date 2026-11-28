@@ -622,7 +622,9 @@ interface DreamCardProps {
 }
 
 function DreamCard({ entry, onEdit, onDelete }: DreamCardProps) {
-  const [expanded, setExpanded] = useState(false);
+  const selected = typeof window !== 'undefined' && window.location.hash === '#dream-'+entry.id;
+  const [expanded, setExpanded] = useState(selected);
+  useEffect(() => { if (selected) document.getElementById('dream-'+entry.id)?.scrollIntoView({block:'center'}); },[selected,entry.id]);
   const tags = entry.decryptedTags
     ? entry.decryptedTags.split(',').map((t) => t.trim()).filter(Boolean)
     : [];
@@ -633,7 +635,7 @@ function DreamCard({ entry, onEdit, onDelete }: DreamCardProps) {
   const moodInfo = MOODS.find((m) => m.value === entry.decryptedMood);
 
   return (
-    <motion.div
+    <motion.div id={'dream-'+entry.id}
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
@@ -1137,12 +1139,15 @@ function DreamJournalInner() {
     if (!session) return;
     setLoading(true);
     try {
-      const params = new URLSearchParams({ type: 'dream' });
-      const resp = await fetch(`/api/grimoire?${params.toString()}`);
-      if (resp.ok) {
-        const data = (await resp.json()) as DreamEntry[];
-        setRawDreams(data);
+      const entries: DreamEntry[] = [];
+      for (let page = 1; ; page++) {
+        const resp = await fetch('/api/grimoire?type=dream&page='+page, {cache:'no-store'});
+        if (!resp.ok) return;
+        const data = await resp.json();
+        entries.push(...(Array.isArray(data) ? data : data.entries));
+        if (!data.pagination?.hasMore) break;
       }
+      setRawDreams(entries);
     } finally {
       setLoading(false);
     }
@@ -1566,8 +1571,10 @@ function DreamJournalInner() {
 // ─── Main export (wraps with vault provider) ──────────────────────────────────
 
 export default function DreamJournalPage() {
+  const {session, isPending} = useSession();
+  if (isPending) return <p>Loading journal…</p>;
   return (
-    <DreamVaultProvider>
+    <DreamVaultProvider key={session?.user.id ?? 'visitor'}>
       <DreamJournalInner />
     </DreamVaultProvider>
   );

@@ -1,6 +1,6 @@
 import { interests, peoplePath } from '@/lib/people-discovery';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, Heart, MessageCircle, MoreHorizontal } from 'lucide-react';
+import { Bookmark, Heart, MessageCircle, MoreHorizontal, Send } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Link, useLocation } from 'react-router';
 import { ReportModal } from './ReportModal';
@@ -92,16 +92,18 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
     {report && <ReportModal targetType="post" targetId={post.id} onClose={() => setReport(false)} />}
     <div className={thread ? 'spark-comment-actions' : 'spark-actions'}>
       {canInteract ? <SparkHeartButton regularLike postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
-        : <button type="button" aria-label={'Like, ' + (post.likeCount ?? 0) + ' total'} onClick={() => setPrompt('like this post')}><Heart size={18}/> {post.likeCount ?? 0}</button>}
-      {canInteract && (thread || onReply) ? <button type="button" aria-label="Reply" disabled={thread?.locked} onClick={thread?.onReply ?? onReply}><MessageCircle size={18}/> {post.replyCount}</button>
-        : <Link to={destination} aria-label={`Comments, ${post.replyCount ?? 0} total`}><MessageCircle size={18}/> {post.replyCount ?? 0}</Link>}
+        : <button type="button" aria-label={'Like, ' + (post.likeCount ?? 0) + ' total'} onClick={() => setPrompt('like this post')}><Heart size={18}/> {post.likeCount || ''}</button>}
+      {(onReply || (canInteract && thread)) ? <button type="button" aria-label="Reply" disabled={thread?.locked} onClick={thread?.onReply ?? onReply}><MessageCircle size={18}/> {post.replyCount || ''}</button>
+        : <Link to={destination} aria-label={`Comments, ${post.replyCount ?? 0} total`}><MessageCircle size={18}/> {post.replyCount || ''}</Link>}
       {menu}
-      <button type="button" aria-label={saved ? 'Remove from Grimoire' : 'Save Post'} aria-pressed={saved}
+      {canInteract ? <Link aria-label="Send in a message" to={'/messages?sharePost=' + post.id}><Send size={18}/></Link>
+        : <button type="button" aria-label="Send in a message" onClick={() => setPrompt('send this post')}><Send size={18}/></button>}
+      <button className="save-to-grimoire" type="button" aria-label={saved ? 'Remove from Grimoire' : 'Save post to Grimoire'} aria-pressed={saved}
         disabled={pending} onClick={() => canInteract ? void toggle() : setPrompt('save this post')}>
         <Bookmark size={18} className={saved ? 'fill-current' : ''}/>
       </button>
     </div>
-    {saved && savedNotice && <p role="status" className="text-sm">Saved to your Grimoire · <Link className="underline" to="/grimoire?sparks=saved">View</Link></p>}
+    {saved && savedNotice && <p role="status" className="text-sm">Saved to your Grimoire · <Link className="underline" to="/grimoire?saved=posts">View</Link></p>}
     {(failed || error) && <p role="status" className="text-sm">{error || 'Couldn’t update your Grimoire. Try again.'}</p>}
     <Dialog open={shareOpen} onOpenChange={open => { setShareOpen(open); setCopyStatus(''); }}>
       <DialogContent className="max-w-sm" onCloseAutoFocus={event => {event.preventDefault(); menuTrigger.current?.focus();}}>

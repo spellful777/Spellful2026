@@ -1,4 +1,4 @@
-import BookmarksPage from './community/bookmarks';
+import GrimoireSaved from '@/components/GrimoireSaved';
 import { GrimoireSparks } from '@/components/GrimoireSparks';
 import { grimoire } from 'virtual:content';
 import { useState, useEffect, useCallback } from 'react';
@@ -515,6 +515,16 @@ function EntryFormDialog({ open, onClose, onSave, initial }: EntryFormProps) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function GrimoirePage() {
+  const {session, isPending} = useSession();
+  const [params] = useSearchParams();
+  if (isPending) return <main aria-busy="true">Loading Grimoire…</main>;
+  if (session && (params.has('saved') || params.get('sparks') === 'saved')) {
+    return <GrimoireSaved key={session.user.id}/>;
+  }
+  return <GrimoireHome key={session?.user.id || 'guest'}/>;
+}
+
+function GrimoireHome() {
   const { session, isPending } = useSession();
   const [params] = useSearchParams();
   const kind = params.get('sparks');
@@ -653,7 +663,6 @@ export default function GrimoirePage() {
   // Authenticated welcome flow — rendered as overlay after the page mounts
 
   const totalCount = total || entries.length;
-  if (session && kind === 'saved') return <BookmarksPage />;
   if (session && kind === 'favorite') return <GrimoireSparks key={kind} kind={kind} />;
   const favCount = entries.filter((e) => e.isFavorite).length;
 

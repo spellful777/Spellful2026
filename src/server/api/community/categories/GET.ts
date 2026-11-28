@@ -15,6 +15,7 @@ export default async function handler(req: Request, res: Response) {
       slug: communityCategories.slug,
       description: communityCategories.description,
       icon: communityCategories.icon,
+      membersOnly: communityCategories.membersOnly,
       sortOrder: communityCategories.sortOrder,
     })
     .from(communityCategories)

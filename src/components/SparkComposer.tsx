@@ -93,7 +93,6 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const overLimit = count > SPARK_LIMIT;
   const author = session?.user;
   const member = author as { username?: string; avatarPreset?: string } | undefined;
-  const username = member?.username;
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -136,7 +135,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       navigate('/login?redirect='+encodeURIComponent(SPARK_COMPOSE + '&reading=' + readingId));
       return;
     }
-    if (!session || submitLock.current || !canPublish || overLimit || (destination && !selectedForum)) return;
+    if ((destination && audience === 'coven') || !session || submitLock.current || !canPublish || overLimit || (destination && !selectedForum)) return;
     submitLock.current = true;
     setSubmitting(true);
     setError('');
@@ -166,7 +165,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             onClick={() => { saveDraft(); if (onClose) {onClose(); return;} if (window.history.state?.idx > 0) navigate(-1); else navigate('/', { replace: true }); }}>
             <X aria-hidden="true" className="size-6" />
           </button>);
-  const postButton = (<button type="submit" disabled={(!session && !readingDraft) || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
+  const postButton = (<button type="submit" disabled={(!!destination && audience === 'coven') || (!session && !readingDraft) || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
             aria-busy={submitting} className="spark-draft-post coven-press">
             {submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : error ? 'Retry post' : 'Post'}
           </button>);
@@ -175,12 +174,15 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
               if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback;
             }} />);
   const forumLink = !submitting && !attachments.uploads.some(u => u.state !== 'ready') && <Link onClick={saveDraft} to={'/community/new' + (selectedForum ? '?category=' + selectedForum.id : '')} state={{ discussionBody: text, discussionAudience: audience, handoff: true, attachmentNote: (attachments.uploads.length || reading || quotedPostId) ? 'Your attachment or quoted source stays in the original draft.' : '', returnTo: inline ? window.location.pathname + window.location.search : '/community/new?' + params.toString() }} className="spark-draft-discussion"><MessageSquareText size={17}/><span>Continue in Forums{inline && <small>Start a longer discussion</small>}</span></Link>;
+  const needsAudienceChange = Boolean(destination) && audience === 'coven';
+  const communityPicker = <label className="feed-community-picker">
+    <span aria-hidden="true">›</span>
+    <select aria-label="Add a community" value={destination} onChange={event => setDestination(event.target.value)} disabled={submitting}>
+      <option value="">Add a community</option>
+      {categories.map(forum => <option key={forum.id} value={forum.slug}>{forum.name}</option>)}
+    </select>
+  </label>;
   const extraSettings = <>
-          <label className="destination-picker">Destination
-            <select value={destination} onChange={e => setDestination(e.target.value)} disabled={submitting}>
-              <option value="">Community feed</option>{categories.map(c => <option key={c.id} value={c.slug}>{c.name}</option>)}
-            </select>
-          </label>
           <ConversationSettings audience={audience} policy={policy} allow={allowReshares} onPolicy={setPolicy} onAllow={setReshareChoice} />
 
           <label className="flex min-h-11 items-center justify-between gap-2 text-sm">
@@ -203,9 +205,13 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
         </header>}
         <div className="spark-draft-card">
           {inline ? <header className="draft-byline">
-            {avatar}<div><div className="draft-identity"><strong>{author?.name}</strong>{username && <span>@{username}</span>}</div><Heading>New post</Heading></div>
+            {avatar}<div><div className="draft-identity"><strong>{author?.name || member?.username}</strong>{communityPicker}</div><Heading>New post</Heading></div>
             {closeButton}
-          </header> : author && <div className="spark-draft-author">{avatar}<strong>{author.name}</strong>{username && <span>@{username}</span>}</div>}
+          </header> : author && <div className="spark-draft-author">{avatar}<strong>{author.name}</strong>{communityPicker}</div>}
+          {selectedForum && (needsAudienceChange ? <div className="community-audience" role="status">
+            This draft is Coven only. <button type="button" onClick={() => setAudience('public')}>Share with {selectedForum.name}</button>
+            <button type="button" onClick={() => setDestination('')}>Keep Coven only</button>
+          </div> : <p className="community-audience">{selectedForum.membersOnly ? 'Members only' : 'Public'} · Also shared to {selectedForum.name}</p>)}
           <label htmlFor="spark-text" className="sr-only">Your Post</label>
           <textarea ref={field} id="spark-text" value={text} readOnly={submitting}
             onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading ? "Add a caption (optional)…" : "What’s on your mind?"}

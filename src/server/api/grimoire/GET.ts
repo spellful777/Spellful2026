@@ -1,12 +1,13 @@
 import type { Request, Response } from 'express';
 import { db } from '../../db/client.js';
 import { grimoireEntries } from '../../db/schema.js';
-import { eq, and, desc, like, or, sql } from 'drizzle-orm';
+import { eq, and, desc, like, or, sql, ne } from 'drizzle-orm';
 import { getAuthSession } from '../../lib/auth-session.js';
 
 const PAGE_SIZE = 20;
 
 export default async function handler(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
   const session = await getAuthSession(req);
   if (!session) return res.status(401).json({ error: 'Unauthorized' });
 
@@ -17,6 +18,12 @@ export default async function handler(req: Request, res: Response) {
   try {
     const conditions = [eq(grimoireEntries.userId, session.user.id)];
 
+    // Library bookmarks already have their own section. Preserve independently edited copies here.
+    conditions.push(sql`((json_extract(${grimoireEntries.metadata},'$.sourceSpellId') is null
+      and json_extract(${grimoireEntries.metadata},'$.spellSlug') is null) or ${grimoireEntries.updatedAt} > ${grimoireEntries.createdAt}
+      or exists (select 1 from spell_saves ss join spells s on s.id=ss.spell_id where ss.user_id=${session.user.id}
+        and s.status='approved' and s.id=json_extract(${grimoireEntries.metadata},'$.sourceSpellId')))`);
+    if (type !== 'dream_vault_config') conditions.push(ne(grimoireEntries.type, 'dream_vault_config'));
     if (type && type !== 'all') {
       conditions.push(eq(grimoireEntries.type, type));
     }

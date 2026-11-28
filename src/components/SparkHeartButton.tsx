@@ -62,7 +62,7 @@ export default function SparkHeartButton({ postId, liked, likeCount, onChanged, 
         }`}
       >
         <Heart className={`size-4 ${reaction.liked ? 'fill-current' : ''}`} aria-hidden="true" />
-        <span aria-hidden="true">{reaction.likeCount}</span>
+        <span aria-hidden="true">{reaction.likeCount || ''}</span>
       </button>
       {error && <span role="status" className="sr-only">Couldn’t update your heart. Try again.</span>}
     </span>

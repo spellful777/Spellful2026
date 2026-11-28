@@ -33,7 +33,6 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     if (!reply) return null;
 
     if (favorite !== undefined) {
-      if (reply.type !== 'spark') return null;
       if (favorite) {
         await tx.insert(communityReplyFavorites).values({ userId: viewer, replyId })
           .onDuplicateKeyUpdate({ set: { replyId } });

@@ -10,7 +10,7 @@ export default function AcademyLessonPage() {
   const { topicSlug, lessonSlug } = useParams<{ topicSlug: string; lessonSlug: string }>();
   const navigate = useNavigate();
   const { data: sessionData, isPending } = authClient.useSession();
-  const { isCompleted, isBookmarked, toggleBookmark, markViewed, markComplete, loading } = useAcademy();
+  const { isCompleted, isBookmarked, toggleBookmark, bookmarkError, savingBookmark, markViewed, markComplete, loading } = useAcademy();
 
   const [quizStarted, setQuizStarted] = useState(false);
   const [answers, setAnswers] = useState<Record<number, number>>({});
@@ -142,16 +142,18 @@ export default function AcademyLessonPage() {
               </div>
 
               <button
+                disabled={savingBookmark} aria-pressed={bookmarked}
                 onClick={() => void toggleBookmark(topic.slug, lesson.slug)}
                 className="shrink-0 p-2 rounded-xl transition-opacity hover:opacity-70"
                 style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
-                aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this lesson'}
+                aria-label={bookmarked ? 'Remove lesson from Grimoire' : 'Save lesson to Grimoire'}
               >
                 {bookmarked
                   ? <BookmarkCheck className="w-5 h-5" style={{ color: 'hsl(var(--primary))' }} />
                   : <Bookmark className="w-5 h-5" style={{ color: 'hsl(var(--muted-foreground))' }} />
                 }
               </button>
+              {bookmarkError && <p role="alert">{bookmarkError}</p>}
             </div>
           </div>
         </section>

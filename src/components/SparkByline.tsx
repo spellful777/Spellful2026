@@ -1,4 +1,4 @@
-import { formatDistanceToNowStrict } from 'date-fns';
+import { Link } from 'react-router';
 import { shortSparkAge } from '@/components/SparkThreadAuthor';
 import FeedProfilePreview from './FeedProfilePreview';
 import AvatarWithFrame from '@/components/AvatarWithFrame';
@@ -13,31 +13,24 @@ export type SparkAuthor = {
   userId?: string;
 };
 
-export function SparkByline({ author, createdAt, stacked = false }: { author: SparkAuthor; createdAt: string | null; stacked?: boolean }) {
+export function SparkByline({ author, createdAt, stacked = false, community }: { author: SparkAuthor; createdAt: string | null; stacked?: boolean; community?: {slug:string; name:string} }) {
   const name = author.authorName || author.authorUsername || 'Member';
   const slug = author.authorUsername || (author.userId && '~' + author.userId);
   const date = createdAt ? new Date(createdAt) : null;
   const validDate = date && Number.isFinite(date.getTime());
-  const timestamp = validDate && <time dateTime={date.toISOString()} title={date.toLocaleString()}>
-    {stacked ? formatDistanceToNowStrict(date, { addSuffix: true }) : shortSparkAge(date)}
-  </time>;
   const identity = <>
     <AvatarWithFrame src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
-      frameKey={author.authorFrame ?? ''} size={36} alt="" className="spark-byline-avatar" />
-    {stacked ? <span className="spark-byline-stack">
-      <strong>{name}</strong>
-      <span className="spark-byline-meta">
-        {timestamp}{author.audience && <span>· {author.audience === "public" ? "Public" : "Coven"}</span>}
-        {author.authorUsername && <span className="spark-byline-handle">@{author.authorUsername}</span>}
-      </span>
-    </span> : <>
-      <strong>{name}</strong>
-      {author.authorUsername && <span className="spark-byline-handle">@{author.authorUsername}</span>}
-    </>}
+      frameKey={author.authorFrame ?? ''} size={36} alt="" className="spark-byline-avatar"/>
+    <strong>{name}</strong>
   </>;
-  return <div className="spark-byline">
-    {slug ? <FeedProfilePreview className="spark-byline-author" slug={slug} name={name}>{identity}</FeedProfilePreview>
-      : <div className="spark-byline-author">{identity}</div>}
-    {!stacked && timestamp}
+  return <div className="spark-byline feed-byline">
+    {slug ? <FeedProfilePreview slug={slug} name={name} className="spark-byline-author">{identity}</FeedProfilePreview>
+      : <span className="spark-byline-author">{identity}</span>}
+    <div className="feed-author-line">
+      {community && <Link className="feed-forum" to={'/community/' + community.slug}>› {community.name}</Link>}
+      {validDate && <time dateTime={date.toISOString()} title={date.toLocaleString()}>{shortSparkAge(date)}</time>}
+      {author.audience === 'coven' && <small>Coven only</small>}
+      {!stacked && author.authorUsername && <span className="spark-byline-handle">@{author.authorUsername}</span>}
+    </div>
   </div>;
 }

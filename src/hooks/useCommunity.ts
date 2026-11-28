@@ -16,6 +16,7 @@ export interface CommunityCategory {
   postCount: number;
   isActive: boolean;
   joined?: boolean;
+  membersOnly?: boolean;
 }
 
 export interface FeedReply {

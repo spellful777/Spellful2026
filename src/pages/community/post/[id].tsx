@@ -489,10 +489,19 @@ export default function PostThreadPage() {
 
   // ── Actions ──────────────────────────────────────────────────────────────
 
+  const [bookmarkPending,setBookmarkPending] = useState(false);
+  const [bookmarkError,setBookmarkError] = useState(false);
   const toggleBookmark = async () => {
-    if (!post) return;
-    await fetch(`/api/community/posts/${post.id}/bookmark`, { method: 'POST' });
-    setPost((p) => p ? { ...p, bookmarked: !p.bookmarked } : p);
+    if (!post || bookmarkPending) return;
+    if (!session) { navigate(signInPath); return; }
+    setBookmarkPending(true); setBookmarkError(false);
+    try {
+      const response = await fetch(`/api/community/posts/${post.id}/bookmark`, { method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({bookmarked:!post.bookmarked}) });
+      if (!response.ok) throw Error();
+      const {bookmarked} = await response.json();
+      setPost(current => current?.id === post.id ? {...current,bookmarked} : current);
+    } catch { setBookmarkError(true); } finally { setBookmarkPending(false); }
   };
 
   const savePostEdit = async () => {
@@ -855,6 +864,7 @@ export default function PostThreadPage() {
 
                 {post.type !== 'spark' && (
                 <button
+                  disabled={bookmarkPending} aria-pressed={post.bookmarked}
                   onClick={toggleBookmark}
                   className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors ${
                     post.bookmarked
@@ -863,10 +873,11 @@ export default function PostThreadPage() {
                   }`}
                 >
                   <Bookmark className="w-3.5 h-3.5" />
-                  {post.bookmarked ? community_post.savedLabel : community_post.saveLabel}
+                  {post.bookmarked ? 'Saved to Grimoire' : 'Save to Grimoire'}
                 </button>
                 )}
 
+                {bookmarkError && <span role="alert">Couldn’t update your Grimoire. Try again.</span>}
                 {post.type !== 'spark' && post.audience === 'public' && !post.isHidden && (
                   <Link
                     to={'/community/new?quote=' + post.id}

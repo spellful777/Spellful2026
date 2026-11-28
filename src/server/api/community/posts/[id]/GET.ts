@@ -7,7 +7,7 @@ import { loadOriginalSparks } from '@/server/lib/original-sparks.js';
 import { postAudienceAllows, visibleReplyCount } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityPosts, communityCategories, communityPolls, communityPollVotes, communityLikes, communityBookmarks, communityMutes, user } from '@/server/db/schema.js';
+import { communityPosts, communityCategories, communityPolls, communityPollVotes, communityLikes, communityBookmarks, grimoireCommunityRefs, communityMutes, user } from '@/server/db/schema.js';
 import { eq, and, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
@@ -75,13 +75,14 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   // Liked / bookmarked / muted
   let liked = false, bookmarked = false, muted = false;
   if (myId) {
-    const [likeRow, bookmarkRow, muteRow] = await Promise.all([
+    const [likeRow, bookmarkRow, muteRow, referenceRow] = await Promise.all([
       db.select({ id: communityLikes.id }).from(communityLikes).where(and(eq(communityLikes.userId, myId), eq(communityLikes.targetType, 'post'), eq(communityLikes.targetId, postId))).limit(1),
       db.select({ id: communityBookmarks.id }).from(communityBookmarks).where(and(eq(communityBookmarks.userId, myId), eq(communityBookmarks.postId, postId))).limit(1),
       db.select({ id: communityMutes.id }).from(communityMutes).where(and(eq(communityMutes.userId, myId), eq(communityMutes.postId, postId))).limit(1),
+      db.select({id:grimoireCommunityRefs.id}).from(grimoireCommunityRefs).where(and(eq(grimoireCommunityRefs.userId,myId),eq(grimoireCommunityRefs.postId,postId))).limit(1),
     ]);
     liked = !!likeRow[0];
-    bookmarked = !!bookmarkRow[0];
+    bookmarked = !!bookmarkRow[0] || !!referenceRow[0];
     muted = !!muteRow[0];
   }
 

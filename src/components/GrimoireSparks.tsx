@@ -58,8 +58,8 @@ export function GrimoireSparks({ kind }: { kind?: Kind }) {
   if (!kind) return <nav aria-label="Private Spark collections" className="mx-auto grid max-w-xl grid-cols-2 gap-2 px-4 py-3">
     {(['favorite', 'saved'] as const).map(item => {
       const Icon = item === 'favorite' ? Heart : Bookmark;
-      const label = item === 'favorite' ? 'Favorite posts' : 'Saved posts & replies';
-      return <Link key={item} to={'/grimoire?sparks=' + item}
+      const label = item === 'favorite' ? 'Favorite posts' : 'Saved content';
+      return <Link key={item} to={item === 'saved' ? '/grimoire?saved=all' : '/grimoire?sparks=favorite'}
         aria-label={label}
         className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 text-sm">
         <Icon size={17} aria-hidden="true" /><span>{label}</span>{data && item === 'favorite' && <span>{data.counts[item]}</span>}

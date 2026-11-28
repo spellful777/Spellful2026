@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { db } from '../../db/client.js';
-import { grimoireEntries } from '../../db/schema.js';
+import { and, eq } from 'drizzle-orm';
+import { grimoireEntries, user } from '../../db/schema.js';
 import { getAuthSession } from '../../lib/auth-session.js';
 
 export default async function handler(req: Request, res: Response) {
@@ -24,6 +25,18 @@ export default async function handler(req: Request, res: Response) {
     return res.status(400).json({ error: 'type, title, and content are required' });
   }
 
+  if (type === 'dream_vault_config') {
+    if (!metadata || !['salt','iv','wrappedKey'].every(key => typeof metadata[key] === 'string' && String(metadata[key]).length > 0)) return res.sendStatus(400);
+    const result = await db.transaction(async tx => {
+      await tx.select({id:user.id}).from(user).where(eq(user.id,session.user.id)).for('update');
+      const [existing] = await tx.select({id:grimoireEntries.id}).from(grimoireEntries)
+        .where(and(eq(grimoireEntries.userId,session.user.id),eq(grimoireEntries.type,type))).limit(1);
+      if (existing) return null;
+      const [entry] = await tx.insert(grimoireEntries).values({userId:session.user.id,type,title:'__vault_config__',content:'__vault_config__',metadata}).$returningId();
+      return entry;
+    });
+    return result ? res.status(201).json(result) : res.status(409).json({error:'A dream vault already exists.'});
+  }
   const validTypes = ['spell', 'herb', 'crystal', 'ritual', 'tarot', 'dream', 'journal', 'rune', 'numerology'];
   if (!validTypes.includes(type)) {
     return res.status(400).json({ error: 'Invalid entry type' });

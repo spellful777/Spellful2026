@@ -761,7 +761,7 @@ export default function UserProfilePage() {
                 : <span className="profile-stat"><strong>{followingCount ?? 0}</strong>Following</span>}
             </div>
             {isOwn && <div className="profile-owner-actions">
-              <ProfileRequests /><Link to="/grimoire?sparks=saved"><Bookmark className="size-4" /> Saved</Link>
+              <ProfileRequests /><Link to="/grimoire?saved=all"><Bookmark className="size-4" /> Saved</Link>
             </div>}
             {!isOwn && canInteract && (
               <>

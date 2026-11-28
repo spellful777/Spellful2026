@@ -904,7 +904,12 @@ function DesktopThread({
 export default function MessagesPage() {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sharePost = searchParams.get('sharePost');
+  const sharingPost = !!sharePost && /^[1-9]\d{0,9}$/.test(sharePost);
+  function clearShare() {
+    if (sharingPost) setSearchParams(params => { const next = new URLSearchParams(params); next.delete('sharePost'); return next; }, {replace:true});
+  }
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
@@ -979,8 +984,11 @@ export default function MessagesPage() {
   const [convMenuId, setConvMenuId] = useState<number | null>(null);
 
   // ── New message compose sheet ─────────────────────────────────────────────
-  const [showCompose, setShowCompose] = useState(false);
+  const [showCompose, setShowCompose] = useState(sharingPost);
+  useEffect(() => { if (sharingPost) setShowCompose(true); }, [sharingPost, sharePost]);
   const [composeQuery, setComposeQuery] = useState('');
+  const [composeError, setComposeError] = useState('');
+  useEffect(() => { setComposeError(''); }, [showCompose, composeQuery]);
   const [composeResults, setComposeResults] = useState<OtherUser[]>([]);
   const [composeSearching, setComposeSearching] = useState(false);
   const [composeStarting, setComposeStarting] = useState<string | null>(null);
@@ -1397,6 +1405,7 @@ export default function MessagesPage() {
   }, [composeQuery, showCompose]);
 
   async function startConversationWith(recipient: OtherUser) {
+    setComposeError('');
     setComposeStarting(recipient.id);
     try {
       const res = await fetch('/api/conversations', {
@@ -1405,14 +1414,21 @@ export default function MessagesPage() {
         credentials: 'include',
         body: JSON.stringify({ recipientId: recipient.id }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        const result = await res.json().catch(() => null);
+        setComposeError(typeof result?.error === 'string' ? result.error : 'Couldn’t open this conversation. Try another member.');
+        return;
+      }
       const { id } = await res.json() as { id: number };
       setInboxFilter('all');
       void loadConversations();
-      void openConversation(id, recipient);
+      void openConversation(id, recipient, sharingPost ? new URL('/community/post/' + sharePost, window.location.origin).href : '');
+      clearShare();
       setShowCompose(false);
       setComposeQuery('');
       setComposeResults([]);
+    } catch {
+      setComposeError('Couldn’t connect. Please try again.');
     } finally {
       setComposeStarting(null);
     }
@@ -1584,7 +1600,7 @@ export default function MessagesPage() {
 
   // ── Open a conversation ───────────────────────────────────────────────────
 
-  async function openConversation(convId: number, other: OtherUser) {
+  async function openConversation(convId: number, other: OtherUser, initialDraft = '') {
     activeConvIdRef.current = convId;
     setOtherUserPublicKey(null);
     setActiveConvId(convId);
@@ -1604,7 +1620,7 @@ export default function MessagesPage() {
     }
     setLoadingMsgs(true);
     setMessages([]);
-    setDraft('');
+    setDraft(initialDraft);
     setFolder('inbox');
     setOtherIsTyping(false);
     setLastReadMsgId(null);
@@ -2364,7 +2380,7 @@ export default function MessagesPage() {
                 <Settings className="w-4 h-4" />
               </button>
               <button
-                onClick={() => { setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
+                onClick={() => { if (showCompose) clearShare(); setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
                 className="w-10 h-10 rounded-full flex items-center justify-center shadow-lg transition-all active:scale-90"
                 style={{
                   background: showCompose ? 'hsl(var(--muted))' : 'hsl(var(--primary))',
@@ -2510,7 +2526,7 @@ export default function MessagesPage() {
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>New Message</p>
                     <button
-                      onClick={() => setShowCompose(false)}
+                      onClick={() => { clearShare(); setShowCompose(false); }}
                       className="w-7 h-7 rounded-full flex items-center justify-center"
                       style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
                       aria-label="Close">
@@ -2535,6 +2551,7 @@ export default function MessagesPage() {
                     />
                   </div>
                   <div className="flex flex-col gap-1 max-h-56 overflow-y-auto">
+                    {composeError && <p role="alert" className="px-2 py-1 text-sm">{composeError}</p>}
                     {composeSearching && (
                       <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Searching…</p>
                     )}
@@ -3627,7 +3644,7 @@ export default function MessagesPage() {
                   <Settings className="w-3.5 h-3.5" />
                 </button>
                 <button
-                  onClick={() => { setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
+                  onClick={() => { if (showCompose) clearShare(); setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
                   className="w-8 h-8 rounded-full flex items-center justify-center transition-all hover:opacity-80"
                   style={{
                     background: showCompose ? 'hsl(var(--muted))' : 'hsl(var(--primary))',
@@ -3673,6 +3690,7 @@ export default function MessagesPage() {
                       />
                     </div>
                     <div className="flex flex-col gap-0.5 max-h-48 overflow-y-auto">
+                      {composeError && <p role="alert" className="px-2 py-1 text-sm">{composeError}</p>}
                       {composeSearching && (
                         <p className="text-xs text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Searching…</p>
                       )}
@@ -3898,7 +3916,7 @@ export default function MessagesPage() {
                   </div>
                   <div className="flex flex-col gap-1.5 w-full">
                     <button
-                      onClick={() => { setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
+                      onClick={() => { if (showCompose) clearShare(); setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
                       className="w-full py-2 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
                       style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
                       Start a Conversation

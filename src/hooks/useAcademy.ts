@@ -61,22 +61,27 @@ export function useAcademy() {
     });
   }, [sessionData?.session]);
 
+  const [bookmarkError, setBookmarkError] = useState('');
+  const [savingBookmark, setSavingBookmark] = useState(false);
   const toggleBookmark = useCallback(async (topicSlug: string, lessonSlug: string) => {
-    if (!sessionData?.session) return;
-    const isBookmarked = state.bookmarks.some((b) => b.topicSlug === topicSlug && b.lessonSlug === lessonSlug);
+    if (!sessionData?.session || savingBookmark) return;
+    const isBookmarked = state.bookmarks.some(b => b.topicSlug === topicSlug && b.lessonSlug === lessonSlug);
     const action = isBookmarked ? 'remove' : 'add';
-    await fetch('/api/academy/bookmarks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topicSlug, lessonSlug, action }),
-    });
+    setSavingBookmark(true);
+    setBookmarkError('');
+    try {
+      const res = await fetch('/api/academy/bookmarks', {method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({topicSlug,lessonSlug,action})});
+      if (!res.ok) throw Error();
+    } catch { setBookmarkError('Couldn’t update your Grimoire. Try again.'); return; }
+    finally { setSavingBookmark(false); }
     setState((prev) => ({
       ...prev,
       bookmarks: action === 'add'
         ? [...prev.bookmarks, { topicSlug, lessonSlug }]
         : prev.bookmarks.filter((b) => !(b.topicSlug === topicSlug && b.lessonSlug === lessonSlug)),
     }));
-  }, [sessionData?.session, state.bookmarks]);
+  }, [sessionData?.session, state.bookmarks, savingBookmark]);
 
   const isCompleted = (topicSlug: string, lessonSlug: string) =>
     state.progress.some((p) => p.topicSlug === topicSlug && p.lessonSlug === lessonSlug && p.completed);
@@ -89,5 +94,5 @@ export function useAcademy() {
     return totalLessons > 0 ? Math.round((done / totalLessons) * 100) : 0;
   };
 
-  return { ...state, markViewed, markComplete, toggleBookmark, isCompleted, isBookmarked, topicProgress, isSignedIn: !!sessionData?.session };
+  return { ...state, savingBookmark, bookmarkError, markViewed, markComplete, toggleBookmark, isCompleted, isBookmarked, topicProgress, isSignedIn: !!sessionData?.session };
 }

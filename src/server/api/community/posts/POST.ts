@@ -99,6 +99,9 @@ export default async function handler(req: Request, res: Response) {
     if (audience !== 'public' && audience !== 'coven') {
       return res.status(400).json({ error: 'Invalid audience' });
     }
+    if (categoryId !== undefined && audience === 'coven') {
+      return res.status(400).json({error: 'Choose the community audience or remove the community to keep this post Coven only.'});
+    }
     const [category] = await db.select({ id: communityCategories.id }).from(communityCategories)
       .where(and(forumAllows(session.user.id), categoryId === undefined ? eq(communityCategories.membersOnly, false) : eq(communityCategories.id, categoryId)))
       .orderBy(desc(sql`${communityCategories.slug} = 'witches-lounge'`), asc(communityCategories.sortOrder), asc(communityCategories.id))

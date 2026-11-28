@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { RouteObject } from 'react-router';
+import { Navigate, RouteObject } from 'react-router';
 
 // Lazy-load every page so the preview only fetches the current page's module
 // rather than all 95+ at once (which overwhelmed the dev-server connection limit).
@@ -65,7 +65,6 @@ const CommunityCategoryPage = lazy(() => import('./pages/community/[slug]'));
 const CommunityPostPage = lazy(() => import('./pages/community/post/[id]'));
 const CommunityDiscoverPage = lazy(() => import('./pages/community/discover'));
 const CommunityNewPage = lazy(() => import('./pages/community/new'));
-const CommunityBookmarksPage = lazy(() => import('./pages/community/bookmarks'));
 const CommunityNotificationsPage = lazy(() => import('./pages/community/notifications'));
 const CommunityHelpGettingStartedPage = lazy(() => import('./pages/community/help/getting-started'));
 const CommunityHelpFaqPage = lazy(() => import('./pages/community/help/faq'));
@@ -321,7 +320,7 @@ export const routes: RouteObject[] = [
   // does not match "new", "bookmarks", "notifications", "post", or "discover"
   // as a :slug param and render the wrong page.
   { path: '/community/new', element: <Lazy><CommunityNewPage /></Lazy> },
-  { path: '/community/bookmarks', element: <Lazy><CommunityBookmarksPage /></Lazy> },
+  { path: '/community/bookmarks', element: <Navigate replace to="/grimoire?saved=posts"/> },
   { path: '/community/notifications', element: <Lazy><CommunityNotificationsPage /></Lazy> },
   { path: '/community/discover', element: <Lazy><CommunityDiscoverPage /></Lazy> },
   { path: '/community/search', element: <Lazy><CommunitySearchPage /></Lazy> },

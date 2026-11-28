@@ -1305,6 +1305,7 @@ export default function TarotPage() {
       if (!res.ok) throw new Error('Failed to save');
       setSaved(true);
       if (showHistory) void loadHistory();
+      const savedReading = await res.json();
       // Mirror to Grimoire so it appears in the user's Book of Shadows
       void fetch('/api/grimoire', {
         method: 'POST',
@@ -1321,6 +1322,7 @@ export default function TarotPage() {
           moonPhase: '',
           entryDate: new Date().toISOString().split('T')[0],
           metadata: {
+            sourceReadingId: savedReading.id,
             spreadType: selectedSpread.id,
             cards: drawnCards.map((d, i) => ({
               position: selectedSpread.positions[i]?.id,

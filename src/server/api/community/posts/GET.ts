@@ -14,7 +14,7 @@ import { followingFeedAuthor, followsPostAuthor, postAudienceAllows, readableRep
  */
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityPosts, communityReplies, communityCategories, communityLikes, communityBookmarks, communityWelcomePin, peoplePreferences, user } from '@/server/db/schema.js';
+import { communityPosts, communityReplies, communityCategories, communityLikes, communityBookmarks, grimoireCommunityRefs, forumMemberships, communityWelcomePin, peoplePreferences, user } from '@/server/db/schema.js';
 import { eq, and, desc, gt, gte, lt, ne, sql, inArray, notInArray } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
@@ -59,7 +59,11 @@ export default async function handler(req: Request, res: Response) {
   if (filter === 'mine' && myId) conditions.push(eq(communityPosts.userId, myId));
   const follows = myId ? followsPostAuthor(myId) : sql`false`;
   if (filter === 'following' && myId) conditions.push(followingFeedAuthor(myId));
-  if (publicFeed) conditions.push(postAudienceAllows());
+  const joinedCommunity = myId ? sql`((${communityPosts.forumPost} = true or ${communityPosts.type} <> 'spark')
+    and exists (select 1 from ${forumMemberships} where ${forumMemberships.categoryId} = ${communityPosts.categoryId}
+      and ${forumMemberships.userId} = ${myId}))` : sql`false`;
+  if (forYou) conditions.push(sql`(${postAudienceAllows()} or (${communityPosts.audience} = 'public' and ${joinedCommunity}))`);
+  else if (publicFeed) conditions.push(postAudienceAllows());
   if (filter === 'forums') conditions.push(sql`(${communityPosts.type} <> 'spark' or ${communityPosts.forumPost} = true)`);
   if (categoryId && req.query.forum === '1') conditions.push(sql`(${communityPosts.type} <> 'spark' or ${communityPosts.forumPost} = true)`);
   // Limit the freshness advantage so a new discovery can outrank an older connection.
@@ -71,7 +75,8 @@ export default async function handler(req: Request, res: Response) {
       const topics = preferences?.topics ?? [];
       const matchingTopic = topics.length ? inArray(communityPosts.sparkTopic, topics) : sql`false`;
       rank = sql<number>`(${rank} + case when ${followingFeedAuthor(myId)} then 43200 else 0 end
-        + case when ${matchingTopic} then 21600 else 0 end)`;
+        + case when ${matchingTopic} then 21600 else 0 end
+        + case when ${joinedCommunity} then 43200 else 0 end)`;
     }
   }
   if (req.query.beforeId !== undefined) {
@@ -184,12 +189,13 @@ export default async function handler(req: Request, res: Response) {
   let bookmarkedIds = new Set<number>();
   if (myId && posts.length) {
     const postIds = posts.map((p) => p.id);
-    const [likes, bookmarks] = await Promise.all([
+    const [likes, bookmarks, references] = await Promise.all([
       db.select({ targetId: communityLikes.targetId }).from(communityLikes).where(and(eq(communityLikes.userId, myId), eq(communityLikes.targetType, 'post'), inArray(communityLikes.targetId, postIds))),
       db.select({ postId: communityBookmarks.postId }).from(communityBookmarks).where(and(eq(communityBookmarks.userId, myId), inArray(communityBookmarks.postId, postIds))),
+      db.select({postId:grimoireCommunityRefs.postId}).from(grimoireCommunityRefs).where(and(eq(grimoireCommunityRefs.userId,myId),inArray(grimoireCommunityRefs.postId,postIds))),
     ]);
     likedIds = new Set(likes.map((l) => l.targetId));
-    bookmarkedIds = new Set(bookmarks.map((b) => b.postId));
+    bookmarkedIds = new Set([...bookmarks, ...references].map(b => b.postId));
   }
 
   const activePosts = posts.filter(p => p.replyCount).map(p => p.id);
