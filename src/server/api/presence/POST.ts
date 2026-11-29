@@ -1,3 +1,4 @@
+import { presenceVisible } from '@/server/lib/presence.js';
 import { selectRows } from '@/server/db/select-rows';
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
@@ -22,10 +23,14 @@ export default async function handler(req: Request, res: Response) {
   // SSE fanout — notify conversation partners of presence update
   // Find all accepted conversation partners to push to
   const [partnerRows] = await db.execute(sql`
-    SELECT
-      CASE WHEN participant1_id = ${userId} THEN participant2_id ELSE participant1_id END AS partner_id
-    FROM conversations
-    WHERE (participant1_id = ${userId} OR participant2_id = ${userId})
+    SELECT contacts.partner_id FROM (
+      SELECT CASE WHEN participant1_id = ${userId} THEN participant2_id ELSE participant1_id END AS partner_id
+      FROM conversations WHERE participant1_id = ${userId} OR participant2_id = ${userId}
+      UNION
+      SELECT CASE WHEN requester_id = ${userId} THEN receiver_id ELSE requester_id END
+      FROM coven_connections WHERE status = 'accepted' AND (requester_id = ${userId} OR receiver_id = ${userId})
+    ) contacts
+    WHERE ${presenceVisible(sql`${userId}`, sql`contacts.partner_id`)}
     LIMIT 50
   `);
   const partnerIds = (selectRows<{ partner_id: string | null }>(partnerRows))

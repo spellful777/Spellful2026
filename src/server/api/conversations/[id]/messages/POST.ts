@@ -1,3 +1,4 @@
+import { encryptedField } from '@/server/lib/encrypted-field.js';
 import { selectRows } from '@/server/db/select-rows';
 /**
  * POST /api/conversations/:id/messages
@@ -11,7 +12,7 @@ import { selectRows } from '@/server/db/select-rows';
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
-import { conversations, messageRequests, messages, user } from '@/server/db/schema.js';
+import { conversationUserState, conversations, messageRequests, messages, user } from '@/server/db/schema.js';
 import { and, eq, sql } from 'drizzle-orm';
 import { sendPushToUser } from '@/server/lib/push-notify.js';
 import { fanoutToUser } from '@/server/lib/sse-registry.js';
@@ -24,14 +25,19 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const convId = parseInt(req.params.id);
   if (isNaN(convId)) return res.status(400).json({ error: 'Invalid id' });
 
-  const { ciphertext, iv, status, replyToId, idempotencyKey } = req.body as {
-    ciphertext?: string;
-    iv?: string;
-    status?: string;
-    replyToId?: number;
-    idempotencyKey?: string;
-  };
-  if (!ciphertext || !iv) return res.status(400).json({ error: 'ciphertext and iv required' });
+  return saveMessage(myId, convId, req.body, res);
+}
+
+type MessageInput = { ciphertext?: string; iv?: string; status?: string; replyToId?: number; idempotencyKey?: string };
+
+export async function saveMessage(myId: string, convId: number, input: MessageInput, res: Response, draftId?: number) {
+  const { ciphertext, iv, status, replyToId, idempotencyKey } = input;
+  if (idempotencyKey !== undefined && (typeof idempotencyKey !== 'string' || !idempotencyKey || idempotencyKey.length > 128)) {
+    return res.status(400).json({ error: 'Invalid message identifier' });
+  }
+  if (!ciphertext || !iv || !encryptedField({ ciphertext, iv })) {
+    return res.status(400).json({ error: 'A valid encrypted message and IV are required.' });
+  }
   const msgStatus = status === 'draft' ? 'draft' : 'sent';
 
   // Verify participant
@@ -84,26 +90,24 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     // 'requests' and 'everyone' allow the message through (request flow is handled by message_requests table)
   }
 
-  // Idempotency check — if the client supplied a key, look for an existing message
-  // with the same key in this conversation from this sender.
-  if (idempotencyKey && idempotencyKey.length <= 128) {
-    const existing = await db.execute(sql`
-      SELECT id FROM messages
-      WHERE conversation_id = ${convId}
-        AND sender_id = ${myId}
-        AND idempotency_key = ${idempotencyKey}
-      LIMIT 1
-    `);
-    const rows = (existing as unknown as [Array<{ id: number }>, unknown])[0];
-    if (rows.length > 0) {
-      // Duplicate send — return the existing message id without inserting
-      return res.status(201).json({ id: rows[0].id, duplicate: true });
-    }
-  }
-
-  const insertId = await db.transaction(async tx => {
+  const saved = await db.transaction(async tx => {
     await tx.select({ id: conversations.id }).from(conversations)
       .where(eq(conversations.id, convId)).for('update');
+    const [rows] = idempotencyKey ? await tx.execute(sql`
+      SELECT id, status FROM messages WHERE conversation_id = ${convId} AND sender_id = ${myId}
+        AND idempotency_key = ${idempotencyKey} ORDER BY id DESC LIMIT 1
+    `) : [[]];
+    const existing = selectRows<{ id: number; status: string }>(rows)[0];
+    if (existing && existing.status !== 'draft') return { id: existing.id, duplicate: true };
+    if (draftId) {
+      const [draft] = await tx.select({ id: messages.id }).from(messages)
+        .where(and(eq(messages.id, draftId), eq(messages.conversationId, convId), eq(messages.senderId, myId), eq(messages.status, 'draft'))).limit(1);
+      if (!draft) return null;
+    }
+    if (existing && msgStatus === 'draft') {
+      await tx.update(messages).set({ ciphertext, iv }).where(eq(messages.id, existing.id));
+      return { id: existing.id, duplicate: false };
+    }
     if (msgStatus === 'sent' && recipientId) {
       const [request] = await tx.select().from(messageRequests)
         .where(eq(messageRequests.conversationId, convId)).limit(1);
@@ -116,6 +120,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
         }
       }
     }
+    // A sent draft gets a new chronological message ID for inbox cursors.
+    const previousDraft = draftId ?? existing?.id;
+    if (previousDraft && msgStatus === 'sent') await tx.delete(messages).where(eq(messages.id, previousDraft));
     // Insert the message. Use raw SQL to include optional columns added by migrations.
     const result = await tx.execute(sql`
       INSERT INTO messages (conversation_id, sender_id, ciphertext, iv, status, reply_to_id, idempotency_key)
@@ -132,9 +139,12 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       `);
     }
 
-    return messageId;
+    return { id: messageId, duplicate: false };
   });
-  if (insertId === null) return res.status(403).json({ error: 'This message request must be accepted before you can reply.' });
+  if (saved === null) return res.status(403).json({ error: 'This message request must be accepted before you can reply.' });
+
+  if (saved.duplicate) return res.status(201).json(saved);
+  const insertId = saved.id;
 
   // Send push notification to the recipient (fire-and-forget, non-blocking)
   if (msgStatus === 'sent' && recipientId) {
@@ -144,11 +154,13 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       .where(eq(user.id, myId))
       .limit(1);
     const senderName = sender?.name ?? sender?.username ?? 'Someone';
-    void sendPushToUser(recipientId, {
+    const [recipientState] = await db.select({ muted: conversationUserState.isMuted }).from(conversationUserState)
+      .where(and(eq(conversationUserState.conversationId, convId), eq(conversationUserState.userId, recipientId))).limit(1);
+    if (!recipientState?.muted) void sendPushToUser(recipientId, {
       title: `New message from ${senderName}`,
       body: '✨ You have a new encrypted message on Spellful',
-      url: '/messages',
-    });
+      url: `/messages/${convId}`,
+    }).catch(() => undefined);
     // Real-time SSE fanout — push to all open tabs of the recipient
     fanoutToUser(recipientId, {
       type: 'new_message',

@@ -2,15 +2,11 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, Sparkles, Heart, Briefcase, Leaf } from 'lucide-react';
-import { TAROT_CARDS, getSuitColor, type TarotCard } from '@/lib/tarot-data';
+import { TAROT_CARDS, cardToSlug, getSuitColor, type TarotCard } from '@/lib/tarot-data';
 import { ShareBar } from '@/components/ShareBar';
 import { tarot_card_detail } from 'virtual:content';
 
 const siteUrl = 'https://spellful.com';
-
-function cardToSlug(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
 
 function slugToCard(slug: string): TarotCard | undefined {
   return TAROT_CARDS.find((c) => cardToSlug(c.name) === slug);

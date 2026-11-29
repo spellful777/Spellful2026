@@ -247,7 +247,7 @@ export default function ReportABugPage() {
                 {!isSignedIn && (
                   <div className="p-3 rounded-lg border border-border bg-muted/50 text-sm text-muted-foreground flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span><Link to="/sign-in" className="text-primary hover:underline">Sign in</Link> to track your report status with a ticket reference.</span>
+                    <span><Link to="/login" className="text-primary hover:underline">Sign in</Link> to track your report status with a ticket reference.</span>
                   </div>
                 )}
 

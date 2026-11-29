@@ -13,6 +13,7 @@
  * Pool exhaustion: when all curated quotes have been seen, returns a graceful
  * fallback message (not recorded as a quote) so the user can still log in.
  */
+import { databaseTls } from '../../../db/tls.mjs';
 import type { Request, Response } from 'express';
 import mysql from 'mysql2/promise';
 import { getDatabaseCredentials } from '../../../db/config.js';
@@ -72,7 +73,7 @@ export default async function handler(req: Request, res: Response) {
       password: cfg.password,
       database: cfg.database,
       port: cfg.port,
-      ssl: { rejectUnauthorized: false },
+      ssl: databaseTls,
     });
 
     // Atomically select one unseen active quote and record it.

@@ -35,7 +35,8 @@ const TYPE_BORDER: Record<RichCardType, string> = {
 export function isRichCard(systemMessage: string | null | undefined): boolean {
   if (!systemMessage) return false;
   try {
-    const parsed = JSON.parse(systemMessage) as { type?: string };
+    const parsed = JSON.parse(systemMessage);
+    if (!parsed || typeof parsed.title !== 'string' || ['note', 'subtitle', 'emoji', 'meta'].some(field => parsed[field] != null && typeof parsed[field] !== 'string')) return false;
     return ['blessing', 'spell', 'ritual', 'tarot_reading'].includes(parsed.type ?? '');
   } catch {
     return false;

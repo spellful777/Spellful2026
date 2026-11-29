@@ -3,6 +3,7 @@
  * Adds: community_announcements, community_suggestions, community_suggestion_votes, community_appeals
  * Extends: bug_reports with category, steps_to_reproduce, expected_behavior, device_info, ticket_ref
  */
+import { databaseTls } from './tls.mjs';
 import { createConnection } from 'mysql2/promise';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +14,7 @@ const cfg = JSON.parse(readFileSync(configPath, 'utf-8')).DATABASE.VALUE;
 const conn = await createConnection({
   host: cfg.HOST, user: cfg.USERNAME, password: cfg.PASSWORD,
   database: cfg.NAME, port: parseInt(cfg.PORT),
-  ssl: { rejectUnauthorized: false },
+  ssl: databaseTls,
 });
 
 const run = async (sql, label) => {

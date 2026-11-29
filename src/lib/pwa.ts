@@ -16,38 +16,18 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   }
 }
 
-export async function requestPushPermission(reg: ServiceWorkerRegistration): Promise<boolean> {
-  if (!('Notification' in window) || !('PushManager' in window)) return false;
-
-  // Already granted — subscribe straight away
-  if (Notification.permission === 'granted') {
-    await subscribeToPush(reg);
-    return true;
-  }
-
-  if (Notification.permission === 'denied') return false;
-
-  const result = await Notification.requestPermission();
-  if (result === 'granted') {
-    await subscribeToPush(reg);
-    return true;
-  }
-  return false;
-}
-
-async function subscribeToPush(reg: ServiceWorkerRegistration): Promise<void> {
+export async function subscribeToPush(reg: ServiceWorkerRegistration): Promise<boolean> {
   try {
     // Fetch the server's VAPID public key
     const keyRes = await fetch('/api/push/vapid-key', { credentials: 'include' });
-    if (!keyRes.ok) return;
+    if (!keyRes.ok) return false;
     const { publicKey } = await keyRes.json() as { publicKey: string };
-    if (!publicKey) return;
+    if (!publicKey) return false;
 
     const existing = await reg.pushManager.getSubscription();
     if (existing) {
       // Already subscribed — make sure server has it
-      await sendSubscriptionToServer(existing);
-      return;
+      return await sendSubscriptionToServer(existing);
     }
 
     const subscription = await reg.pushManager.subscribe({
@@ -55,19 +35,21 @@ async function subscribeToPush(reg: ServiceWorkerRegistration): Promise<void> {
       applicationServerKey: urlBase64ToUint8Array(publicKey).buffer as ArrayBuffer,
     });
 
-    await sendSubscriptionToServer(subscription);
+    return await sendSubscriptionToServer(subscription);
   } catch (err) {
     console.warn('[PWA] Push subscription failed:', err);
+    return false;
   }
 }
 
-async function sendSubscriptionToServer(sub: PushSubscription): Promise<void> {
-  await fetch('/api/push/subscribe', {
+async function sendSubscriptionToServer(sub: PushSubscription): Promise<boolean> {
+  const response = await fetch('/api/push/subscribe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
     body: JSON.stringify(sub.toJSON()),
   });
+  return response.ok;
 }
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {

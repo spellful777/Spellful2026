@@ -30,9 +30,10 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     .where(and(
       eq(messages.conversationId, convId),
       eq(messages.senderId, myId),
+      eq(messages.status, 'sent'),
       isNotNull(messages.readAt),
     ))
-    .orderBy(desc(messages.readAt))
+    .orderBy(desc(messages.readAt), desc(messages.id))
     .limit(1);
 
   res.json({ lastReadMessageId: lastRead?.id ?? null, readAt: lastRead?.readAt ?? null });

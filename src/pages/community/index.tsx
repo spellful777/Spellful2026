@@ -371,6 +371,13 @@ const COMMUNITY_VIEWS = [
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function CommunityPage() {
+  return <><Helmet><title>Coven · Spellful Community</title>
+    <meta name="description" content="Explore public conversations about tarot, astrology and witchcraft. Sign in to connect with your Coven, follow members and reply to posts."/>
+    <meta property="og:title" content="Coven · Spellful Community"/>
+    <meta property="og:description" content="Discover public conversations and connect with the Spellful community."/>
+  </Helmet><CommunityView /></>;
+}
+function CommunityView() {
   const { session, isPending, sessionCheckFailed } = useSession();
   const location = useLocation();
   if (isPending) return <main className="community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">

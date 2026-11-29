@@ -1,3 +1,4 @@
+import { isEncryptedDreamWrite } from '@/server/lib/dream-entry-write';
 import type { Request, Response } from 'express';
 import { db } from '../../db/client.js';
 import { and, eq } from 'drizzle-orm';
@@ -21,7 +22,10 @@ export default async function handler(req: Request, res: Response) {
     metadata?: Record<string, unknown>;
   };
 
-  if (!type || !title || !content) {
+  if (type === 'dream' && !isEncryptedDreamWrite(req.body)) {
+    return res.status(400).json({error: 'Save dreams through your encrypted Dream Journal.'});
+  }
+  if (!type || !title || (type !== 'dream' && !content)) {
     return res.status(400).json({ error: 'type, title, and content are required' });
   }
 

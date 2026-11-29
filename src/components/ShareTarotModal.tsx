@@ -1,3 +1,4 @@
+import { publicShareUrl } from '@/lib/share-studio';
 /**
  * ShareTarotModal — simplified single-screen tarot reading share modal.
  *
@@ -523,7 +524,7 @@ export default function ShareTarotModal({ payload, onClose }: Props) {
       }
       const data = await res.json() as { publicId: string; url: string };
       setPublicId(data.publicId);
-      setPublicUrl(data.url);
+      setPublicUrl(publicShareUrl('/tarot/share/' + encodeURIComponent(data.publicId)));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
     } finally {

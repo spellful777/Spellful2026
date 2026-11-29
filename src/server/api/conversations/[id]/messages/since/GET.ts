@@ -47,6 +47,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       AND sender_id != ${myId}
       AND status = 'sent'
       AND read_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM message_requests r WHERE r.conversation_id = ${convId} AND r.recipient_id = ${myId} AND r.status <> 'accepted')
   `);
 
   // Use gte (>=) instead of gt (>) because MySQL TIMESTAMP has 1-second precision:
@@ -62,7 +63,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       eq(messages.status, 'sent'),
       gt(messages.id, cutoff),
       gte(messages.createdAt, afterDate),
-    ));
+    )).orderBy(messages.id);
 
   res.json(newMsgs.map(m => ({ ...m, systemMessage: m.systemMessage ?? null })));
 }

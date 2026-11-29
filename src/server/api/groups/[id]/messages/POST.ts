@@ -56,10 +56,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   // Push notifications + SSE fanout to all other group members
   const [memberRows] = await db.execute(sql`
-    SELECT user_id FROM group_members
-    WHERE group_id = ${groupId} AND user_id != ${userId} AND left_at IS NULL
+    SELECT gm.user_id, COALESCE(s.is_muted, 0) AS muted FROM group_members gm
+    LEFT JOIN group_user_state s ON s.group_id = gm.group_id AND s.user_id = gm.user_id
+    WHERE gm.group_id = ${groupId} AND gm.user_id != ${userId} AND gm.left_at IS NULL
   `);
-  const memberIds = (selectRows<{ user_id: string }>(memberRows)).map(r => r.user_id);
+  const members = selectRows<{ user_id: string; muted: number }>(memberRows);
 
   // Fetch sender name once
   const [senderRow] = await db.execute(sql`SELECT name, username FROM user WHERE id = ${userId} LIMIT 1`);
@@ -70,18 +71,18 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const [groupRow] = await db.execute(sql`SELECT name FROM group_conversations WHERE id = ${groupId} LIMIT 1`);
   const groupName = (selectRows<{ name: string }>(groupRow))[0]?.name ?? 'Group';
 
-  for (const memberId of memberIds) {
+  for (const { user_id: memberId, muted } of members) {
     // SSE real-time fanout
     fanoutToUser(memberId, {
       type: 'group_message',
       payload: { groupId, senderId: userId, messageId: newMsgId },
     });
     // Push notification (fire-and-forget)
-    void sendPushToUser(memberId, {
+    if (!Number(muted)) void sendPushToUser(memberId, {
       title: groupName,
       body: `${senderName}: New message`,
-      url: '/messages',
-    });
+      url: `/messages?group=${groupId}`,
+    }).catch(() => undefined);
   }
   // Notify sender's other tabs
   fanoutToUser(userId, {

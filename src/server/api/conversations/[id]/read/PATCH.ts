@@ -25,10 +25,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   await db.execute(sql`
     UPDATE messages
-    SET read_at = NOW()
+    SET read_at = NOW(), delivered_at = COALESCE(delivered_at, NOW())
     WHERE conversation_id = ${convId}
       AND sender_id != ${myId}
-      AND read_at IS NULL
+      AND status = 'sent' AND deleted_at IS NULL AND read_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM message_requests r WHERE r.conversation_id = ${convId} AND r.recipient_id = ${myId} AND r.status <> 'accepted')
   `);
 
   // SSE fanout — notify the other participant their messages were read

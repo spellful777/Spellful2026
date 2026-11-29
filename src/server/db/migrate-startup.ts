@@ -7,6 +7,7 @@
  * This handles the case where a project restore rolls back schema.ts changes
  * without touching the live database, leaving the two out of sync.
  */
+import { databaseTls } from './tls.mjs';
 import mysql from 'mysql2/promise';
 import categories from './community-categories.json';
 import { getDatabaseCredentials } from './config.js';
@@ -27,7 +28,7 @@ export async function runStartupMigration(): Promise<void> {
       password: cfg.password,
       database: cfg.database,
       port: cfg.port,
-      ssl: { rejectUnauthorized: false },
+      ssl: databaseTls,
     });
 
     // ── user table ────────────────────────────────────────────────────────────
@@ -234,6 +235,7 @@ export async function runStartupMigration(): Promise<void> {
       `ALTER TABLE messages ADD COLUMN reply_to_id INT NULL DEFAULT NULL`,
       `ALTER TABLE messages ADD COLUMN edited_at TIMESTAMP NULL DEFAULT NULL`,
       `ALTER TABLE messages ADD COLUMN deleted_at TIMESTAMP NULL DEFAULT NULL`,
+      `ALTER TABLE messages ADD COLUMN trashed_from_status VARCHAR(16) NULL`,
       `ALTER TABLE messages ADD COLUMN idempotency_key VARCHAR(128) NULL DEFAULT NULL`,
     ]) {
       try {
@@ -1712,6 +1714,12 @@ export async function runStartupMigration(): Promise<void> {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.group_invitations.error', msg: msg.slice(0, 120) }));
+    }
+
+    try {
+      await conn.execute('ALTER TABLE group_members ADD COLUMN last_read_message_id INT NOT NULL DEFAULT 0');
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
     }
 
     // ── group_user_state table ────────────────────────────────────────────────

@@ -13,8 +13,8 @@ def call(url, body=None, token=None):
         args += ['-H', 'Content-Type: application/json', '--data-binary', '@-']
     if token:
         args += ['-H', 'Authorization: Bearer ' + token]
-    if url.startswith('https://spellful.com/'):
-        args += ['-H', 'Origin: https://spellful.com']
+    if url.startswith(app_origin + '/'):
+        args += ['-H', 'Origin: ' + app_origin]
     # Honor rate-limit responses to reads without retrying account creation.
     if body is None:
         args += ['--retry', '5', '--retry-max-time', '120', '--retry-delay', '10']
@@ -28,7 +28,7 @@ def items(value):
 
 def provision(domain, index):
     mail = 'https://api.mail.tm'
-    auth = 'https://spellful.com/api/auth'
+    auth = app_origin + '/api/auth'
     email = 'spellful-ios-qa-' + secrets.token_hex(8) + '@' + domain
     mailbox = {'address': email, 'password': secrets.token_urlsafe(24)}
     account = {'email': email, 'password': secrets.token_urlsafe(24)}
@@ -45,6 +45,7 @@ def provision(domain, index):
         time.sleep(12)
     raise RuntimeError('Email verification did not arrive for iOS QA account')
 
+app_origin = os.environ['VITE_IOS_API_ORIGIN'].rstrip('/')
 os.umask(0o077)
 fixtures = Path(os.environ['SPELLFUL_QA_FIXTURES'])
 accounts = []

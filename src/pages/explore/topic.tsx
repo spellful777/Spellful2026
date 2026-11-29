@@ -12,7 +12,11 @@ export default function ExploreTopic() {
   const topic = findTopic(slug);
   if (!topic) return <main className="p-5"><Link to="/explore">Back to Explore</Link><h1>Topic unavailable</h1></main>;
   return <main className="mx-auto max-w-xl space-y-3 px-4 py-4 pb-24">
-    <Helmet><title>{topic} · Explore Spellful</title></Helmet>
+    <Helmet><title>{topic} · Explore Spellful</title>
+      <meta name="description" content={`Explore public ${topic} conversations and discover members who share this interest in the Spellful community.`}/>
+      <meta property="og:title" content={`${topic} · Explore Spellful`}/>
+      <meta property="og:description" content={`Discover public posts and members interested in ${topic}.`}/>
+    </Helmet>
     <Link className="text-sm text-muted-foreground" to="/explore">← Explore</Link>
     <h1 className="font-heading text-3xl">{topic}</h1>
     <TopicActivity key={topic} topic={topic} />

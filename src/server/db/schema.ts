@@ -309,6 +309,8 @@ export const messages = mysqlTable('messages', {
   ciphertext: text('ciphertext').notNull(),   // base64 AES-GCM encrypted
   iv: varchar('iv', { length: 64 }).notNull(), // base64 IV
   status: varchar('status', { length: 16 }).notNull().default('sent'), // sent | draft | trashed
+  idempotencyKey: varchar('idempotency_key', { length: 128 }),
+  trashedFromStatus: varchar('trashed_from_status', { length: 16 }),
   systemMessage: text('system_message'),       // plaintext for system-originated messages (no E2E)
   replyToId: int('reply_to_id'),
   editedAt: timestamp('edited_at'),
@@ -376,6 +378,7 @@ export const groupMembers = mysqlTable('group_members', {
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
   role: varchar('role', { length: 20 }).default('member'), // admin | member
   joinedAt: timestamp('joined_at').defaultNow(),
+  lastReadMessageId: int('last_read_message_id').notNull().default(0),
   // When this member joined — used to enforce historyPolicy
   historyVisibleFrom: timestamp('history_visible_from').defaultNow(),
   leftAt: timestamp('left_at'),

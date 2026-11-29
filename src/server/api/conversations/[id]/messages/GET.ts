@@ -36,7 +36,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     .limit(1);
 
   // Mark incoming messages as delivered (first fetch) and read (thread is open).
-  if (!pending) await db.execute(sql`
+  const statusFilter = (req.query as Record<string, string>).status;
+  if (!statusFilter && !pending && !req.query.before) await db.execute(sql`
     UPDATE messages
     SET
       delivered_at = COALESCE(delivered_at, NOW()),
@@ -49,7 +50,6 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   `);
 
   // ?status=draft returns only the caller's drafts; default returns all non-deleted sent messages
-  const statusFilter = (req.query as Record<string, string>).status;
   let whereClause;
   if (statusFilter === 'draft') {
     whereClause = and(

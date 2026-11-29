@@ -86,7 +86,7 @@ const TASKS: JourneyTask[] = [
     title: 'Set your moon ritual intention',
     description: 'Check the current moon phase and write an intention aligned with it.',
     cta: 'See moon phase',
-    href: '/moon',
+    href: '/moon-calendar',
   },
   {
     day: 6,

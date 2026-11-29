@@ -3,7 +3,7 @@ import { parseInboxGroups, type GroupSummary } from '@/lib/inbox-groups';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { uploadedMediaUrl } from '@/lib/native-api';
-import { Link, useSearchParams, useNavigate } from 'react-router';
+import { Link, useParams, useSearchParams, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSession } from '@/lib/auth/auth-client';
@@ -13,19 +13,21 @@ import { Input } from '@/components/ui/input';
 import {
   Send, Lock, MessageCircle, ArrowLeft, ShieldCheck, ShieldOff,
   Trash2, FileText, Inbox, MoreVertical, RotateCcw, PenSquare,
-  Search, X as XIcon, Users, Check, CheckCheck,
+  Sparkles, Search, X as XIcon, Users, Check, CheckCheck,
   CornerUpLeft, Pencil, Palette, UserCheck, Settings,
   type LucideIcon,
 } from 'lucide-react';
+import { publicShareUrl } from '@/lib/share-studio';
 import { getOrCreateKeyPair, encryptMessage, decryptMessage } from '@/lib/dm-crypto';
 import { messages as pageContent } from 'virtual:content';
 import { usePwa } from '@/hooks/usePwa';
-import { usePWAInstall } from '@/hooks/usePWAInstall';
+import { registerServiceWorker, subscribeToPush } from '@/lib/pwa';
 import { InstallBanner } from '@/components/InstallSpellful';
 import MessengerWallpaperPicker, { MESSENGER_THEMES, type WallpaperPrefs } from '@/components/MessengerWallpaperPicker';
 import MessengerSearchPanel from '@/components/MessengerSearchPanel';
 import MessagingPrivacyModal from '@/components/MessagingPrivacyModal';
 import BlockedMembersModal from '@/components/BlockedMembersModal';
+import SpellfulSharePicker, { type RichCard } from '@/components/SpellfulSharePicker';
 import RichMessageCard, { isRichCard } from '@/components/RichMessageCard';
 import ActiveNowStrip from '@/components/ActiveNowStrip';
 import { useMessengerSSE } from '@/hooks/useMessengerSSE';
@@ -188,6 +190,7 @@ interface DesktopThreadProps {
   setDraft: (v: string) => void;
   sending: boolean;
   handleSend: () => Promise<void>;
+  openSharePicker: () => void;
   otherUserPublicKey: string | null;
   openMenuId: number | null;
   setOpenMenuId: (id: number | null) => void;
@@ -228,7 +231,7 @@ interface DesktopThreadProps {
 
 function DesktopThread({
   activeOtherUser, messages, loadingMsgs, folder, switchFolder, myId,
-  draft, setDraft, sending, handleSend, otherUserPublicKey,
+  draft, setDraft, sending, handleSend, openSharePicker, otherUserPublicKey,
   openMenuId, setOpenMenuId, updateMessageStatus, bottomRef, inputRef,
   otherIsTyping, lastReadMsgId,
   replyTo, setReplyTo, editingMsg, setEditingMsg,
@@ -491,7 +494,8 @@ function DesktopThread({
             {messages.map((msg, idx) => {
               const isMine = msg.senderId === myId;
               const isSystem = !!msg.systemMessage;
-              const isRich = isRichCard(msg.systemMessage);
+              const cardPayload = msg.systemMessage ?? msg.plaintext;
+              const isRich = isRichCard(cardPayload);
               const prevMsg: Message | undefined = idx > 0 ? messages[idx - 1] : undefined;
               const showDateSep = !prevMsg || new Date(msg.createdAt).toDateString() !== new Date(prevMsg.createdAt).toDateString();
               const isLastMine = isMine && !isSystem && messages.slice(idx + 1).every(m => m.senderId !== myId || !!m.systemMessage);
@@ -512,8 +516,8 @@ function DesktopThread({
                     className={'flex ' + (isMine ? 'justify-end' : 'justify-start')}>
                   <div className={isSystem ? 'w-full max-w-[90%]' : 'min-w-0 max-w-[75%] [overflow-wrap:anywhere]'} style={{ marginLeft: isSystem ? 'auto' : undefined, marginRight: isSystem ? 'auto' : undefined }}>
                     <div className="relative group">
-                      {isRich && msg.systemMessage ? (
-                        <RichMessageCard systemMessage={msg.systemMessage} isMine={isMine} />
+                      {isRich && cardPayload ? (
+                        <RichMessageCard systemMessage={cardPayload} isMine={isMine} />
                       ) : isSystem ? (
                         <div className="rounded-2xl overflow-hidden"
                           style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
@@ -854,6 +858,8 @@ function DesktopThread({
                 )}
               </AnimatePresence>
               <form onSubmit={(e) => { e.preventDefault(); void handleSend(); }} className="flex items-center gap-2">
+                <button type="button" aria-label="Share a Spellful card" disabled={sending || !!draft || !!editingMsg || !otherUserPublicKey}
+                  onClick={openSharePicker} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted text-primary disabled:opacity-40"><Sparkles size={18}/></button>
                 <Input
                   ref={inputRef}
                   value={draft}
@@ -864,7 +870,7 @@ function DesktopThread({
                   maxLength={2000}
                   autoComplete="off"
                 />
-                <Button type="submit" size="icon" disabled={!draft.trim() || sending}
+                <Button type="submit" aria-label="Send message" size="icon" disabled={!draft.trim() || sending}
                   className="rounded-full bg-primary text-primary-foreground flex-shrink-0">
                   {editingMsg ? <Check className="w-4 h-4" /> : <Send className="w-4 h-4" />}
                 </Button>
@@ -902,14 +908,21 @@ function DesktopThread({
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function MessagesPage() {
+  const {session} = useSession();
+  return <MemberMessages key={session?.user.id ?? 'guest'} />;
+}
+
+function MemberMessages() {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const { threadId } = useParams();
+  const groupLink = searchParams.get('group');
   const sharePost = searchParams.get('sharePost');
   const sharingPost = !!sharePost && /^[1-9]\d{0,9}$/.test(sharePost);
-  function clearShare() {
-    if (sharingPost) setSearchParams(params => { const next = new URLSearchParams(params); next.delete('sharePost'); return next; }, {replace:true});
-  }
+  const showCompose = sharingPost || searchParams.get('compose') === '1';
+  const recipientId = searchParams.get('user');
+  const recipientHandle = searchParams.get('with');
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
@@ -917,6 +930,7 @@ export default function MessagesPage() {
   const [activeOtherUser, setActiveOtherUser] = useState<OtherUser | null>(null);
   const [otherUserPublicKey, setOtherUserPublicKey] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [sharePickerOpen, setSharePickerOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [loadingConvs, setLoadingConvs] = useState(true);
@@ -984,11 +998,9 @@ export default function MessagesPage() {
   const [convMenuId, setConvMenuId] = useState<number | null>(null);
 
   // ── New message compose sheet ─────────────────────────────────────────────
-  const [showCompose, setShowCompose] = useState(sharingPost);
-  useEffect(() => { if (sharingPost) setShowCompose(true); }, [sharingPost, sharePost]);
   const [composeQuery, setComposeQuery] = useState('');
   const [composeError, setComposeError] = useState('');
-  useEffect(() => { setComposeError(''); }, [showCompose, composeQuery]);
+
   const [composeResults, setComposeResults] = useState<OtherUser[]>([]);
   const [composeSearching, setComposeSearching] = useState(false);
   const [composeStarting, setComposeStarting] = useState<string | null>(null);
@@ -1020,6 +1032,7 @@ export default function MessagesPage() {
   // horoscope state removed — strip removed from inbox per redesign spec
   const bottomRef = useRef<HTMLDivElement>(null);
   const mobileMessageList = useRef<HTMLDivElement>(null);
+  const draftKey = useRef('');
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -1027,7 +1040,7 @@ export default function MessagesPage() {
 
   // Register SW + request push permission once signed in
   usePwa(!!session);
-  const { isInstalled } = usePWAInstall();
+
 
   // horoscope fetch removed — strip removed from inbox per redesign spec
 
@@ -1083,10 +1096,8 @@ export default function MessagesPage() {
   }, [myId]);
 
   // ── Group thread: load messages + members ────────────────────────────────
-  async function loadGroupThread(groupId: number) {
-    setLoadingGroupMsgs(true);
-    setGroupMessages([]);
-    setGroupMembers([]);
+  async function loadGroupThread(groupId: number, opening = true) {
+    if (opening) { setLoadingGroupMsgs(true); setGroupMessages([]); setGroupMembers([]); }
     try {
       const [msgsRes, membersRes] = await Promise.all([
         fetch(`/api/groups/${groupId}/messages`, { credentials: 'include' }),
@@ -1094,17 +1105,21 @@ export default function MessagesPage() {
       ]);
       if (msgsRes.ok) {
         const data = await msgsRes.json() as { messages: GroupMessage[] };
+        if (activeGroupIdRef.current !== groupId) return;
         setGroupMessages(data.messages ?? []);
+        void loadGroups();
       }
       if (membersRes.ok) {
         const data = await membersRes.json() as { members: GroupMember[] };
-        setGroupMembers(data.members ?? []);
+        if (activeGroupIdRef.current === groupId) setGroupMembers(data.members ?? []);
       }
     } catch { /* non-fatal */ }
-    setLoadingGroupMsgs(false);
+    if (activeGroupIdRef.current === groupId) setLoadingGroupMsgs(false);
   }
 
   async function openGroupThread(groupId: number) {
+    activeGroupIdRef.current = groupId;
+    setGroupDraft('');
     setActiveGroupId(groupId);
     setActiveConvId(null);
     setMobileView('thread');
@@ -1126,6 +1141,7 @@ export default function MessagesPage() {
       });
       if (res.ok) {
         const data = await res.json() as { messageId?: number };
+        if (activeGroupIdRef.current !== activeGroupId) { setSendingGroup(false); return; }
         const optimistic: GroupMessage = {
           id: data.messageId ?? Date.now(),
           groupId: activeGroupId,
@@ -1228,7 +1244,10 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!myId) return;
     void loadMessageRequests();
-    const interval = setInterval(() => void loadMessageRequests(), 15000);
+    const interval = setInterval(() => { void loadMessageRequests();
+      if (activeGroupIdRef.current && document.visibilityState !== 'hidden') void loadGroupThread(activeGroupIdRef.current, false);
+      else void loadGroups();
+    }, 15000);
     return () => {
       clearInterval(interval);
       ++requestRefresh.current;
@@ -1250,7 +1269,8 @@ export default function MessagesPage() {
       }
       try {
         const publicKey = await key;
-        return publicKey ? await decryptMessage(encrypted.ciphertext, encrypted.iv, publicKey) : null;
+        const plain = publicKey ? await decryptMessage(encrypted.ciphertext, encrypted.iv, publicKey, myId) : null;
+        return plain && isRichCard(plain) ? richCardPreview(plain) : plain;
       } catch {
         return null;
       }
@@ -1387,21 +1407,27 @@ export default function MessagesPage() {
 
   // ── Compose: search users ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!showCompose) return;
-    if (composeQuery.length < 2) { setComposeResults([]); return; }
-    const timer = setTimeout(async () => {
-      setComposeSearching(true);
+    const query = composeQuery.trim();
+    setComposeResults([]);
+    if (!showCompose || query.length < 2) {
+      setComposeSearching(false);
+      return;
+    }
+    setComposeSearching(true);
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/users/search?q=${encodeURIComponent(composeQuery)}`, { credentials: 'include' });
-        if (res.ok) {
-          const data = await res.json() as { users: OtherUser[] };
-          setComposeResults(data.users);
-        }
+        const res = await fetch('/api/users/search?q=' + encodeURIComponent(query), { credentials: 'include', signal: controller.signal });
+        if (!res.ok) throw new Error();
+        const data = await res.json() as { users: OtherUser[] };
+        if (!controller.signal.aborted) setComposeResults(data.users);
+      } catch {
+        if (!controller.signal.aborted) setComposeError('Couldn’t search members. Please try again.');
       } finally {
-        setComposeSearching(false);
+        if (!controller.signal.aborted) setComposeSearching(false);
       }
-    }, 300);
-    return () => clearTimeout(timer);
+    }, 250);
+    return () => { controller.abort(); window.clearTimeout(timer); };
   }, [composeQuery, showCompose]);
 
   async function startConversationWith(recipient: OtherUser) {
@@ -1422,9 +1448,8 @@ export default function MessagesPage() {
       const { id } = await res.json() as { id: number };
       setInboxFilter('all');
       void loadConversations();
-      void openConversation(id, recipient, sharingPost ? new URL('/community/post/' + sharePost, window.location.origin).href : '');
-      clearShare();
-      setShowCompose(false);
+      void openConversation(id, recipient, sharingPost ? publicShareUrl('/community/post/' + sharePost) : '');
+      navigate('/messages', { replace: true });
       setComposeQuery('');
       setComposeResults([]);
     } catch {
@@ -1439,6 +1464,10 @@ export default function MessagesPage() {
   async function sendTestNotification() {
     setTestNotifStatus('sending');
     try {
+      const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+      if (permission !== 'granted') throw new Error();
+      const registration = await registerServiceWorker();
+      if (!registration || !await subscribeToPush(await navigator.serviceWorker.ready)) throw new Error();
       const res = await fetch('/api/push/test', { method: 'POST', credentials: 'include' });
       setTestNotifStatus(res.ok ? 'sent' : 'error');
     } catch {
@@ -1451,7 +1480,11 @@ export default function MessagesPage() {
   // ── Key setup ─────────────────────────────────────────────────────────────
 
   const registerMessagingKey = useCallback(async () => {
-    const { publicKeyJwk } = await getOrCreateKeyPair();
+    if (!myId) return false;
+    const lookup = await fetch('/api/keys?userId=' + encodeURIComponent(myId), {cache: 'no-store'});
+    if (!lookup.ok && lookup.status !== 404) return false;
+    const published = lookup.ok ? (await lookup.json()).publicKey : null;
+    const { publicKeyJwk } = await getOrCreateKeyPair(myId, published);
     const result = await fetch('/api/keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1459,7 +1492,7 @@ export default function MessagesPage() {
       body: JSON.stringify({ publicKey: publicKeyJwk }),
     });
     return result.ok;
-  }, []);
+  }, [myId]);
 
   useEffect(() => {
     setKeyReady(false);
@@ -1550,33 +1583,47 @@ export default function MessagesPage() {
     };
   }, [myId, loadConversations]);
 
-  // ── Handle ?with=username deep-link ──────────────────────────────────────
-
+  // Both member profiles and older username links can open an addressed message.
   useEffect(() => {
-    const withUsername = searchParams.get('with');
-    if (!withUsername || !myId || !keyReady) return;
-
-    async function openOrCreate() {
-      const profileRes = await fetch(`/api/profile/${withUsername}`, { credentials: 'include' });
-      if (!profileRes.ok) return;
-      const profile = await profileRes.json() as { id?: string };
-      if (!profile.id) return;
-
-      const convRes = await fetch('/api/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ recipientId: profile.id }),
-      });
-      if (!convRes.ok) return;
-      const { id } = await convRes.json() as { id: number };
-      await loadConversations();
-      void openConversation(id, { id: profile.id, name: withUsername, image: null, username: withUsername });
-    }
-
-    void openOrCreate();
+    if ((!recipientId && !recipientHandle) || !myId) return;
+    const controller = new AbortController();
+    const path = recipientId ? '/api/users/' + encodeURIComponent(recipientId)
+      : '/api/profile/' + encodeURIComponent(recipientHandle!);
+    void (async () => {
+      try {
+        const response = await fetch(path, { credentials: 'include', signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        const member = recipientId ? { ...result, id: recipientId } : result.profile ?? result;
+        if (!member?.id) throw new Error();
+        if (!controller.signal.aborted) await startConversationWith(member);
+      } catch {
+        if (!controller.signal.aborted) setComposeError('Couldn’t open this member. Search for another recipient.');
+      }
+    })();
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, myId, keyReady]);
+  }, [recipientId, recipientHandle, myId]);
+
+  const openedLink = useRef('');
+  useEffect(() => {
+    const link = threadId ? 'dm:' + threadId : groupLink ? 'group:' + groupLink : '';
+    if (!link) { openedLink.current = ''; return; }
+    if (link === openedLink.current || !myId) return;
+    if (threadId) {
+      const conversation = conversations.find(c => c.id === Number(threadId));
+      const request = msgRequests.find(r => r.conversationId === Number(threadId));
+      if (conversation?.otherUser) void openConversation(conversation.id, conversation.otherUser);
+      else if (request) { setInboxFilter('requests'); setFolder('requests'); setOpenedRequest(request.id); }
+      else return;
+    } else {
+      const group = groups.find(g => g.id === Number(groupLink));
+      if (!group) return;
+      void openGroupThread(group.id);
+    }
+    openedLink.current = link;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threadId, groupLink, myId, conversations, groups, msgRequests]);
 
   // ── Decrypt helper ────────────────────────────────────────────────────────
 
@@ -1593,7 +1640,7 @@ export default function MessagesPage() {
         }
       }
       if (!theirKey) return { ...m, plaintext: '🔒 Encrypted' };
-      const pt = await decryptMessage(m.ciphertext, m.iv, theirKey);
+      const pt = await decryptMessage(m.ciphertext, m.iv, theirKey, myId);
       return { ...m, plaintext: pt ?? '🔒 Encrypted' };
     }));
   }
@@ -1601,6 +1648,8 @@ export default function MessagesPage() {
   // ── Open a conversation ───────────────────────────────────────────────────
 
   async function openConversation(convId: number, other: OtherUser, initialDraft = '') {
+    setSharePickerOpen(false);
+    setActiveGroupId(null);
     activeConvIdRef.current = convId;
     setOtherUserPublicKey(null);
     setActiveConvId(convId);
@@ -1613,13 +1662,15 @@ export default function MessagesPage() {
         .then(r => r.ok ? r.json() as Promise<{ username: string | null; name: string | null; image: string | null }> : null)
         .then(data => {
           if (data?.username) {
-            setActiveOtherUser(prev => prev ? { ...prev, username: data.username } : prev);
+            setActiveOtherUser(prev => prev?.id === other.id ? { ...prev, username: data.username } : prev);
           }
         })
         .catch(() => { /* non-fatal */ });
     }
     setLoadingMsgs(true);
     setMessages([]);
+    draftKey.current = crypto.randomUUID();
+    setSendError(null);
     setDraft(initialDraft);
     setFolder('inbox');
     setOtherIsTyping(false);
@@ -1738,7 +1789,9 @@ export default function MessagesPage() {
 
   // ── Load folder messages ──────────────────────────────────────────────────
 
+  const folderLoad = useRef(0);
   async function loadFolder(f: Folder, convId: number, theirKey: string | null) {
+    const load = ++folderLoad.current;
     setLoadingMsgs(true);
     setThreadLoadError(false);
     try {
@@ -1752,7 +1805,7 @@ export default function MessagesPage() {
       const hasMore = !Array.isArray(responseData) ? (responseData.hasMore ?? false) : false;
       const oldestId = !Array.isArray(responseData) ? (responseData.oldestId ?? null) : null;
       const decrypted = await decryptAll(raw, theirKey);
-      if (activeConvIdRef.current !== convId) return;
+      if (activeConvIdRef.current !== convId || folderLoad.current !== load) return;
       setMessages(decrypted);
       setHasMoreMessages(hasMore);
       setOldestMsgId(oldestId ?? (decrypted[0]?.id ?? null));
@@ -1762,9 +1815,9 @@ export default function MessagesPage() {
         lastMsgTimestampRef.current = latest.createdAt;
       }
     } catch {
-      if (activeConvIdRef.current === convId) setThreadLoadError(true);
+      if (activeConvIdRef.current === convId && folderLoad.current === load) setThreadLoadError(true);
     } finally {
-      if (activeConvIdRef.current === convId) setLoadingMsgs(false);
+      if (activeConvIdRef.current === convId && folderLoad.current === load) setLoadingMsgs(false);
     }
   }
 
@@ -1774,25 +1827,27 @@ export default function MessagesPage() {
     if (!activeConvId || !hasMoreMessages || loadingOlder || !oldestMsgId) return;
     setLoadingOlder(true);
     try {
-      const url = `/api/conversations/${activeConvId}/messages?before=${oldestMsgId}`;
+      const load = folderLoad.current;
+      const status = folder === 'drafts' ? '&status=draft' : folder === 'trash' ? '&status=trashed' : '';
+      const url = `/api/conversations/${activeConvId}/messages?before=${oldestMsgId}${status}`;
       const res = await fetch(url, { credentials: 'include' });
       if (!res.ok) { setLoadingOlder(false); return; }
       const responseData = await res.json() as { messages?: Message[]; hasMore?: boolean; oldestId?: number | null } | Message[];
       const raw = Array.isArray(responseData) ? responseData : (responseData.messages ?? []);
       const hasMore = !Array.isArray(responseData) ? (responseData.hasMore ?? false) : false;
       const decrypted = await decryptAll(raw, otherUserPublicKey);
-      if (activeConvIdRef.current !== activeConvId) return;
+      if (activeConvIdRef.current !== activeConvId || folderLoad.current !== load) return;
       setMessages(prev => [...decrypted.filter(message => !prev.some(existing => existing.id === message.id)), ...prev]);
       setHasMoreMessages(hasMore);
       if (decrypted.length) setOldestMsgId(decrypted[0].id);
-    } catch { /* non-fatal */ }
-    setLoadingOlder(false);
+    } catch { /* non-fatal */ } finally { setLoadingOlder(false); }
   }
 
   // ── Switch folder ─────────────────────────────────────────────────────────
 
   async function switchFolder(f: Folder) {
     setFolder(f);
+    if (f === 'requests') { ++folderLoad.current; await loadMessageRequests(); return; }
     if (activeConvId !== null) {
       await loadFolder(f, activeConvId, otherUserPublicKey);
     }
@@ -1835,82 +1890,51 @@ export default function MessagesPage() {
   const activeGroupIdRef = useRef(activeGroupId);
   activeGroupIdRef.current = activeGroupId;
 
+  const folderRef = useRef(folder);
+  folderRef.current = folder;
+
+  async function refreshThread(convId: number) {
+    if (folderRef.current !== 'inbox' || activeConvIdRef.current !== convId || document.visibilityState === 'hidden') return;
+    const load = folderLoad.current;
+    const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
+    try {
+      const response = await fetch(`/api/conversations/${convId}/messages/since?after=${encodeURIComponent(after)}`, { credentials: 'include' });
+      if (!response.ok) return;
+      const incoming = await decryptAll(await response.json(), otherUserPublicKeyRef.current);
+      if (activeConvIdRef.current !== convId || load !== folderLoad.current || !incoming.length) return;
+      setMessages(previous => {
+        const ids = new Set(previous.map(message => message.id));
+        return [...previous, ...incoming.filter(message => !ids.has(message.id))].sort((a, b) => a.id - b.id);
+      });
+      const timestamp = incoming[incoming.length - 1].createdAt;
+      if (!lastMsgTimestampRef.current || timestamp > lastMsgTimestampRef.current) lastMsgTimestampRef.current = timestamp;
+      void loadConversations();
+    } catch { /* A reconnect or the next poll retries. */ }
+  }
+
   useMessengerSSE({
     enabled: !!myId,
     onConnect: () => {
       setIsOffline(false);
-      // Reconnected — refresh inbox and active thread to catch up on missed events
-      void loadConversations(false);
-      if (activeConvIdRef.current && folder === 'inbox') {
-        void (async () => {
-          const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
-          const res = await fetch(
-            `/api/conversations/${activeConvIdRef.current}/messages/since?after=${encodeURIComponent(after)}`,
-            { credentials: 'include' },
-          );
-          if (!res.ok) return;
-          const raw = await res.json() as Message[];
-          if (!raw.length) return;
-          const decrypted = await decryptAll(raw, otherUserPublicKeyRef.current);
-          setMessages(prev => {
-            const existingIds = new Set(prev.map(m => m.id));
-            const newOnes = decrypted.filter(m => !existingIds.has(m.id));
-            if (!newOnes.length) return prev;
-            const merged = [...prev, ...newOnes].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-            const latest = merged[merged.length - 1];
-            if (latest) lastMsgTimestampRef.current = latest.createdAt;
-            return merged;
-          });
-        })();
-      }
+      void loadConversations();
+      void loadGroups();
+      void loadMessageRequests();
+      if (activeConvIdRef.current) void refreshThread(activeConvIdRef.current);
     },
-    onDisconnect: () => { void loadConversations(false); },
+    onDisconnect: () => { void loadConversations(); },
     onEvent: (event) => {
       setIsOffline(false);
       switch (event.type) {
-        case 'new_message': {
-          const p = event.payload;
-          if (!p) break;
-          // Refresh inbox list so unread counts + last-message preview update
-          void loadConversations(false);
-          // If the event is for the active DM thread, fetch new messages
-          if (p.conversationId === activeConvIdRef.current && folder === 'inbox') {
-            void (async () => {
-              const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
-              const res = await fetch(
-                `/api/conversations/${p.conversationId}/messages/since?after=${encodeURIComponent(after)}`,
-                { credentials: 'include' },
-              );
-              if (!res.ok) return;
-              const raw = await res.json() as Message[];
-              if (!raw.length) return;
-              const decrypted = await decryptAll(raw, otherUserPublicKeyRef.current);
-              setMessages(prev => {
-                const existingIds = new Set(prev.map(m => m.id));
-                const newOnes = decrypted.filter(m => !existingIds.has(m.id));
-                if (!newOnes.length) return prev;
-                const merged = [...prev, ...newOnes].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-                const latest = merged[merged.length - 1];
-                if (latest) lastMsgTimestampRef.current = latest.createdAt;
-                return merged;
-              });
-              setConversations(prev => prev.map(c => c.id === p.conversationId ? { ...c, unreadCount: 0 } : c));
-            })();
-          }
+        case 'new_message':
+          void loadConversations();
+          void loadMessageRequests();
+          if (event.payload?.conversationId) void refreshThread(event.payload.conversationId);
           break;
-        }
         case 'group_message': {
-          const p = event.payload;
-          if (!p?.groupId) break;
-          // Refresh group messages if this group is active
-          if (p.groupId === activeGroupIdRef.current) {
-            void (async () => {
-              const res = await fetch(`/api/groups/${p.groupId}/messages`, { credentials: 'include' });
-              if (!res.ok) return;
-              const data = await res.json() as { messages: GroupMessage[] };
-              setGroupMessages(data.messages ?? []);
-            })();
-          }
+          const groupId = event.payload?.groupId;
+          if (groupId && groupId === activeGroupIdRef.current && document.visibilityState !== 'hidden') {
+            void loadGroupThread(groupId, false);
+          } else void loadGroups();
           break;
         }
         case 'typing': {
@@ -1954,6 +1978,7 @@ export default function MessagesPage() {
           break;
         }
         case 'request_update':
+          void loadMessageRequests();
           void loadConversations(false);
           break;
         default:
@@ -1962,33 +1987,12 @@ export default function MessagesPage() {
     },
   });
 
-  // ── Fallback: poll for new messages every 15 s (SSE gap coverage) ─────────
-  // Kept as a safety net; SSE handles the fast path above.
-
   useEffect(() => {
     if (!activeConvId || folder !== 'inbox') return;
-    const poll = async () => {
-      const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
-      const res = await fetch(`/api/conversations/${activeConvId}/messages/since?after=${encodeURIComponent(after)}`, { credentials: 'include' });
-      if (!res.ok) return;
-      const raw = await res.json() as Message[];
-      if (!raw.length) return;
-      const decrypted = await decryptAll(raw, otherUserPublicKey);
-      setMessages(prev => {
-        const existingIds = new Set(prev.map(m => m.id));
-        const newOnes = decrypted.filter(m => !existingIds.has(m.id));
-        if (!newOnes.length) return prev;
-        const merged = [...prev, ...newOnes].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-        const latest = merged[merged.length - 1];
-        if (latest) lastMsgTimestampRef.current = latest.createdAt;
-        return merged;
-      });
-      setConversations(prev => prev.map(c => c.id === activeConvId ? { ...c, unreadCount: 0 } : c));
-    };
-    const interval = setInterval(() => { void poll(); }, 15_000);
-    return () => clearInterval(interval);
+    const timer = window.setInterval(() => void refreshThread(activeConvId), 15000);
+    return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeConvId, otherUserPublicKey, folder]);
+  }, [activeConvId, folder]);
 
   // ── Fallback: poll typing indicator every 4 s (SSE gap coverage) ──────────
 
@@ -2033,12 +2037,12 @@ export default function MessagesPage() {
   // ── Auto-save draft after 2s of inactivity ───────────────────────────────
 
   useEffect(() => {
-    if (!draft.trim() || !activeConvId || !otherUserPublicKey) return;
+    if (!keyReady || editingMsg || folder !== 'inbox' || !draft.trim() || !activeConvId || !otherUserPublicKey) return;
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
-    draftTimerRef.current = setTimeout(() => { void saveDraft(); }, 2000);
+    draftTimerRef.current = setTimeout(() => { void saveDraft().catch(() => setSendError('Draft could not be saved.')); }, 2000);
     return () => { if (draftTimerRef.current) clearTimeout(draftTimerRef.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft]);
+  }, [draft, activeConvId, otherUserPublicKey, folder, editingMsg, keyReady]);
 
   // ── Typing signal: debounced POST when draft changes ─────────────────────
 
@@ -2057,24 +2061,27 @@ export default function MessagesPage() {
   // ── Save draft ────────────────────────────────────────────────────────────
 
   async function saveDraft() {
-    if (!draft.trim() || !activeConvId || !otherUserPublicKey) return;
-    const { ciphertext, iv } = await encryptMessage(draft.trim(), otherUserPublicKey);
-    await fetch(`/api/conversations/${activeConvId}/messages`, {
+    if (!keyReady || !draft.trim() || !activeConvId || !otherUserPublicKey) return;
+    const idempotencyKey = draftKey.current;
+    const { ciphertext, iv } = await encryptMessage(draft.trim(), otherUserPublicKey, myId);
+    const saved = await fetch(`/api/conversations/${activeConvId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ ciphertext, iv, status: 'draft' }),
+      body: JSON.stringify({ ciphertext, iv, status: 'draft', idempotencyKey }),
     });
+    if (!saved.ok) throw new Error('Could not save draft');
   }
 
   // ── Send message ──────────────────────────────────────────────────────────
 
-  async function handleSend() {
+  async function handleSend(card?: RichCard) {
+    const text = card ? JSON.stringify(card) : draft.trim();
     // If in edit mode, submit the edit instead
     if (editingMsg) { await submitEdit(); return; }
-    if (!draft.trim() || !activeConvId || sending) return;
+    if (!text || !activeConvId || sending) return;
     if (!otherUserPublicKey || !keyReady) {
-      setSendError('Encryption is still connecting. Try again when both people have opened Messages.');
+      setSendError('Open Messages on the device where your messaging key was created. Both members need to set up Messages before sending.');
       void refreshOtherUserKey();
       if (!keyReady) void registerMessagingKey().then(setKeyReady).catch(() => undefined);
       return;
@@ -2084,9 +2091,9 @@ export default function MessagesPage() {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
     const replyToId = replyTo?.id ?? undefined;
     // Generate a per-send idempotency key to prevent duplicate messages on retry
-    const idempotencyKey = `${myId}-${activeConvId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const idempotencyKey = draftKey.current;
     try {
-      const { ciphertext, iv } = await encryptMessage(draft.trim(), otherUserPublicKey);
+      const { ciphertext, iv } = await encryptMessage(text, otherUserPublicKey, myId);
       const res = await fetch(`/api/conversations/${activeConvId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2099,11 +2106,13 @@ export default function MessagesPage() {
           setSendError('Message was not delivered.');
           return;
         }
-        const text = draft.trim();
+        if (activeConvIdRef.current !== activeConvId) return;
+        draftKey.current = crypto.randomUUID();
+        setSharePickerOpen(false);
         setDraft('');
         setReplyTo(null);
         setSendError(null);
-        setMessages(prev => [...prev, {
+        setMessages(prev => prev.some(message => message.id === id) ? prev : [...prev, {
           id,
           conversationId: activeConvId,
           senderId: myId,
@@ -2138,9 +2147,11 @@ export default function MessagesPage() {
       credentials: 'include',
       body: JSON.stringify({ status }),
     });
-    if (res.ok) {
+    if (res.ok && (await res.json()).id !== -1) {
       setMessages(prev => prev.filter(m => m.id !== msgId));
-    }
+      void loadConversations();
+    } else window.alert('Couldn’t update this message. Please try again.');
+
   }
 
   async function softDeleteMessage(msgId: number) {
@@ -2190,7 +2201,11 @@ export default function MessagesPage() {
 
   async function submitEdit() {
     if (!editingMsg || !draft.trim() || !otherUserPublicKey) return;
-    const { ciphertext, iv } = await encryptMessage(draft.trim(), otherUserPublicKey);
+    if (!keyReady) {
+      setSendError('Open Messages on the device with your messaging key to edit this message.');
+      return;
+    }
+    const { ciphertext, iv } = await encryptMessage(draft.trim(), otherUserPublicKey, myId);
     const res = await fetch(`/api/messages/${editingMsg.id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -2237,13 +2252,14 @@ export default function MessagesPage() {
 
   // ── Auth guard ────────────────────────────────────────────────────────────
 
-  if (!isPending && !session) {
+  if (isPending) return <main aria-busy="true" className="p-4">Loading messages…</main>;
+  if (!session) {
     return (
       <main className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center space-y-4">
           <MessageCircle className="w-12 h-12 mx-auto" style={{ color: 'hsl(var(--muted-foreground))' }} />
           <p style={{ color: 'hsl(var(--muted-foreground))' }}>{pageContent.signInPrompt}</p>
-          <Button onClick={() => navigate('/login')} className="bg-primary text-primary-foreground">
+          <Button onClick={() => navigate('/login?redirect=' + encodeURIComponent(window.location.pathname + window.location.search))} className="bg-primary text-primary-foreground">
             {pageContent.signInButton}
           </Button>
         </div>
@@ -2251,7 +2267,46 @@ export default function MessagesPage() {
     );
   }
 
-  const totalUnread = (Array.isArray(conversations) ? conversations : []).reduce((n, c) => n + c.unreadCount, 0);
+  if (showCompose || recipientId || recipientHandle) {
+    const suggestions = composeQuery.trim().length >= 2 ? composeResults : friends;
+    return (
+      <main className="mx-auto w-full max-w-lg p-4">
+        <Helmet><title>New message — Spellful</title></Helmet>
+        <div className="mb-4 flex items-center gap-3">
+          <Link to="/messages" aria-label="Back to inbox" className="inline-flex h-11 w-11 items-center justify-center"><ArrowLeft /></Link>
+          <h1 className="font-serif text-2xl">New message</h1>
+        </div>
+        <label htmlFor="dm-recipient" className="text-sm font-semibold">To</label>
+        <input id="dm-recipient" type="search" autoFocus autoComplete="off" placeholder="Search by name or @username…"
+          className="mt-1 w-full rounded-xl border border-border bg-muted px-4 py-3 text-base"
+          value={composeQuery} onChange={event => { setComposeError(''); setComposeQuery(event.target.value); }} />
+        {composeError && <p role="alert" className="py-3 text-sm">{composeError}</p>}
+        <p role="status" className="py-3 text-sm text-muted-foreground">
+          {composeStarting ? 'Opening conversation…' : composeSearching ? 'Searching…' : composeError ? '' :
+            composeQuery.trim().length < 2 ? (friends.length ? 'Your Coven' : 'Enter at least two characters to find a recipient.') :
+            suggestions.length ? '' : 'No members found.'}
+        </p>
+        {suggestions.map(member => <button key={member.id} type="button" disabled={!!composeStarting}
+          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-muted"
+          onClick={() => void startConversationWith(member)}>
+          <Avatar user={member} size={36}/><span className="flex-1">{member.name ?? member.username}{member.username && <small className="block text-muted-foreground">@{member.username}</small>}</span><Send size={16}/>
+        </button>)}
+        <Link to="/community/discover" className="mt-4 inline-flex min-h-11 items-center gap-2 text-primary"><Users size={17}/>Browse member directory</Link>
+      </main>
+    );
+  }
+
+  const notificationControl = typeof Notification !== 'undefined' && 'PushManager' in window && 'serviceWorker' in navigator && (
+    <div className="px-4 pb-2 text-sm">
+      <button type="button" onClick={() => void sendTestNotification()} disabled={testNotifStatus === 'sending' || Notification.permission === 'denied'}
+        className="min-h-11 rounded-full px-3 text-primary disabled:text-muted-foreground">
+        {Notification.permission === 'denied' ? 'Notifications blocked in device settings' :
+          Notification.permission === 'granted' ? 'Test message notifications' : 'Enable message notifications'}
+      </button>
+      <span role="status">{testNotifStatus === 'sent' ? 'Test notification sent.' : testNotifStatus === 'error' ? 'Couldn’t send a test notification to this device.' : testNotifStatus === 'sending' ? 'Connecting…' : ''}</span>
+    </div>
+  );
+  const totalUnread = conversations.reduce((n, c) => n + c.unreadCount, 0) + groups.reduce((n, g) => n + g.unreadCount, 0);
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -2380,15 +2435,15 @@ export default function MessagesPage() {
                 <Settings className="w-4 h-4" />
               </button>
               <button
-                onClick={() => { if (showCompose) clearShare(); setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
+                onClick={() => { setComposeError(''); setComposeQuery(''); navigate('/messages?compose=1'); }}
                 className="w-10 h-10 rounded-full flex items-center justify-center shadow-lg transition-all active:scale-90"
                 style={{
-                  background: showCompose ? 'hsl(var(--muted))' : 'hsl(var(--primary))',
-                  color: showCompose ? 'hsl(var(--muted-foreground))' : 'hsl(var(--primary-foreground))',
-                  border: showCompose ? '1px solid hsl(var(--border))' : 'none',
+                  background: 'hsl(var(--primary))',
+                  color: 'hsl(var(--primary-foreground))',
+                  border: 'none',
                 }}
-                aria-label={showCompose ? 'Cancel' : 'New message'}>
-                {showCompose ? <XIcon className="w-4 h-4" /> : <PenSquare className="w-4 h-4" />}
+                aria-label="New message">
+                <PenSquare className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -2512,91 +2567,6 @@ export default function MessagesPage() {
           )}
 
           {/* ── Inline compose panel (mobile) ── */}
-          <AnimatePresence>
-            {showCompose && (
-              <motion.div
-                key="inline-compose-mobile"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="overflow-hidden mx-4 mb-2 rounded-2xl"
-                style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-                <div className="p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>New Message</p>
-                    <button
-                      onClick={() => { clearShare(); setShowCompose(false); }}
-                      className="w-7 h-7 rounded-full flex items-center justify-center"
-                      style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
-                      aria-label="Close">
-                      <XIcon className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none"
-                      style={{ color: 'hsl(var(--muted-foreground))' }} />
-                    <input
-                      autoFocus
-                      type="text"
-                      placeholder="Search by name or @username…"
-                      value={composeQuery}
-                      onChange={e => setComposeQuery(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm outline-none"
-                      style={{
-                        background: 'hsl(var(--muted))',
-                        border: '1px solid hsl(var(--border))',
-                        color: 'hsl(var(--foreground))',
-                      }}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1 max-h-56 overflow-y-auto">
-                    {composeError && <p role="alert" className="px-2 py-1 text-sm">{composeError}</p>}
-                    {composeSearching && (
-                      <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Searching…</p>
-                    )}
-                    {!composeSearching && composeQuery.length >= 2 && composeResults.length === 0 && (
-                      <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>No members found</p>
-                    )}
-                    {!composeSearching && composeQuery.length < 2 && (
-                      <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Type 2+ characters to search</p>
-                    )}
-                    {composeResults.map(u => (
-                      <button
-                        key={u.id}
-                        onClick={() => void startConversationWith(u)}
-                        disabled={composeStarting === u.id}
-                        className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors"
-                        style={{ opacity: composeStarting === u.id ? 0.6 : 1 }}>
-                        <Avatar user={u} size={36} />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate" style={{ color: 'hsl(var(--foreground))' }}>
-                            {u.name ?? u.username ?? 'Unknown'}
-                          </p>
-                          {u.username && (
-                            <p className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>@{u.username}</p>
-                          )}
-                        </div>
-                        {composeStarting === u.id ? (
-                          <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Opening…</span>
-                        ) : (
-                          <Send className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'hsl(var(--primary))' }} />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    onClick={() => { setShowCompose(false); navigate('/community/discover'); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition-opacity hover:opacity-80"
-                    style={{ color: 'hsl(var(--muted-foreground))' }}>
-                    <Users className="w-4 h-4" />
-                    Browse member directory
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
           {/* Conversation rows */}
           <div className="flex-1 overflow-y-auto">
             {inboxFilter === 'groups' || inboxFilter === 'requests' ? null : loadingConvs || (loadingGroups && inboxRows.length === 0) ? (
@@ -2820,17 +2790,10 @@ export default function MessagesPage() {
               <footer className="mx-4 my-4 rounded-2xl border border-border bg-card px-4 py-4">
                 <p className="mb-3 font-serif text-base text-foreground">Every connection begins with a little magic</p>
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => {
-                      setShowCompose(true);
-                      setComposeQuery('');
-                      setComposeResults([]);
-                      document.getElementById('mobile-inbox-search')?.scrollIntoView({ block: 'start' });
-                    }}
-                    className="min-h-10 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground">
+                  <Link to="/messages?compose=1" className="inline-flex min-h-11 items-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground">
                     Start a Conversation
-                  </button>
-                  <Link to="/community/discover" className="inline-flex min-h-10 items-center rounded-full border border-border px-3 text-xs font-semibold text-foreground">
+                  </Link>
+                  <Link to="/community/discover" className="inline-flex min-h-11 items-center rounded-full border border-border px-3 text-sm font-semibold text-foreground">
                     Discover Members
                   </Link>
                 </div>
@@ -2910,32 +2873,18 @@ export default function MessagesPage() {
             <InstallBanner />
           </div>
 
-          {/* Test notification button — shown when notifications are granted */}
-          {isInstalled && typeof Notification !== 'undefined' && Notification.permission === 'granted' && (
-            <div className="px-4 pb-2">
-              <button
-                onClick={() => void sendTestNotification()}
-                disabled={testNotifStatus === 'sending'}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-medium transition-opacity active:opacity-70 disabled:opacity-50"
-                style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))' }}>
-                {testNotifStatus === 'sending' && '⏳ Sending…'}
-                {testNotifStatus === 'sent' && '✅ Alert sent — check your notifications!'}
-                {testNotifStatus === 'error' && '❌ Failed — make sure you\'re subscribed'}
-                {testNotifStatus === 'idle' && '🔔 Test push notification'}
-              </button>
-            </div>
-          )}
+          {notificationControl}
 
           {/* Bottom bar — quick actions */}
           <div className="flex items-center justify-between px-5 py-3"
             style={{ borderTop: '1px solid hsl(var(--border))', background: 'hsl(var(--card))' }}>
-            <button
-              onClick={() => navigate('/community/discover')}
+            <Link
+              to="/community/discover"
               className="flex items-center gap-1.5 text-xs transition-opacity active:opacity-70"
               style={{ color: 'hsl(var(--muted-foreground))' }}>
               <Users className="w-3.5 h-3.5" />
               Discover members
-            </button>
+            </Link>
             <button
               onClick={() => setShowPrivacySettings(true)}
               className="flex items-center gap-1.5 text-xs transition-opacity active:opacity-70"
@@ -2979,7 +2928,7 @@ export default function MessagesPage() {
                 sendError={groupSendError}
                 onSend={() => void sendGroupMessage()}
                 onLeave={() => void leaveGroup(activeGroupId)}
-                onClose={() => { setActiveGroupId(null); setGroupMessages([]); setGroupMembers([]); setMobileView('list'); }}
+                onClose={() => { setActiveGroupId(null); setGroupMessages([]); setGroupMembers([]); setMobileView('list'); if (groupLink) navigate('/messages', { replace: true }); }}
                 mobile
               />
             </motion.div>
@@ -3002,7 +2951,7 @@ export default function MessagesPage() {
                   background: 'hsl(var(--card))',
                 }}>
                 <button
-                  onClick={() => setMobileView('list')}
+                  onClick={() => { setSharePickerOpen(false); activeConvIdRef.current = null; setActiveConvId(null); setMobileView('list'); if (threadId) navigate('/messages', { replace: true }); }}
                   className="flex items-center gap-0.5 -ml-1 py-1 pr-2 rounded-lg active:opacity-60 transition-opacity"
                   aria-label="Back">
                   <ArrowLeft className="w-5 h-5" style={{ color: 'hsl(var(--primary))' }} />
@@ -3216,7 +3165,8 @@ export default function MessagesPage() {
                     {messages.map((msg, idx) => {
                       const isMine = msg.senderId === myId;
                       const isSystem = !!msg.systemMessage;
-                      const isRich = isRichCard(msg.systemMessage);
+                      const cardPayload = msg.systemMessage ?? msg.plaintext;
+              const isRich = isRichCard(cardPayload);
                       const prevMsgM: Message | undefined = idx > 0 ? messages[idx - 1] : undefined;
                       const showDateSepM = !prevMsgM || new Date(msg.createdAt).toDateString() !== new Date(prevMsgM.createdAt).toDateString();
                       const isLastMineM = isMine && !isSystem && messages.slice(idx + 1).every(m => m.senderId !== myId || !!m.systemMessage);
@@ -3238,8 +3188,8 @@ export default function MessagesPage() {
                             className={'flex ' + (isMine ? 'justify-end' : 'justify-start')}>
                             <div className={isSystem ? 'w-full' : 'min-w-0 max-w-[78%] [overflow-wrap:anywhere]'} style={{ marginLeft: isSystem ? 'auto' : undefined, marginRight: isSystem ? 'auto' : undefined }}>
                             <div className="relative group">
-                              {isRich && msg.systemMessage ? (
-                                <RichMessageCard systemMessage={msg.systemMessage} isMine={isMine} />
+                              {isRich && cardPayload ? (
+                                <RichMessageCard systemMessage={cardPayload} isMine={isMine} />
                               ) : isSystem ? (
                                 <div className="rounded-2xl overflow-hidden"
                                   style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
@@ -3568,6 +3518,8 @@ export default function MessagesPage() {
                       </AnimatePresence>
                       <form onSubmit={(e) => { e.preventDefault(); void handleSend(); }}
                         className="flex items-center gap-2">
+                        <button type="button" aria-label="Share a Spellful card" disabled={sending || !!draft || !!editingMsg || !otherUserPublicKey}
+                  onClick={() => setSharePickerOpen(true)} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted text-primary disabled:opacity-40"><Sparkles size={18}/></button>
                         <input
                           ref={inputRef}
                           value={draft}
@@ -3584,7 +3536,7 @@ export default function MessagesPage() {
                           autoComplete="off"
                         />
                         <motion.button
-                          type="submit"
+                          type="submit" aria-label="Send message"
                           disabled={!draft.trim() || sending}
                           whileTap={{ scale: 0.88 }}
                           className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 disabled:opacity-40 transition-opacity"
@@ -3644,99 +3596,18 @@ export default function MessagesPage() {
                   <Settings className="w-3.5 h-3.5" />
                 </button>
                 <button
-                  onClick={() => { if (showCompose) clearShare(); setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
+                  onClick={() => { setComposeError(''); setComposeQuery(''); navigate('/messages?compose=1'); }}
                   className="w-8 h-8 rounded-full flex items-center justify-center transition-all hover:opacity-80"
                   style={{
-                    background: showCompose ? 'hsl(var(--muted))' : 'hsl(var(--primary))',
-                    color: showCompose ? 'hsl(var(--muted-foreground))' : 'hsl(var(--primary-foreground))',
-                    border: showCompose ? '1px solid hsl(var(--border))' : 'none',
+                    background: 'hsl(var(--primary))',
+                    color: 'hsl(var(--primary-foreground))',
+                    border: 'none',
                   }}
-                  aria-label={showCompose ? 'Cancel' : 'New message'}>
-                  {showCompose ? <XIcon className="w-3.5 h-3.5" /> : <PenSquare className="w-3.5 h-3.5" />}
+                  aria-label="New message">
+                  <PenSquare className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
-
-            {/* ── Inline compose panel (desktop) ── */}
-            <AnimatePresence>
-              {showCompose && (
-                <motion.div
-                  key="inline-compose-desktop"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden"
-                  style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                  <div className="p-3 space-y-2">
-                    <p className="text-xs font-medium px-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      New direct message
-                    </p>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none"
-                        style={{ color: 'hsl(var(--muted-foreground))' }} />
-                      <input
-                        autoFocus
-                        type="text"
-                        placeholder="Search by name or @username…"
-                        value={composeQuery}
-                        onChange={e => setComposeQuery(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2 rounded-xl text-xs outline-none"
-                        style={{
-                          background: 'hsl(var(--muted))',
-                          border: '1px solid hsl(var(--border))',
-                          color: 'hsl(var(--foreground))',
-                        }}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-0.5 max-h-48 overflow-y-auto">
-                      {composeError && <p role="alert" className="px-2 py-1 text-sm">{composeError}</p>}
-                      {composeSearching && (
-                        <p className="text-xs text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Searching…</p>
-                      )}
-                      {!composeSearching && composeQuery.length >= 2 && composeResults.length === 0 && (
-                        <p className="text-xs text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>No members found</p>
-                      )}
-                      {!composeSearching && composeQuery.length < 2 && (
-                        <p className="text-xs text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Type 2+ characters to search</p>
-                      )}
-                      {composeResults.map(u => (
-                        <button
-                          key={u.id}
-                          onClick={() => void startConversationWith(u)}
-                          disabled={composeStarting === u.id}
-                          className="flex items-center gap-2.5 px-2 py-2 rounded-xl text-left transition-colors"
-                          style={{ opacity: composeStarting === u.id ? 0.6 : 1, background: 'transparent' }}
-                          onMouseEnter={e => (e.currentTarget.style.background = 'hsl(var(--muted))')}
-                          onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
-                          <Avatar user={u} size={30} />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium truncate" style={{ color: 'hsl(var(--foreground))' }}>
-                              {u.name ?? u.username ?? 'Unknown'}
-                            </p>
-                            {u.username && (
-                              <p className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>@{u.username}</p>
-                            )}
-                          </div>
-                          {composeStarting === u.id ? (
-                            <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>…</span>
-                          ) : (
-                            <Send className="w-3 h-3 flex-shrink-0" style={{ color: 'hsl(var(--primary))' }} />
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      onClick={() => { setShowCompose(false); navigate('/community/discover'); }}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl text-xs transition-opacity hover:opacity-80"
-                      style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      <Users className="w-3.5 h-3.5" />
-                      Browse member directory
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
 
             {/* ── Desktop sidebar folder tabs ── */}
             <div className="flex items-center gap-0 px-3 pt-2 pb-0"
@@ -3916,17 +3787,17 @@ export default function MessagesPage() {
                   </div>
                   <div className="flex flex-col gap-1.5 w-full">
                     <button
-                      onClick={() => { if (showCompose) clearShare(); setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
+                      onClick={() => { setComposeError(''); setComposeQuery(''); navigate('/messages?compose=1'); }}
                       className="w-full py-2 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
                       style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
                       Start a Conversation
                     </button>
-                    <button
-                      onClick={() => navigate('/community/discover')}
+                    <Link
+                      to="/community/discover"
                       className="w-full py-2 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
                       style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--foreground))', border: '1px solid hsl(var(--border))' }}>
                       Discover Members
-                    </button>
+                    </Link>
                     <div className="flex items-center gap-3 mt-0.5">
                       <button
                         onClick={() => setShowPrivacySettings(true)}
@@ -4020,7 +3891,7 @@ export default function MessagesPage() {
                       </div>
                       <div className="flex items-center justify-between mt-0.5">
                         <span className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                          {conv.lastMessage ? (conv.lastMessage.systemMessage ? richCardPreview(conv.lastMessage.systemMessage) : '🔒 Encrypted message') : 'No messages yet'}
+                          {conv.lastMessage ? (conv.lastMessage.systemMessage ? richCardPreview(conv.lastMessage.systemMessage) : inboxPreviews[conv.id] ?? 'Encrypted message') : 'No messages yet'}
                         </span>
                         {conv.unreadCount > 0 && (
                           <span className="ml-1 flex-shrink-0 text-xs w-5 h-5 rounded-full flex items-center justify-center"
@@ -4035,6 +3906,7 @@ export default function MessagesPage() {
               )}
             </div>
 
+            {notificationControl}
             {/* Desktop footer bar — Drafts only; New Message is the icon in the sidebar header */}
             <div className="flex gap-2 p-3" style={{ borderTop: '1px solid hsl(var(--border))' }}>
               <button
@@ -4087,6 +3959,7 @@ export default function MessagesPage() {
                 setDraft={setDraft}
                 sending={sending}
                 handleSend={handleSend}
+                openSharePicker={() => setSharePickerOpen(true)}
                 otherUserPublicKey={otherUserPublicKey}
                 openMenuId={openMenuId}
                 setOpenMenuId={setOpenMenuId}
@@ -4135,6 +4008,9 @@ export default function MessagesPage() {
 
       {/* Wallpaper picker modal removed — now inline in thread header */}
 
+      {sharePickerOpen && activeConvId && createPortal(
+        <SpellfulSharePicker open onClose={() => setSharePickerOpen(false)}
+          onShare={card => void handleSend(card)} sending={sending} sendError={sendError} />, document.body)}
       {/* ── Blocked Members modal ── */}
       <BlockedMembersModal open={showBlockedMembers} onClose={() => setShowBlockedMembers(false)} />
 

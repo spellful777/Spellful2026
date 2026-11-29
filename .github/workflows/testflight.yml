@@ -16,7 +16,7 @@ jobs:
   upload:
     if: >-
       (github.event_name == 'workflow_dispatch' &&
-        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/spellful-8')) ||
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/spellful-8' || github.ref == 'refs/heads/codex/godaddy-production-start')) ||
       (github.event_name == 'push' && github.ref == 'refs/heads/release/spellful-8' &&
         contains(github.event.head_commit.message, '[testflight]'))
     environment: testflight
@@ -40,7 +40,7 @@ jobs:
       - run: npm ci
       - run: npm run cap:sync:ios
         env:
-          VITE_IOS_API_ORIGIN: ${{ vars.VITE_IOS_API_ORIGIN }}
+          VITE_IOS_API_ORIGIN: ${{ github.ref == 'refs/heads/codex/godaddy-production-start' && 'https://avh0nx8j7l.c39.airoapp.ai' || vars.VITE_IOS_API_ORIGIN }}
       - name: Sign archive and upload to App Store Connect
         env:
           BUILD_NUMBER: ${{ inputs.build_number || '11' }}

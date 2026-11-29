@@ -1,3 +1,6 @@
+import { TAROT_CARDS, cardToSlug } from './tarot-data';
+import { ZODIAC_SIGNS } from './zodiac-data';
+import { SPARK_TOPICS, topicPath } from './spark-topics';
 /**
  * Auto-synced registry of publicly-crawlable routes. Consumed by the
  * /sitemap.xml handler in src/server/entry.ts.
@@ -119,4 +122,20 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/seo-guides/how-to-create-a-grimoire", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
   { path: "/unsubscribe", changefreq: "monthly", priority: 0.8 },
   { path: "/email-preferences", changefreq: "monthly", priority: 0.8 },
+];
+
+
+// Public editorial and discovery routes. Account data and member-only lessons
+// never become sitemap entries when a route is added to the generated registry.
+const publicSections = new Set([
+  '/', '/about', '/spells', '/tarot', '/moon-ritual', '/resources', '/moon-calendar', '/birth-chart',
+  '/herbs', '/numerology', '/runes', '/compatibility', '/plus', '/explore', '/community', '/community/discover',
+  '/creators', '/organizations', '/astronomical-accuracy', '/moon/phases', '/astrology', '/astrology/planets',
+  '/astrology/houses', '/astrology/aspects', '/astrology/live-sky', '/astrology/celestial-time-machine', '/learn',
+]);
+export const publicSeoRoutes: SeoRoute[] = [
+  ...seoRoutes.filter(r => publicSections.has(r.path) || r.path.startsWith('/seo-guides/') || r.path.startsWith('/community/help/')),
+  ...TAROT_CARDS.map(card => ({path: '/tarot/cards/' + cardToSlug(card.name)})),
+  ...ZODIAC_SIGNS.map(sign => ({path: '/astrology/' + sign.slug})),
+  ...SPARK_TOPICS.map(topic => ({path: topicPath(topic)})),
 ];

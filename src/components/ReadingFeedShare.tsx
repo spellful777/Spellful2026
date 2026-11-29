@@ -15,7 +15,7 @@ export function ReadingFeedShare({ reading }: { reading: SparkReading }) {
 
   function openPreview() {
     const path = startSparkReadingDraft(reading);
-    const id = new URL(path, window.location.origin).searchParams.get('reading');
+    const id = new URL(path, window.location.href).searchParams.get('reading');
     if (id) setDraft({ id, path });
     setSignIn(false);
   }
