@@ -14,8 +14,8 @@ jobs:
     if: github.event.action != 'labeled' || (github.event.label.name == 'ios-live-qa' && github.event.pull_request.head.repo.full_name == github.repository)
     env:
       VITE_IOS_API_ORIGIN: https://avh0nx8j7l.c39.airoapp.ai
-      # StoreKitTest fails to load its local catalog on iOS 26.4.1 (FB22237318).
-      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      # NativePurchases uses APIs from the newer SDK; StoreKitTest needs the 26.2 runtime (FB22237318).
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     runs-on: macos-26
     timeout-minutes: 90
     steps:
