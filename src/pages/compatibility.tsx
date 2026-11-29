@@ -5,7 +5,7 @@ import { Heart } from 'lucide-react';
 import compatibilityWordmark from '@/assets/zodiac-compatibility-wordmark.png';
 
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
-const SYMBOLS: Record<string, string> = { Aries:'♈',Taurus:'♉',Gemini:'♊',Cancer:'♋',Leo:'♌',Virgo:'♍',Libra:'♎',Scorpio:'♏',Sagittarius:'♐',Capricorn:'♑',Aquarius:'♒',Pisces:'♓' };
+const signIcons = import.meta.glob<string>('../assets/zodiac-icons/*.png', { eager: true, import: 'default' });
 const ELEMENTS: Record<string, string> = { Aries:'Fire',Leo:'Fire',Sagittarius:'Fire',Taurus:'Earth',Virgo:'Earth',Capricorn:'Earth',Gemini:'Air',Libra:'Air',Aquarius:'Air',Cancer:'Water',Scorpio:'Water',Pisces:'Water' };
 const MODALITIES: Record<string, string> = { Aries:'Cardinal',Cancer:'Cardinal',Libra:'Cardinal',Capricorn:'Cardinal',Taurus:'Fixed',Leo:'Fixed',Scorpio:'Fixed',Aquarius:'Fixed',Gemini:'Mutable',Virgo:'Mutable',Sagittarius:'Mutable',Pisces:'Mutable' };
 
@@ -99,6 +99,18 @@ function getCompat(a: string, b: string): CompatData {
   return COMPAT[key] ?? { love:70, friendship:70, communication:70, overall:70, summary:'A unique and interesting pairing with much to discover together.', tip:'Approach each other with curiosity and openness.' };
 }
 
+function ZodiacIcon({ sign, size }: { sign: string; size: number }) {
+  return (
+    <img
+      src={signIcons[`../assets/zodiac-icons/${sign}.png`]}
+      alt=""
+      width={size}
+      height={size}
+      className="mx-auto block shrink-0"
+    />
+  );
+}
+
 function ScoreBar({ label, score, color }: { label: string; score: number; color: string }) {
   return (
     <div className="space-y-1">
@@ -144,7 +156,9 @@ export default function CompatibilityPage() {
       <main className="min-h-screen py-16 px-4">
         <div className="max-w-2xl mx-auto space-y-8">
           <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="text-center space-y-3">
-            <p className="text-4xl">♈ ♉ ♊ ♋ ♌ ♍</p>
+            <div aria-hidden="true" className="flex items-center justify-center gap-1.5">
+              {SIGNS.slice(0, 6).map(sign => <ZodiacIcon key={sign} sign={sign} size={24} />)}
+            </div>
             <h1 className="mx-auto max-w-md">
               <img
                 src={compatibilityWordmark}
@@ -164,10 +178,9 @@ export default function CompatibilityPage() {
                   <p className="text-sm text-muted-foreground">{label}</p>
                   <div className="grid grid-cols-3 gap-2">
                     {SIGNS.map(s => (
-                      <button key={s} onClick={() => set(s)}
+                      <button key={s} type="button" aria-pressed={value === s} onClick={() => set(s)}
                         className={`p-2 rounded-lg border text-xs transition-all flex flex-col items-center gap-0.5 ${value === s ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'}`}>
-                        {/* eslint-disable-next-line security/detect-object-injection */}
-                        <span className="text-lg">{SYMBOLS[s]}</span>
+                        <ZodiacIcon sign={s} size={32} />
                         <span>{s}</span>
                       </button>
                     ))}
@@ -186,8 +199,7 @@ export default function CompatibilityPage() {
               <div className="rounded-xl border border-border bg-card p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="text-center flex-1">
-                    {/* eslint-disable-next-line security/detect-object-injection */}
-                    <p className="text-4xl">{SYMBOLS[sign1]}</p>
+                    <ZodiacIcon sign={sign1} size={44} />
                     <p className="text-sm font-medium text-foreground mt-1">{sign1}</p>
                     {/* eslint-disable-next-line security/detect-object-injection */}
                     <p className="text-xs text-muted-foreground">{ELEMENTS[sign1]} · {MODALITIES[sign1]}</p>
@@ -197,8 +209,7 @@ export default function CompatibilityPage() {
                     <p className="text-xs text-muted-foreground">Overall</p>
                   </div>
                   <div className="text-center flex-1">
-                    {/* eslint-disable-next-line security/detect-object-injection */}
-                    <p className="text-4xl">{SYMBOLS[sign2]}</p>
+                    <ZodiacIcon sign={sign2} size={44} />
                     <p className="text-sm font-medium text-foreground mt-1">{sign2}</p>
                     {/* eslint-disable-next-line security/detect-object-injection */}
                     <p className="text-xs text-muted-foreground">{ELEMENTS[sign2]} · {MODALITIES[sign2]}</p>
