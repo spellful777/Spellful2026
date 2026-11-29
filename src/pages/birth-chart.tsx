@@ -2,6 +2,7 @@ import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
+import natalChartWordmark from '@/assets/natal-chart-wordmark.png';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { birth_chart } from 'virtual:content';
 import { calculateChart } from '@/lib/astro-calculator';
@@ -623,12 +624,20 @@ export default function BirthChartPage() {
 
       <main>
         {/* HERO */}
-        <section className="relative py-xxxl text-center overflow-hidden" style={{ background: 'linear-gradient(to bottom, hsl(var(--background)), hsl(var(--card)))' }}>
+        <section className="relative py-16 md:py-20 text-center overflow-hidden" style={{ background: 'linear-gradient(to bottom, hsl(var(--background)), hsl(var(--card)))' }}>
           <MoonNightSky moonPosition="top-right" moonSize={76} opacity={0.65} shootingStars={true} />
           <TwinkleStars count={36} opacity={0.45} />
           <div className="relative max-w-content mx-auto px-base">
             <p className="text-sm tracking-widest uppercase mb-4" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}>{birth_chart.hero.eyebrow}</p>
-            <h1 className="text-5xl md:text-7xl mb-6" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{birth_chart.hero.title}</h1>
+            <h1 className="mx-auto mb-4 max-w-md">
+              <img
+                src={natalChartWordmark}
+                alt={birth_chart.hero.title}
+                width={2172}
+                height={724}
+                className="block h-auto w-full"
+              />
+            </h1>
             <p className="text-lg max-w-2xl mx-auto leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
               {birth_chart.hero.subtitle}
             </p>
