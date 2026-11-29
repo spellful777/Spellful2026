@@ -33,6 +33,7 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/ios/Build/Products/Release-iphonesimulator/App.app
           xcrun simctl launch "$device" com.spellful.app
+          xcrun simctl shutdown "$device"
       - name: Package simulator app
         if: github.event_name != 'pull_request'
         run: ditto -c -k --keepParent build/ios/Build/Products/Release-iphonesimulator/App.app "$RUNNER_TEMP/Spellful-simulator.zip"
@@ -72,6 +73,7 @@ jobs:
           device=$(xcrun simctl create Spellful-StoreKit com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")
           xcodebuild -version
           echo "Testing StoreKit on iOS 26.2, simulator $device"
+          xcrun simctl bootstatus "$device" -b
           flags=(-configuration Release -parallel-testing-enabled NO)
           if [[ ! -f "$SPELLFUL_QA_FIXTURES" ]]; then flags+=('-skip-testing:SpellfulIntegration/SpellfulIntegration/testAuthenticatedMessaging'); fi
           xcodebuild test -project ios/App/App.xcodeproj -scheme SpellfulIntegration -destination "id=$device" -derivedDataPath build/ios "${flags[@]}" CODE_SIGN_IDENTITY=-
