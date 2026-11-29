@@ -1,4 +1,4 @@
-import { officialAccountLabel } from './OfficialAccountBadge';
+import { OfficialAccountBadge, officialAccountLabel } from './OfficialAccountBadge';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
@@ -52,8 +52,9 @@ function ProfileDetails({ slug, href }: { slug: string; href: string }) {
         <AvatarWithFrame src={summary.image} avatarPreset={summary.avatarPreset ?? undefined}
           frameKey={summary.avatarFrame ?? ''} size={46} alt="" />
         <div className="min-w-0">
-          <strong className="block break-words">{summary.name || summary.username || 'Member'}</strong>
-          {summary.authorOfficial === true && <span className="block text-xs text-primary">{officialAccountLabel}</span>}
+          <strong className="block break-words">
+            {summary.name || summary.username || 'Member'}<OfficialAccountBadge official={summary.authorOfficial} />
+          </strong>
           {summary.username && <span className="break-all text-sm text-muted-foreground">@{summary.username}</span>}
         </div>
       </div>

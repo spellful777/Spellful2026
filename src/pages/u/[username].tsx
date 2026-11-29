@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FollowMember from '@/components/FollowMember';
 import { findTopic, topicPath } from '@/lib/spark-topics';
 import { ProfileActivity, type ProfileTab } from '@/components/ProfileActivity';
@@ -745,7 +746,7 @@ export default function UserProfilePage() {
               {!profile.hideOnlineStatus && !previewMode && <span className="absolute bottom-1 right-1"><OnlineDot userId={profile.id} /></span>}
             </div>
             <div className="profile-title-row">
-              <h1>{displayName}</h1>
+              <h1>{displayName}<OfficialAccountBadge official={profile.authorOfficial} /></h1>
               {isOwn && <div className="profile-edit-links">
                 <Link to="/account/edit-profile"><Pencil size={15} /> Edit profile</Link>
                 <Link className="profile-gold" to="/account/profile"><SlidersHorizontal size={15} /> Profile Studio</Link>
