@@ -11,6 +11,9 @@ import { FeedQuoteContext, type FeedQuote } from '@/lib/feed-composer';
 import { ForumDirectory } from './ForumDirectory';
 import { usePostDetail } from '@/hooks/useCommunityPost';
 import type { CommunityPost } from '@/hooks/useCommunity';
+import forYouTab from '@/assets/coven-tab-for-you.png';
+import followingTab from '@/assets/coven-tab-following.png';
+import forumsTab from '@/assets/coven-tab-forums.png';
 
 const positions = new Map<string, { pages: number; y: number }>();
 type Batch = { posts: CommunityPost[]; total: number; newestId: number };
@@ -195,12 +198,17 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <SquarePen size={20} aria-hidden="true" />Post
     </button>}
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
-      <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">{viewer ? 'For You' : 'Public feed'}</Link>
+      <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">
+        {viewer ? <img className="feed-tab-wordmark" src={forYouTab} alt="For You" /> : 'Public feed'}
+      </Link>
       {viewer
-        ? <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">Following</Link>
+        ? <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">
+            <img className="feed-tab-wordmark" src={followingTab} alt="Following" />
+          </Link>
         : <Link className="home-feed-link" to="/community/discover">People</Link>}
-      <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">Forums</Link>
-
+      <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">
+        <img className="feed-tab-wordmark" src={forumsTab} alt="Forums" />
+      </Link>
     </nav>
     {!viewer && !forums && !following && <p className="px-1 text-sm text-muted-foreground">Read public posts and replies. Sign in to share yours.</p>}
     {!anchorPresent && editorCard}

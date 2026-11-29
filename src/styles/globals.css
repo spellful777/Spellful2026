@@ -1303,7 +1303,16 @@ body:has(.community-social) { background:hsl(var(--background)); }
   border: 1px solid hsl(var(--border)); border-radius: 14px;
 }
 .community-social .feed-navigation { display: flex; align-items: center; border-color: hsl(var(--border)); }
-.feed-navigation .home-feed-link { flex: 1; }
+.feed-navigation .home-feed-link { flex: 1; min-width: 0; }
+.feed-tab-wordmark {
+  width: 100%;
+  height: 1.5rem;
+  object-fit: contain;
+  opacity: 0.8;
+}
+.feed-navigation a:is([aria-current='page'], :hover, :focus-visible) .feed-tab-wordmark {
+  opacity: 1;
+}
 .feed-compose-button {
   z-index: 35; position: fixed; right: max(1rem, calc((100vw - 42rem) / 2 + 1rem));
   bottom: calc(5rem + env(safe-area-inset-bottom));
