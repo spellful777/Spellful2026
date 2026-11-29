@@ -64,10 +64,7 @@ jobs:
           trap 'rm -f "$SPELLFUL_QA_FIXTURES" ios/App/SpellfulIntegration/accounts.json' EXIT
           ruby qa/ios/add-test-target.rb
           # SKTestSession cannot save its catalog on affected 26.3–26.5 runtimes (FB22237318).
-          # Keep the default-toolchain release smoke test above, and use 26.2 for StoreKit.
-          if [[ -d /Applications/Xcode_26.2.app/Contents/Developer ]]; then
-            export DEVELOPER_DIR=/Applications/Xcode_26.2.app/Contents/Developer
-          fi
+          # The purchase plugin needs the current SDK. Pin just the simulator OS.
           runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
           if ! xcrun simctl list runtimes available | grep -Fq "$runtime"; then
             xcodebuild -downloadPlatform iOS -buildVersion 26.2
