@@ -1272,11 +1272,11 @@ body:has(.community-social) { background:hsl(var(--background)); }
 .number-reading { text-align:center; }.number-reading strong { display:block; font:600 2rem var(--font-heading); color:hsl(var(--primary)); }
 
 /* Community timeline and member relationship controls */
-.community-social { font-family: var(--font-sans); }
+.community-social { --feed-post-font-size: 1rem; font-family: var(--font-sans); }
 .community-social .home-feed-tabs { border-bottom: 1px solid hsl(var(--border)); }
 .community-social .home-feed-link { min-height: 44px; padding-inline: .25rem; text-align: center; }
 .community-social .home-feed-link[aria-current='page'] { border-color: hsl(var(--primary)); color: hsl(var(--foreground)); }
-.community-social .spark-text { font: 400 1rem/1.5 var(--font-sans); overflow-wrap: anywhere; }
+.community-social .spark-text { font: 400 var(--feed-post-font-size)/1.5 var(--font-sans); overflow-wrap: anywhere; }
 .community-social .spark-heading { justify-content: space-between; gap: .4rem; }
 .community-social .spark-byline { flex: 1; overflow: hidden; }
 .community-social .spark-byline-stack strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1295,7 +1295,7 @@ body:has(.community-social) { background:hsl(var(--background)); }
 
 /* Community posts and replies share a compact action row at all text sizes. */
 .timeline-spark, .community-social .timeline-spark { padding: 10px 12px; }
-.timeline-spark .spark-text, .community-social .spark-text { display:block; margin:4px 0 0; font-size:1rem; line-height:1.35; overflow-wrap:anywhere; }
+.timeline-spark .spark-text, .community-social .spark-text { display:block; margin:4px 0 0; font-size:var(--feed-post-font-size, 1rem); line-height:1.35; overflow-wrap:anywhere; }
 .timeline-spark .spark-actions, .spark-comment-actions { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
 .spark-actions > :is(a,button), .spark-comment-actions > :is(a,button) { min-width:44px; min-height:44px; display:inline-flex; gap:4px; align-items:center; justify-content:center; font-variant-numeric:tabular-nums; }
 .reply-share-link { display:inline-grid; place-items:center; min-width:44px; min-height:44px; }
@@ -1316,11 +1316,15 @@ body:has(.community-social) { background:hsl(var(--background)); }
   background: hsl(var(--card)); color: hsl(var(--foreground));
   border: 1px solid hsl(var(--border)); border-radius: 14px;
 }
-.community-social .feed-navigation { display: flex; align-items: center; border-color: hsl(var(--border)); }
+.community-social .feed-navigation { display: flex; align-items: stretch; border-color: hsl(var(--border)); }
 .feed-navigation .home-feed-link { flex: 1; min-width: 0; }
 .feed-tab-wordmark {
-  width: 100%;
-  height: 1.5rem;
+  font-size: var(--feed-post-font-size);
+  width: auto;
+  max-width: 100%;
+  /* Match the visible capital letters in a post, including at larger text sizes. */
+  height: .75em;
+  height: 1cap;
   object-fit: contain;
   opacity: 0.8;
 }
