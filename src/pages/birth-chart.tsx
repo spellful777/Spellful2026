@@ -1,5 +1,4 @@
-import { Link } from 'react-router';
-import type { AstrologySharedReading } from '@/lib/shared-reading';
+import ReadingShareActions from '@/components/ReadingShareActions';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
@@ -737,7 +736,7 @@ export default function BirthChartPage() {
                 <div>
                   <label className="block text-xs tracking-widest uppercase mb-2" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}>Birth City *</label>
                   <input name="city" value={form.city} onChange={handleChange} placeholder="e.g. New York, London, Sydney" className="w-full px-4 py-3 rounded-lg text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }} />
-                  <p className="text-xs mt-2" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>Include country for smaller cities, e.g. "Cork, Ireland"</p>
+                  <p className="text-xs mt-2" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>City names are looked up with OpenStreetMap. Include the country for smaller cities.</p>
                   {geocodeError && (
                     <p className="text-xs mt-2" style={{ color: 'hsl(var(--astro-error))', fontFamily: 'var(--font-sans)' }}>{geocodeError}</p>
                   )}
@@ -793,9 +792,7 @@ export default function BirthChartPage() {
                     Share My Chart
                   </button>
                   {isAuthenticated && (
-                    <Link
-                      to="/community/new"
-                      state={{ reading: {
+                    <ReadingShareActions reading={{
                         type: 'astrology',
                         placements: [
                           { kind: 'sun', sign: chart.sun.sign },
@@ -803,11 +800,7 @@ export default function BirthChartPage() {
                           { kind: 'rising', sign: chart.ascendant.sign },
                         ],
                         includeInterpretations: false,
-                      } satisfies AstrologySharedReading }}
-                      className="inline-flex items-center rounded-xl border border-primary px-4 py-3 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-primary"
-                    >
-                      Share to Coven feed
-                    </Link>
+                    }} />
                   )}
                   <button
                     onClick={() => {

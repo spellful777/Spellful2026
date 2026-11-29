@@ -12,7 +12,8 @@
 import { useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X, Copy, Check, ExternalLink, Download, Share2 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import ReadingShareActions from '@/components/ReadingShareActions';
+import { useSearchParams } from 'react-router';
 import { useSession } from '@/lib/auth/auth-client';
 import type { TarotSharedReading } from '@/lib/shared-reading';
 import { shareContent } from '@/lib/share-studio';
@@ -654,15 +655,7 @@ export default function ShareTarotModal({ payload, onClose }: Props) {
               )}
             </div>
 
-            {session && (
-              <Link
-                to={followUpPostId ? `/community/new?followUp=${followUpPostId}` : "/community/new"}
-                state={{ reading }}
-                className="block rounded-lg border border-primary px-4 py-2 text-center text-sm font-semibold text-primary focus-visible:outline focus-visible:outline-primary"
-              >
-                {followUpPostId ? "Attach to follow-up" : "Share to Coven feed"}
-              </Link>
-            )}
+            {session && <ReadingShareActions reading={reading} followUpPostId={followUpPostId} />}
 
             {/* ── Privacy note ───────────────────────────────────────── */}
             <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))' }}>

@@ -7,12 +7,15 @@ Baseline: GitHub `main` at `cda06213f6c8674afe81a0bd9a84f5947ae8ef5e`. The repos
 | Check | Evidence |
 | --- | --- |
 | Mobile onboarding | Chromium at a 390-pixel viewport completed signup, email-code verification, username selection and avatar setup against the built web app. |
+| Reading results | Mobile Chromium drew three tarot cards, published one selected card to a chosen Circle, and followed the resulting thread. Numerology, birth chart and rune results also published to the feed. Requests contained only the selected shared fields. The birth chart test used a local city-lookup fixture. |
 | Member conversations | An isolated MariaDB run verified the same group post in Discover and the group, a reply opened from its notification, a nested reply and an author follow-up. The API rejected a reading payload containing private notes. Leaving the group removed access through Home, search, the post link, the notification list and its unread badge. |
 | Member controls | A reader followed the author and sent a Coven request. After acceptance, the reader could see the opted-in follower list. Turning the setting off hid it again. A member's report reached the owner queue, and the member could not open that queue. |
 | Hosted staging | The public health and username endpoints answered. Anonymous Community and moderation requests were denied. Confirm the deployed commit and repeat signed-in checks using staging email delivery before promoting the release. |
 | Full unit suite | Missing authoring helpers for media previews and text sizes, plus an absent seed script, currently prevent a clean full-suite run. The member journey check runs independently. |
 
 To repeat the member checks, run `npm ci`, `npm run build`, and `node qa/web/social-flow.mjs` with Chrome and a disposable MySQL-compatible server on loopback. The script creates and removes its own database and delivers verification codes to a local email receiver. Set `QA_MYSQL_PORT`, `QA_MYSQL_ROOT_PASSWORD`, or `QA_CHROME_PATH` when the local defaults differ.
+
+The local run also found an independent failure in the optional Moments email scheduler. Its consent query uses unbound MySQL parameters. Lifecycle delivery and concurrent send deduplication need verification before enabling those emails.
 
 ## Existing platform
 

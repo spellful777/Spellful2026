@@ -247,6 +247,7 @@ export default function NewPostPage() {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const groupRequired = params.get('destination') === 'group';
   const requestedCircle = Number(params.get('circle'));
   const [circleId, setCircleId] = useState<number | null>(() => Number.isSafeInteger(requestedCircle) && requestedCircle > 0 ? requestedCircle : null);
   const { circles, loading: circlesLoading } = useSpellfulCircles();
@@ -291,6 +292,11 @@ export default function NewPostPage() {
 
   const selectedCategory = categories.find((c) => c.id === categoryId);
 
+  const destinationLabel = selectedCircle ? selectedCircle.name + ' · Circle members'
+    : circleId ? 'Circle unavailable'
+    : groupRequired ? 'Choose a group'
+    : 'Coven feed · ' + (audience === 'coven' ? 'Your Coven' : 'Spellful members');
+
   const validate = (): string => {
     if (followUpPostId) {
       if (reading && !selectedPreview) return 'Select at least one result to share.';
@@ -299,6 +305,7 @@ export default function NewPostPage() {
       return '';
     }
     if (reading && !selectedPreview) return 'Select at least one result to share.';
+    if (groupRequired && !circleId) return 'Choose a group before publishing.';
     if (circleId && !selectedCircle) return 'Join this Circle before posting a discussion.';
     if (!categoryId) return community_new.errors.categoryRequired;
     if (!title.trim()) return community_new.errors.titleRequired;
@@ -411,6 +418,7 @@ export default function NewPostPage() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
               >
+                <p className="mb-3 text-sm">Destination: {destinationLabel}</p>
                 <PostPreview
                   type={postType}
                   categoryName={selectedCategory?.name ?? ''}
@@ -447,8 +455,8 @@ export default function NewPostPage() {
                 )}
                 {reading && (
                   <fieldset className="space-y-3 rounded-xl border border-border bg-card p-4">
-                    <legend className="px-1 font-semibold">Share a {reading.type} reading</legend>
-                    {!followUpPostId && <p className="text-sm">Destination: {selectedCircle ? `${selectedCircle.name} · Circle members` : `Coven feed · ${audience === 'coven' ? 'Your Coven' : 'Spellful members'}`}{selectedCategory ? ` · ${selectedCategory.name}` : ''}</p>}
+                    <legend className="px-1 font-semibold">{reading.type === 'astrology' ? 'Share a birth chart' : `Share a ${reading.type} reading`}</legend>
+                    {!followUpPostId && <p className="text-sm">Destination: {destinationLabel}{selectedCategory ? ` · ${selectedCategory.name}` : ''}</p>}
                     <p className="text-sm text-muted-foreground">Choose what to include. Your original reading question, name, birth details, and private notes stay private. Add your own caption or question in the post body.</p>
                     <div className="space-y-1">
                       {readingItems.map(item => (
@@ -505,11 +513,12 @@ export default function NewPostPage() {
 
                 {/* ── Category ── */}
                 <div>
-                  <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+                  <label htmlFor="discussion-category" className="block text-xs font-semibold text-foreground/70 mb-1.5">
                     {community_new.categoryLabel} <span className="text-destructive">*</span>
                   </label>
                   <div className="relative">
                     <select
+                      id="discussion-category"
                       value={categoryId}
                       onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')}
                       className="w-full appearance-none rounded-lg border border-input bg-muted px-3 py-2.5 pr-8 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -566,21 +575,25 @@ export default function NewPostPage() {
                   <p className="text-[10px] text-muted-foreground mt-1">{community_new.tagsHint}</p>
                 </div>
 
-                <label className="block text-sm">
-                  Post to
-                  <select
+                <div className="text-sm">
+                  <label htmlFor="discussion-destination">Post to</label>
+                  <select id="discussion-destination"
                     className="mt-1 block w-full rounded-lg border border-border bg-muted p-2"
                     value={circleId ?? ''}
                     disabled={circlesLoading}
                     onChange={event => setCircleId(event.target.value ? Number(event.target.value) : null)}
                   >
-                    <option value="">Coven feed</option>
+                    <option value="" disabled={groupRequired}>{groupRequired ? "Choose a group…" : "Coven feed"}</option>
                     {circleId && !selectedCircle && <option value={circleId}>Circle unavailable</option>}
                     {memberCircles.map(circle => <option key={circle.id} value={circle.id}>{circle.name} · members only</option>)}
                   </select>
-                </label>
+                </div>
 
-                {!circleId && <>
+                {groupRequired && !circlesLoading && !memberCircles.length && (
+                  <p className="text-sm">Join a Circle to share this reading. <Link to="/circles" className="text-primary underline">Browse Circles</Link></p>
+                )}
+
+                {!circleId && !groupRequired && <>
                 {/* ── Audience ── */}
                 <div>
                   <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
@@ -667,7 +680,7 @@ export default function NewPostPage() {
                 <div className="flex items-center gap-3 pt-2">
                   <Button
                     type="submit"
-                    disabled={submitting || (followUpPostId !== null && !canPostFollowUp)}
+                    disabled={submitting || (groupRequired && !selectedCircle) || (followUpPostId !== null && !canPostFollowUp)}
                     className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     <Sparkles className="w-4 h-4" />

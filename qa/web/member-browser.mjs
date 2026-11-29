@@ -60,6 +60,114 @@ export async function verifyMobileSignup(origin, mailbox) {
   });
 }
 
+export async function verifyTarotGroupShare(origin, cookies, circleId, categoryId) {
+  return withMobilePage(origin, async (page) => {
+    await page.context().addCookies(cookies);
+    await page.goto(origin + '/tarot');
+    const decline = page.getByRole('button', { name: 'Decline', exact: true });
+    if (await decline.isVisible()) await decline.click();
+    await page.getByRole('button', { name: /Past · Present · Future/ }).click();
+    const intention = 'A private intention for this test';
+    await page.getByPlaceholder('What question or area of life are you seeking guidance on?').fill(intention);
+    await page.getByRole('button', { name: 'Shuffle the Deck' }).click();
+    await page.getByRole('button', { name: 'Draw Cards' }).click();
+    await page.getByRole('button', { name: 'Reveal all' }).click();
+    await page.getByRole('button', { name: 'Share this reading', exact: true }).click();
+    await page.getByRole('link', { name: 'Share to Coven feed' }).waitFor();
+    await page.getByRole('link', { name: 'Post to a group' }).click();
+
+    const publish = page.getByRole('button', { name: 'Publish Discussion' });
+    assert.ok(await publish.isDisabled(), 'Group publishing requires an explicit group');
+    const fieldset = page.getByRole('group', { name: 'Share a tarot reading' });
+    const choices = fieldset.getByRole('checkbox');
+    assert.equal(await choices.count(), 5);
+    await choices.nth(1).uncheck();
+    await choices.nth(2).uncheck();
+    assert.equal(await fieldset.getByLabel('Include interpretations').isChecked(), false);
+    await fieldset.getByLabel('Include interpretations').check();
+    await page.getByLabel('Post to', { exact: true }).selectOption(String(circleId));
+    await page.getByLabel('Category', { exact: false }).selectOption(String(categoryId));
+    await page.getByPlaceholder('Give your post a clear, descriptive title…').fill('My selected card');
+    await page.locator('form textarea').first().fill('What would you take from this card?');
+    const choice = await page.getByLabel('Post to', { exact: true }).locator('option:checked').innerText();
+    const groupName = choice.split(' · ')[0];
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await page
+      .getByText('Destination: ' + groupName + ' · Circle members', {
+        exact: true,
+      })
+      .waitFor();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.url() === origin + '/api/community/posts'),
+      publish.click(),
+    ]);
+    assert.equal(response.status(), 201);
+    const payload = response.request().postDataJSON();
+    assert.equal(payload.circleId, circleId);
+    assert.equal(payload.sharedReading.cards.length, 1);
+    assert.equal(payload.sharedReading.includeInterpretations, true);
+    assert.ok(!JSON.stringify(payload).includes(intention));
+    const { id } = await response.json();
+    await page.waitForURL(origin + '/community/post/' + id);
+    await page.getByText('My selected card', { exact: true }).first().waitFor();
+    console.log('PASS mobile tarot draw, private intention, selected card, group destination and preview');
+    return id;
+  });
+}
+
+export async function verifyReadingResults(origin, cookies, categoryId) {
+  await withMobilePage(origin, async (page) => {
+    await page.context().addCookies(cookies);
+    async function publish(type, field) {
+      await page.getByRole('link', { name: 'Share to Coven feed' }).click();
+      const options = page.getByRole('group', {
+        name: type === 'astrology' ? 'Share a birth chart' : 'Share a ' + type + ' reading',
+      });
+      assert.equal(await options.getByLabel('Include interpretations').isChecked(), false);
+      await page.getByLabel('Category').selectOption(String(categoryId));
+      const [response] = await Promise.all([
+        page.waitForResponse((r) => r.request().method() === 'POST' && r.url() === origin + '/api/community/posts'),
+        page.getByRole('button', { name: 'Publish Discussion' }).click(),
+      ]);
+      assert.equal(response.status(), 201, type + ' share');
+      const shared = response.request().postDataJSON().sharedReading;
+      assert.deepEqual(Object.keys(shared).sort(), [field, 'type', 'includeInterpretations'].sort());
+      assert.ok(shared[field].length);
+      assert.doesNotMatch(JSON.stringify(shared), /1990|TESTCITY|Private Sample/);
+      await page.waitForURL(origin + '/community/post/' + (await response.json()).id);
+    }
+    await page.goto(origin + '/numerology');
+    const decline = page.getByRole('button', { name: 'Decline', exact: true });
+    if (await decline.isVisible()) await decline.click();
+    await page.locator('#birthdate-input').fill('1990-04-03');
+    await page.getByRole('button', { name: 'Discover My Numbers' }).click();
+    await publish('numerology', 'numbers');
+
+    await page.goto(origin + '/birth-chart');
+    // Supply coordinates locally so this test never sends birth inputs to a geocoder.
+    await page.route('https://nominatim.openstreetmap.org/search?**', (route) =>
+      route.fulfill({
+        headers: { 'access-control-allow-origin': origin },
+        json: [{ lat: '34.0', lon: '-112.0' }],
+      }),
+    );
+    await page.locator('input[name=name]').fill('Private Sample');
+    await page.locator('select[name=month]').selectOption('4');
+    await page.locator('select[name=day]').selectOption('3');
+    await page.locator('input[name=year]').fill('1990');
+    await page.locator('input[name=city]').fill('TESTCITY');
+    await page.getByRole('button', { name: 'Reveal My Chart' }).click();
+    await publish('astrology', 'placements');
+
+    await page.goto(origin + '/runes');
+    await page.getByRole('button', { name: 'Cast My Runes' }).click();
+    await page.getByRole('button', { name: 'Reveal rune 1', exact: true }).click();
+    await publish('rune', 'runes');
+    console.log('PASS mobile numerology, birth chart and rune results shared to the feed with private inputs excluded');
+  });
+}
+
 export async function verifyReplyLink(origin, account, postId, replyId) {
   await withMobilePage(origin, async (page) => {
     await page.goto(origin + '/login');

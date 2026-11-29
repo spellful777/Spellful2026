@@ -1,8 +1,10 @@
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { MySqlDialect } from 'drizzle-orm/mysql-core';
 import { followsPostAuthor, postAudienceAllows } from './community-post-access';
+
+const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
 
 // Exercise the generated predicates with real rows and bound parameters.
 describe('community post audience', () => {

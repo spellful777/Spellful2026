@@ -45,3 +45,14 @@ it('projects only selected Big Three signs and rejects detailed chart inputs', (
   expect(sharedReadingSchema.safeParse({ ...payload, birthTime: '06:00' }).success).toBe(false);
   expect(sharedReadingSchema.safeParse({ ...payload, placements: [{ kind: 'rising', sign: 'Cancer', degrees: 15 }] }).success).toBe(false);
 });
+
+it('shares only selected rune results and renders only opted-in interpretations', () => {
+  const input = { type: 'rune', runes: [{ name: 'Fehu', reversed: true }], includeInterpretations: false };
+  const output = renderSharedReading(sharedReadingSchema.parse(input));
+  expect(output).toContain('Fehu (reversed)');
+  expect(output).not.toContain('<details>');
+  expect(renderSharedReading(sharedReadingSchema.parse({ ...input, includeInterpretations: true }))).toContain('<details>');
+  expect(sharedReadingSchema.safeParse({ ...input, intention: 'private' }).success).toBe(false);
+  expect(sharedReadingSchema.safeParse({ ...input, runes: [{ name: 'private text', reversed: false }] }).success).toBe(false);
+  expect(sharedReadingSchema.safeParse({ ...input, runes: [{ name: 'Gebo', reversed: true }] }).success).toBe(false);
+});

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ALL_RUNES } from './rune-data';
 import { SPREADS, TAROT_CARDS } from './tarot-data';
 import { ZODIAC_SIGNS } from './zodiac-data';
 import { NUMEROLOGY_MEANINGS } from './numerology-meanings';
@@ -53,7 +54,21 @@ const astrologySharedReadingSchema = z.object({
   'Select each placement only once',
 );
 
-export const sharedReadingSchema = z.union([tarotSharedReadingSchema, numerologySharedReadingSchema, astrologySharedReadingSchema]);
+const runesByName = new Map(ALL_RUNES.map(rune => [rune.name, rune]));
+const runeSharedReadingSchema = z.object({
+  type: z.literal('rune'),
+  runes: z.array(z.object({
+    name: z.string().max(32),
+    reversed: z.boolean(),
+  }).strict().refine(({ name, reversed }) => {
+    const rune = runesByName.get(name);
+    return rune && !(rune.noReversed && reversed);
+  }, 'Choose a rune and orientation from the reading')).min(1).max(5),
+  includeInterpretations: z.boolean(),
+}).strict().refine(reading => new Set(reading.runes.map(rune => rune.name)).size === reading.runes.length,
+  'Select each rune only once');
+
+export const sharedReadingSchema = z.union([tarotSharedReadingSchema, numerologySharedReadingSchema, astrologySharedReadingSchema, runeSharedReadingSchema]);
 export type TarotSharedReading = z.infer<typeof tarotSharedReadingSchema>;
 export type NumerologySharedReading = z.infer<typeof numerologySharedReadingSchema>;
 
@@ -63,6 +78,8 @@ export type SharedReading = z.infer<typeof sharedReadingSchema>;
 
 export function sharedReadingItems(reading: SharedReading) {
   switch (reading.type) {
+    case 'rune':
+      return reading.runes.map(rune => ({ id: rune.name, label: rune.name + (rune.reversed ? ' (reversed)' : '') }));
     case 'tarot':
       return reading.cards.map(card => ({
         id: String(card.displayOrder), label: card.cardId.replaceAll('-', ' ') + (card.reversed ? ' (reversed)' : ''),
@@ -76,6 +93,8 @@ export function sharedReadingItems(reading: SharedReading) {
 
 export function selectSharedReadingItems(reading: SharedReading, selected: string[]): SharedReading {
   switch (reading.type) {
+    case 'rune':
+      return { ...reading, runes: reading.runes.filter(rune => selected.includes(rune.name)) };
     case 'tarot':
       return { ...reading, cards: reading.cards.filter(card => selected.includes(String(card.displayOrder))) };
     case 'numerology':
@@ -111,6 +130,19 @@ function escapeText(value: string) {
 }
 
 export function renderSharedReading(reading: SharedReading) {
+  if (reading.type === 'rune') {
+    const parts = reading.runes.map(({ name, reversed }) => {
+      const rune = runesByName.get(name);
+      if (!rune) return null;
+      const label = escapeText(rune.name + (reversed ? ' (reversed)' : ''));
+      const meaning = reading.includeInterpretations
+        ? '<details><summary>Interpretation for ' + label + '</summary><p>' +
+          escapeText(reversed ? rune.shadow : rune.modernMeaning) + '</p></details>'
+        : '';
+      return '<p><strong>' + escapeText(rune.symbol) + ' ' + label + '</strong></p>' + meaning;
+    });
+    return parts.includes(null) ? null : '<section><h3>Shared rune reading</h3>' + parts.join('') + '</section>';
+  }
   if (reading.type === 'astrology') {
     return '<section><h3>Shared birth chart placements</h3>' + reading.placements.map(({ kind, sign }) => {
       const zodiac = ZODIAC_BY_NAME.get(sign);

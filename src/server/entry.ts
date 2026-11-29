@@ -553,6 +553,7 @@ app.use(
         mediaSrc: ["'self'", "blob:", "https:"],
         connectSrc: [
           "'self'",
+          "https://nominatim.openstreetmap.org/search", // Birth-chart city lookup
           "https://csp.secureserver.net",
           "https://csp.test-secureserver.net",
         ],

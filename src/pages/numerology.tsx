@@ -1,5 +1,5 @@
 import { NUMEROLOGY_MEANINGS as MEANINGS } from '@/lib/numerology-meanings';
-import { Link } from 'react-router';
+import ReadingShareActions from '@/components/ReadingShareActions';
 import type { NumerologySharedReading } from '@/lib/shared-reading';
 import { numerology } from 'virtual:content';
 /**
@@ -764,9 +764,7 @@ export default function NumerologyPage() {
                             </a>
                           )}
                           {session?.user && shareReading.numbers.length > 0 && (
-                            <Button asChild size="sm">
-                              <Link to="/community/new" state={{ reading: shareReading }}>Share to Coven feed</Link>
-                            </Button>
+                            <ReadingShareActions reading={shareReading} />
                           )}
                           <a href="#number-library"
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-opacity hover:opacity-80"

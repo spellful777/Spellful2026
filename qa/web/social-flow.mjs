@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import mysql from 'mysql2/promise';
-import { verifyMobileSignup, verifyReplyLink } from './member-browser.mjs';
+import { verifyMobileSignup, verifyReplyLink, verifyReadingResults, verifyTarotGroupShare } from './member-browser.mjs';
 
 const host = '127.0.0.1';
 const port = Number(process.env.QA_MYSQL_PORT || 3306);
@@ -168,6 +168,11 @@ try {
   for (const member of [author, reader]) {
     assert.ok((await member.request('/api/circles/' + circle.id + '/join', { method: 'POST' })).joined);
   }
+  const drawnPostId = await verifyTarotGroupShare(origin, mobile.cookies, circle.id, category.insertId);
+  const drawnPost = await reader.request('/api/community/posts/' + drawnPostId);
+  assert.equal(drawnPost.circleId, circle.id);
+  assert.doesNotMatch(drawnPost.body, /A private intention for this test/);
+  await owner.request('/api/community/posts/' + drawnPostId, { status: 404 });
   const reading = {
     type: 'tarot',
     spreadType: 'three-card',
@@ -288,6 +293,7 @@ try {
   await owner.request(list, { status: 404 });
   await author.request('/api/account/privacy-settings', { method: 'PATCH', data: { shareFollowers: false } });
   await reader.request(list, { status: 404 });
+  await verifyReadingResults(origin, mobile.cookies, category.insertId);
   console.log('PASS follow, Coven request and acceptance, opt-in follower list, and opt-out');
   console.log(
     'PASS owner report queue and revoked member permissions on feed, search, thread, notifications and badge',
