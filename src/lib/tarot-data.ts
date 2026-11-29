@@ -1570,3 +1570,7 @@ export function getSuitColor(suit?: string): string {
 export function getCardById(id: number): TarotCard | undefined {
   return TAROT_CARDS.find(c => c.id === id);
 }
+
+export function cardToSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}

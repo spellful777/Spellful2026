@@ -13,15 +13,15 @@ import { postAudienceAllows } from '@/server/lib/community-post-access.js';
  * Polled every 30 s from the client. All counts are permission-filtered
  * and exclude blocked users and the user's own content.
  */
+import { selectRows } from '@/server/db/select-rows';
+import { getBlockedUserIds } from '@/server/lib/block-check.js';
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import {
-  conversations, messages, messageRequests,
   communityNotifications, communityPosts, communityFeedCursors,
-  communityBlocks,
 } from '@/server/db/schema.js';
-import { or, eq, and, gt, isNull, count, ne, inArray } from 'drizzle-orm';
+import { eq, and, gt, count, ne, sql } from 'drizzle-orm';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
@@ -30,47 +30,32 @@ export default async function handler(req: Request, res: Response) {
 
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
 
-  // Blocked user IDs — exclude their content from all counts
-  const blockedRows = await db
-    .select({ blockedId: communityBlocks.blockedId })
-    .from(communityBlocks)
-    .where(eq(communityBlocks.blockerId, myId));
-  const blockedIds = blockedRows.map((r) => r.blockedId);
-
-  // ── 1. Unread DMs ────────────────────────────────────────────────────────────
-  const myConvs = await db
-    .select({ id: conversations.id, p1: conversations.participant1Id, p2: conversations.participant2Id })
-    .from(conversations)
-    .where(or(eq(conversations.participant1Id, myId), eq(conversations.participant2Id, myId)));
-
-  const visibleConvIds = myConvs
-    .filter((c) => {
-      const otherId = c.p1 === myId ? c.p2 : c.p1;
-      return !otherId || !blockedIds.includes(otherId);
-    })
-    .map((c) => c.id);
-
-  let unreadMessages = 0;
-  if (visibleConvIds.length > 0) {
-    const [msgRow] = await db
-      .select({ cnt: count() })
-      .from(messages)
-      .where(
-        and(
-          inArray(messages.conversationId, visibleConvIds),
-          ne(messages.senderId, myId),
-          isNull(messages.readAt),
-        ),
-      );
-    unreadMessages = Number(msgRow?.cnt ?? 0);
-  }
-
-  // ── 2. Pending message requests ──────────────────────────────────────────────
-  const [reqRow] = await db
-    .select({ cnt: count() })
-    .from(messageRequests)
-    .where(and(eq(messageRequests.recipientId, myId), eq(messageRequests.status, 'pending')));
-  const pendingRequests = Number(reqRow?.cnt ?? 0);
+  const blockedIds = [...await getBlockedUserIds(myId)];
+  const [unread] = await db.execute(sql`
+    SELECT COUNT(*) AS total FROM messages m
+    JOIN conversations c ON c.id = m.conversation_id
+    LEFT JOIN conversation_user_state s ON s.conversation_id = c.id AND s.user_id = ${myId}
+    LEFT JOIN message_requests r ON r.conversation_id = c.id AND r.recipient_id = ${myId}
+    WHERE (c.participant1_id = ${myId} OR c.participant2_id = ${myId})
+      AND m.sender_id <> ${myId} AND m.status = 'sent' AND m.deleted_at IS NULL AND m.read_at IS NULL
+      AND m.id > COALESCE(s.cleared_through_message_id, 0) AND COALESCE(s.is_hidden, 0) = 0
+      AND (r.id IS NULL OR r.status = 'accepted')
+      AND NOT EXISTS (SELECT 1 FROM community_blocks b WHERE (b.blocker_id = ${myId} AND b.blocked_id = m.sender_id)
+        OR (b.blocked_id = ${myId} AND b.blocker_id = m.sender_id))
+  `);
+  const [groupUnread] = await db.execute(sql`
+    SELECT COUNT(*) AS total FROM group_messages m JOIN group_members gm ON gm.group_id = m.group_id
+    WHERE gm.user_id = ${myId} AND gm.left_at IS NULL AND m.sender_id <> ${myId} AND m.system_message IS NULL
+      AND m.deleted_at IS NULL AND m.created_at >= gm.joined_at AND m.id > gm.last_read_message_id
+  `);
+  const totalRows = (rows: unknown) => Number(selectRows<{total: number}>(rows)[0]?.total ?? 0);
+  const unreadMessages = totalRows(unread) + totalRows(groupUnread);
+  const [requests] = await db.execute(sql`
+    SELECT COUNT(*) AS total FROM message_requests r WHERE r.recipient_id = ${myId} AND r.status = 'pending'
+      AND NOT EXISTS (SELECT 1 FROM community_blocks b WHERE (b.blocker_id = ${myId} AND b.blocked_id = r.requester_id)
+        OR (b.blocked_id = ${myId} AND b.blocker_id = r.requester_id))
+  `);
+  const pendingRequests = totalRows(requests);
 
   // ── 3. Unread community notifications ────────────────────────────────────────
   const [notifRow] = await db

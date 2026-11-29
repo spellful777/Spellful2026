@@ -4,6 +4,7 @@
  * Safe: each column is added in its own try/catch so re-runs are idempotent.
  * Run with: node src/server/db/migrate-herbs-v2.mjs
  */
+import { databaseTls } from './tls.mjs';
 import { createConnection } from 'mysql2/promise';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +16,7 @@ const cfg = JSON.parse(readFileSync(configPath, 'utf-8')).DATABASE.VALUE; // saf
 const conn = await createConnection({
   host: cfg.HOST, user: cfg.USERNAME, password: cfg.PASSWORD,
   database: cfg.NAME, port: parseInt(cfg.PORT),
-  ssl: { rejectUnauthorized: false },
+  ssl: databaseTls,
 });
 
 const columns = [

@@ -341,7 +341,7 @@ import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
-import { seoRoutes } from "../lib/seo-routes";
+import { publicSeoRoutes } from "../lib/seo-routes";
 import {
 	loadAdSenseRuntimeConfig,
 	resolveAdSenseTextFile,
@@ -1146,9 +1146,13 @@ app.get("/sitemap.xml", async (req, res) => {
 	}
 	const base = baseUrl(req);
 	const { dreamSymbols } = await import("../lib/dream-symbols");
-	const symbolRoutes = dreamSymbols.map(symbol => ({ path: "/dream-symbols/" + symbol.slug }));
-	const libraryRoutes = seoRoutes.some(route => route.path === "/dream-symbols") ? symbolRoutes : [{ path: "/dream-symbols" }, ...symbolRoutes];
-	const urls = seoRoutes.concat(libraryRoutes)
+	const symbolRoutes = dreamSymbols.map(symbol => ({path: "/dream-symbols/" + symbol.slug}));
+	const { db } = await import("./db/client");
+	const { spells } = await import("./db/schema");
+	const { eq } = await import("drizzle-orm");
+	const approved = db ? await db.select({slug: spells.slug}).from(spells).where(eq(spells.status, 'approved')) : [];
+	const spellRoutes = approved.map(spell => ({path: "/spells/" + encodeURIComponent(spell.slug)}));
+	const urls = publicSeoRoutes.concat({path: "/dream-symbols"}, symbolRoutes, spellRoutes)
 		.filter((r) => typeof r.path === "string" && r.path.startsWith("/"))
 		.map((r) => {
 			const loc = `${base}${r.path}`;
@@ -1326,9 +1330,13 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			// crawlers drop them from the index over time; customer-attached
 			// hosts get a self-canonical link so search engines treat them
 			// as authoritative for the rendered content.
-			const seoHead = /^\/community\/post\/\d+\/?$/.test(req.path) ? '' : isSystemHost(req)
+			if (isSystemHost(req) || /^\/(?:account|admin|messages|dream-journal|grimoire|sanctuary|reminders|learn\/[^/]+|app-store-submission|app-store-screenshots|app-launch-kit)(?:\/|$)/.test(req.path)) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      }
+      const seoHead = /^\/community\/post\/\d+\/?$/.test(req.path) ? '' : isSystemHost(req)
 				? `<meta name="robots" content="noindex,nofollow">`
-				: `<link rel="canonical" href="${escapeXml(`${req.protocol}://${req.hostname}${req.path}`)}">`;
+				: /<link\b[^>]*\brel="canonical"/i.test(result.head) ? ''
+        : `<link rel="canonical" href="${escapeXml(`${req.protocol}://${req.hostname}${req.path === '/explore/people' ? '/community/discover' : req.path}`)}">`;
 			// Function replacements disable String.replace's $-special sequences
 			// ($&, $', $`, $$) so user-authored titles / JSON-LD like
 			// "Save $& today" insert literally instead of being interpolated.

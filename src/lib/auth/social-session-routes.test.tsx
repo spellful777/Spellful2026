@@ -94,6 +94,7 @@ function homeContent(data: unknown) {
   element.innerHTML = renderToStaticMarkup(
     <HelmetProvider><MemoryRouter><HomePage /></MemoryRouter></HelmetProvider>,
   );
+  document.body.replaceChildren(element);
   return within(element);
 }
 
@@ -104,10 +105,10 @@ it('opens the public feed from the homepage invitation', () => {
   expect(home.getByRole('heading', { name: 'Connect with the Spellful community' })).toBeTruthy();
 });
 
-it('renders the member dashboard and the shared homepage sections alongside the Spark composer link', () => {
+it('opens the feed from the member dashboard without duplicating its composer', () => {
   const home = homeContent({ user: { id: 'test-member', name: 'Test Member' } });
   expect(home.getByText('Your Inner Universe')).toBeTruthy();
   expect(home.getByRole('heading', { name: 'Explore the Craft' })).toBeTruthy();
-  expect(home.getByRole('link', { name: 'Post' })).toHaveAttribute('href', '/community/new?kind=spark');
+  expect(home.queryByRole('link', { name: 'Post' })).toBeNull();
   expect(home.getByRole('link', { name: 'For You' })).toHaveAttribute('href', '/community');
 });

@@ -1087,7 +1087,7 @@ export default function MoonCalendarPage() {
                     Create a free account to save your entries across cycles.
                   </p>
                   <Link
-                    to="/sign-up"
+                    to="/signup"
                     className="text-xs px-4 py-2 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--primary) / 0.12)',
@@ -1349,7 +1349,7 @@ export default function MoonCalendarPage() {
                 </p>
                 <div className="flex flex-wrap gap-3 justify-center">
                   <Link
-                    to="/sign-up"
+                    to="/signup"
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--primary))',
@@ -1360,7 +1360,7 @@ export default function MoonCalendarPage() {
                     Create Free Account
                   </Link>
                   <Link
-                    to="/sign-in"
+                    to="/login"
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--muted))',

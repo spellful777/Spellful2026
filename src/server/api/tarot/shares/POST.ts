@@ -133,6 +133,8 @@ export default async function handler(req: Request, res: Response): Promise<void
        ${safeSpreadName}, ${cardsJson}, ${shareMode}, ${safeTitle}, ${safeSummary}, NOW())
   `);
 
-  const shareUrl = `https://spellful.com/tarot/share/${publicId}`;
+  const stagingHost = 'avh0nx8j7l.c39.airoapp.ai';
+  const publicHost = req.hostname === stagingHost ? stagingHost : 'spellful.com';
+  const shareUrl = `https://${publicHost}/tarot/share/${publicId}`;
   res.status(201).json({ publicId, url: shareUrl });
 }

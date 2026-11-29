@@ -42,9 +42,9 @@ export interface PushPayload {
   url?: string;
 }
 
-export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
+export async function sendPushToUser(userId: string, payload: PushPayload): Promise<number> {
   const wp = await ensureConfigured();
-  if (!wp) return;
+  if (!wp) return 0;
 
   // Respect notif_preview_private — if the user has opted for lock-screen privacy,
   // replace the message body with a generic placeholder so the content is not
@@ -93,4 +93,5 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
       }
     }
   }
+  return results.filter(result => result.status === 'fulfilled').length;
 }

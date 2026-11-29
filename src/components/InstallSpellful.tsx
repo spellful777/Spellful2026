@@ -124,8 +124,8 @@ function InstallBanner() {
   const [expanded, setExpanded] = useState(false);
   const instructionsId = 'install-banner-instructions';
 
-  // Don't show banner if: already installed, native app, iOS (App Store instead), banner dismissed, or env unknown/SSR
-  if (isInstalled || env === 'capacitor' || env === 'standalone' || env === 'ios-safari' || env === 'unknown' || bannerDismissed) return null;
+  // Don't show banner if: already installed, native app, banner dismissed, or env unknown/SSR
+  if (isInstalled || env === 'capacitor' || env === 'standalone' || env === 'unknown' || bannerDismissed) return null;
 
   return (
     <motion.div
@@ -233,35 +233,8 @@ function InstallSection() {
         <img src="/assets/media/spellful-icon-192.png" alt="" className="w-8 h-8 rounded-lg shrink-0" width={32} height={32} loading="lazy" aria-hidden="true" />
         <div>
           <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>You're using the Spellful app</p>
-          <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>Installed from the App Store or Google Play.</p>
+          <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>You’re using the Spellful app on this device.</p>
         </div>
-      </div>
-    );
-  }
-
-  // iOS — direct to App Store instead of PWA instructions
-  if (env === 'ios-safari') {
-    return (
-      <div
-        className="rounded-2xl px-4 py-3 flex items-center gap-3"
-        style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-        role="region"
-        aria-label="Get Spellful on the App Store"
-      >
-        <img src="/assets/media/spellful-icon-192.png" alt="" className="w-10 h-10 rounded-xl shrink-0" width={40} height={40} loading="lazy" aria-hidden="true" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>Get the Spellful app</p>
-          <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>Download on the App Store for the full experience.</p>
-        </div>
-        <a
-          href="https://apps.apple.com/app/spellful/id6738286867"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="shrink-0 text-xs px-3 py-1.5 rounded-full font-medium transition-all hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}
-        >
-          App Store
-        </a>
       </div>
     );
   }

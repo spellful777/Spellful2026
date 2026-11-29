@@ -97,7 +97,7 @@ export default function CreatorApplicationPage() {
           <h1 className="font-serif text-2xl" style={{ color: 'hsl(var(--foreground))' }}>{c.signInRequired}</h1>
           <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>{c.signInDesc}</p>
           <Button asChild className="bg-primary text-primary-foreground">
-            <Link to="/auth/sign-in">{c.signInButton}</Link>
+            <Link to="/login?redirect=/creator-application">{c.signInButton}</Link>
           </Button>
         </div>
       </main>

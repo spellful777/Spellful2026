@@ -12,7 +12,7 @@ interface ShareRow {
   public_id: string;
   spread_type: string;
   spread_name: string;
-  cards_snapshot: string;
+  cards_snapshot: string | unknown[];
   share_mode: string;
   public_title: string;
   public_summary: string;
@@ -20,12 +20,10 @@ interface ShareRow {
   revoked_at: Date | null;
 }
 
-export default async function handler(req: Request<{ publicId: string }>, res: Response): Promise<void> {
-  const { publicId } = req.params;
+export async function publicTarotShare(publicId: string) {
 
   if (!publicId || !/^[A-Za-z0-9_-]{20,30}$/.test(publicId)) {
-    res.status(404).json({ error: 'Not found' });
-    return;
+    return null;
   }
 
   const [rows] = await db.execute(
@@ -38,18 +36,18 @@ export default async function handler(req: Request<{ publicId: string }>, res: R
 
   const share = rows[0];
   if (!share || share.revoked_at != null) {
-    res.status(404).json({ error: 'This reading share is no longer available.' });
-    return;
+    return null;
   }
 
   let cards: unknown[] = [];
   try {
-    cards = JSON.parse(share.cards_snapshot) as unknown[];
+    const snapshot = typeof share.cards_snapshot === 'string' ? JSON.parse(share.cards_snapshot) : share.cards_snapshot;
+    if (Array.isArray(snapshot)) cards = snapshot;
   } catch {
     cards = [];
   }
 
-  res.json({
+  return {
     publicId: share.public_id,
     spreadType: share.spread_type,
     spreadName: share.spread_name,
@@ -58,5 +56,12 @@ export default async function handler(req: Request<{ publicId: string }>, res: R
     publicTitle: share.public_title,
     publicSummary: share.public_summary,
     publishedAt: share.published_at,
-  });
+  };
+}
+
+export default async function handler(req: Request<{ publicId: string }>, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const share = await publicTarotShare(req.params.publicId);
+  if (!share) return res.status(404).json({error: 'This reading share is no longer available.'});
+  return res.json(share);
 }

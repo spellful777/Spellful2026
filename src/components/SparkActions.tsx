@@ -46,6 +46,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const shareAfterMenu = useRef(false);
   const destination = '/community/post/' + post.id;
+  const [sharingImage, setSharingImage] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
   const shareUrl = shareOpen ? publicShareUrl(new URL('/community/post/' + post.id, window.location.href).href) : '';
@@ -118,6 +119,19 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
           try { const result = await shareContent({ title: 'Spellful post', url: shareUrl }); if (result.method === 'clipboard') setCopyStatus('Link copied.'); }
           catch { setCopyStatus('Select and copy the link above.'); }
         }}>Share externally</button>
+        {post.audience === 'public' && <>
+          <a className="min-h-11" href={'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareUrl)} target="_blank" rel="noopener noreferrer">Share on Facebook</a>
+          <a className="min-h-11" href={'https://x.com/intent/tweet?url=' + encodeURIComponent(shareUrl)} target="_blank" rel="noopener noreferrer">Share on X</a>
+          <button type="button" className="min-h-11" disabled={sharingImage} onClick={async () => {
+            setSharingImage(true);
+            try {
+              const { sharePostImage } = await import('@/lib/share-post-image');
+              setCopyStatus(await sharePostImage(post.id));
+            } catch (err) {
+              if (!(err instanceof Error && /abort|cancel/i.test(err.name + err.message))) setCopyStatus('Couldn’t prepare the image. Try again.');
+            } finally { setSharingImage(false); }
+          }}>{sharingImage ? 'Preparing image…' : 'Instagram image'}</button>
+        </>}
         {copyStatus && <p role="status">{copyStatus}</p>}
       </DialogContent>
     </Dialog>

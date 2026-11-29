@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { grimoire } from 'virtual:content';
 import { useEffect,useState } from 'react';
 import { Star,Sparkles,Moon,Leaf,Gem,FlameKindling,ScrollText,CloudMoon,NotebookPen } from 'lucide-react';
@@ -118,7 +119,8 @@ export function EntryFormDialog({ open, onClose, onSave, initial }: EntryFormPro
           <div className="flex flex-col gap-1.5">
             <Label style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>{grimoire.form.typeLabel}</Label>
             <div className="grid grid-cols-4 gap-2">
-              {ENTRY_TYPES.map((t) => {
+              {!isEditing && <Link to="/dream-journal" className="self-center text-center text-xs underline">Encrypted dream</Link>}
+              {ENTRY_TYPES.filter(t => t.value !== 'dream').map((t) => {
                 const TIcon = t.icon;
                 const active = type === t.value;
                 const tColor = typeColor(t.colorVar);

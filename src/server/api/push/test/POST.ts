@@ -15,11 +15,12 @@ export default async function handler(req: Request, res: Response): Promise<void
   }
 
   try {
-    await sendPushToUser(session.user.id, {
+    const accepted = await sendPushToUser(session.user.id, {
       title: '✨ Spellful Messages',
       body: 'Push notifications are working! You\'ll be alerted when new messages arrive.',
       url: '/messages',
     });
+    if (!accepted) { res.status(409).json({ error: 'No push service accepted the test notification.' }); return; }
     res.json({ ok: true, message: 'Test notification sent' });
   } catch (err) {
     console.error('push.test.error', err);

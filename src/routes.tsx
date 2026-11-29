@@ -329,7 +329,7 @@ export const routes: RouteObject[] = [
       }
     },
   },
-  { path: '/messages', element: <Lazy><MessagesPage /></Lazy> },
+  { path: '/messages/:threadId?', element: <Lazy><MessagesPage /></Lazy> },
   { path: '/privacy', element: <Lazy><PrivacyPage /></Lazy> },
   { path: '/terms', element: <Lazy><TermsPage /></Lazy> },
   { path: '/community', element: <Lazy><CommunityPage /></Lazy> },

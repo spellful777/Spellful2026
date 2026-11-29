@@ -110,7 +110,7 @@ export async function wrapVaultKey(vaultKey: CryptoKey, passphrase: string): Pro
  * Unwrap (decrypt) the vault key using the passphrase.
  * Throws if the passphrase is wrong or data is corrupted.
  */
-export async function unwrapVaultKey(vault: WrappedVault, passphrase: string): Promise<CryptoKey> {
+export async function unwrapVaultKey(vault: WrappedVault, passphrase: string, extractable = false): Promise<CryptoKey> {
   const salt = fromBase64(vault.salt);
   const iv = fromBase64(vault.iv);
   const wrappedKey = fromBase64(vault.wrappedKey);
@@ -121,7 +121,7 @@ export async function unwrapVaultKey(vault: WrappedVault, passphrase: string): P
     wrappingKey,
     { name: 'AES-GCM', iv },
     { name: 'AES-GCM', length: AES_KEY_LENGTH },
-    false, // not extractable after unwrap
+    extractable,
     ['encrypt', 'decrypt'],
   );
 }

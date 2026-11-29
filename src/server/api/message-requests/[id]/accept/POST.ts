@@ -2,6 +2,7 @@
  * POST /api/message-requests/:id/accept
  * Accept a pending message request — conversation becomes a normal inbox thread.
  */
+import { fanoutToUser } from '@/server/lib/sse-registry.js';
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
@@ -25,5 +26,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     eq(messageRequests.id, reqId), eq(messageRequests.recipientId, myId), eq(messageRequests.status, 'pending'),
   ));
   if (result.affectedRows === 0) return res.status(409).json({ error: 'Request already resolved' });
+  for (const userId of [row.requesterId, row.recipientId]) {
+    fanoutToUser(userId, { type: 'request_update', payload: { conversationId: row.conversationId } });
+  }
   res.json({ ok: true, conversationId: row.conversationId });
 }

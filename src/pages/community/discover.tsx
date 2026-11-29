@@ -73,7 +73,7 @@ function Directory({viewer}:{viewer?:string}) {
   const unique=new Map(query.data?.pages.flatMap(batch=>batch.people).map(p=>[p.id,p]));
   const people=[...unique.values()].filter(p=>q || viewer || !guestDismissed(p.id));
   return <main className="people-page">
-    <Helmet><title>People · Explore Spellful</title></Helmet>
+
     <header className="people-title">
       <h1>
         <img src={peopleWordmark} alt="People" width={640} height={201} className="block h-auto w-36 max-w-full" />
@@ -104,6 +104,12 @@ function Directory({viewer}:{viewer?:string}) {
 }
 
 export default function DiscoverPage(){
+  return <><Helmet><title>People · Explore Spellful</title>
+    <meta name="description" content="Discover Spellful members who have chosen to be visible and find people who share your interests in tarot, astrology and the craft."/>
+    <meta property="og:title" content="People · Explore Spellful"/>
+  </Helmet><DiscoverDirectory /></>;
+}
+function DiscoverDirectory(){
   const {session,isPending}=useSession();
   if(isPending) return <main className="people-page"><p role="status">Loading People…</p></main>;
   return <Directory key={session?.user.id??'guest'} viewer={session?.user.id}/>;

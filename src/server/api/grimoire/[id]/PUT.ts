@@ -1,3 +1,4 @@
+import { isEncryptedDreamWrite } from '@/server/lib/dream-entry-write';
 import type { Request, Response } from 'express';
 import { db } from '../../../db/client.js';
 import { grimoireEntries } from '../../../db/schema.js';
@@ -32,6 +33,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       metadata?: Record<string, unknown>;
     };
 
+    if (existing.type === 'dream' &&
+        ['metadata', 'title', 'content', 'notes', 'tags', 'category'].some(k => k in req.body) &&
+        !isEncryptedDreamWrite(req.body)) {
+      return res.status(400).json({error: 'Edit dreams through your encrypted Dream Journal.'});
+    }
     await db
       .update(grimoireEntries)
       .set({

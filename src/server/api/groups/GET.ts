@@ -34,14 +34,14 @@ export default async function handler(req: Request, res: Response): Promise<void
         SELECT lm.content
         FROM group_messages lm
         WHERE lm.group_id = gc.id AND lm.deleted_at IS NULL
-        ORDER BY lm.created_at DESC
+        ORDER BY lm.id DESC
         LIMIT 1
       ) AS lastMessageContent,
       (
         SELECT lm.created_at
         FROM group_messages lm
         WHERE lm.group_id = gc.id AND lm.deleted_at IS NULL
-        ORDER BY lm.created_at DESC
+        ORDER BY lm.id DESC
         LIMIT 1
       ) AS lastMessageAt,
       (
@@ -49,7 +49,9 @@ export default async function handler(req: Request, res: Response): Promise<void
         WHERE unread.group_id = gc.id
           AND unread.sender_id != ${userId}
           AND unread.deleted_at IS NULL
-          AND unread.created_at > COALESCE(gm.joined_at, '1970-01-01')
+          AND unread.system_message IS NULL
+          AND unread.id > gm.last_read_message_id
+          AND unread.created_at >= gm.joined_at
       ) AS unreadCount
     FROM group_conversations gc
     INNER JOIN group_members gm ON gm.group_id = gc.id AND gm.user_id = ${userId} AND gm.left_at IS NULL

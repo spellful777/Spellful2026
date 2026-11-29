@@ -60,13 +60,14 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   if (event.action === 'dismiss') return;
 
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/messages';
+  const candidate = new URL(event.notification.data?.url || '/messages', self.location.origin);
+  const targetUrl = candidate.origin === self.location.origin ? candidate.href : new URL('/messages', self.location.origin).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       // Focus an existing messages tab if open
       for (const client of clients) {
-        if (client.url.includes('/messages') && 'focus' in client) {
+        if (client.url === targetUrl && 'focus' in client) {
           return client.focus();
         }
       }

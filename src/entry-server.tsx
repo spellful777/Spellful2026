@@ -56,6 +56,9 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
     requestContext: {publicPostPreview: async (id:number) => {
       const { publicPostPreview } = await import('./server/lib/spark-share-meta');
       return publicPostPreview(id);
+    }, publicTarotShare: async (id:string) => {
+      const {publicTarotShare} = await import('./server/api/tarot/shares/[publicId]/GET');
+      return publicTarotShare(id);
     }},
   });
 

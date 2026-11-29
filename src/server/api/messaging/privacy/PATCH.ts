@@ -34,6 +34,9 @@ export default async function handler(req: Request, res: Response): Promise<void
     res.status(400).json({ error: 'Invalid groupInvitePermission value' }); return;
   }
 
+  if ([showTypingIndicators,showReadReceipts,allowVoiceMessages,notificationPreview].some(v => v !== undefined && typeof v !== 'boolean')) {
+    res.status(400).json({error:'A boolean preference was expected.'}); return;
+  }
   const wcm = (whoCanMessage as string | undefined) ?? 'everyone';
   const pv = (presenceVisibility as string | undefined) ?? 'everyone';
   const sti = showTypingIndicators !== undefined ? (showTypingIndicators ? 1 : 0) : 1;
@@ -48,13 +51,13 @@ export default async function handler(req: Request, res: Response): Promise<void
        show_read_receipts, group_invite_permission, allow_voice_messages, notification_preview)
     VALUES (${userId}, ${wcm}, ${pv}, ${sti}, ${srr}, ${gip}, ${avm}, ${np})
     ON DUPLICATE KEY UPDATE
-      who_can_message = VALUES(who_can_message),
-      presence_visibility = VALUES(presence_visibility),
-      show_typing_indicators = VALUES(show_typing_indicators),
-      show_read_receipts = VALUES(show_read_receipts),
-      group_invite_permission = VALUES(group_invite_permission),
-      allow_voice_messages = VALUES(allow_voice_messages),
-      notification_preview = VALUES(notification_preview),
+      who_can_message = IF(${whoCanMessage !== undefined}, VALUES(who_can_message), who_can_message),
+      presence_visibility = IF(${presenceVisibility !== undefined}, VALUES(presence_visibility), presence_visibility),
+      show_typing_indicators = IF(${showTypingIndicators !== undefined}, VALUES(show_typing_indicators), show_typing_indicators),
+      show_read_receipts = IF(${showReadReceipts !== undefined}, VALUES(show_read_receipts), show_read_receipts),
+      group_invite_permission = IF(${groupInvitePermission !== undefined}, VALUES(group_invite_permission), group_invite_permission),
+      allow_voice_messages = IF(${allowVoiceMessages !== undefined}, VALUES(allow_voice_messages), allow_voice_messages),
+      notification_preview = IF(${notificationPreview !== undefined}, VALUES(notification_preview), notification_preview),
       updated_at = NOW()
   `);
 

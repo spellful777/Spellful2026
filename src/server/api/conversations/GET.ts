@@ -135,7 +135,7 @@ export default async function handler(req: Request, res: Response) {
         WHERE msg.id > COALESCE(state.cleared_through_message_id, 0)
           AND msg.conversation_id IN (${sql.join(paginated.map((c) => sql`${c.id}`), sql`, `)})
           AND sender_id != ${myId}
-          AND read_at IS NULL
+          AND read_at IS NULL AND msg.deleted_at IS NULL
           AND status = 'sent'
         GROUP BY msg.conversation_id
       `)) as unknown as [Array<{ conversation_id: number; cnt: number }>, unknown]

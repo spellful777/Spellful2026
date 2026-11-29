@@ -6,6 +6,7 @@
  * the database). Each ALTER is guarded by a SHOW COLUMNS check so it is safe
  * to re-run at any time.
  */
+import { databaseTls } from './tls.mjs';
 import { createConnection } from 'mysql2/promise';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +23,7 @@ const conn = await createConnection({
   password: cfg.PASSWORD,
   database: cfg.NAME,
   port: parseInt(cfg.PORT),
-  ssl: { rejectUnauthorized: false },
+  ssl: databaseTls,
 });
 
 // ── user table ───────────────────────────────────────────────────────────────

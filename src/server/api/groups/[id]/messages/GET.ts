@@ -74,5 +74,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const hasMore = (selectRows<unknown>(rows)).length === limit;
   const oldestId = messages.length ? (messages[0] as { id: number }).id : null;
 
+  if (!before && messages.length) {
+    await db.execute(sql`UPDATE group_members SET last_read_message_id = GREATEST(last_read_message_id, ${messages[messages.length - 1].id})
+      WHERE group_id = ${groupId} AND user_id = ${userId} AND left_at IS NULL`);
+  }
   res.json({ messages, hasMore, oldestId });
 }
