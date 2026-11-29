@@ -4,8 +4,8 @@ import { notifyCommunityMentions } from '@/server/lib/community-mention-notifica
 import { visiblePostForMember } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityReplies, communityPosts, communityNotifications } from '@/server/db/schema.js';
-import { and, eq, sql } from 'drizzle-orm';
+import { communityReplies, communityPosts, communityNotifications, communityMutes, user } from '@/server/db/schema.js';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 import { isBlocked } from '@/server/lib/block-check.js';
@@ -42,6 +42,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     readingHtml = rendered;
   }
 
+  let parentAuthor: string | undefined;
   let depth = 0;
   if (parentId != null) {
     if (!Number.isSafeInteger(parentId) || parentId < 1) {
@@ -54,9 +55,13 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     if (!parent || await isBlocked(session.user.id, parent.userId)) {
       return res.status(404).json({ error: 'Parent reply not found' });
     }
+    parentAuthor = parent.userId;
     depth = Math.min((parent.depth ?? 0) + 1, MAX_DEPTH);
   }
 
+  const recipientIds = new Set([post.userId]);
+  if (parentAuthor) recipientIds.add(parentAuthor);
+  recipientIds.delete(session.user.id);
   const replyId = await db.transaction(async (tx) => {
     const [result] = await tx.insert(communityReplies).values({
       postId,
@@ -67,20 +72,24 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     });
     await tx.update(communityPosts).set({ replyCount: sql`COALESCE(reply_count, 0) + 1` })
       .where(eq(communityPosts.id, postId));
+    if (recipientIds.size) {
+      const recipients = await tx.select({ id: user.id }).from(user)
+        .innerJoin(communityPosts, visiblePostForMember(postId, user.id))
+        .where(and(inArray(user.id, [...recipientIds]), sql`not exists (select 1 from ${communityMutes}
+          where ${communityMutes.userId} = ${user.id} and ${communityMutes.postId} = ${postId})`));
+      if (recipients.length) {
+        await tx.insert(communityNotifications).values(recipients.map(recipient => ({
+          userId: recipient.id,
+          type: 'reply',
+          actorId: session.user.id,
+          postId,
+          replyId: result.insertId,
+          message: recipient.id === parentAuthor ? 'Someone replied to your comment.' : 'Someone replied to your post.',
+        })));
+      }
+    }
     return result.insertId;
   });
-
-  // Notify post author (if not self)
-  if (post.userId !== session.user.id) {
-    await db.insert(communityNotifications).values({
-      userId: post.userId,
-      type: 'reply',
-      actorId: session.user.id,
-      postId,
-      replyId,
-      message: 'Someone replied to your post.',
-    }).catch(() => {});
-  }
 
   if (followUp) {
     await notifyCommunityFollowUp(postId, replyId, session.user.id).catch(() => {
@@ -89,7 +98,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return res.status(201).json({ id: replyId });
   }
 
-  await notifyCommunityMentions({ html: body, actorId: session.user.id, postId, replyId, alreadyNotified: post.userId }).catch(() => {
+  await notifyCommunityMentions({ html: body, actorId: session.user.id, postId, replyId, alreadyNotified: [...recipientIds] }).catch(() => {
     console.error('community.mention-notifications.failed');
   });
 

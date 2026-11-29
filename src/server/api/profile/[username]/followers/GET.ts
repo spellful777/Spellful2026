@@ -33,7 +33,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
   }
 
   const [result] = await db.execute(sql`
-    select user_follows.id as cursor, ${user.username} as username, ${user.name} as name
+    select user_follows.id as follow_id, ${user.username} as username, ${user.name} as name
     from user_follows inner join ${user} on ${user.id} = user_follows.follower_id
     where user_follows.following_id = ${owner.id}
       and (${viewer} = ${owner.id} or exists (
@@ -56,11 +56,11 @@ export default async function handler(req: Request<{ username: string }>, res: R
           or (${communityBlocks.blockedId} = ${viewer} and ${communityBlocks.blockerId} = ${user.id}))
     order by user_follows.id desc limit 21
   `);
-  const rows = result as unknown as { cursor: number; username: string; name: string }[];
+  const rows = result as unknown as { follow_id: number; username: string; name: string }[];
   const followers = rows.slice(0, 20);
   res.json({
     followers: followers.map(({ username, name }) => ({ username, name })),
-    next: rows.length > 20 ? followers.at(-1)?.cursor : null,
+    next: rows.length > 20 ? followers.at(-1)?.follow_id : null,
   });
 }
 

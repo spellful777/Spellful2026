@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { authClient, useSession } from '@/lib/auth/auth-client';
+import { toSafeInternalPath } from '@/lib/auth/safe-redirect';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -96,8 +97,8 @@ export default function LoginPage() {
   // send members to their Sanctuary instead, so login feels like a homecoming.
   const safeRedirect = useCallback((): string => {
     const settingsPaths = ['/account', '/account/profile'];
-    const raw = searchParams.get('redirect') ?? '';
-    if (raw.startsWith('/') && !raw.startsWith('//') && !settingsPaths.includes(raw)) {
+    const raw = toSafeInternalPath(searchParams.get('redirect'));
+    if (raw && !settingsPaths.includes(raw)) {
       return raw;
     }
     return '/sanctuary';
@@ -132,6 +133,8 @@ export default function LoginPage() {
         } else {
           setError(result.error.message ?? 'Invalid email or password.');
         }
+      } else if (result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
+        setStep('twofa');
       } else {
         navigate(safeRedirect());
       }
@@ -148,9 +151,8 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const twoFactor = (authClient as unknown as { twoFactor?: { verifyTotp: (opts: { code: string }) => Promise<{ error?: { message?: string } }> } }).twoFactor;
-      const result = await twoFactor?.verifyTotp({ code: twoFaCode });
-      if (result?.error) {
+      const result = await authClient.twoFactor.verifyTotp({ code: twoFaCode });
+      if (result.error) {
         setError(result.error.message ?? 'Invalid code. Please try again.');
       } else {
         navigate(safeRedirect());
@@ -268,6 +270,7 @@ export default function LoginPage() {
                     </p>
                   </div>
 
+                  {searchParams.get('verified') === '1' && <p role="status" className="mb-4 text-center text-sm">Your email is verified. Sign in to continue.</p>}
                   <form onSubmit={handleSubmit} className="space-y-5">
                     <div className="space-y-2">
                       <Label htmlFor="email" style={{ fontFamily: 'var(--font-sans)', fontSize: '0.75rem', letterSpacing: '0.08em', color: 'hsl(var(--muted-foreground))' }}>

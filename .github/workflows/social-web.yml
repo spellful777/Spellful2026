@@ -1,0 +1,50 @@
+name: Social web checks
+
+on:
+  push:
+    branches: [feature/spellful-social-v2]
+  pull_request:
+    branches: [feature/spellful-social-v2]
+
+permissions:
+  contents: read
+
+jobs:
+  member-journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: local-ci-only
+          MYSQL_ROOT_HOST: '%'
+        ports: [3306/tcp]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -plocal-ci-only"
+          --health-interval=5s --health-timeout=5s --health-retries=24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm run build
+      - run: node qa/web/social-flow.mjs
+        env:
+          QA_MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+          QA_MYSQL_ROOT_PASSWORD: local-ci-only
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --run

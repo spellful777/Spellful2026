@@ -1,4 +1,4 @@
-import { mysqlTable, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex, foreignKey } from 'drizzle-orm/mysql-core';
 // Note: tinyint imported above; used for TINYINT columns
 
 // ─── BetterAuth tables ───────────────────────────────────────────────────────
@@ -1122,13 +1122,16 @@ export const creatorApplicationEvents = mysqlTable(
   'creator_application_events',
   {
     id: int('id').primaryKey().autoincrement(),
-    applicationId: int('application_id').notNull().references(() => creatorApplications.id, { onDelete: 'cascade' }),
+    applicationId: int('application_id').notNull(),
     actorId: varchar('actor_id', { length: 36 }).references(() => user.id, { onDelete: 'set null' }),
     eventType: varchar('event_type', { length: 50 }).notNull(), // submitted | info_requested | approved | rejected | withdrawn | note_added
     note: text('note').default(''), // public-facing message (no internal staff notes)
     createdAt: timestamp('created_at').defaultNow(),
   },
-  (t) => [index('idx_cae_app').on(t.applicationId)],
+  (t) => [
+    index('idx_cae_app').on(t.applicationId),
+    foreignKey({ name: 'fk_cae_application', columns: [t.applicationId], foreignColumns: [creatorApplications.id] }).onDelete('cascade'),
+  ],
 );
 
 // ─── RBAC — User Badges ───────────────────────────────────────────────────────

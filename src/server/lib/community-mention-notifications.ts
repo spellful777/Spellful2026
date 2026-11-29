@@ -12,14 +12,14 @@ export async function notifyCommunityMentions({
   actorId: string;
   postId: number;
   replyId?: number;
-  alreadyNotified?: string;
+  alreadyNotified?: string[];
 }) {
   const names = communityMentionRecipients(html);
   if (!names.length) return;
 
   const excluded = await getBlockedUserIds(actorId);
   excluded.add(actorId);
-  if (alreadyNotified) excluded.add(alreadyNotified);
+  for (const id of alreadyNotified ?? []) excluded.add(id);
   const recipients = await db.select({ id: user.id }).from(user)
     .innerJoin(communityPosts, visiblePostForMember(postId, user.id))
     .where(and(

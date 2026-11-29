@@ -1,4 +1,3 @@
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
 /**
  * GET /api/notifications/summary
  *
@@ -21,6 +20,9 @@ import {
   communityBlocks,
 } from '@/server/db/schema.js';
 import { or, eq, and, gt, isNull, count, ne, inArray } from 'drizzle-orm';
+
+import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { visibleCommunityNotification } from '@/server/lib/community-notification-access.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
@@ -75,7 +77,7 @@ export default async function handler(req: Request, res: Response) {
   const [notifRow] = await db
     .select({ cnt: count() })
     .from(communityNotifications)
-    .where(and(eq(communityNotifications.userId, myId), eq(communityNotifications.isRead, false)));
+    .where(and(visibleCommunityNotification(myId), eq(communityNotifications.isRead, false)));
   const unreadCommunity = Number(notifRow?.cnt ?? 0);
 
   // ── 4. New community posts since feed cursor ─────────────────────────────────
