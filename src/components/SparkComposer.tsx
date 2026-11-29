@@ -169,7 +169,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             <X aria-hidden="true" className="size-6" />
           </button>);
   const postButton = (<button type="submit" disabled={(!!destination && audience === 'coven') || (!session && !readingDraft) || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
-            aria-busy={submitting} className="spark-draft-post coven-press">
+            aria-busy={submitting} className="spark-draft-post coven-press gold-action">
             {submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : error ? 'Retry post' : 'Post'}
           </button>);
   const avatar = author && (<img src={profileAvatar(author.image, member?.avatarPreset)} alt="" onError={event => {

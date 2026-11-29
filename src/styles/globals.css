@@ -1577,3 +1577,21 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
   outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
 }
+
+/* Use the command center's gold for the mail glyph and primary writing actions. */
+.gold-action:enabled,
+.gold-mail-action > svg {
+  filter: drop-shadow(0 0 4px hsl(var(--primary) / 0.24));
+}
+
+@media (hover: hover) {
+  .gold-action:enabled:hover,
+  .gold-mail-action:hover > svg {
+    filter: drop-shadow(0 0 6px hsl(var(--primary) / 0.36));
+  }
+}
+
+.gold-action:enabled:is(:active, :focus-visible),
+.gold-mail-action:is(:active, :focus-visible) > svg {
+  filter: drop-shadow(0 0 7px hsl(var(--primary) / 0.42));
+}

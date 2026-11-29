@@ -83,7 +83,7 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
               <DropdownMenuItem asChild><Link to={COMMUNITY_CONNECTIONS}>My Coven</Link></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Link to="/messages" aria-label="Messages" title="Messages"><Mail size={20} aria-hidden="true" /></Link>
+          <Link className="gold-mail-action" to="/messages" aria-label="Messages" title="Messages"><Mail size={20} aria-hidden="true" /></Link>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><button type="button" aria-label="My profile" title="My profile">
               <AvatarWithFrame size={30} src={image} alt="" />

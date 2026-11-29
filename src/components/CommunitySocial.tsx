@@ -194,7 +194,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <Helmet><title>{viewer ? 'Community | Spellful' : 'Spellful Social · Public community'}</title></Helmet>
     <HomeSocialMenu community visitor={!viewer} username={username} memberId={viewer} image={image} />
-    {viewer && !draft && !keyboard && <button ref={postButton} type="button" className="feed-compose-button" aria-label="New post" onClick={() => openComposer()}>
+    {viewer && !draft && !keyboard && <button ref={postButton} type="button" className="feed-compose-button gold-action" aria-label="New post" onClick={() => openComposer()}>
       <SquarePen size={20} aria-hidden="true" />Post
     </button>}
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">

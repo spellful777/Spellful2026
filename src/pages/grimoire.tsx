@@ -201,7 +201,7 @@ function Library() {
             </p>
           </div>
         </div>
-        <Button className="grim-new" onClick={() => setEditor('new')}>
+        <Button className="grim-new gold-action" onClick={() => setEditor('new')}>
           <Plus size={17} />
           New entry
         </Button>
