@@ -9,6 +9,7 @@ import type { AstroEvent } from '@/lib/astro-feed';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
 import { getMoonPhase } from '@/lib/moon-phase-engine';
 import TwinkleStars from '@/components/TwinkleStars';
+import cosmicCalendarWordmark from '@/assets/cosmic-calendar-wordmark.png';
 
 // ─── Moon glyph ───────────────────────────────────────────────────────────────
 function moonGlyph(phase: string): string {
@@ -512,13 +513,13 @@ function CosmicCalendarCard() {
       style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
     >
       {/* Header */}
-      <div className="px-5 pt-5 pb-3 flex items-center justify-between">
-        <p style={{ fontFamily: 'var(--font-heading)', fontSize: '1.05rem', color: 'hsl(var(--foreground))' }}>
-          Cosmic Calendar
-        </p>
+      <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
+        <h2 className="min-w-0">
+          <img src={cosmicCalendarWordmark} alt="Cosmic Calendar" width={880} height={141} className="block h-auto w-44 max-w-full" />
+        </h2>
         <Link
           to="/calendar"
-          className="text-xs transition-opacity hover:opacity-70"
+          className="shrink-0 whitespace-nowrap text-xs transition-opacity hover:opacity-70"
           style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}
         >
           View All →
