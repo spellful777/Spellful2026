@@ -30,6 +30,7 @@ const MoonRitualPage = lazy(() => import('./pages/moon-ritual'));
 const DashboardPage = lazy(() => import('./pages/dashboard'));
 const TimelinePage = lazy(() => import('./pages/timeline'));
 const CalendarPage = lazy(() => import('./pages/calendar'));
+const DreamSymbolsPage = lazy(() => import('./pages/dream-symbols'));
 const DreamJournalPage = lazy(() => import('./pages/dream-journal'));
 const SanctuaryPage = lazy(() => import('./pages/sanctuary'));
 const SpellsPage = lazy(() => import('./pages/spells/index'));
@@ -262,6 +263,22 @@ export const routes: RouteObject[] = [
   {
     path: '/calendar',
     element: <Lazy><CalendarPage /></Lazy>,
+  },
+  {
+    path: '/dream-symbols',
+    element: <Lazy><DreamSymbolsPage /></Lazy>,
+  },
+  {
+    path: '/dream-symbols/:slug',
+    loader: async ({ params }) => {
+      const { dreamSymbols } = await import('./lib/dream-symbols');
+      if (!dreamSymbols.some(symbol => symbol.slug === params.slug)) {
+        throw new Response('Unknown dream symbol', { status: 404 });
+      }
+      return null;
+    },
+    element: <Lazy><DreamSymbolsPage /></Lazy>,
+    errorElement: <ProdNotFoundPage />,
   },
   {
     path: '/dream-journal',

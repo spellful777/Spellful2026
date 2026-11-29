@@ -71,6 +71,7 @@ const CATEGORIES: ExploreCategory[] = [
     label: 'Inner Work',
     color: 'hsl(var(--secondary))',
     items: [
+      { label: 'Dream Symbol Library', href: '/dream-symbols', icon: <BookOpen className="w-5 h-5" />, desc: 'Dream meanings across cultures', tags: ['dream', 'symbol', 'dictionary', 'sleep', 'interpretation', 'animals', 'death'] },
       { label: 'Dream Journal', href: '/dream-journal', icon: <BookOpen className="w-5 h-5" />, desc: 'Encrypted dream records', tags: ['dream', 'journal', 'sleep', 'subconscious'] },
       { label: 'Compatibility', href: '/compatibility', icon: <Heart className="w-5 h-5" />, desc: 'Synastry & connections', tags: ['compatibility', 'synastry', 'relationships'] },
     ],

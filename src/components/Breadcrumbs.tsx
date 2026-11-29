@@ -29,6 +29,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   'numerology':        'Numerology',
   'runes':             'Runes',
   'compatibility':     'Compatibility',
+  'dream-symbols':      'Dream Symbol Library',
   'dream-journal':     'Dream Journal',
   'horoscope':         'Horoscope',
   'about':             'About',

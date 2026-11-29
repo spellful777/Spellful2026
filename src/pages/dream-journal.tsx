@@ -1,6 +1,6 @@
 import { dream_journal } from 'virtual:content';
 import dreamJournalWordmark from '@/assets/dream-journal-wordmark.png';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
@@ -105,115 +105,7 @@ const MOODS = [
   { value: 'neutral', label: 'Neutral', emoji: '⚖️' },
 ];
 
-// ─── Dream Symbol Library ─────────────────────────────────────────────────────
-
-interface DreamSymbol {
-  symbol: string;
-  emoji: string;
-  themes: string[];
-  interpretation: string;
-  culturalNotes: string;
-  questions: string[];
-}
-
-const DREAM_SYMBOLS: DreamSymbol[] = [
-  {
-    symbol: 'Water',
-    emoji: '💧',
-    themes: ['emotions', 'unconscious', 'change', 'purification'],
-    interpretation: 'Water often reflects the emotional landscape of the dreamer. Calm water may suggest inner peace or clarity; turbulent water can point to emotional overwhelm or unresolved feelings.',
-    culturalNotes: 'In Jungian psychology, water represents the unconscious mind. Many traditions associate water with the feminine, the moon, and cycles of renewal.',
-    questions: ['What was the quality of the water — calm, stormy, murky, clear?', 'Were you in the water or observing it?', 'What emotions arose in the dream?'],
-  },
-  {
-    symbol: 'Flying',
-    emoji: '🕊️',
-    themes: ['freedom', 'perspective', 'ambition', 'escape'],
-    interpretation: 'Flying dreams often arise during periods of confidence, creative expansion, or a desire for freedom. Difficulty flying may reflect obstacles or self-doubt in waking life.',
-    culturalNotes: 'Across many cultures, flight symbolizes spiritual ascent, liberation from earthly concerns, or the soul\'s journey. In lucid dreaming traditions, flying is a common first conscious act.',
-    questions: ['Were you flying freely or struggling?', 'What were you flying toward or away from?', 'How did it feel — exhilarating, frightening, peaceful?'],
-  },
-  {
-    symbol: 'House',
-    emoji: '🏠',
-    themes: ['self', 'psyche', 'identity', 'family'],
-    interpretation: 'A house in dreams often represents the self or psyche. Different rooms may correspond to different aspects of your inner life. An unfamiliar house may suggest unexplored parts of yourself.',
-    culturalNotes: 'Carl Jung described the house as a symbol of the psyche, with the basement representing the unconscious and upper floors the higher mind or aspirations.',
-    questions: ['Was it your home or a stranger\'s?', 'What condition was the house in?', 'Were there rooms you couldn\'t enter or hadn\'t seen before?'],
-  },
-  {
-    symbol: 'Shadow Figure',
-    emoji: '🌑',
-    themes: ['shadow self', 'unconscious', 'fear', 'integration'],
-    interpretation: 'A dark or shadowy figure often represents the Jungian "shadow" — aspects of yourself that have been suppressed or not yet acknowledged. Meeting this figure with curiosity rather than fear can be transformative.',
-    culturalNotes: 'In Jungian psychology, the shadow contains both feared and unlived potential. Many spiritual traditions speak of confronting one\'s darkness as a path to wholeness.',
-    questions: ['Did the figure feel threatening or neutral?', 'Did it resemble anyone you know?', 'What happened when you faced it?'],
-  },
-  {
-    symbol: 'Teeth Falling Out',
-    emoji: '🦷',
-    themes: ['anxiety', 'communication', 'appearance', 'loss'],
-    interpretation: 'One of the most common dream symbols. Often associated with anxiety about appearance, communication, or fear of loss. May arise during periods of stress or major life transitions.',
-    culturalNotes: 'In some folk traditions, teeth dreams were seen as omens. Modern dream research links them most commonly to stress and anxiety rather than prophetic meaning.',
-    questions: ['What emotion accompanied the dream?', 'Are you anxious about how others perceive you?', 'What in your life feels unstable or at risk?'],
-  },
-  {
-    symbol: 'Snake',
-    emoji: '🐍',
-    themes: ['transformation', 'healing', 'wisdom', 'fear', 'sexuality'],
-    interpretation: 'Snakes carry rich symbolic meaning across cultures. They can represent transformation (shedding skin), hidden wisdom, primal energy, or fears that need to be faced.',
-    culturalNotes: 'In Greek mythology, snakes were associated with Asclepius and healing. In many Indigenous traditions, the serpent is a symbol of earth wisdom and renewal. In Kundalini yoga, the serpent represents awakening energy.',
-    questions: ['Was the snake threatening or peaceful?', 'What did you feel — fear, fascination, reverence?', 'What transformation might be underway in your life?'],
-  },
-  {
-    symbol: 'Being Chased',
-    emoji: '🏃',
-    themes: ['avoidance', 'anxiety', 'unresolved conflict', 'pressure'],
-    interpretation: 'Chase dreams often reflect something in waking life you are avoiding — a difficult conversation, a decision, or an emotion. The pursuer may represent an aspect of yourself or a situation demanding attention.',
-    culturalNotes: 'Across cultures, chase dreams are among the most universal. They are often interpreted as the psyche\'s way of drawing attention to something that needs to be faced rather than fled.',
-    questions: ['What or who was chasing you?', 'Did you escape, or did you turn to face it?', 'What in your waking life might you be avoiding?'],
-  },
-  {
-    symbol: 'Death',
-    emoji: '💀',
-    themes: ['transformation', 'endings', 'rebirth', 'change'],
-    interpretation: 'Death in dreams rarely predicts literal death. It more often symbolizes the end of a phase, the death of an old identity, or a significant transformation. It can be a powerful symbol of renewal.',
-    culturalNotes: 'In tarot, the Death card represents transformation and new beginnings. Many spiritual traditions view death as a threshold, not an ending.',
-    questions: ['Who or what died in the dream?', 'What phase of your life might be ending?', 'What new beginning might this make space for?'],
-  },
-  {
-    symbol: 'Forest',
-    emoji: '🌲',
-    themes: ['unconscious', 'mystery', 'nature', 'getting lost', 'discovery'],
-    interpretation: 'A forest often represents the unconscious mind — vast, mysterious, and full of both danger and treasure. Getting lost in a forest may reflect feeling overwhelmed; finding a path suggests emerging clarity.',
-    culturalNotes: 'In fairy tales and mythology, the forest is a liminal space where transformation occurs. It is the realm of the wild self, beyond the boundaries of the known.',
-    questions: ['Were you lost or purposefully exploring?', 'Was the forest dark and threatening or beautiful and alive?', 'What did you find or encounter there?'],
-  },
-  {
-    symbol: 'Baby or Child',
-    emoji: '👶',
-    themes: ['new beginnings', 'innocence', 'potential', 'vulnerability', 'inner child'],
-    interpretation: 'A baby or child in dreams often represents new beginnings, untapped potential, or the inner child. A neglected child may point to parts of yourself that need nurturing.',
-    culturalNotes: 'In Jungian psychology, the child archetype represents the potential for wholeness and the promise of new growth. Many traditions associate children with purity and divine connection.',
-    questions: ['Was the child healthy and cared for, or in need?', 'Did the child feel like you, or someone else?', 'What new project, relationship, or aspect of yourself might this represent?'],
-  },
-  {
-    symbol: 'Moon',
-    emoji: '🌙',
-    themes: ['intuition', 'cycles', 'the feminine', 'mystery', 'the unconscious'],
-    interpretation: 'The moon in dreams often speaks to intuition, emotional cycles, and the hidden or mysterious aspects of life. A full moon may suggest heightened awareness; a new moon, new beginnings.',
-    culturalNotes: 'Across virtually every culture, the moon is associated with the feminine, cycles, and the unconscious. In astrology, the moon governs emotions, instincts, and the inner self.',
-    questions: ['What phase was the moon in?', 'How did it make you feel — awed, comforted, unsettled?', 'What cycle in your life might be reaching a peak or beginning anew?'],
-  },
-  {
-    symbol: 'Fire',
-    emoji: '🔥',
-    themes: ['passion', 'transformation', 'destruction', 'purification', 'energy'],
-    interpretation: 'Fire is a powerful symbol of transformation. It can represent passion, creative energy, anger, or the burning away of what no longer serves. The context matters greatly.',
-    culturalNotes: 'Fire is sacred in many traditions — from Zoroastrian fire temples to the Olympic flame. It represents both destruction and renewal, the forge that transforms raw material.',
-    questions: ['Were you controlling the fire, or was it out of control?', 'What was burning?', 'Did the fire feel destructive, purifying, or energizing?'],
-  },
-];
+const DreamSymbolLibrary = lazy(() => import('@/components/DreamSymbolLibrary'));
 
 // ─── Shadow Work Prompts ──────────────────────────────────────────────────────
 
@@ -940,68 +832,6 @@ function DreamForm({ open, onClose, onSave, editing }: DreamFormProps) {
   );
 }
 
-// ─── Symbol Card ──────────────────────────────────────────────────────────────
-
-function SymbolCard({ symbol }: { symbol: DreamSymbol }) {
-  const [expanded, setExpanded] = useState(false);
-
-  return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full p-4 text-left flex items-center justify-between gap-3 hover:bg-muted/30 transition-colors"
-        aria-expanded={expanded}
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-2xl">{symbol.emoji}</span>
-          <div>
-            <h3 className="font-semibold text-foreground">{symbol.symbol}</h3>
-            <div className="flex flex-wrap gap-1 mt-0.5">
-              {symbol.themes.slice(0, 3).map((t, i) => (
-                <span key={t} className="text-xs text-muted-foreground">
-                  {i > 0 && <span className="mr-1">·</span>}{t}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-        {expanded ? <ChevronUp size={16} className="text-muted-foreground shrink-0" /> : <ChevronDown size={16} className="text-muted-foreground shrink-0" />}
-      </button>
-
-      <AnimatePresence>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden"
-          >
-            <div className="px-4 pb-4 space-y-3 border-t border-border pt-3">
-              <p className="text-sm text-card-foreground leading-relaxed">{symbol.interpretation}</p>
-              <div className="rounded-lg bg-muted p-3">
-                <p className="text-xs text-muted-foreground font-semibold mb-1">Cultural context</p>
-                <p className="text-xs text-muted-foreground leading-relaxed">{symbol.culturalNotes}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground font-semibold mb-2">Questions to explore</p>
-                <ul className="space-y-1">
-                  {symbol.questions.map((q, i) => (
-                    <li key={i} className="text-xs text-muted-foreground flex items-start gap-1.5">
-                      <span className="text-primary mt-0.5 shrink-0">✦</span>
-                      <span>{q}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 // ─── Shadow Work Tab ──────────────────────────────────────────────────────────
 
 function ShadowWorkTab() {
@@ -1109,7 +939,6 @@ function DreamJournalInner() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<DecryptedDream | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
-  const [symbolSearch, setSymbolSearch] = useState('');
   const [showSetup, setShowSetup] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -1209,13 +1038,6 @@ function DreamJournalInner() {
           d.decryptedTags.toLowerCase().includes(search.toLowerCase())
       )
     : dreams;
-
-  const filteredSymbols = DREAM_SYMBOLS.filter(
-    (s) =>
-      !symbolSearch ||
-      s.symbol.toLowerCase().includes(symbolSearch.toLowerCase()) ||
-      s.themes.some((t) => t.toLowerCase().includes(symbolSearch.toLowerCase()))
-  );
 
   // Export encrypted JSON
   function handleExport() {
@@ -1488,36 +1310,9 @@ function DreamJournalInner() {
 
           {/* ── Symbol Library Tab ── */}
           <TabsContent value="symbols">
-            <div className="mb-4">
-              <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
-                {dream_journal.symbolLibrary.disclaimer}
-              </p>
-              <div className="relative mb-4">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={symbolSearch}
-                  onChange={(e) => setSymbolSearch(e.target.value)}
-                  placeholder="Search symbols or themes..."
-                  className="pl-9 bg-muted border-border text-foreground"
-                />
-                {symbolSearch && (
-                  <button
-                    onClick={() => setSymbolSearch('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="space-y-2">
-              {filteredSymbols.map((symbol) => (
-                <SymbolCard key={symbol.symbol} symbol={symbol} />
-              ))}
-              {filteredSymbols.length === 0 && (
-                <p className="text-center text-muted-foreground py-8">No symbols match your search.</p>
-              )}
-            </div>
+            <Suspense fallback={<p role="status">Loading dream symbols…</p>}>
+              <DreamSymbolLibrary inJournal />
+            </Suspense>
           </TabsContent>
 
           {/* ── Shadow Work Tab ── */}

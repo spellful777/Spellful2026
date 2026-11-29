@@ -1138,14 +1138,17 @@ app.get("/robots.txt", (req, res) => {
 	res.type("text/plain").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(body);
 });
 
-app.get("/sitemap.xml", (req, res) => {
+app.get("/sitemap.xml", async (req, res) => {
 	if (isSystemHost(req)) {
 		const empty = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>\n`;
 		res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(empty);
 		return;
 	}
 	const base = baseUrl(req);
-	const urls = seoRoutes
+	const { dreamSymbols } = await import("../lib/dream-symbols");
+	const symbolRoutes = dreamSymbols.map(symbol => ({ path: "/dream-symbols/" + symbol.slug }));
+	const libraryRoutes = seoRoutes.some(route => route.path === "/dream-symbols") ? symbolRoutes : [{ path: "/dream-symbols" }, ...symbolRoutes];
+	const urls = seoRoutes.concat(libraryRoutes)
 		.filter((r) => typeof r.path === "string" && r.path.startsWith("/"))
 		.map((r) => {
 			const loc = `${base}${r.path}`;
