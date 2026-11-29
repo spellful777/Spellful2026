@@ -1,6 +1,7 @@
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { herbs as herbsContent } from 'virtual:content';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { BookOpen, ChevronDown, Flame, Leaf, Moon, Shuffle, SlidersHorizontal, Sparkles, Tags } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 // ── Seeded stars (SSR-safe) ──────────────────────────────────────────────────
@@ -84,6 +85,16 @@ function elementColor(element: string): string {
   };
   return map[element] ?? 'hsl(var(--primary))';
 }
+
+const SECTIONS = [
+  { key: 'directory', label: 'Directory', shortLabel: 'Directory', Icon: Leaf },
+  { key: 'explorer', label: 'Correspondence Explorer', shortLabel: 'Intention', Icon: Sparkles },
+  { key: 'seasonal', label: 'Seasonal Discovery', shortLabel: 'Seasonal', Icon: Moon },
+  { key: 'learning', label: 'Learning Paths', shortLabel: 'Learn', Icon: BookOpen },
+] as const;
+type GuideSection = typeof SECTIONS[number]['key'];
+
+const SOURCE_LABELS = ['VERIFIED BOTANICAL FACT', 'DOCUMENTED HISTORICAL USE', 'TRADITIONAL CORRESPONDENCE', 'UNVERIFIED'] as const;
 
 const SPELL_TYPES: Array<{ value: string; label: string }> = [
   { value: '', label: 'All spell types' },
@@ -372,12 +383,12 @@ function HerbDetailModal({ herb, onClose, onSpellTypeClick }: {
   const cfg = sourceLabelConfig(herb.sourceLabel || 'TRADITIONAL CORRESPONDENCE');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4"
       style={{ background: 'hsl(var(--background) / 0.85)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl p-6"
         style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--primary) / 0.3)', boxShadow: '0 0 60px hsl(var(--primary) / 0.12)' }}>
-        <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full z-10"
+        <button onClick={onClose} aria-label="Close dialog" className="absolute top-2 right-2 w-11 h-11 flex items-center justify-center rounded-full z-10"
           style={{ color: 'hsl(var(--muted-foreground))', background: 'hsl(var(--background))' }}>
           <CloseIcon />
         </button>
@@ -562,12 +573,12 @@ function CandleDetailModal({ candle, onClose, onSpellTypeClick }: {
   onSpellTypeClick: (t: string) => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4"
       style={{ background: 'hsl(var(--background) / 0.85)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="relative w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl p-8"
         style={{ background: 'hsl(var(--card))', border: `1px solid ${candle.hex}55`, boxShadow: `0 0 60px ${candle.hex}22` }}>
-        <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full"
+        <button onClick={onClose} aria-label="Close dialog" className="absolute top-2 right-2 w-11 h-11 flex items-center justify-center rounded-full"
           style={{ color: 'hsl(var(--muted-foreground))', background: 'hsl(var(--background))' }}>
           <CloseIcon />
         </button>
@@ -650,12 +661,12 @@ function ComparePanel({ ids, onClose }: { ids: number[]; onClose: () => void }) 
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4"
       style={{ background: 'hsl(var(--background) / 0.9)', backdropFilter: 'blur(12px)' }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl p-6"
         style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', boxShadow: '0 0 60px hsl(var(--primary) / 0.1)' }}>
-        <button onClick={onClose} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full"
+        <button onClick={onClose} aria-label="Close dialog" className="absolute top-2 right-2 w-11 h-11 flex items-center justify-center rounded-full"
           style={{ color: 'hsl(var(--muted-foreground))', background: 'hsl(var(--background))' }}>
           <CloseIcon />
         </button>
@@ -729,9 +740,19 @@ export default function HerbsPage() {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
+  const [herbQuery, setHerbQuery] = useState('');
+  const [candleQuery, setCandleQuery] = useState('');
+  const query = activeTab === 'herbs' ? herbQuery : candleQuery;
+  const setQuery = activeTab === 'herbs' ? setHerbQuery : setCandleQuery;
   const [category, setCategory] = useState('');
-  const [spellType, setSpellType] = useState('');
+  const [herbSpell, setHerbSpell] = useState('');
+  const [candleSpell, setCandleSpell] = useState('');
+  const spellType = activeTab === 'herbs' ? herbSpell : candleSpell;
+  const setSpellType = activeTab === 'herbs' ? setHerbSpell : setCandleSpell;
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [directoryError, setDirectoryError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const navAnchor = useRef<HTMLDivElement>(null);
   const [selectedHerb, setSelectedHerb] = useState<Herb | null>(null);
   const [selectedCandle, setSelectedCandle] = useState<Candle | null>(null);
   const [herbTotal, setHerbTotal] = useState(0);
@@ -739,66 +760,92 @@ export default function HerbsPage() {
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [showCompare, setShowCompare] = useState(false);
-  const [activeSection, setActiveSection] = useState<'directory' | 'explorer' | 'seasonal' | 'learning'>('directory');
+  const [activeSection, setActiveSection] = useState<GuideSection>('directory');
   const [explorerIntention, setExplorerIntention] = useState('');
   const [explorerHerbs, setExplorerHerbs] = useState<Herb[]>([]);
   const [explorerLoading, setExplorerLoading] = useState(false);
+  const [explorerError, setExplorerError] = useState(false);
   const [openPath, setOpenPath] = useState<number | null>(null);
   const season = getCurrentSeason();
 
-  const fetchHerbs = useCallback(async (q: string, cat: string, spell: string) => {
+  const activeCategory = activeTab === 'herbs' ? category : '';
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    try {
+    setDirectoryError(false);
+    const timer = window.setTimeout(async () => {
       const params = new URLSearchParams();
-      if (q) params.set('q', q);
-      if (cat) params.set('category', cat);
-      if (spell) params.set('spellType', spell);
-      const res = await fetch(`/api/herbs?${params.toString()}`);
-      const data = await res.json() as { results: Herb[]; total: number; categories: string[] };
-      setHerbs(data.results);
-      setHerbTotal(data.total);
-      if (data.categories.length) setCategories(data.categories);
-    } catch { setHerbs([]); }
-    finally { setLoading(false); }
-  }, []);
-
-  const fetchCandles = useCallback(async (q: string, spell: string) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams();
-      if (q) params.set('q', q);
-      if (spell) params.set('spellType', spell);
-      const res = await fetch(`/api/candles?${params.toString()}`);
-      const data = await res.json() as { results: Candle[]; total: number };
-      setCandles(data.results);
-      setCandleTotal(data.total);
-    } catch { setCandles([]); }
-    finally { setLoading(false); }
-  }, []);
+      if (query) params.set('q', query);
+      if (activeCategory) params.set('category', activeCategory);
+      if (spellType) params.set('spellType', spellType);
+      try {
+        const response = await fetch(`/api/${activeTab}?${params}`, { signal: controller.signal });
+        if (!response.ok) throw new Error('Directory unavailable');
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (activeTab === 'herbs') {
+          setHerbs(data.results);
+          setHerbTotal(data.total);
+          setCategories(data.categories);
+        } else {
+          setCandles(data.results);
+          setCandleTotal(data.total);
+        }
+      } catch {
+        if (!controller.signal.aborted) setDirectoryError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [activeTab, activeCategory, query, spellType, retry]);
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      if (activeTab === 'herbs') fetchHerbs(query, category, spellType);
-      else fetchCandles(query, spellType);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [query, category, spellType, activeTab, fetchHerbs, fetchCandles]);
-
-  const fetchExplorerHerbs = useCallback(async (intention: string) => {
-    if (!intention) { setExplorerHerbs([]); return; }
+    if (!explorerIntention) return;
+    const controller = new AbortController();
     setExplorerLoading(true);
-    try {
-      const res = await fetch(`/api/herbs?spellType=${encodeURIComponent(intention)}`);
-      const data = await res.json() as { results: Herb[] };
-      setExplorerHerbs(data.results.slice(0, 12));
-    } catch { setExplorerHerbs([]); }
-    finally { setExplorerLoading(false); }
-  }, []);
+    setExplorerError(false);
+    async function loadIntention() {
+      try {
+        const response = await fetch(`/api/herbs?spellType=${encodeURIComponent(explorerIntention)}`, { signal: controller.signal });
+        if (!response.ok) throw new Error('Intention unavailable');
+        const data = await response.json() as { results: Herb[] };
+        if (!controller.signal.aborted) setExplorerHerbs(data.results.slice(0, 12));
+      } catch {
+        if (!controller.signal.aborted) setExplorerError(true);
+      } finally {
+        if (!controller.signal.aborted) setExplorerLoading(false);
+      }
+    }
+    void loadIntention();
+    return () => controller.abort();
+  }, [explorerIntention]);
 
-  useEffect(() => { fetchExplorerHerbs(explorerIntention); }, [explorerIntention, fetchExplorerHerbs]);
+  function openSection(section: GuideSection) {
+    setActiveSection(section);
+    const anchor = navAnchor.current;
+    if (anchor && anchor.getBoundingClientRect().top < parseFloat(getComputedStyle(anchor).scrollMarginTop)) {
+      anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }
 
-  const clearFilters = () => { setQuery(''); setCategory(''); setSpellType(''); };
-  const hasFilters = query || category || spellType;
+  function browseSeasonalHerb(name: string) {
+    setActiveTab('herbs');
+    setHerbQuery(name);
+    setCategory('');
+    setHerbSpell('');
+    setCompareMode(false);
+    setCompareIds([]);
+    openSection('directory');
+  }
+
+  const clearFilters = () => {
+    setQuery('');
+    if (activeTab === 'herbs') setCategory('');
+    setSpellType('');
+  };
+  const filterCount = Number(Boolean(activeCategory)) + Number(Boolean(spellType));
+  const hasFilters = Boolean(query || filterCount);
   const total = activeTab === 'herbs' ? herbTotal : candleTotal;
 
   const toggleCompare = (id: number) => {
@@ -840,7 +887,7 @@ export default function HerbsPage() {
 
       <main>
         {/* Hero */}
-        <section className="py-xxl text-center relative overflow-hidden" style={{ background: 'hsl(var(--background))' }}>
+        <section className="relative overflow-hidden py-4 text-left md:py-xxl md:text-center" style={{ background: 'hsl(var(--background))' }}>
           <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 0%, hsl(var(--primary) / 0.07) 0%, transparent 70%)' }} />
           {HERO_STARS.map((s) => (
             <motion.div key={s.id} className="absolute rounded-full pointer-events-none"
@@ -849,12 +896,27 @@ export default function HerbsPage() {
               transition={{ duration: s.duration, repeat: Infinity, ease: 'easeInOut', delay: s.delay }} />
           ))}
           <div className="relative z-10 max-w-2xl mx-auto px-base">
-            <p className="text-xs mb-4" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.22em', textTransform: 'uppercase' }}>{herbsContent.hero.eyebrow}</p>
-            <h1 className="text-5xl md:text-6xl mb-4" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{herbsContent.hero.title}</h1>
-            <p className="text-base mb-6 max-w-lg mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>{herbsContent.hero.subtitle}</p>
+            <p className="mb-1 text-xs md:mb-4" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.22em', textTransform: 'uppercase' }}>{herbsContent.hero.eyebrow}</p>
+            <h1 className="mb-2 text-balance text-4xl leading-[1.05] md:mb-4 md:text-6xl" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{herbsContent.hero.title}</h1>
+            <p className="text-base leading-snug text-muted-foreground md:hidden">Explore herbs and candle colors by intention, season, or tradition.</p>
+            <p className="hidden text-base mb-6 max-w-lg mx-auto md:block" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>{herbsContent.hero.subtitle}</p>
             {/* Source label legend */}
-            <div className="flex flex-wrap justify-center gap-2 mt-4">
-              {(['VERIFIED BOTANICAL FACT', 'DOCUMENTED HISTORICAL USE', 'TRADITIONAL CORRESPONDENCE', 'UNVERIFIED'] as const).map((label) => {
+            <details className="group mt-1 md:hidden">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+                <Tags size={16} aria-hidden="true" /> Source labels
+                <ChevronDown size={15} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+              </summary>
+              <dl className="space-y-3 rounded-xl border border-border bg-card p-4">
+                {SOURCE_LABELS.map(label => (
+                  <div key={label}>
+                    <dt><SourceBadge label={label} /></dt>
+                    <dd className="mt-1 text-sm leading-relaxed text-muted-foreground">{sourceLabelConfig(label).description}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+            <div className="mt-4 hidden flex-wrap justify-center gap-2 md:flex">
+              {SOURCE_LABELS.map((label) => {
                 const cfg = sourceLabelConfig(label);
                 return (
                   <span key={label} title={cfg.description} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full cursor-help"
@@ -868,24 +930,14 @@ export default function HerbsPage() {
         </section>
 
         {/* Section nav */}
-        <nav aria-label="Grimoire sections" className="sticky top-0 z-30 py-3 px-base"
-          style={{ background: 'hsl(var(--background) / 0.95)', backdropFilter: 'blur(12px)', borderBottom: '1px solid hsl(var(--border))' }}>
-          <div className="max-w-5xl mx-auto flex gap-1 overflow-x-auto">
-            {([
-              { key: 'directory', label: '🌿 Directory' },
-              { key: 'explorer', label: '✦ Correspondence Explorer' },
-              { key: 'seasonal', label: '🌙 Seasonal Discovery' },
-              { key: 'learning', label: '📖 Learning Paths' },
-            ] as const).map((s) => (
-              <button key={s.key} onClick={() => setActiveSection(s.key)}
-                className="shrink-0 text-sm px-4 py-2 rounded-full transition-all"
-                style={{
-                  background: activeSection === s.key ? 'hsl(var(--primary))' : 'transparent',
-                  color: activeSection === s.key ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))',
-                  fontFamily: 'var(--font-sans)',
-                  border: activeSection === s.key ? 'none' : '1px solid hsl(var(--border))',
-                }}>
-                {s.label}
+        <div ref={navAnchor} className="scroll-mt-0 [.pt-16_&]:scroll-mt-16 md:!scroll-mt-20" />
+        <nav aria-label="Herbal grimoire sections" className="sticky top-0 z-30 border-y border-border bg-background/95 px-3 py-1.5 backdrop-blur-md [.pt-16_&]:top-16 md:!top-20 md:px-base md:py-3">
+          <div className="mx-auto grid max-w-5xl grid-cols-4 gap-1 md:flex">
+            {SECTIONS.map(({ key, label, shortLabel, Icon }) => (
+              <button type="button" key={key} onClick={() => openSection(key)} aria-pressed={activeSection === key}
+                className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-sm font-medium leading-tight text-muted-foreground transition-colors aria-pressed:bg-primary/15 aria-pressed:text-primary md:flex-row md:gap-2 md:rounded-full md:border md:border-border md:px-4 md:aria-pressed:bg-primary md:aria-pressed:text-primary-foreground">
+                <Icon size={16} aria-hidden="true" />
+                <span className="md:hidden">{shortLabel}</span><span className="hidden md:inline">{label}</span>
               </button>
             ))}
           </div>
@@ -893,81 +945,72 @@ export default function HerbsPage() {
 
         {/* ── DIRECTORY ── */}
         {activeSection === 'directory' && (
-          <section className="py-xl px-base max-w-5xl mx-auto">
-            <div className="flex gap-2 mb-6">
-              {(['herbs', 'candles'] as const).map((tab) => (
-                <button key={tab} onClick={() => setActiveTab(tab)}
-                  className="px-5 py-2 rounded-full text-sm capitalize"
-                  style={{
-                    background: activeTab === tab ? 'hsl(var(--primary))' : 'hsl(var(--card))',
-                    color: activeTab === tab ? 'hsl(var(--primary-foreground))' : 'hsl(var(--muted-foreground))',
-                    fontFamily: 'var(--font-sans)',
-                    border: activeTab === tab ? 'none' : '1px solid hsl(var(--border))',
-                  }}>
-                  {tab === 'herbs' ? '🌿 Herbs & Ingredients' : '🕯 Candle Colors'}
-                </button>
-              ))}
-            </div>
-
-            {/* Search & filters */}
-            <div className="flex flex-col sm:flex-row gap-3 mb-4">
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'hsl(var(--muted-foreground))' }}><SearchIcon /></span>
-                <input value={query} onChange={(e) => setQuery(e.target.value)}
-                  placeholder={activeTab === 'herbs' ? 'Search herbs, botanical names, traditions…' : 'Search candle colors…'}
-                  className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm"
-                  style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }} />
-              </div>
-              {activeTab === 'herbs' && (
-                <select value={category} onChange={(e) => setCategory(e.target.value)}
-                  className="px-3 py-2.5 rounded-xl text-sm"
-                  style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)', minWidth: 140 }}>
-                  <option value="">All Categories</option>
-                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              )}
-              <select value={spellType} onChange={(e) => setSpellType(e.target.value)}
-                className="px-3 py-2.5 rounded-xl text-sm"
-                style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)', minWidth: 140 }}>
-                {SPELL_TYPES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </select>
-            </div>
-
-            {/* Compare mode */}
-            {activeTab === 'herbs' && (
-              <div className="flex items-center gap-3 mb-4">
-                <button onClick={() => { setCompareMode(!compareMode); setCompareIds([]); }}
-                  className="text-xs px-3 py-1.5 rounded-full"
-                  style={{
-                    background: compareMode ? 'hsl(var(--accent) / 0.15)' : 'hsl(var(--card))',
-                    color: compareMode ? 'hsl(var(--accent))' : 'hsl(var(--muted-foreground))',
-                    fontFamily: 'var(--font-sans)',
-                    border: `1px solid ${compareMode ? 'hsl(var(--accent) / 0.4)' : 'hsl(var(--border))'}`,
-                  }}>
-                  ⇄ Compare mode {compareMode ? 'ON' : 'OFF'}
-                </button>
-                {compareMode && compareIds.length >= 2 && (
-                  <button onClick={() => setShowCompare(true)}
-                    className="text-xs px-3 py-1.5 rounded-full"
-                    style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}>
-                    Compare {compareIds.length} ingredients →
+          <section className="py-4 md:py-xl px-base max-w-5xl mx-auto">
+            <div role="group" aria-label="Directory collection" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1 md:mb-5 md:inline-grid">
+              {(['herbs', 'candles'] as const).map(tab => {
+                const Icon = tab === 'herbs' ? Leaf : Flame;
+                return (
+                  <button key={tab} type="button" onClick={() => setActiveTab(tab)} aria-pressed={activeTab === tab}
+                    className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground aria-pressed:bg-primary aria-pressed:font-semibold aria-pressed:text-primary-foreground md:px-4">
+                    <Icon size={16} aria-hidden="true" /> {tab === 'herbs' ? 'Herbs & ingredients' : 'Candle colors'}
                   </button>
-                )}
-                {compareMode && <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>Select 2–4 ingredients to compare</span>}
-              </div>
-            )}
+                );
+              })}
+            </div>
 
-            <div className="flex items-center justify-between mb-4">
-              <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                {loading ? 'Loading…' : `${total} ${activeTab === 'herbs' ? 'ingredients' : 'candle colors'}`}
+            <div className="mb-2 flex flex-wrap items-center gap-2 md:flex-nowrap">
+              <div className="relative min-w-0 flex-1">
+                <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"><SearchIcon /></span>
+                <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+                  aria-label={activeTab === 'herbs' ? 'Search herbs and ingredients' : 'Search candle colors'}
+                  placeholder={activeTab === 'herbs' ? 'Search herbs & ingredients' : 'Search candle colors'}
+                  className="min-h-11 w-full rounded-xl border border-border bg-card py-2 pl-9 pr-2 text-base text-foreground" />
+              </div>
+              <button type="button" aria-expanded={filtersOpen} aria-controls="guide-filters" onClick={() => setFiltersOpen(!filtersOpen)}
+                className="flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm text-foreground aria-expanded:border-primary/50 aria-expanded:text-primary md:hidden">
+                <SlidersHorizontal size={15} aria-hidden="true" /> Filters{filterCount > 0 && ` (${filterCount})`}
+              </button>
+              <div id="guide-filters" className={`${filtersOpen ? 'grid' : 'hidden'} w-full gap-2 rounded-xl border border-border bg-card p-3 md:flex md:w-auto md:border-0 md:bg-transparent md:p-0`}>
+                {activeTab === 'herbs' && (
+                  <label className="grid min-w-0 gap-1">
+                    <span className="text-sm text-muted-foreground md:sr-only">Category</span>
+                    <select value={category} onChange={e => setCategory(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-border bg-background px-2 text-base text-foreground">
+                      <option value="">All categories</option>
+                      {categories.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </label>
+                )}
+                <label className="grid min-w-0 gap-1">
+                  <span className="text-sm text-muted-foreground md:sr-only">Spell type</span>
+                  <select value={spellType} onChange={e => setSpellType(e.target.value)} className="min-h-11 min-w-0 rounded-lg border border-border bg-background px-2 text-base text-foreground">
+                    {spellType && !SPELL_TYPES.some(type => type.value === spellType) && <option value={spellType}>{spellType}</option>}
+                    {SPELL_TYPES.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p role="status" className="mr-auto text-sm text-muted-foreground">
+                {loading ? 'Searching…' : directoryError ? 'Directory unavailable' : `${total} ${activeTab === 'herbs' ? 'ingredients' : 'candle colors'}`}
               </p>
               {hasFilters && (
-                <button onClick={clearFilters} className="text-xs px-3 py-1 rounded-full"
-                  style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                  Clear filters
+                <button type="button" onClick={clearFilters} className="min-h-11 text-sm text-primary underline underline-offset-4">Clear filters</button>
+              )}
+              {activeTab === 'herbs' && (
+                <button type="button" aria-pressed={compareMode} onClick={() => { setCompareMode(!compareMode); setCompareIds([]); }}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary">
+                  <Shuffle size={15} aria-hidden="true" /> {compareMode ? 'Exit compare' : 'Compare'}
                 </button>
               )}
             </div>
+            {activeTab === 'herbs' && compareMode && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
+                <span className="text-sm text-muted-foreground">Select 2–4 ingredients</span>
+                <button type="button" disabled={compareIds.length < 2} onClick={() => setShowCompare(true)}
+                  className="min-h-11 rounded-lg bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50">Compare ({compareIds.length})</button>
+              </div>
+            )}
 
             {loading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -975,6 +1018,15 @@ export default function HerbsPage() {
                   <div key={i} className="rounded-2xl h-32 animate-pulse" style={{ background: 'hsl(var(--card))' }} />
                 ))}
               </div>
+            ) : directoryError ? (
+              <div className="rounded-xl border border-border bg-card p-4">
+                <p className="text-base text-foreground">The directory couldn’t load.</p>
+                <button type="button" onClick={() => setRetry(value => value + 1)} className="min-h-11 text-sm text-primary underline">Try again</button>
+              </div>
+            ) : total === 0 ? (
+              <p className="rounded-xl border border-border bg-card p-4 text-base text-muted-foreground">
+                {hasFilters ? 'No matches. Try a different search or clear your filters.' : 'No entries are available yet.'}
+              </p>
             ) : activeTab === 'herbs' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 {herbs.map((herb) => {
@@ -984,8 +1036,7 @@ export default function HerbsPage() {
                     (herb.ingestionWarning?.toUpperCase().includes('TOXIC') ?? false);
                   return (
                     <motion.div key={herb.id} whileHover={{ y: -2 }}
-                      onClick={() => compareMode ? toggleCompare(herb.id) : setSelectedHerb(herb)}
-                      className="rounded-2xl p-5 cursor-pointer relative"
+                      className="rounded-2xl p-5 relative"
                       style={{
                         background: 'hsl(var(--card))',
                         border: isSelected ? '2px solid hsl(var(--accent))' : '1px solid hsl(var(--border))',
@@ -1005,7 +1056,9 @@ export default function HerbsPage() {
                           <span title={cfg.description} style={{ color: cfg.color, fontSize: 13 }}>{cfg.icon}</span>
                         </div>
                       </div>
-                      <h3 className="text-xl mb-1" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{herb.name}</h3>
+                      <h3 className="text-xl mb-1" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
+                        <button type="button" onClick={() => compareMode ? toggleCompare(herb.id) : setSelectedHerb(herb)} aria-pressed={compareMode ? isSelected : undefined} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-primary">{herb.name}</button>
+                      </h3>
                       {herb.botanicalName && <p className="text-xs italic mb-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{herb.botanicalName}</p>}
                       {herb.aliases && !herb.botanicalName && <p className="text-xs italic mb-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{herb.aliases}</p>}
                       <p className="text-xs line-clamp-2" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>{herb.magicalUses}</p>
@@ -1020,13 +1073,14 @@ export default function HerbsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                 {candles.map((candle) => (
                   <motion.div key={candle.id} whileHover={{ y: -2 }}
-                    onClick={() => setSelectedCandle(candle)}
-                    className="rounded-2xl p-5 cursor-pointer"
+                    className="rounded-2xl relative p-5"
                     style={{ background: 'hsl(var(--card))', border: `1px solid ${candle.hex}44` }}>
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-10 h-10 rounded-full shrink-0" style={{ background: candle.hex, boxShadow: `0 0 16px ${candle.hex}66` }} />
                       <div>
-                        <h3 className="text-xl" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{candle.color}</h3>
+                        <h3 className="text-xl" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
+                          <button type="button" onClick={() => setSelectedCandle(candle)} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-primary">{candle.color}</button>
+                        </h3>
                         {candle.element && <p className="text-xs" style={{ color: elementColor(candle.element), fontFamily: 'var(--font-sans)' }}>◈ {candle.element}</p>}
                       </div>
                     </div>
@@ -1040,7 +1094,7 @@ export default function HerbsPage() {
 
         {/* ── CORRESPONDENCE EXPLORER ── */}
         {activeSection === 'explorer' && (
-          <section className="py-xl px-base max-w-5xl mx-auto">
+          <section className="py-4 md:py-xl px-base max-w-5xl mx-auto">
             <div className="text-center mb-8">
               <h2 className="text-4xl mb-2" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>Correspondence Explorer</h2>
               <p className="text-sm max-w-xl mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
@@ -1051,7 +1105,7 @@ export default function HerbsPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-8">
               {INTENTIONS.map((int) => (
-                <button key={int.value} onClick={() => setExplorerIntention(explorerIntention === int.value ? '' : int.value)}
+                <button key={int.value} aria-pressed={explorerIntention === int.value} onClick={() => setExplorerIntention(explorerIntention === int.value ? '' : int.value)}
                   className="rounded-2xl p-4 text-center transition-all"
                   style={{
                     background: explorerIntention === int.value ? `hsl(var(${int.colorVar}) / 0.15)` : 'hsl(var(--card))',
@@ -1073,6 +1127,8 @@ export default function HerbsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     {Array.from({ length: 6 }).map((_, i) => <div key={i} className="rounded-2xl h-24 animate-pulse" style={{ background: 'hsl(var(--card))' }} />)}
                   </div>
+                ) : explorerError ? (
+                  <p role="status" className="py-6 text-center text-muted-foreground">Ingredients couldn’t load. Select the intention again to retry.</p>
                 ) : explorerHerbs.length === 0 ? (
                   <p className="text-center py-8" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>No ingredients found for this intention yet.</p>
                 ) : (
@@ -1081,14 +1137,15 @@ export default function HerbsPage() {
                       const cfg = sourceLabelConfig(herb.sourceLabel || 'TRADITIONAL CORRESPONDENCE');
                       return (
                         <motion.div key={herb.id} whileHover={{ y: -2 }}
-                          onClick={() => setSelectedHerb(herb)}
-                          className="rounded-2xl p-4 cursor-pointer"
+                          className="rounded-2xl relative p-4"
                           style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
                           <div className="flex items-start justify-between mb-2">
                             <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: 'hsl(var(--background))', color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', border: '1px solid hsl(var(--border))' }}>{herb.category}</span>
                             <span title={cfg.description} style={{ color: cfg.color, fontSize: 13 }}>{cfg.icon}</span>
                           </div>
-                          <h4 className="text-lg mb-0.5" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{herb.name}</h4>
+                          <h4 className="text-lg mb-0.5" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
+                            <button type="button" onClick={() => setSelectedHerb(herb)} className="text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-primary">{herb.name}</button>
+                          </h4>
                           {herb.botanicalName && <p className="text-xs italic mb-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{herb.botanicalName}</p>}
                           {herb.correspondenceProvenance && (
                             <p className="text-xs mt-1 line-clamp-2 italic" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
@@ -1117,7 +1174,7 @@ export default function HerbsPage() {
 
         {/* ── SEASONAL DISCOVERY ── */}
         {activeSection === 'seasonal' && (
-          <section className="py-xl px-base max-w-4xl mx-auto">
+          <section className="py-4 md:py-xl px-base max-w-4xl mx-auto">
             <div className="text-center mb-8">
               <h2 className="text-4xl mb-2" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>Seasonal Discovery</h2>
               <p className="text-sm max-w-xl mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
@@ -1145,8 +1202,8 @@ export default function HerbsPage() {
               </p>
               <div className="flex flex-wrap gap-2">
                 {season.herbs.map((name) => (
-                  <button key={name} onClick={() => { setQuery(name); setActiveSection('directory'); }}
-                    className="text-sm px-4 py-2 rounded-full"
+                  <button key={name} onClick={() => browseSeasonalHerb(name)}
+                    className="min-h-11 text-sm px-4 py-2 rounded-full"
                     style={{ background: 'hsl(var(--background))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)', border: '1px solid hsl(var(--border))' }}>
                     {name}
                   </button>
@@ -1172,8 +1229,8 @@ export default function HerbsPage() {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {s.herbs.map((name) => (
-                      <button key={name} onClick={() => { setQuery(name); setActiveSection('directory'); }}
-                        className="text-xs px-2.5 py-1 rounded-full"
+                      <button key={name} onClick={() => browseSeasonalHerb(name)}
+                        className="min-h-11 text-sm px-2.5 py-1 rounded-full"
                         style={{ background: 'hsl(var(--background))', color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', border: '1px solid hsl(var(--border))' }}>
                         {name}
                       </button>
@@ -1187,7 +1244,7 @@ export default function HerbsPage() {
 
         {/* ── LEARNING PATHS ── */}
         {activeSection === 'learning' && (
-          <section className="py-xl px-base max-w-3xl mx-auto">
+          <section className="py-4 md:py-xl px-base max-w-3xl mx-auto">
             <div className="text-center mb-8">
               <h2 className="text-4xl mb-2" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>Learning Paths</h2>
               <p className="text-sm max-w-xl mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
@@ -1198,7 +1255,7 @@ export default function HerbsPage() {
             <div className="flex flex-col gap-4">
               {LEARNING_PATHS.map((path, i) => (
                 <div key={i} className="rounded-2xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
-                  <button onClick={() => setOpenPath(openPath === i ? null : i)}
+                  <button aria-expanded={openPath === i} onClick={() => setOpenPath(openPath === i ? null : i)}
                     className="w-full flex items-center gap-4 p-5 text-left"
                     style={{ background: 'hsl(var(--card))' }}>
                     <span className="text-3xl shrink-0">{path.icon}</span>
@@ -1256,14 +1313,14 @@ export default function HerbsPage() {
             <HerbDetailModal
               herb={selectedHerb}
               onClose={() => setSelectedHerb(null)}
-              onSpellTypeClick={(t) => { setSpellType(t); setActiveSection('directory'); }}
+              onSpellTypeClick={t => { setActiveTab('herbs'); setHerbQuery(''); setCategory(''); setHerbSpell(t); openSection('directory'); }}
             />
           )}
           {selectedCandle && (
             <CandleDetailModal
               candle={selectedCandle}
               onClose={() => setSelectedCandle(null)}
-              onSpellTypeClick={(t) => { setSpellType(t); setActiveSection('directory'); }}
+              onSpellTypeClick={t => { setActiveTab('candles'); setCandleQuery(''); setCandleSpell(t); openSection('directory'); }}
             />
           )}
           {showCompare && compareIds.length >= 2 && (
