@@ -104,10 +104,15 @@ it('opens the public feed from the homepage invitation', () => {
   expect(home.getByRole('heading', { name: 'Connect with the Spellful community' })).toBeTruthy();
 });
 
-it('renders the member dashboard and the shared homepage sections alongside the Spark composer link', () => {
-  const home = homeContent({ user: { id: 'test-member', name: 'Test Member' } });
-  expect(home.getByText('Your Inner Universe')).toBeTruthy();
-  expect(home.getByRole('heading', { name: 'Explore the Craft' })).toBeTruthy();
-  expect(home.getByRole('link', { name: 'Post' })).toHaveAttribute('href', '/community/new?kind=spark');
-  expect(home.getByRole('link', { name: 'For You' })).toHaveAttribute('href', '/community');
+it('takes a member from the homepage dashboard to the Community composer', async () => {
+  lookup.mockReturnValue({ data: { user: { id: 'test-member', name: 'Test Member' } }, isPending: false });
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ posts: [], total: 0 })));
+  openPage('/');
+
+  expect(screen.getByRole('heading', { name: 'Your Inner Universe' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Explore the Craft' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'For You' }));
+  expect(screen.getByRole('status')).toHaveTextContent('/community');
+  expect(await screen.findByRole('button', { name: 'New post' })).toBeEnabled();
 });
