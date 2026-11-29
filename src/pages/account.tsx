@@ -1,4 +1,5 @@
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
+import { PlusLink } from '@/components/PlusNote';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
@@ -247,7 +248,7 @@ const OFFICIAL_BADGE_LABELS: Record<string, { label: string; emoji: string }> = 
 export default function AccountPage() {
   const navigate = useNavigate();
   const { session, isPending, refetch } = useSession();
-  const { data: { isPlus } } = useEntitlement();
+  const { data: { isPlus }, canExplorePlus } = useEntitlement();
 
   // Profile state
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -919,6 +920,7 @@ export default function AccountPage() {
                     <div className="space-y-0.5">
                       <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>Your current look</p>
                       <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{isPlus ? account.profileTab.uploadHint : 'Choose from the nine witch hats below.'}</p>
+                      {canExplorePlus && <p className="text-sm leading-relaxed text-muted-foreground">Prefer your own photo? <PlusLink /> includes photo uploads.</p>}
                       {isPlus && <p className="text-xs text-muted-foreground">{account.profileTab.uploadConstraints}</p>}
                       {avatarError && <p className="text-xs mt-1" style={{ color: 'hsl(var(--destructive))' }}>{avatarError}</p>}
                     </div>

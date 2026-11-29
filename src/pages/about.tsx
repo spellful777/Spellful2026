@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from 'react-router';
+import { PlusLink, PlusNote } from '@/components/PlusNote';
 import { about } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
@@ -251,6 +252,9 @@ export default function AboutPage() {
                 </p>
               ))}
             </ContentListContext>
+            <PlusNote className="mt-4">
+              If you’d like to support free spiritual education, you can become a <PlusLink>Spellful Plus member</PlusLink>.
+            </PlusNote>
           </section>
 
           <Divider />

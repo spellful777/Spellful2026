@@ -9,6 +9,7 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import ProfileLinkShareSheet from '@/components/ProfileLinkShareSheet';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
+import { PlusLink } from '@/components/PlusNote';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -939,8 +940,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
           {(previewFrame || coverPreview) && !isPlus && <div className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-xs">
             <span>Plus look preview</span><button type="button" className="text-primary" onClick={() => { setPreviewFrame(null); setCoverPreview(null); setOfferUpgrade(false); }}>Clear preview</button>
           </div>}
-          {offerUpgrade && <div role="status" className="rounded-lg border border-border p-3 text-sm">
-            Applying this look requires Spellful Plus. <Link className="text-primary underline" to="/plus">Explore Plus</Link>
+          {offerUpgrade && ent.canExplorePlus && <div role="status" className="rounded-lg border border-border p-3 text-sm">
+            You can save this look with <PlusLink />.
           </div>}
 
           {/* ── Tab nav ── */}
@@ -1171,10 +1172,9 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                           ) : (
                             <>
                               <p className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>Custom photo</p>
-                              <Link to="/plus" className="inline-flex items-center gap-1 font-semibold" style={{ color: 'hsl(var(--primary))' }}>
-                                <Sparkles className="w-3 h-3" />
-                                Unlock with Spellful Plus
-                              </Link>
+                              {ent.canExplorePlus && !offerUpgrade && (
+                                <p className="text-sm">Use your own photo with <PlusLink />.</p>
+                              )}
                             </>
                           )}
                         </div>

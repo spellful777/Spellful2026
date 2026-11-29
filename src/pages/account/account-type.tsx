@@ -6,11 +6,12 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useSession } from '@/lib/auth/auth-client';
+import { PlusLink } from '@/components/PlusNote';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { SupporterBadge } from '@/components/SupporterBadge';
 import { Button } from '@/components/ui/button';
 import {
-  ChevronLeft, Crown, Sparkles, Shield, Star, FileText, Wand2, ChevronRight,
+  ChevronLeft, Crown, Shield, Star, FileText, Wand2, ChevronRight,
 } from 'lucide-react';
 import { account_type as pg } from 'virtual:content';
 
@@ -24,7 +25,7 @@ interface AppSummary {
 export default function AccountTypePage() {
   const { data: session } = useSession();
   const navigate = useNavigate();
-  const { data: ent } = useEntitlement();
+  const { data: ent, canExplorePlus, isLoading } = useEntitlement();
 
   const [myApplication, setMyApplication] = useState<AppSummary | null>(null);
   const [appLoading, setAppLoading] = useState(true);
@@ -98,7 +99,7 @@ export default function AccountTypePage() {
                   </Button>
                 </Link>
               </div>
-            ) : (
+            ) : canExplorePlus ? (
               <div className="flex items-center gap-3">
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
@@ -110,13 +111,12 @@ export default function AccountTypePage() {
                   <p className="text-sm font-medium text-foreground">{pg.membership.communityLabel}</p>
                   <p className="text-xs text-muted-foreground">{pg.membership.communityDesc}</p>
                 </div>
-                <Link to="/plus">
-                  <Button size="sm" className="bg-primary text-primary-foreground text-xs">
-                    <Sparkles className="w-3.5 h-3.5 mr-1" />
-                    {pg.membership.explorePlus}
-                  </Button>
-                </Link>
+                <span className="text-sm"><PlusLink>{pg.membership.explorePlus}</PlusLink></span>
               </div>
+            ) : (
+              <p className="text-sm text-muted-foreground" role="status">
+                {isLoading ? 'Checking membership…' : 'Membership details are currently unavailable.'}
+              </p>
             )}
           </div>
         </section>

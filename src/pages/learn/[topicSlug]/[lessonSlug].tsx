@@ -4,6 +4,7 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CheckCircle, ChevronDown, ChevronUp, Clock, ExternalLink } from 'lucide-react';
 import { authClient } from '@/lib/auth/auth-client';
 import { getTopic, getLesson } from '@/lib/academy-data';
+import { PlusLink, PlusNote } from '@/components/PlusNote';
 import { useAcademy } from '@/hooks/useAcademy';
 
 export default function AcademyLessonPage() {
@@ -390,6 +391,11 @@ export default function AcademyLessonPage() {
                 </Link>
               )}
             </div>
+            {!nextLesson && topic.lessons.every(item => isCompleted(topic.slug, item.slug)) && (
+              <PlusNote className="mt-6">
+                <PlusLink /> members help keep lessons like this one free for everyone.
+              </PlusNote>
+            )}
           </div>
         </section>
       </main>
