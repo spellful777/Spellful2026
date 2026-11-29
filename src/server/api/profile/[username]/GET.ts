@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { authorVisible, postAudienceAllows, postForumAllows, sharedSourceAllows } from '@/server/lib/community-post-access.js';
 import { profileActivity } from '@/server/lib/profile-activity.js';
@@ -24,6 +25,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
       .select({
         id: user.id,
         name: user.name,
+        authorOfficial,
         username: user.username,
         image: memberAvatar,
         bio: user.bio,
@@ -92,7 +94,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
     }
     if (req.query.summary === '1') {
       return res.json({
-        name: profile.name, username: profile.username, image: profile.image,
+        name: profile.name, username: profile.username, image: profile.image, authorOfficial: profile.authorOfficial,
         avatarPreset: profile.avatarPreset, avatarFrame: profile.avatarFrame,
         bio: access.allows(profile.bioVisibility) ? profile.bio : null,
         ...await socialCounts(), inCoven: access.coven, isOwn: access.owner,

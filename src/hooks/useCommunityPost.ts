@@ -27,6 +27,7 @@ export interface CommunityReply {
   updatedAt: string;
   userId: string;
   authorName: string | null;
+  authorOfficial?: boolean;
   authorImage: string | null;
   authorUsername: string | null;
   authorLocation: string | null;
@@ -72,6 +73,7 @@ export interface CommunityPostDetail {
   userId: string;
   categoryId: number;
   authorName: string | null;
+  authorOfficial?: boolean;
   authorImage: string | null;
   authorUsername: string | null;
   authorLocation: string | null;

@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { communityReplies, user } from '@/server/db/schema.js';
 import { memberAvatar } from './member-avatar.js';
 
@@ -8,6 +9,7 @@ export const replyPreviewFields = {
   sparkMedia: communityReplies.sparkMedia, gifUrl: communityReplies.gifUrl,
   createdAt: communityReplies.createdAt,
   name: user.name,
+  authorOfficial,
   username: user.username,
   image: memberAvatar.as('preview_image'),
 };

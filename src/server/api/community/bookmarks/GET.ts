@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { getBlockedUserIds } from '@/server/lib/block-check.js';
 import { postAudienceAllows, visibleReplyCount, readableReplies } from '@/server/lib/community-post-access.js';
@@ -23,7 +24,7 @@ export default async function handler(req: Request, res: Response) {
     replyCount: visibleReplyCount(session.user.id),
     createdAt: communityPosts.createdAt,
     isHidden: communityPosts.isHidden,
-    authorName: user.name,
+    authorName: user.name, authorOfficial,
     authorImage: memberAvatar,
     authorUsername: user.username,
     categoryName: communityCategories.name,
@@ -45,7 +46,7 @@ export default async function handler(req: Request, res: Response) {
     id: communityReplies.postId,
     title: communityReplies.body,
     likeCount: communityReplies.likeCount,
-    authorName: user.name,
+    authorName: user.name, authorOfficial,
   }).from(communityReplyFavorites)
     .innerJoin(communityReplies, eq(communityReplies.id, communityReplyFavorites.replyId))
     .innerJoin(communityPosts, eq(communityPosts.id, communityReplies.postId))

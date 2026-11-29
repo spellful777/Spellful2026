@@ -53,6 +53,7 @@ import { user_profile as pageContent } from 'virtual:content';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Profile = {
+  authorOfficial?: boolean;
   id: string;
   name: string | null;
   username: string | null;
@@ -810,7 +811,7 @@ export default function UserProfilePage() {
             aria-current={tab === item ? 'page' : undefined} onClick={() => openTab(item)}>{item === 'sparks' ? 'Posts' : item[0].toUpperCase() + item.slice(1)}</button>)}
         </nav>
         {tab !== 'about' ? <ProfileActivity key={profile.id + tab + previewMode + viewerId + audienceVersion}
-          author={{ authorName: profile.name, authorUsername: profile.username, authorImage: profile.image, authorPreset: profile.avatarPreset, authorFrame: profile.avatarFrame, userId: profile.id }}
+          author={{ authorName: profile.name, authorOfficial: profile.authorOfficial, authorUsername: profile.username, authorImage: profile.image, authorPreset: profile.avatarPreset, authorFrame: profile.avatarFrame, userId: profile.id }}
           discoveryViewer={viewerId || undefined} endpoint={profileUrl} tab={tab} preview={previewMode} canInteract={canInteract} /> : <div className="profile-about">
           {playlist && <div className="profile-about-feature">
             {playlist.coverImage ? <img src={playlist.coverImage} alt="" /> : <img className="profile-playlist-art" src="/airo-assets/images/pages/home/resource-moon-cycles" alt="" />}

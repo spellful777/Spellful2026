@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { replyPreviewFields } from '@/server/lib/reply-preview.js';
 import { welcomePinned, replyPermission, redistributionAllowed } from '@/server/lib/conversation-settings.js';
 import { getBlockedUserIds } from '@/server/lib/block-check.js';
@@ -166,7 +167,7 @@ export default async function handler(req: Request, res: Response) {
       createdAt: communityPosts.createdAt,
       categoryId: communityPosts.categoryId,
       userId: communityPosts.userId,
-      authorName: user.name,
+      authorName: user.name, authorOfficial,
       authorImage: memberAvatar,
       authorPreset: user.avatarPreset,
       authorFrame: user.avatarFrame,

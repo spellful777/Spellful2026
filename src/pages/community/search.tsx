@@ -1,10 +1,11 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 interface SearchResult {
-  posts: { id: number; title: string; authorName: string | null; categoryName: string | null }[];
+  posts: { id: number; title: string; authorName: string | null; authorOfficial?: boolean; categoryName: string | null }[];
   hasMore: boolean;
 }
 
@@ -74,7 +75,7 @@ export default function CommunitySearchPage() {
             {result.posts.map(post => (
               <li key={post.id} className="rounded-lg border border-border bg-card p-4">
                 <Link className="font-semibold text-primary underline" to={`/community/post/${post.id}`}>{post.title}</Link>
-                <p className="text-sm text-muted-foreground">{[post.authorName, post.categoryName].filter(Boolean).join(' · ')}</p>
+                <p className="text-sm text-muted-foreground">{post.authorName}<OfficialAccountBadge official={post.authorOfficial} />{post.authorName && post.categoryName && ' · '}{post.categoryName}</p>
               </li>
             ))}
           </ul>

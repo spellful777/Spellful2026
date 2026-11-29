@@ -1,3 +1,4 @@
+import { officialAccountLabel } from './OfficialAccountBadge';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
@@ -5,6 +6,7 @@ import AvatarWithFrame from './AvatarWithFrame';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 
 type Summary = {
+  authorOfficial?: boolean;
   name: string | null;
   username: string | null;
   image: string | null;
@@ -51,6 +53,7 @@ function ProfileDetails({ slug, href }: { slug: string; href: string }) {
           frameKey={summary.avatarFrame ?? ''} size={46} alt="" />
         <div className="min-w-0">
           <strong className="block break-words">{summary.name || summary.username || 'Member'}</strong>
+          {summary.authorOfficial === true && <span className="block text-xs text-primary">{officialAccountLabel}</span>}
           {summary.username && <span className="break-all text-sm text-muted-foreground">@{summary.username}</span>}
         </div>
       </div>
@@ -68,15 +71,15 @@ function ProfileDetails({ slug, href }: { slug: string; href: string }) {
   </div>;
 }
 
-export default function FeedProfilePreview({ slug, name, className, children }: {
-  slug: string; name: string; className?: string; children: ReactNode;
+export default function FeedProfilePreview({ slug, name, official, className, children }: {
+  slug: string; name: string; official?: boolean; className?: string; children: ReactNode;
 }) {
   const touch = useSyncExternalStore(subscribeToTouch, () => window.matchMedia?.(touchMedia)?.matches ?? false, () => false);
   const href = '/u/' + encodeURIComponent(slug);
   const details = <ProfileDetails key={slug} slug={slug} href={href} />;
   if (touch) return <Sheet>
     <SheetTrigger asChild>
-      <button type="button" aria-label={'Preview ' + name + '’s profile'} className={className}>{children}</button>
+      <button type="button" aria-label={'Preview ' + name + '’s profile' + (official === true ? ', ' + officialAccountLabel : '')} className={className}>{children}</button>
     </SheetTrigger>
     <SheetContent side="bottom" aria-describedby={undefined} className="feed-profile-sheet rounded-t-2xl">
       <SheetTitle className="sr-only">{name}’s profile</SheetTitle>

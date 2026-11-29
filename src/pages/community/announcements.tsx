@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 /**
  * /community/announcements
  * Official Spellful announcements, What's New, changelog, and events.
@@ -20,6 +21,7 @@ interface Announcement {
   isPinned: boolean;
   publishedAt: string;
   authorName: string | null;
+  authorOfficial?: boolean;
   authorUsername: string | null;
 }
 
@@ -157,6 +159,7 @@ export default function AnnouncementsPage() {
                               <span className="flex items-center gap-1">
                                 <Sparkles className="w-3 h-3 text-primary" />
                                 <span className="text-primary font-medium">{content.staffBadge}</span>
+                                <OfficialAccountBadge official={item.authorOfficial} />
                               </span>
                             </>
                           )}

@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { useEffect, useState } from 'react';
 import { RelatedPeople } from './PeopleDiscovery';
@@ -14,7 +15,7 @@ import type { CommunityPost } from '@/hooks/useCommunity';
 
 export type ProfileTab = 'sparks' | 'replies' | 'media' | 'about';
 type Post = CommunityPost & { featured?: boolean };
-type Reply = { id: number; postId: number; body: string; originalAuthor: string | null; originalName: string | null; originalText: string; createdAt: string | null; gifUrl?: string; sparkMedia?:Post['sparkMedia']; liked:boolean; likeCount:number; reshared:boolean; favorited:boolean; allowReshares?:boolean; canReply?:boolean; audience:string };
+type Reply = { id: number; postId: number; body: string; originalAuthor: string | null; originalName: string | null; originalAuthorOfficial?: boolean; originalText: string; createdAt: string | null; gifUrl?: string; sparkMedia?:Post['sparkMedia']; liked:boolean; likeCount:number; reshared:boolean; favorited:boolean; allowReshares?:boolean; canReply?:boolean; audience:string };
 type MediaItem = {key:number; postId:number; replyId?:number; gifUrl?:string; imageUrl?:string; sparkMedia?:Post['sparkMedia']};
 type Page = { posts?: Post[]; replies?: Reply[]; media?:MediaItem[]; next?: number | string | null };
 
@@ -74,7 +75,7 @@ export function ProfileActivity({ endpoint, tab, preview, canInteract, author, d
         <SparkMediaGallery media={reply.sparkMedia} reply />
         {reply.gifUrl && <ReplyGif url={reply.gifUrl} />}
         <Link to={`/community/post/${reply.postId}`} className="profile-reply-original">
-          <strong>{reply.originalName || reply.originalAuthor || 'Member'}</strong>
+          <strong>{reply.originalName || reply.originalAuthor || 'Member'}<OfficialAccountBadge official={reply.originalAuthorOfficial} /></strong>
           {reply.originalAuthor && <small> @{reply.originalAuthor}</small>}
           <blockquote>{reply.originalText}</blockquote>
         </Link>

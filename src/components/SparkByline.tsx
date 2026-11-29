@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { Link } from 'react-router';
 import { shortSparkAge } from '@/components/SparkThreadAuthor';
 import FeedProfilePreview from './FeedProfilePreview';
@@ -5,6 +6,7 @@ import AvatarWithFrame from '@/components/AvatarWithFrame';
 
 export type SparkAuthor = {
   authorName: string | null;
+  authorOfficial?: boolean;
   authorUsername: string | null;
   authorImage: string | null;
   authorFrame?: string | null;
@@ -22,9 +24,10 @@ export function SparkByline({ author, createdAt, stacked = false, community }: {
     <AvatarWithFrame src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
       frameKey={author.authorFrame ?? ''} size={36} alt="" className="spark-byline-avatar"/>
     <strong>{name}</strong>
+    <OfficialAccountBadge official={author.authorOfficial} />
   </>;
   return <div className="spark-byline feed-byline">
-    {slug ? <FeedProfilePreview slug={slug} name={name} className="spark-byline-author">{identity}</FeedProfilePreview>
+    {slug ? <FeedProfilePreview slug={slug} name={name} official={author.authorOfficial} className="spark-byline-author">{identity}</FeedProfilePreview>
       : <span className="spark-byline-author">{identity}</span>}
     <div className="feed-author-line">
       {community && <Link className="feed-forum" to={'/community/' + community.slug}>› {community.name}</Link>}

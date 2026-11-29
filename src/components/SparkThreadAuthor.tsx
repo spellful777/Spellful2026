@@ -1,8 +1,10 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FeedProfilePreview from './FeedProfilePreview';
 import { uploadedMediaUrl } from '@/lib/native-api';
 
 type Author = {
   authorName: string | null;
+  authorOfficial?: boolean;
   authorUsername: string | null;
   authorImage: string | null;
   createdAt: string;
@@ -25,11 +27,12 @@ export function SparkThreadAuthor({ author, edited }: { author: Author; edited?:
       {author.authorImage ? <img src={uploadedMediaUrl(author.authorImage)} alt="" /> : name.charAt(0).toUpperCase()}
     </span>
     <strong>{name}</strong>
+    <OfficialAccountBadge official={author.authorOfficial} />
     {author.authorUsername && <span className="spark-thread-handle">@{author.authorUsername}</span>}
   </>;
   return <div className="spark-thread-byline">
     {author.authorUsername
-      ? <FeedProfilePreview className="spark-thread-identity" slug={author.authorUsername} name={name}>{identity}</FeedProfilePreview>
+      ? <FeedProfilePreview className="spark-thread-identity" slug={author.authorUsername} name={name} official={author.authorOfficial}>{identity}</FeedProfilePreview>
       : <span className="spark-thread-identity">{identity}</span>}
     <span aria-hidden="true">·</span>
     <time dateTime={author.createdAt} title={date.toLocaleString()}>{shortSparkAge(date)}</time>

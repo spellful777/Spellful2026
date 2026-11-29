@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { postAudienceAllows, visibleReplyCount } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
@@ -44,7 +45,7 @@ export default async function handler(req: Request, res: Response) {
     likeCount: communityPosts.likeCount,
     replyCount: visibleReplyCount(myId),
     createdAt: communityPosts.createdAt,
-    authorName: user.name,
+    authorName: user.name, authorOfficial,
     authorImage: memberAvatar,
     authorUsername: user.username,
     categoryName: communityCategories.name,

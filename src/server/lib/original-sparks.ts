@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { redistributionAllowed, replyPermission } from './conversation-settings.js';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
@@ -18,7 +19,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
     liked: sql<number>`exists(select 1 from community_likes where target_type='post' and target_id=${communityPosts.id} and user_id=${viewer ?? ''})`.mapWith(Boolean),
     saved: sql<number>`exists(select 1 from community_bookmarks where post_id=${communityPosts.id} and user_id=${viewer ?? ''})`.mapWith(Boolean),
     reshared: sql<number>`exists(select 1 from community_posts rr where rr.reshare_of=${communityPosts.id} and rr.user_id=${viewer ?? ''})`.mapWith(Boolean),
-    authorName: user.name,
+    authorName: user.name, authorOfficial,
     sparkMedia: communityPosts.sparkMedia, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading,
     imageUrl: communityPosts.imageUrl,
   }).from(communityPosts).leftJoin(user, eq(communityPosts.userId, user.id))
@@ -32,7 +33,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
     liked:sql<number>`exists(select 1 from community_likes where target_type='reply' and target_id=${communityReplies.id} and user_id=${viewer ?? ''})`.mapWith(Boolean),
     saved:sql<number>`exists(select 1 from community_reply_favorites where reply_id=${communityReplies.id} and user_id=${viewer ?? ''})`.mapWith(Boolean),
     reshared:sql<number>`exists(select 1 from community_posts rr where rr.reply_reshare=true and rr.original_reply_id=${communityReplies.id} and rr.user_id=${viewer ?? ''})`.mapWith(Boolean),
-    authorName: user.name, recipient: sql<string | null>`coalesce((select parent_user.username from community_replies parent
+    authorName: user.name, authorOfficial, recipient: sql<string | null>`coalesce((select parent_user.username from community_replies parent
       join user parent_user on parent_user.id=parent.user_id where parent.id=${communityReplies.parentId}),
       (select post_user.username from user post_user where post_user.id=${communityPosts.userId}))`,
   }).from(communityReplies).innerJoin(communityPosts, eq(communityPosts.id, communityReplies.postId))
@@ -45,7 +46,7 @@ export async function loadOriginalSparks(wrappers: Reference[], viewer?: string)
     if (!item.originalReplyId) originals.set(item.id, {...post, actions:{likeCount:post.likeCount ?? 0, replyCount:post.replyCount, liked:!!post.liked,saved:!!post.saved,reshared:!!post.reshared}});
     else {
       const reply = byReply.get(item.originalReplyId);
-      if (reply?.postId === post.id) originals.set(item.id, { id: post.id, title: '', authorName: reply.authorName,
+      if (reply?.postId === post.id) originals.set(item.id, { id: post.id, title: '', authorName: reply.authorName, authorOfficial: reply.authorOfficial,
         actions:{likeCount:reply.likeCount ?? 0, replyCount:0, liked:!!reply.liked,saved:!!reply.saved,reshared:!!reply.reshared},
         allowReshares:post.allowReshares, canReply:post.canReply, replyId: reply.id, replyBody: reply.body, recipient: reply.recipient, gifUrl: reply.gifUrl, sparkMedia: reply.sparkMedia, imageUrl: null });
     }

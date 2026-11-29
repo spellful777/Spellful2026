@@ -23,6 +23,7 @@ export interface FeedReply {
   id: number;
   parentId: number | null;
   name: string | null;
+  authorOfficial?: boolean;
   username: string | null;
   image: string | null;
   createdAt: string;
@@ -66,6 +67,7 @@ export interface CommunityPost {
   authorFollowing?: boolean;
   authorFollowable?: boolean;
   authorName: string | null;
+  authorOfficial?: boolean;
   authorImage: string | null;
   authorPreset?: string | null;
   authorFrame?: string | null;

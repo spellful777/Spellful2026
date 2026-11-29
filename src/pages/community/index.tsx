@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { getTrendingTopics } from '@/lib/community-trending-topics';
 import { useState, useEffect } from 'react';
@@ -185,6 +186,7 @@ export function PostCard({ post }: { post: ReturnType<typeof useCommunityPosts>[
                 {post.authorName ?? post.authorUsername}
               </Link>
             ) : <span>{post.authorName ?? 'Unknown'}</span>}
+            <OfficialAccountBadge official={post.authorOfficial} />
             <span>·</span>
             <span>{ago}</span>
             {post.categoryName && (

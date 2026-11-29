@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { communityLikePreviews } from '@/server/lib/community-like-previews.js';
 import { postAudienceAllows, readableReplies } from '@/server/lib/community-post-access.js';
@@ -43,7 +44,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     createdAt: communityReplies.createdAt,
     updatedAt: communityReplies.updatedAt,
     userId: communityReplies.userId,
-    authorName: user.name,
+    authorName: user.name, authorOfficial,
     authorImage: memberAvatar,
     authorUsername: user.username,
     authorLocation: sql<string | null>`case when ${user.locationVisibility} = 'public' then ${user.location} else null end`,

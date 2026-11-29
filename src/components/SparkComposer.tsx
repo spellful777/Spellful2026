@@ -231,8 +231,8 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
               : reading.type === 'tarot' ? 'Shares the spread and any selected card meanings. Your question and private notes stay out.'
               : reading.type === 'runes' ? 'Shares the selected runes, positions and meanings.' : reading.type === 'planet' ? 'Shares this planet and sign interpretation.' : reading.type === 'numerology' ? 'Shares the calculated number and its meaning.' : 'Shares the sign, forecast date, headline, and horoscope paragraph.'}</p>
           </> : <p role="status" className="text-sm">This reading draft is unavailable. Open Post from the completed reading again.</p>
-          : quotedPostId ? originalLoading ? <p>Loading original Post…</p> : <OriginalSparkCard spark={original?.audience === 'public' && quotedReply ? {id: original.id, title: '', authorName: quotedReply.authorName, replyId: quotedReply.id, replyBody: quotedReply.body, recipient, gifUrl: quotedReply.gifUrl, sparkMedia: quotedReply.sparkMedia ?? null, imageUrl: null} : original?.audience === 'public' && !quotedReplyId ? {
-            id: original.id, title: original.title, authorName: original.authorName, imageUrl: original.imageUrl,
+          : quotedPostId ? originalLoading ? <p>Loading original Post…</p> : <OriginalSparkCard spark={original?.audience === 'public' && quotedReply ? {id: original.id, title: '', authorName: quotedReply.authorName, authorOfficial: quotedReply.authorOfficial, replyId: quotedReply.id, replyBody: quotedReply.body, recipient, gifUrl: quotedReply.gifUrl, sparkMedia: quotedReply.sparkMedia ?? null, imageUrl: null} : original?.audience === 'public' && !quotedReplyId ? {
+            id: original.id, title: original.title, authorName: original.authorName, authorOfficial: original.authorOfficial, imageUrl: original.imageUrl,
             sparkMedia: original.sparkMedia ?? null, sparkReading: original.sparkReading,
           } : null} /> : <SparkAttachments attachments={attachments} disabled={submitting} />}
           {addingLocation ? <div className="flex flex-wrap items-center gap-2 text-sm">

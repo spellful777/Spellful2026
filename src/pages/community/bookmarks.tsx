@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { sparkReplyPath } from '@/lib/spark-comments';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
 import { useState, useEffect } from 'react';
@@ -28,6 +29,7 @@ interface BookmarkedPost {
   replyCount: number | null;
   createdAt: string | null;
   authorName: string | null;
+  authorOfficial?: boolean;
   authorImage: string | null;
   authorUsername: string | null;
   categoryName: string | null;
@@ -98,7 +100,7 @@ function BookmarkRow({
 
         {item.replyId && <>
           <div className="line-clamp-2"><CommunityPostBody html={item.title || 'GIF reply'} /></div>
-          <p className="mb-1 text-xs text-muted-foreground">{item.authorName}</p>
+          <p className="mb-1 text-xs text-muted-foreground">{item.authorName}<OfficialAccountBadge official={item.authorOfficial} /></p>
         </>}
         <Link
           to={item.replyId ? sparkReplyPath(item.id, item.replyId) : `/community/post/${item.id}`}

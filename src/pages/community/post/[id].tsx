@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { EditConversation } from '@/components/ConversationSettings';
 import { replyPolicyLabel } from '@/lib/conversation-settings';
 import { sparkReplyPath } from '@/lib/spark-comments';
@@ -219,7 +220,7 @@ function ReplyCard({
                 to={reply.authorUsername ? `/u/${reply.authorUsername}` : '#'}
                 className="text-xs font-semibold text-foreground hover:text-primary transition-colors"
               >
-                {reply.authorName ?? 'Unknown'}
+                {reply.authorName ?? 'Unknown'}<OfficialAccountBadge official={reply.authorOfficial} />
               </Link>
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="text-xs text-muted-foreground">{ago}</p>
@@ -775,7 +776,7 @@ export default function PostThreadPage() {
                     to={post.authorUsername ? `/u/${post.authorUsername}` : '#'}
                     className="text-sm font-semibold text-foreground hover:text-primary transition-colors"
                   >
-                    {post.authorName ?? 'Unknown'}
+                    {post.authorName ?? 'Unknown'}<OfficialAccountBadge official={post.authorOfficial} />
                   </Link>
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-xs text-muted-foreground">

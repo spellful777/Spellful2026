@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { hasRole } from '@/server/lib/require-role.js';
 import { welcomePinned, replyPermission, redistributionAllowed } from '@/server/lib/conversation-settings.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
@@ -39,7 +40,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     updatedAt: communityPosts.updatedAt,
     userId: communityPosts.userId,
     categoryId: communityPosts.categoryId,
-    authorName: user.name,
+    authorName: user.name, authorOfficial,
     authorImage: memberAvatar,
     authorUsername: user.username,
     authorLocation: sql<string | null>`case when ${user.locationVisibility} = 'public' then ${user.location} else null end`,

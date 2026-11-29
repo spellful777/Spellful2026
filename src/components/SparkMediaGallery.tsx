@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { CommunityPostBody } from './CommunityPostBody';
 import { ReplyGif } from './ReplyGif';
 import { sparkReplyPath } from '@/lib/spark-comments';
@@ -35,7 +36,7 @@ export function SparkMediaGallery({ media, reply = false }: { media?: SparkMedia
 export function OriginalSparkCard({ spark }: { spark?: OriginalSpark | null }) {
   if (!spark) return <p className="mt-2 text-sm text-muted-foreground">Original Post unavailable.</p>;
   if (spark.replyId) return <div className="mt-2 rounded-lg border border-border p-2">
-    <strong>{spark.authorName || 'Member'}</strong>
+    <strong>{spark.authorName || 'Member'}<OfficialAccountBadge official={spark.authorOfficial} /></strong>
     <small className="block">Replying to {spark.recipient ? '@' + spark.recipient : 'the original post'}</small>
     <CommunityPostBody html={spark.replyBody || ''}/>{spark.gifUrl && <ReplyGif url={spark.gifUrl} />}
     <SparkMediaGallery media={spark.sparkMedia} reply />
@@ -43,7 +44,7 @@ export function OriginalSparkCard({ spark }: { spark?: OriginalSpark | null }) {
   </div>;
   return <div className="mt-2 rounded-lg border border-border p-2">
     <Link to={`/community/post/${spark.id}`} className="block break-words text-sm hover:underline">
-      <span className="font-semibold">{spark.authorName ?? 'Spellful member'}</span>
+      <span className="font-semibold">{spark.authorName ?? 'Spellful member'}<OfficialAccountBadge official={spark.authorOfficial} /></span>
       {spark.title && <span className="mt-1 block">{spark.title}</span>}
       <span className="mt-1 block text-xs text-muted-foreground">View original Post</span>
     </Link>
