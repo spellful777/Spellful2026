@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Heart } from 'lucide-react';
+import compatibilityWordmark from '@/assets/zodiac-compatibility-wordmark.png';
 
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 const SYMBOLS: Record<string, string> = { Aries:'♈',Taurus:'♉',Gemini:'♊',Cancer:'♋',Leo:'♌',Virgo:'♍',Libra:'♎',Scorpio:'♏',Sagittarius:'♐',Capricorn:'♑',Aquarius:'♒',Pisces:'♓' };
@@ -144,7 +145,15 @@ export default function CompatibilityPage() {
         <div className="max-w-2xl mx-auto space-y-8">
           <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="text-center space-y-3">
             <p className="text-4xl">♈ ♉ ♊ ♋ ♌ ♍</p>
-            <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground">Zodiac Compatibility</h1>
+            <h1 className="mx-auto max-w-md">
+              <img
+                src={compatibilityWordmark}
+                alt="Zodiac Compatibility"
+                width={2172}
+                height={724}
+                className="block h-auto w-full"
+              />
+            </h1>
             <p className="text-muted-foreground">Discover the cosmic chemistry between any two signs</p>
           </motion.div>
 
