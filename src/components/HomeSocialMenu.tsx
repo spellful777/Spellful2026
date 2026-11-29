@@ -3,6 +3,7 @@ import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } 
 import { Link, useLocation } from 'react-router';
 import AvatarWithFrame from './AvatarWithFrame';
 import CosmicPulse from './CosmicPulse';
+import cosmicPulseWordmark from '@/assets/cosmic-pulse-wordmark.png';
 import socialLogo from '@/assets/spellful-social.webp';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
 import { getMoonPhase, moonGlyph, type MoonPhaseName } from '@/lib/moon-phase-engine';
@@ -34,7 +35,12 @@ function HomeMoonLink({ community = false }: { community?: boolean }) {
   if (!community) return <Link to="/moon-calendar" className={className}>{contents}</Link>;
   return <Dialog>
     <DialogTrigger asChild><button type="button" className={className + ' w-full text-left'} aria-label={`Open Cosmic Pulse, ${phase ?? 'current moon phase'}`}>{contents}</button></DialogTrigger>
-    <DialogContent className="max-h-[80dvh] overflow-auto"><DialogTitle>Cosmic Pulse</DialogTitle><CosmicPulse expanded /></DialogContent>
+    <DialogContent className="max-h-[80dvh] overflow-auto">
+      <DialogTitle className="min-w-0 pr-8">
+        <img src={cosmicPulseWordmark} alt="Cosmic Pulse" width={832} height={107} className="block h-auto w-52 max-w-full" />
+      </DialogTitle>
+      <CosmicPulse expanded />
+    </DialogContent>
   </Dialog>;
 }
 
