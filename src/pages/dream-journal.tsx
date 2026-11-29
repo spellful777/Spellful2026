@@ -1,4 +1,5 @@
 import { dream_journal } from 'virtual:content';
+import dreamJournalWordmark from '@/assets/dream-journal-wordmark.png';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -1262,12 +1263,15 @@ function DreamJournalInner() {
           animate={{ opacity: 1, y: 0 }}
           className="text-center mb-3"
         >
-          <div className="flex items-center justify-center gap-3 mb-3">
-            <CloudMoon style={{ color: 'hsl(var(--grimoire-dream))' }} size={28} />
-            <h1 className="font-serif text-4xl md:text-5xl text-foreground">
-              {dream_journal.hero.title}
-            </h1>
-          </div>
+          <h1 className="mx-auto mb-3 w-full max-w-xs sm:max-w-sm">
+            <img
+              src={dreamJournalWordmark}
+              alt={dream_journal.hero.title}
+              width={1152}
+              height={384}
+              className="block h-auto w-full"
+            />
+          </h1>
           <p className="text-muted-foreground max-w-lg mx-auto">
             {dream_journal.hero.subtitle}
           </p>
