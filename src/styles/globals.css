@@ -1626,4 +1626,6 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
 .coven-invitation-actions > :nth-child(2) { color: hsl(var(--muted-foreground)); font-weight: 400; }
 .coven-invitation-status { font-size: .875rem; color: hsl(var(--muted-foreground)); }
 .coven-reply-preview { margin-top: .5rem; padding-left: .65rem; border-left: 2px solid hsl(var(--accent) / .4); font-size: .875rem; overflow-wrap: anywhere; }
-.community-social .coven-friends-tab { font-family: var(--font-heading); color: hsl(var(--foreground)); }
+.community-social .coven-friends-tab { gap: .2rem; font: 600 .75rem/1 var(--font-heading); color: hsl(var(--foreground)); }
+.coven-friends-tab svg { width: .8rem; height: .8rem; color: hsl(var(--primary)); }
+.community-social .feed-status:empty { margin: 0; padding: 0; }

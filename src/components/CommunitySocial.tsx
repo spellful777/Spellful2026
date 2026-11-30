@@ -7,7 +7,7 @@ import { CovenConversation } from './CovenConversation';
 import SparkCard from './SparkCard';
 import SparkComposer from './SparkComposer';
 import FeedDiscovery from './FeedDiscovery';
-import { SquarePen } from 'lucide-react';
+import { SquarePen, UsersRound } from 'lucide-react';
 import { FeedQuoteContext, type FeedQuote } from '@/lib/feed-composer';
 import { ForumDirectory } from './ForumDirectory';
 import { usePostDetail } from '@/hooks/useCommunityPost';
@@ -215,7 +215,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
             <img className="feed-tab-wordmark feed-tab-wordmark--following" src={followingTab} alt="Following" />
           </Link>
         : <Link className="home-feed-link" to="/community/discover">People</Link>}
-      {viewer && <Link className="home-feed-link coven-friends-tab" aria-current={friends && !forums ? 'page' : undefined} to="/community?view=friends">Friends</Link>}
+      {viewer && <Link className="home-feed-link coven-friends-tab" aria-current={friends && !forums ? 'page' : undefined} to="/community?view=friends"><UsersRound aria-hidden="true" /><span>Friends</span></Link>}
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">
         <img className="feed-tab-wordmark feed-tab-wordmark--forums" src={forumsTab} alt="Forums" />
       </Link>
