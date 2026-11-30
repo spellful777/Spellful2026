@@ -201,6 +201,7 @@ function ReplyDraft({
         </button>}
         <button type="button" className="thread-send" aria-label={privateReport ? 'Send private report' : error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
       </div>
+      {/^@(?:hexley|spellbot)(?:\s|$)/i.test(body) && !privateReport && <p className="text-xs text-muted-foreground"><Link to="/community/help/faq#hexley-commands" className="text-primary underline">Hexley’s commands</Link> · Try @hexley blessing</p>}
       <SparkAttachments attachments={photos} disabled={submitting} photosOnly />
       {privateReport && <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>}
       {showCount && <small id={countId} aria-invalid={tooLong}>{count} / {SPARK_COMMENT_LIMIT}</small>}
