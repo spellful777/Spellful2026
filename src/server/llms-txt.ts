@@ -133,7 +133,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Spellful Academy",
 		"",
-		`The Spellful Academy (${base}/learn) is a free structured learning program for signed-in users. It covers 9 topics across 22 lessons with quizzes and bookmarks:`,
+		`The Spellful Academy (${base}/learn) is a free learning program with public syllabi, an open tarot sample, and guided lessons for members. It covers 9 topics across 25 lessons with quizzes and bookmarks:`,
 		"",
 		"- Astrology fundamentals (signs, planets, houses, aspects)",
 		"- Tarot reading techniques and card meanings",

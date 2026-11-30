@@ -17,6 +17,7 @@ import { dirname, extname, join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 
 // <api-imports>
+import academyMetrics from "./api/academy/metrics/POST";
 import academy__bookmarks__post from "./api/academy/bookmarks/POST";
 import academy__progress__get from "./api/academy/progress/GET";
 import academy__progress__post from "./api/academy/progress/POST";
@@ -701,6 +702,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // <api-registrations>
+app.post("/api/academy/metrics", rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false }), academyMetrics);
 app.post("/api/academy/bookmarks", academy__bookmarks__post);
 app.get("/api/academy/progress", academy__progress__get);
 app.post("/api/academy/progress", academy__progress__post);
@@ -1148,7 +1150,10 @@ app.get("/sitemap.xml", async (req, res) => {
 	const { dreamSymbols } = await import("../lib/dream-symbols");
 	const symbolRoutes = dreamSymbols.map(symbol => ({ path: "/dream-symbols/" + symbol.slug }));
 	const libraryRoutes = seoRoutes.some(route => route.path === "/dream-symbols") ? symbolRoutes : [{ path: "/dream-symbols" }, ...symbolRoutes];
-	const urls = seoRoutes.concat(libraryRoutes)
+	const { ACADEMY_TOPICS } = await import("../lib/academy-data");
+	const academyRoutes = [...ACADEMY_TOPICS.map(topic => "/learn/" + topic.slug), "/learn/tarot/first-reading"]
+		.filter(path => !seoRoutes.some(route => route.path === path)).map(path => ({ path }));
+	const urls = seoRoutes.concat(libraryRoutes, academyRoutes)
 		.filter((r) => typeof r.path === "string" && r.path.startsWith("/"))
 		.map((r) => {
 			const loc = `${base}${r.path}`;

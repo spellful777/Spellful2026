@@ -30,6 +30,13 @@ export async function runStartupMigration(): Promise<void> {
       ssl: { rejectUnauthorized: false },
     });
 
+    try {
+      await conn.execute(`CREATE TABLE IF NOT EXISTS academy_daily_counts (
+        day DATE NOT NULL, metric VARCHAR(40) NOT NULL, total INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, metric)
+      )`);
+    } catch { console.error('Academy aggregate counters could not be initialized'); }
+
     // ── user table ────────────────────────────────────────────────────────────
     step = 'read-user-schema';
     const [cols] = await (conn.execute('SHOW COLUMNS FROM user') as unknown as Promise<[ColumnRow[], unknown]>);

@@ -93,6 +93,7 @@ const AppStoreScreenshotsPage = lazy(() => import('./pages/app-store-screenshots
 const AppLaunchKitPage = lazy(() => import('./pages/app-launch-kit'));
 const HoroscopePage = lazy(() => import('./pages/horoscope'));
 const LearnPage = lazy(() => import('./pages/learn/index'));
+const FirstReading = lazy(() => import('./pages/learn/FirstReading'));
 const AcademyTopicPage = lazy(() => import('./pages/learn/[topicSlug]/index'));
 const AcademyLessonPage = lazy(() => import('./pages/learn/[topicSlug]/[lessonSlug]'));
 const HowToReadYourBirthChartPage = lazy(() => import('./pages/seo-guides/how-to-read-your-birth-chart'));
@@ -388,6 +389,7 @@ export const routes: RouteObject[] = [
   { path: '/app-launch-kit', element: <Lazy><AppLaunchKitPage /></Lazy> },
   { path: '/horoscope', element: <Lazy><HoroscopePage /></Lazy> },
   { path: '/learn', element: <Lazy><LearnPage /></Lazy> },
+  { path: '/learn/tarot/first-reading', element: <Lazy><FirstReading /></Lazy> },
   { path: '/learn/:topicSlug', element: <Lazy><AcademyTopicPage /></Lazy> },
   { path: '/learn/:topicSlug/:lessonSlug', element: <Lazy><AcademyLessonPage /></Lazy> },
   { path: '/seo-guides/how-to-read-your-birth-chart', element: <Lazy><HowToReadYourBirthChartPage /></Lazy> },

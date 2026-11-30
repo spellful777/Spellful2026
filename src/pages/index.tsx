@@ -170,7 +170,7 @@ function SpellfulHome() {
     <>
       <Helmet>
         <title>Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals</title>
-        <meta name="description" content="Free witchcraft tools, tarot readings, birth chart calculator, spell library, moon ritual planner, dream journal, and the Spellful Academy — 22 free guided lessons in astrology, tarot, numerology, witchcraft, and more. No ads, no paywalls." />
+        <meta name="description" content="Free witchcraft tools, tarot readings, birth chart calculator, spell library, moon ritual planner, dream journal, and the Spellful Academy — 25 free guided lessons in astrology, tarot, numerology, witchcraft, and more. No ads, no paywalls." />
         <link rel="canonical" href={siteUrl} />
         <meta property="og:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
         <meta property="og:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. No signup, no ads, no app needed." />

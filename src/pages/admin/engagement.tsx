@@ -1,3 +1,4 @@
+import { getLesson } from '@/lib/academy-data';
 /**
  * /admin/engagement — Community Engagement Analytics
  * Privacy-respecting aggregate metrics for admin/owner only.
@@ -20,6 +21,10 @@ import { useSession } from '@/lib/auth/auth-client';
 interface TrendPoint { day: string; n: number; }
 
 interface EngagementData {
+  academy?: {
+    lessons: { topic: string; lesson: string; starts: number; completed: number }[];
+    events: { metric: string; n: number }[];
+  };
   weeklyActiveMembers: number;
   firstWeekActivation: { total: number; activated: number; rate: number | null };
   postsWithReplies: number;
@@ -356,6 +361,21 @@ export default function AdminEngagementPage() {
                   sub="Community posts that sparked discussion (30 days)"
                 />
               </div>
+
+              {data.academy && <section className="mb-8 rounded-xl border border-border bg-card p-4">
+                <h2 className="font-serif text-2xl">Spellful Academy</h2>
+                <p className="my-2 text-sm text-muted-foreground">Member lesson progress, all time</p>
+                {data.academy.lessons.length ? <table className="w-full text-left text-sm">
+                  <thead><tr><th>Lesson</th><th>Starts</th><th>Completed</th></tr></thead>
+                  <tbody>{data.academy.lessons.map(row => <tr key={row.topic + '/' + row.lesson}>
+                    <td className="py-1">{getLesson(row.topic, row.lesson)?.title ?? row.lesson}</td><td>{row.starts}</td><td>{row.completed}</td>
+                  </tr>)}</tbody></table> : <p>No lesson starts yet.</p>}
+                <h3 className="mt-4 font-serif text-lg">Sample activity and unsuccessful searches</h3>
+                <p className="text-sm text-muted-foreground">Opted-in activity over the last 30 days. Search counts use broad topics only.</p>
+                {data.academy.events.length ? <ul className="mt-2 text-sm">{data.academy.events.map(row => <li key={row.metric}>
+                  {row.metric === 'sample-start' ? 'Sample readings started' : row.metric === 'sample-save' ? 'Sample reflections saved' : 'No search results · ' + row.metric.replace('miss-', '')} · {row.n}
+                </li>)}</ul> : <p>No activity recorded yet.</p>}
+              </section>}
 
               {/* Section: Trends */}
               <h2

@@ -1,7 +1,7 @@
 import type { SparkReading } from '@/lib/spark-reading';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import type { SparkMedia } from '@/lib/spark-media';
-import { mysqlTable, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, date, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
 // Note: tinyint imported above; used for TINYINT columns
 
 // ─── BetterAuth tables ───────────────────────────────────────────────────────
@@ -951,6 +951,12 @@ export const reminderPreferences = mysqlTable('reminder_preferences', {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Spellful Academy ────────────────────────────────────────────────────────
+export const academyDailyCounts = mysqlTable('academy_daily_counts', {
+  day: date('day', { mode: 'string' }).notNull(),
+  metric: varchar('metric', { length: 40 }).notNull(),
+  total: int('total', { unsigned: true }).notNull().default(0),
+}, t => [primaryKey({ columns: [t.day, t.metric] })]);
+
 export const academyLessonProgress = mysqlTable(
   'academy_lesson_progress',
   {

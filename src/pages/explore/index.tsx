@@ -82,7 +82,7 @@ const CATEGORIES: ExploreCategory[] = [
     label: 'Learn',
     color: 'hsl(var(--accent))',
     items: [
-      { label: 'Spellful Academy', href: '/learn', icon: <GraduationCap className="w-5 h-5" />, desc: '22 free guided lessons', tags: ['learn', 'academy', 'lessons', 'beginner'] },
+      { label: 'Spellful Academy', href: '/learn', icon: <GraduationCap className="w-5 h-5" />, desc: '25 free guided lessons', tags: ['learn', 'academy', 'lessons', 'beginner'] },
       { label: 'Resources', href: '/resources', icon: <BookOpen className="w-5 h-5" />, desc: 'Guides, spreads & references', tags: ['resources', 'guides', 'reference'] },
     ],
   },

@@ -159,7 +159,17 @@ export default async function handler(req: Request, res: Response): Promise<void
     const toPct = (num: number, den: number) =>
       den === 0 ? null : Math.round((num / den) * 1000) / 10; // one decimal
 
+    const [academyProgress, academyEvents] = await Promise.all([
+      db.execute(sql`SELECT topic_slug, lesson_slug, COUNT(*) AS starts, SUM(completed = 1) AS completions
+        FROM academy_lesson_progress GROUP BY topic_slug, lesson_slug ORDER BY starts DESC`),
+      db.execute(sql`SELECT metric, SUM(total) AS n FROM academy_daily_counts
+        WHERE day >= UTC_DATE() - INTERVAL 29 DAY GROUP BY metric ORDER BY n DESC`),
+    ]);
     res.json({
+      academy: {
+        lessons: rows(academyProgress).map(r => ({ topic: String(r.topic_slug), lesson: String(r.lesson_slug), starts: toNum(r.starts), completed: toNum(r.completions) })),
+        events: rows(academyEvents).map(r => ({ metric: String(r.metric), n: toNum(r.n) })),
+      },
       weeklyActiveMembers: toNum(wam.n),
       firstWeekActivation: {
         total: toNum(act.total),

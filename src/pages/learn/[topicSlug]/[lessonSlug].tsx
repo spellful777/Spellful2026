@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useNavigate } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CheckCircle, ChevronDown, ChevronUp, Clock, ExternalLink } from 'lucide-react';
 import { authClient } from '@/lib/auth/auth-client';
@@ -9,10 +9,15 @@ import { useAcademy } from '@/hooks/useAcademy';
 
 export default function AcademyLessonPage() {
   const { topicSlug, lessonSlug } = useParams<{ topicSlug: string; lessonSlug: string }>();
-  const navigate = useNavigate();
+  return <LessonReader key={topicSlug + '/' + lessonSlug} topicSlug={topicSlug} lessonSlug={lessonSlug} />;
+}
+
+function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?: string}) {
   const { data: sessionData, isPending } = authClient.useSession();
   const { isCompleted, isBookmarked, toggleBookmark, bookmarkError, savingBookmark, markViewed, markComplete, loading } = useAcademy();
 
+  const [savingQuiz, setSavingQuiz] = useState(false);
+  const [quizError, setQuizError] = useState(false);
   const [quizStarted, setQuizStarted] = useState(false);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
@@ -22,16 +27,10 @@ export default function AcademyLessonPage() {
   const lesson = topicSlug && lessonSlug ? getLesson(topicSlug, lessonSlug) : undefined;
 
   useEffect(() => {
-    if (!isPending && !sessionData?.session) {
-      void navigate(`/login?redirect=/learn/${topicSlug ?? ''}/${lessonSlug ?? ''}`);
-    }
-  }, [isPending, sessionData, navigate, topicSlug, lessonSlug]);
-
-  useEffect(() => {
-    if (sessionData?.session && topicSlug && lessonSlug && !loading) {
+    if (sessionData?.session && lesson && topicSlug && lessonSlug && !loading) {
       void markViewed(topicSlug, lessonSlug);
     }
-  }, [sessionData?.session, topicSlug, lessonSlug, loading, markViewed]);
+  }, [sessionData?.session, lesson, topicSlug, lessonSlug, loading, markViewed]);
 
   if (isPending || loading) {
     return (
@@ -44,7 +43,7 @@ export default function AcademyLessonPage() {
     );
   }
 
-  if (!sessionData?.session) return null;
+
 
   if (!topic || !lesson) {
     return (
@@ -55,6 +54,20 @@ export default function AcademyLessonPage() {
     );
   }
 
+  if (!sessionData?.session) {
+    const redirect = '?redirect=' + encodeURIComponent('/learn/' + topic.slug + '/' + lesson.slug);
+    return <main className="mx-auto max-w-2xl px-4 py-6">
+      <Helmet><title>{lesson.title} · Spellful Academy</title><meta name="robots" content="noindex" /></Helmet>
+      <Link to={'/learn/' + topic.slug} className="text-sm text-primary underline">{topic.title} syllabus</Link>
+      <p className="mt-5 text-sm text-primary">{lesson.level} · {lesson.durationMinutes} minutes</p>
+      <h1 className="my-2 font-serif text-4xl">{lesson.title}</h1><p>{lesson.subtitle}</p>
+      <p className="mt-4 text-muted-foreground">Use a free account to take this lesson, try the quiz, and keep your progress.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <Link className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-primary-foreground" to={'/signup' + redirect}>Create free account</Link>
+        <Link className="inline-flex min-h-11 items-center text-primary underline" to={'/login' + redirect}>Sign in</Link>
+      </div>
+    </main>;
+  }
   const done = isCompleted(topic.slug, lesson.slug);
   const bookmarked = isBookmarked(topic.slug, lesson.slug);
   const lessonIndex = topic.lessons.findIndex((l) => l.slug === lesson.slug);
@@ -62,11 +75,13 @@ export default function AcademyLessonPage() {
   const nextLesson = lessonIndex < topic.lessons.length - 1 ? topic.lessons[lessonIndex + 1] : null;
 
   const handleQuizSubmit = async () => {
-    setQuizSubmitted(true);
+    if (savingQuiz) return;
+    setSavingQuiz(true); setQuizError(false);
     // eslint-disable-next-line security/detect-object-injection
     const correct = lesson.quiz.filter((q, i) => answers[i] === q.correctIndex).length;
     const score = lesson.quiz.length > 0 ? Math.round((correct / lesson.quiz.length) * 100) : 100;
-    await markComplete(topic.slug, lesson.slug, score);
+    try { await markComplete(topic.slug, lesson.slug, score); setQuizSubmitted(true); }
+    catch { setQuizError(true); } finally { setSavingQuiz(false); }
   };
 
   const quizScore = lesson.quiz.length > 0
@@ -265,7 +280,7 @@ export default function AcademyLessonPage() {
                   </div>
                 )}
 
-                {(quizStarted || done) && (
+                {quizStarted && (
                   <div className="flex flex-col gap-6">
                     {lesson.quiz.map((q, qi) => (
                       <div
@@ -281,19 +296,19 @@ export default function AcademyLessonPage() {
                             // eslint-disable-next-line security/detect-object-injection
                             const selected = answers[qi] === oi;
                             const correct = oi === q.correctIndex;
-                            const showResult = quizSubmitted || done;
+                            const showResult = quizSubmitted;
                             return (
                               <button
                                 key={oi}
-                                onClick={() => !quizSubmitted && !done && setAnswers((prev) => ({ ...prev, [qi]: oi }))}
-                                disabled={quizSubmitted || done}
+                                onClick={() => !quizSubmitted && setAnswers((prev) => ({ ...prev, [qi]: oi }))}
+                                disabled={quizSubmitted}
                                 className="text-left px-4 py-3 rounded-xl text-sm transition-all"
                                 style={{
                                   fontFamily: 'var(--font-sans)',
                                   border: `1px solid ${showResult && correct ? 'hsl(var(--success))' : showResult && selected && !correct ? 'hsl(var(--destructive))' : selected ? 'hsl(var(--primary))' : 'hsl(var(--border))'}`,
                                   background: showResult && correct ? 'hsl(var(--success) / 0.1)' : showResult && selected && !correct ? 'hsl(var(--destructive) / 0.1)' : selected ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--muted))',
                                   color: 'hsl(var(--foreground))',
-                                  cursor: quizSubmitted || done ? 'default' : 'pointer',
+                                  cursor: quizSubmitted ? 'default' : 'pointer',
                                 }}
                               >
                                 {opt}
@@ -301,7 +316,7 @@ export default function AcademyLessonPage() {
                             );
                           })}
                         </div>
-                        {(quizSubmitted || done) && (
+                        {(quizSubmitted) && (
                           <p className="mt-3 text-sm" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                             {q.explanation}
                           </p>
@@ -309,10 +324,10 @@ export default function AcademyLessonPage() {
                       </div>
                     ))}
 
-                    {!quizSubmitted && !done && (
+                    {!quizSubmitted && (
                       <button
                         onClick={() => void handleQuizSubmit()}
-                        disabled={Object.keys(answers).length < lesson.quiz.length}
+                        disabled={savingQuiz || Object.keys(answers).length < lesson.quiz.length}
                         className="px-6 py-3 rounded-full font-medium transition-opacity hover:opacity-80 disabled:opacity-40"
                         style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}
                       >
@@ -320,7 +335,7 @@ export default function AcademyLessonPage() {
                       </button>
                     )}
 
-                    {(quizSubmitted || done) && (
+                    {(quizSubmitted) && (
                       <div
                         className="p-5 rounded-2xl text-center"
                         style={{ background: quizScore >= 70 ? 'hsl(var(--success) / 0.1)' : 'hsl(var(--warning) / 0.1)', border: `1px solid ${quizScore >= 70 ? 'hsl(var(--success))' : 'hsl(var(--warning))'}` }}
@@ -337,6 +352,7 @@ export default function AcademyLessonPage() {
                   </div>
                 )}
 
+                {quizError && <p role="alert">Your quiz could not be saved. Try submitting again.</p>}
                 {done && !quizStarted && (
                   <div
                     className="p-5 rounded-2xl text-center"

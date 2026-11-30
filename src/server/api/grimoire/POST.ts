@@ -67,6 +67,24 @@ export default async function handler(req: Request, res: Response) {
   }
 
   try {
+    const readingId = metadata?.academyReadingId;
+    if (type === 'tarot' && readingId !== undefined) {
+      if (typeof readingId !== 'string' || !/^[0-9a-f-]{36}$/i.test(readingId) || typeof content !== 'string' || content.length > 4000) {
+        return res.status(400).json({ error: 'Invalid Academy reading' });
+      }
+      const id = await db.transaction(async tx => {
+        await tx.select({ id: user.id }).from(user).where(eq(user.id, session.user.id)).for('update');
+        const [existing] = await tx.select({ id: grimoireEntries.id }).from(grimoireEntries).where(and(
+          eq(grimoireEntries.userId, session.user.id), eq(grimoireEntries.type, 'tarot'),
+          sql`JSON_UNQUOTE(JSON_EXTRACT(${grimoireEntries.metadata}, '$.academyReadingId')) = ${readingId}`
+        )).limit(1);
+        if (existing) return existing.id;
+        const [entry] = await tx.insert(grimoireEntries).values({ userId: session.user.id, type, title, content,
+          category: 'Spellful Academy', entryDate: new Date().toISOString().slice(0, 10), metadata }).$returningId();
+        return entry.id;
+      });
+      return res.status(201).json({ id });
+    }
     const [result] = await db.insert(grimoireEntries).values({
       userId: session.user.id,
       type,
