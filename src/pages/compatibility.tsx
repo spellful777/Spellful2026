@@ -3,10 +3,10 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import RelationshipComparison from '@/components/synastry/RelationshipComparison';
 import { Heart } from 'lucide-react';
+import ZodiacIcon from '@/components/ZodiacIcon';
 import compatibilityWordmark from '@/assets/zodiac-compatibility-wordmark.png';
 
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
-const signIcons = import.meta.glob<string>('../assets/zodiac-icons/*.png', { eager: true, import: 'default' });
 const ELEMENTS: Record<string, string> = { Aries:'Fire',Leo:'Fire',Sagittarius:'Fire',Taurus:'Earth',Virgo:'Earth',Capricorn:'Earth',Gemini:'Air',Libra:'Air',Aquarius:'Air',Cancer:'Water',Scorpio:'Water',Pisces:'Water' };
 const MODALITIES: Record<string, string> = { Aries:'Cardinal',Cancer:'Cardinal',Libra:'Cardinal',Capricorn:'Cardinal',Taurus:'Fixed',Leo:'Fixed',Scorpio:'Fixed',Aquarius:'Fixed',Gemini:'Mutable',Virgo:'Mutable',Sagittarius:'Mutable',Pisces:'Mutable' };
 
@@ -98,18 +98,6 @@ function getCompat(a: string, b: string): CompatData {
   const key = SIGNS.indexOf(a) <= SIGNS.indexOf(b) ? a + '-' + b : b + '-' + a;
   // eslint-disable-next-line security/detect-object-injection
   return COMPAT[key] ?? { love:70, friendship:70, communication:70, overall:70, summary:'A unique and interesting pairing with much to discover together.', tip:'Approach each other with curiosity and openness.' };
-}
-
-function ZodiacIcon({ sign, size }: { sign: string; size: number }) {
-  return (
-    <img
-      src={signIcons[`../assets/zodiac-icons/${sign}.png`]}
-      alt=""
-      width={size}
-      height={size}
-      className="mx-auto block shrink-0"
-    />
-  );
 }
 
 function ScoreBar({ label, score, color }: { label: string; score: number; color: string }) {

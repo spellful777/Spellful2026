@@ -1,5 +1,5 @@
 import { login } from 'virtual:content';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
@@ -93,17 +93,10 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
   const { session, isPending, refetch } = useSession();
   const [checkedSignIn, setCheckedSignIn] = useState(false);
 
-  // Safe redirect: only allow paths within Spellful (no external URLs).
-  // Account/profile pages are settings destinations — after sign-in we always
-  // send members to their Sanctuary instead, so login feels like a homecoming.
-  const safeRedirect = useCallback((): string => {
-    const settingsPaths = ['/account', '/account/profile'];
-    const raw = toSafeInternalPath(searchParams.get('redirect'));
-    if (raw && !settingsPaths.includes(raw)) {
-      return raw;
-    }
-    return '/sanctuary';
-  }, [searchParams]);
+  const requestedPath = toSafeInternalPath(returnTo ?? searchParams.get('redirect'));
+  const destination = requestedPath && !['/account', '/account/profile'].includes(requestedPath)
+    ? requestedPath
+    : '/';
   const [step, setStep] = useState<Step>('form');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -117,8 +110,8 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
   useEffect(() => {
     if (isPending || !session) return;
     if (onSignedIn) onSignedIn();
-    else navigate(safeRedirect(), { replace: true });
-  }, [session, isPending, navigate, safeRedirect, onSignedIn]);
+    else navigate(destination, { replace: true });
+  }, [session, isPending, navigate, destination, onSignedIn]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -413,7 +406,7 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
 
                   <p style={{ textAlign: 'center', fontFamily: 'var(--font-sans)', fontSize: '0.82rem', color: 'hsl(var(--muted-foreground))' }}>
                     <span>{c.noAccount}</span>{' '}
-                    <Link to={returnTo || searchParams.get('redirect') ? '/signup?redirect=' + encodeURIComponent(toSafeInternalPath(returnTo || searchParams.get('redirect')) || '/sanctuary') : '/signup'} style={{ color: 'hsl(var(--accent))', fontWeight: 500, textDecoration: 'none' }}
+                    <Link to={requestedPath ? '/signup?redirect=' + encodeURIComponent(requestedPath) : '/signup'} style={{ color: 'hsl(var(--accent))', fontWeight: 500, textDecoration: 'none' }}
                       className="hover:opacity-80 transition-opacity">
                       {c.createAccount}
                     </Link>

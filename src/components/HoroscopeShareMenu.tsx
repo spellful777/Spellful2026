@@ -466,12 +466,19 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
   const [generatingStory, setGeneratingStory] = useState(false);
   const [storyError, setStoryError] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
-  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
+  const [menuPos, setMenuPos] = useState<React.CSSProperties | null>(null);
 
   const openMenu = useCallback(() => {
     if (btnRef.current) {
       const r = btnRef.current.getBoundingClientRect();
-      setMenuPos({ top: r.bottom + 8, right: window.innerWidth - r.right });
+      const gap = 8;
+      const spaceBelow = window.innerHeight - r.bottom;
+      const openAbove = spaceBelow < 260 && r.top > spaceBelow;
+      setMenuPos({
+        ...(openAbove ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
+        maxHeight: Math.max(0, (openAbove ? r.top : spaceBelow) - 2 * gap),
+        right: Math.max(gap, Math.min(window.innerWidth - r.right, window.innerWidth - 200 - gap)),
+      });
     }
     setOpen(true);
   }, []);
@@ -480,7 +487,11 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
     if (!open) return;
     const close = () => setOpen(false);
     window.addEventListener('scroll', close, { passive: true });
-    return () => window.removeEventListener('scroll', close);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close);
+      window.removeEventListener('resize', close);
+    };
   }, [open]);
 
   const location = useLocation();
@@ -574,15 +585,14 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
             className="shadow-xl"
             style={{
               position: 'fixed',
-              top: menuPos.top,
-              right: menuPos.right,
+              ...menuPos,
               zIndex: 9999,
               minWidth: 200,
               borderRadius: 14,
               background: 'hsl(var(--card))',
               border: '1px solid hsl(var(--border))',
               padding: '6px 0',
-              overflow: 'hidden',
+              overflowY: 'auto',
             }}
             role="menu"
             aria-label="Share horoscope"

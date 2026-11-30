@@ -7,15 +7,10 @@ import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import { getUpcomingEvents, formatEventDate, formatEventDay } from '@/lib/astro-feed';
 import type { AstroEvent } from '@/lib/astro-feed';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
+import ZodiacIcon from '@/components/ZodiacIcon';
 import { HomeMoonSummary, MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
 import TwinkleStars from '@/components/TwinkleStars';
 import cosmicCalendarWordmark from '@/assets/cosmic-calendar-wordmark.png';
-
-const SIGN_SYMBOLS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 // ─── Inner Universe grid items ────────────────────────────────────────────────
 const UNIVERSE_ITEMS = [
@@ -146,7 +141,6 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
     );
   }
 
-  const signSymbol = SIGN_SYMBOLS[horoscope.sign] ?? '✦';
   const dateLabel = new Date(horoscope.date + 'T12:00:00Z').toLocaleDateString('en-US',
     { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
@@ -155,46 +149,27 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay: 0.15 }}
-      className="rounded-2xl px-5 pt-5 pb-4"
+      className="min-w-0 rounded-2xl px-4 pt-4 pb-3 sm:px-5 sm:pt-5"
       style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
     >
-      {/* Eyebrow row */}
-      <div className="flex items-start justify-between mb-5">
-        <div>
-          <p
-            className="text-xs uppercase tracking-widest mb-0.5"
-            style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.18em', fontSize: '0.65rem' }}
-          >
-            Your Day at a Glance
-          </p>
-          <p
-            className="text-xs"
-            style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-heading)', fontStyle: 'italic' }}
-          >
-            {dateLabel}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0 ml-3">
-          <div className="flex items-center gap-1.5">
-            <span style={{ fontSize: '1.2rem', lineHeight: 1 }}>{signSymbol}</span>
-            <span
-              style={{
-                color: 'hsl(var(--accent))',
-                fontFamily: 'var(--font-heading)',
-                fontSize: '0.9rem',
-                fontStyle: 'italic',
-              }}
-            >
-              {horoscope.sign}
-            </span>
+      <header className="mb-4 border-b border-primary/20 pb-4">
+        <h2 className="mb-2 font-sans text-sm font-medium uppercase tracking-widest text-primary">
+          Your Day at a Glance
+        </h2>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+          <ZodiacIcon sign={horoscope.sign} size={52} />
+          <div className="min-w-0">
+            <p className="font-heading text-2xl leading-tight text-foreground">{horoscope.sign}</p>
+            <time dateTime={horoscope.date} className="block font-sans text-sm leading-snug text-muted-foreground">
+              {dateLabel}
+            </time>
           </div>
-          <HoroscopeShareMenu horoscope={horoscope} />
         </div>
-      </div>
+      </header>
 
       {/* Large italic headline */}
       <h3
-        className="mb-5 leading-tight"
+        className="mb-3 leading-tight"
         style={{
           fontFamily: 'var(--font-heading)',
           fontSize: 'clamp(1.8rem, 7vw, 2.6rem)',
@@ -208,7 +183,7 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
 
       {/* Body paragraph */}
       <p
-        className={`mb-5 leading-relaxed ${expanded ? "" : "line-clamp-3 md:line-clamp-none"}`}
+        className={`mb-2 md:mb-5 leading-relaxed ${expanded ? "" : "line-clamp-3 md:line-clamp-none"}`}
         style={{
           fontFamily: 'var(--font-heading)',
           fontSize: '1rem',
@@ -321,6 +296,9 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
       >
         Updates at midnight · Returns tomorrow
       </p>
+      </div>
+      <div role="group" aria-label="Share your forecast" className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+        <HoroscopeShareMenu horoscope={horoscope} />
       </div>
     </motion.div>
   );

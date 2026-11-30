@@ -221,7 +221,7 @@ function SpellfulHome() {
             SIGNED-IN: Command Center shortcut
         ══════════════════════════════════════════════════════════════ */}
         {session && (
-          <div className="px-6">
+          <div className="sm:px-6">
             <CommandCenter key={session.user.id} name={session.user.name} />
           </div>
         )}
