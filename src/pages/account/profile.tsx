@@ -249,7 +249,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [shareOpen, setShareOpen] = useState(false);
   const [featureSparkInput, setFeatureSparkInput] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
+  useEffect(() => () => { if (coverPreview) coverPreview.startsWith('blob:') && URL.revokeObjectURL(coverPreview); }, [coverPreview]);
   const [previewFrame, setPreviewFrame] = useState<FrameKey | null>(null);
   const [offerUpgrade, setOfferUpgrade] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -314,8 +314,6 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [previewStats, setPreviewStats] = useState({ covenCount: 0, followerCount: 0 });
 
 
-  const coverRef = useRef<HTMLInputElement>(null);
-  const [coverUploading, setCoverUploading] = useState(false);
   const avatarRef = useRef<HTMLInputElement>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -665,18 +663,6 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
 
   // ── Upload helpers ─────────────────────────────────────────────────────────
 
-  async function uploadCover(file: File) {
-    setCoverUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('cover', file);
-      const r = await fetch('/api/profile/cover', { method: 'POST', body: fd, credentials: 'include' });
-      const data = await r.json() as { url?: string; error?: string };
-      if (data.url) { set('coverImage', data.url); set('coverPreset', ''); }
-      else setError(data.error ?? 'Upload failed');
-    } catch { setError('Upload failed'); }
-    finally { setCoverUploading(false); }
-  }
 
   async function uploadAvatar(file: File) {
     setAvatarUploading(true);
@@ -986,7 +972,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {COVER_PRESETS.map(p => (
                         <button
                           key={p.key}
-                          onClick={() => { setCoverPreview(null); setOfferUpgrade(false); set('coverPreset', p.key); set('coverImage', null); }}
+                          onClick={() => { if (!isPlus && p.key !== 'spellful-default') { setCoverPreview(p.image); setOfferUpgrade(true); return; } setCoverPreview(null); setOfferUpgrade(false); set('coverPreset', p.key); set('coverImage', null); }}
                           className="relative rounded-lg overflow-hidden transition-all"
                           style={{ height: '44px', backgroundImage: `url(${p.image})`, backgroundSize: 'cover', backgroundPosition: 'center', outline: form.coverPreset === p.key && !form.coverImage ? `2px solid ${accent}` : '2px solid transparent', outlineOffset: '2px' }}
                           aria-pressed={form.coverPreset === p.key && !form.coverImage}
@@ -1002,33 +988,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                         </button>
                       ))}
                     </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      {ent.data.isPlus ? (
-                        <>
-                          <Button variant="outline" size="sm" onClick={() => coverRef.current?.click()} disabled={coverUploading} className="gap-1.5 text-xs">
-                            <Camera className="w-3.5 h-3.5" />
-                            {coverUploading ? 'Uploading…' : 'Upload photo'}
-                          </Button>
-                          {form.coverImage && (
-                            <Button variant="ghost" size="sm" onClick={() => { set('coverImage', null); set('coverPreset', 'midnight'); }} className="gap-1.5 text-xs text-destructive">
-                              <X className="w-3.5 h-3.5" /> Remove
-                            </Button>
-                          )}
-                          <input ref={coverRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="hidden"
-                            onChange={e => { const f = e.target.files?.[0]; if (f) void uploadCover(f); }} />
-                        </>
-                      ) : (
-                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-primary">
-                          <span className="studio-plus-badge">Plus</span> Preview a custom cover
-                          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
-                            onChange={event => {
-                              const file = event.currentTarget.files?.[0];
-                              if (file) { setCoverPreview(URL.createObjectURL(file)); setOfferUpgrade(false); }
-                              event.currentTarget.value = '';
-                            }} />
-                        </label>
-                      )}
-                    </div>
+                    <p className="text-xs text-muted-foreground">The default banner is free. Additional Spellful banners are included with Plus. Custom banner uploads are not available.</p>
                   </Collapsible>
 
                   <Collapsible title="Avatar Frame">
@@ -1097,7 +1057,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {ACCENTS.map(a => (
                         <button
                           key={a.key}
-                          onClick={() => set('accentColor', a.key)}
+                          onClick={() => { if (!isPlus && a.key !== 'gold') { setOfferUpgrade(true); return; } set('accentColor', a.key); }}
                           className="w-9 h-9 rounded-full transition-all flex items-center justify-center"
                           style={{ background: a.color, outline: form.accentColor === a.key ? `3px solid ${a.color}` : '3px solid transparent', outlineOffset: '2px' }}
                           aria-label={a.label}
