@@ -8,6 +8,7 @@ import { readableReplies, visiblePostForMember } from './community-post-access.j
 import { replyPermission } from './conversation-settings.js';
 import { notifyConversationReply } from './community-conversation-notification.js';
 import { createHash } from 'node:crypto';
+import { owlCommand } from './owl-personality.js';
 import { owlWelcome, perchIntro } from './owl-welcomes.js';
 import { faqAnswer, guideAnswer, learningIntent, needsStaff, wantsStaff, type OwlAnswer } from './owl-guide.js';
 
@@ -33,13 +34,22 @@ export async function owlConversation(tx: OwlTransaction, input: Conversation) {
   const [visible] = await tx.select({canReply:replyPermission(OWL_ID)}).from(communityPosts)
     .where(and(visiblePostForMember(postId,OWL_ID), replyId ? sql`${replyId} in (${readableReplies(OWL_ID)})` : undefined));
   if (!visible?.canReply && !tagged && !first) return;
+  // Unsolicited recommendations are rare, with an additional per-member cooldown.
+  if (!tagged && !first) {
+    if (!visible?.canReply || createHash('sha256').update(String(postId)).digest().readUInt32BE(0) % 10 !== 0) return;
+    const [recent] = await tx.select({id:owlInteractions.id}).from(owlInteractions)
+      .where(and(eq(owlInteractions.memberId,member),eq(owlInteractions.kind,'recommendation'),
+        sql`${owlInteractions.createdAt} > now() - interval 7 day`)).limit(1);
+    if (recent) return;
+  }
   let answer: OwlAnswer | undefined;
   let kind = 'welcome';
   if (tagged || (learning && visible?.canReply)) {
     if (tagged && !wantsStaff.test(text)) {
+      answer = owlCommand(text, member + ':' + postId + ':' + (replyId ?? 0));
       const faqs = await tx.select({id:communityFaq.id,question:communityFaq.question,answer:communityFaq.answer})
         .from(communityFaq).where(eq(communityFaq.isPublished,true));
-      answer = faqAnswer(text,faqs);
+      answer ??= faqAnswer(text,faqs);
     }
     if (!answer && !(tagged && wantsStaff.test(text))) answer = guideAnswer(text);
     if (answer) kind = tagged ? 'answer' : 'recommendation';
