@@ -1317,19 +1317,26 @@ body:has(.community-social) { background:hsl(var(--background)); }
   border: 1px solid hsl(var(--border)); border-radius: 14px;
 }
 .community-social .feed-navigation { display: flex; align-items: stretch; border-color: hsl(var(--border)); }
-.feed-navigation .home-feed-link { flex: 1; min-width: 0; }
+.feed-navigation .home-feed-link { flex: 1; min-width: 0; container-type: inline-size; }
 .feed-tab-wordmark {
+  --art-scale: 1;
   font-size: var(--feed-post-font-size);
   width: auto;
   max-width: 100%;
-  /* Match the visible capital letters in a post, including at larger text sizes. */
-  height: .75em;
-  height: 1cap;
+  /* Fit all three together. Following is the widest at six times the base height. */
+  height: calc(.75em * var(--art-scale));
+  height: calc(min(1cap, 16.5cqi) * var(--art-scale));
   object-fit: contain;
-  opacity: 0.8;
 }
-.feed-navigation a:is([aria-current='page'], :hover, :focus-visible) .feed-tab-wordmark {
-  opacity: 1;
+/* The F in each 120px canvas is 84, 70 and 79px tall respectively.
+   Match For You's cap height and baseline while keeping the icons proportional. */
+.feed-tab-wordmark--following {
+  --art-scale: calc(84 / 70);
+  transform: translateY(1.4%);
+}
+.feed-tab-wordmark--forums {
+  --art-scale: calc(84 / 79);
+  transform: translateY(-3.5%);
 }
 .feed-compose-button {
   z-index: 35; position: fixed; right: max(1rem, calc((100vw - 42rem) / 2 + 1rem));

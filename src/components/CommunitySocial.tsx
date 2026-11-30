@@ -209,11 +209,11 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       </Link>
       {viewer
         ? <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">
-            <img className="feed-tab-wordmark" src={followingTab} alt="Following" />
+            <img className="feed-tab-wordmark feed-tab-wordmark--following" src={followingTab} alt="Following" />
           </Link>
         : <Link className="home-feed-link" to="/community/discover">People</Link>}
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">
-        <img className="feed-tab-wordmark" src={forumsTab} alt="Forums" />
+        <img className="feed-tab-wordmark feed-tab-wordmark--forums" src={forumsTab} alt="Forums" />
       </Link>
     </nav>
     {!viewer && !forums && !following && <p className="px-1 text-sm text-muted-foreground">Read public posts and replies. Sign in to share yours.</p>}
