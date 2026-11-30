@@ -21,7 +21,7 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
   Coven: {
     title: 'Join the conversation',
     text: 'For You helps you discover posts. Following brings together accounts you follow and your Coven friends. Friends shows your Coven, and Forums is where you can settle into a topic.',
-    tip: `Tag me in a post or reply. Try “${OWL_TAG} where can I learn tarot?” If I can reply in the thread, you’ll see me there. Otherwise, look in your Coven notifications.`,
+    tip: `Tag me as ${OWL_TAG} or @spellful in a post or reply. Try “${OWL_TAG} where can I learn tarot?” If I can reply in the thread, you’ll see me there. Otherwise, look in your Coven notifications.`,
   },
   Grimoire: {
     title: 'Keep what speaks to you',

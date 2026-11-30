@@ -31,6 +31,7 @@ it('takes a new member through all five stops and preserves their sign-in destin
   for (const label of stops) {
     expect(screen.getByRole('button', { name: 'Tour ' + label })).toHaveAttribute('aria-current', 'step');
     if (label === 'Coven') {
+      expect(screen.getByText(/@spellbot or @spellful/)).toBeInTheDocument();
       expect(screen.getByText(/@spellbot where can I learn tarot/)).toBeInTheDocument();
       expect(screen.getByText(/@spellbot report this/)).toBeInTheDocument();
     }
