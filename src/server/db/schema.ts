@@ -518,9 +518,13 @@ export const communityCategories = mysqlTable('community_categories', {
 });
 
 export const forumMemberships = mysqlTable('community_forum_memberships', {
-  categoryId: int('category_id').notNull().references(() => communityCategories.id, { onDelete: 'cascade' }),
-  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
-}, table => [uniqueIndex('uq_forum_member').on(table.categoryId, table.userId)]);
+  categoryId: int('category_id').notNull(),
+  userId: varchar('user_id', { length: 36 }).notNull(),
+}, table => [
+  uniqueIndex('uq_forum_member').on(table.categoryId, table.userId),
+  foreignKey({ name: 'fk_forum_member_category', columns: [table.categoryId], foreignColumns: [communityCategories.id] }).onDelete('cascade'),
+  foreignKey({ name: 'fk_forum_member_user', columns: [table.userId], foreignColumns: [user.id] }).onDelete('cascade'),
+]);
 
 export const communityPosts = mysqlTable('community_posts', {
   id: int('id').primaryKey().autoincrement(),
