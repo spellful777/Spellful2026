@@ -30,8 +30,12 @@ function apiDevPlugin(): Plugin {
   return {
     name: "api-dev",
     apply: "serve",
-    async configureServer(server: ViteDevServer) {
-      if (process.env.NODE_ENV === 'production') await prepareMediaRuntime();
+    configureServer(server: ViteDevServer) {
+      // Prepare once in hosted previews without delaying their health check.
+      if (process.env.NODE_ENV === 'production') {
+        void prepareMediaRuntime().catch(() =>
+          console.error('spark.media.runtime.unavailable: check media cache permissions and npm registry access'));
+      }
       const startupMigration = process.env.NODE_ENV === 'production'
         ? server.ssrLoadModule('/src/server/db/migrate-startup.ts').then(mod => mod.runStartupMigration())
         : undefined;
