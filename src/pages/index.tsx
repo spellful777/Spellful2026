@@ -1,6 +1,10 @@
 import { PlusLink, PlusNote } from '@/components/PlusNote';
 import { HOME_FEED, COMMUNITY_FEED } from '@/lib/community-navigation';
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
+import ZodiacIcon from '@/components/ZodiacIcon';
+import grimoireArt from '@/assets/grimoire-wordmark.png';
+import dreamArt from '@/assets/dream-journal-wordmark.png';
+import { recordHomepageMetric } from '@/lib/academy-metrics';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
@@ -151,7 +155,9 @@ export default function HomePage() {
   return <Navigate replace to={feed === 'following' ? '/community?filter=following' : '/community'} />;
 }
 
-function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
+export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
+  const recorded = useRef(false);
+  useEffect(() => { if (!recorded.current) { recorded.current = recordHomepageMetric('home-view'); } }, []);
   const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary active:shadow-[0_0_18px_hsl(var(--primary)/0.4)]';
   const tile = 'flex min-h-20 items-center gap-3 rounded-xl border border-border bg-card p-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary hover:border-primary/50';
   return <main className="mx-auto max-w-5xl space-y-7 px-4 pb-8 pt-4 sm:px-6">
@@ -161,7 +167,7 @@ function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
         <p className="mb-3 text-xs uppercase tracking-[0.2em] text-primary">Your magic. Your community.</p>
         <h1 id="guest-hero" className="font-heading text-4xl leading-tight text-foreground sm:text-5xl">Find your magic. Find your people.</h1>
         <p className="mx-auto my-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Explore astrology, tarot and witchcraft, build your spiritual practice, and connect with a community that grows with you.</p>
-        <Link to="/signup" className={action}><Sparkles size={16} aria-hidden="true" /> Create your free account</Link>
+        <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}><Sparkles size={16} aria-hidden="true" /> Create your free account</Link>
         <p className="mt-3 text-xs text-muted-foreground">No ads · No credit card required</p>
         <a href="#explore" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">Explore without an account</a>
       </div>
@@ -181,29 +187,29 @@ function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
           {to:'/resources', label:'Spiritual resources', Icon:BookOpen},
           {to:'/herbs', label:'Herbs & crystals', Icon:Leaf},
           {to:'/dream-symbols', label:'Dream symbols', Icon:Moon}
-        ].map(({to,label,Icon}) => <Link key={to} to={to} className={tile}><Icon size={20} className="shrink-0 text-primary" aria-hidden="true"/><span>{label}</span></Link>)}
+        ].map(({to,label,Icon}) => <Link key={to} to={to} className={tile}>{to === '/astrology' ? <ZodiacIcon sign="Aries" size={24} className="shrink-0" /> : <Icon size={20} className="shrink-0 text-primary" aria-hidden="true"/>}<span>{label}</span></Link>)}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">Some activities and personalized features require a free account.</p>
     </section>
     <section aria-labelledby="guest-community" className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[10rem_1fr] sm:items-center">
       <img src="/airo-assets/images/pages/home/community-banner" alt="" loading="lazy" width={240} height={150} className="h-24 w-full rounded-xl object-cover sm:h-full" />
-      <div><p className="text-xs uppercase tracking-widest text-primary">Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Magic is better together.</h2><p className="my-2 text-sm text-muted-foreground">Find your people, share readings, join conversations and follow your interests. Create a free account to participate.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup" className={action}>Join the community</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse public feed →</Link></div></div>
+      <div><p className="text-xs uppercase tracking-widest text-primary">Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Magic is better together.</h2><p className="my-2 text-sm text-muted-foreground">Find your people, share readings, join conversations and follow your interests. Create a free account to participate.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}>Join the community</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse public feed →</Link></div></div>
     </section>
     <section aria-labelledby="guest-member">
       <p className="text-xs uppercase tracking-widest text-primary">Free with an account</p><h2 id="guest-member" className="mt-1 font-heading text-2xl">Unlock more magic</h2>
       <p className="mb-3 mt-2 text-sm text-muted-foreground">Make your practice personal. No subscription required for core member features.</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {['Private Grimoire & saved readings','Personal sanctuary','Dream journaling','Shadow work','Academy lessons & progress','Coven & private messaging'].map(label => <div key={label} className={tile}><Lock size={16} className="shrink-0 text-primary" aria-hidden="true"/><span>{label}</span></div>)}
+        {['Private Grimoire & saved readings','Personal sanctuary','Dream journaling','Shadow work','Academy lessons & progress','Coven & private messaging'].map(label => <div key={label} className={tile}><Lock size={16} className="shrink-0 text-primary" aria-hidden="true"/><span className="min-w-0 break-words">{label}{label.startsWith('Private Grimoire') && <img src={grimoireArt} alt="" className="mt-1 h-5 max-w-full object-contain object-left" />}{label === 'Dream journaling' && <img src={dreamArt} alt="" className="mt-1 h-5 max-w-full object-contain object-left" />}</span></div>)}
       </div>
-      <Link to="/signup" className={action+' mt-4'}>Unlock your free account <ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action+' mt-4'}>Unlock your free account <ArrowRight size={16} aria-hidden="true"/></Link>
     </section>
     <section aria-labelledby="guest-plus" className="rounded-2xl border border-primary/30 bg-card p-5">
       <p className="text-xs uppercase tracking-widest text-primary">Optional premium membership</p><h2 id="guest-plus" className="mt-1 font-heading text-2xl">A little more magic with Spellful Plus</h2>
       <p className="my-3 text-sm text-muted-foreground">Make Spellful yours with advanced profile customization, celestial themes and unlimited custom practice routines. Core features remain free.</p>
-      <Link to="/plus" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/40 px-5 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">Explore Spellful Plus <ArrowRight size={16} aria-hidden="true"/></Link>
+      <Link to="/plus" onClick={() => recordHomepageMetric('home-plus-click')} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/40 px-5 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">Explore Spellful Plus <ArrowRight size={16} aria-hidden="true"/></Link>
     </section>
     <section className="rounded-xl border border-border bg-card p-4 text-center">
-      <h2 className="font-heading text-2xl">The stars are brighter with you here.</h2><Link to="/signup" className={action+' mt-4'}>Join Spellful for free</Link><p className="mt-3 text-xs text-muted-foreground">Already a member? <Link to="/login" className="text-primary underline">Sign in</Link></p>
+      <h2 className="font-heading text-2xl">The stars are brighter with you here.</h2><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action+' mt-4'}>Join Spellful for free</Link><p className="mt-3 text-xs text-muted-foreground">Already a member? <Link to="/login" className="text-primary underline">Sign in</Link></p>
     </section>
   </main>;
 }
@@ -690,7 +696,7 @@ function SpellfulHome() {
               >
                 <Lock size={18} style={{ color: 'hsl(var(--muted-foreground))', flexShrink: 0 }} />
                 <p className="text-sm leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
-                  All tools on Spellful are free to explore without an account. You can read public Community posts as a guest. A free account lets you post, follow members, and save items in your private Grimoire — no credit card, no subscription required.
+                  Some resources are available without an account; other free features require registration. You can read public Community posts as a guest. A free account lets you post, follow members, and save items in your private Grimoire — no credit card, no subscription required.
                 </p>
               </motion.div>
 
@@ -878,7 +884,7 @@ function SpellfulHome() {
                 Your magic begins here.
               </h2>
               <p className="text-sm leading-relaxed mb-10 mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300, maxWidth: '32rem' }}>
-                Join thousands of witches, pagans, and seekers who have made Spellful their sacred digital home. Free forever.
+                Join witches, pagans, and seekers who are building their sacred digital home. Free forever.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <Link
