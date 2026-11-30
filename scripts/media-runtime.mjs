@@ -16,12 +16,12 @@ const tools = [
   { name: 'ffprobe', package: '@ffprobe-installer/linux-x64' },
 ];
 const versionDirectory = 'ffmpeg-7.1.0-ffprobe-5.2.0';
-const unavailable = () => new Error('Spellful could not prepare FFmpeg and FFprobe for photo uploads. Check the media runtime cache permissions and npm registry access, then restart.');
+const unavailable = () => new Error('Spellful could not prepare FFmpeg and FFprobe for photo and video uploads. Check the media runtime cache permissions and npm registry access, then restart.');
 
 export function createMediaRuntime({
   run = promisify(execFile), cwd = process.cwd(), env = process.env,
   platform = process.platform, arch = process.arch,
-  sharedRoot = '/shared-storage', home = homedir(), temporary = tmpdir(),
+  privateRoot = '/private', sharedRoot = '/shared-storage', home = homedir(), temporary = tmpdir(),
 } = {}) {
   const require = createRequire(resolve(cwd, 'package.json'));
   let preparation;
@@ -32,6 +32,7 @@ export function createMediaRuntime({
       return [join(env.SPELLFUL_MEDIA_RUNTIME_DIR, versionDirectory)];
     }
     const roots = [
+      ...(existsSync(privateRoot) ? [join(privateRoot, 'spellful-media-runtime')] : []),
       ...(existsSync(sharedRoot) ? [join(sharedRoot, 'private', 'spellful-media-runtime')] : []),
       join(env.XDG_CACHE_HOME && isAbsolute(env.XDG_CACHE_HOME) ? env.XDG_CACHE_HOME : join(home, '.cache'), 'spellful-media-runtime'),
       join(temporary, 'spellful-media-runtime'),
@@ -71,7 +72,7 @@ export function createMediaRuntime({
   async function installMissing() {
     try { return await resolveExecutables(); } catch { /* Prepare once at startup. */ }
     if (platform !== 'linux' || arch !== 'x64') {
-      throw new Error('Spellful photo uploads need system FFmpeg and FFprobe on this platform. Automatic media runtime installation supports Linux x64.');
+      throw new Error('Spellful photo and video uploads need system FFmpeg and FFprobe on this platform. Automatic media runtime installation supports Linux x64.');
     }
     let prefix;
     for (const candidate of prefixes()) {

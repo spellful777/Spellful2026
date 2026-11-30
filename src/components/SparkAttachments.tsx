@@ -4,7 +4,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useEffect, useId, useRef, useState } from 'react';
-import { isSparkMediaId, sparkMediaPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
+import { isSparkMediaId, sparkMediaPath, sparkMediaConfigPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
 
 type Upload = {
   id: string;
@@ -45,21 +45,43 @@ export function useSparkAttachments(enabled: boolean) {
   const [error, setError] = useState('');
   const [replacement, setReplacement] = useState<Upload[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [configRevision, setConfigRevision] = useState(0);
   const removing = useRef(false);
   const active = useRef<{ id: string; request: XMLHttpRequest } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const abort = new AbortController();
-    fetch('/api/community/spark-media/config', { signal: abort.signal })
+    setChecking(true);
+    setError('');
+    fetch(sparkMediaConfigPath(), { signal: abort.signal, credentials: 'include', cache: 'no-store' })
       .then(response => {
         if (!response.ok) throw new Error();
         return response.json();
-      }).then(setLimits).catch(() => {
+      }).then(value => {
+        if (!value || typeof value.enabled !== 'boolean' ||
+            !['photos', 'photoBytes', 'videoBytes', 'videoSeconds'].every(key =>
+              Number.isSafeInteger(value[key]) && value[key] > 0)) throw new Error();
+        if (!abort.signal.aborted) setLimits(value);
+      }).catch(() => {
         if (!abort.signal.aborted) setError('Couldn’t load upload limits.');
+      }).finally(() => {
+        if (!abort.signal.aborted) setChecking(false);
       });
     return () => abort.abort();
-  }, [enabled]);
+  }, [enabled, configRevision]);
+
+  useEffect(() => {
+    if (!enabled || limits?.enabled) return;
+    const refresh = () => setConfigRevision(value => value + 1);
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [enabled, limits?.enabled]);
 
   useEffect(() => () => {
     const request = active.current?.request;
@@ -169,7 +191,8 @@ export function useSparkAttachments(enabled: boolean) {
       .map(item => ({id:item.id,kind:item.kind,file:new File([], String(item.name || 'Attachment')), state:'ready',progress:100})));
   }
   return {
-    restoreReady, limits, uploads, error, select, discard, retry, busy,
+    restoreReady, limits, uploads, error, select, discard, retry, busy, checking,
+    refreshAvailability: () => setConfigRevision(value => value + 1),
     replacement, confirmReplacement, cancelReplacement: () => setReplacement(null),
   };
 }
@@ -216,7 +239,8 @@ export function SparkAttachments({ attachments, disabled, photosOnly = false }: 
   photosOnly?: boolean;
   disabled: boolean;
 }) {
-  const { limits, uploads, error, select, discard, retry, busy, replacement, confirmReplacement, cancelReplacement } = attachments;
+  const { limits, uploads, error, select, discard, retry, busy, checking, refreshAvailability,
+    replacement, confirmReplacement, cancelReplacement } = attachments;
   const labelId = useId();
   const photos = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLInputElement>(null);
@@ -252,7 +276,14 @@ export function SparkAttachments({ attachments, disabled, photosOnly = false }: 
       <span id={labelId + '-photos'} className="sr-only">Up to {limits.photoBytes / mb} MB per photo.</span>
       <span id={labelId + '-video'} className="sr-only">Up to {limits.videoBytes / mb} MB per video.</span>
     </>}
-    {limits && !limits.enabled && <p>Uploads are currently unavailable.</p>}
+    {!limits?.enabled && (limits || error) && <div role="status">
+      <p>Photo and video uploads are temporarily unavailable.</p>
+      <button type="button" onClick={refreshAvailability} disabled={disabled || checking}
+        className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4">
+        <RotateCcw className="size-4" aria-hidden="true" />
+        {checking ? 'Checking uploads…' : 'Try uploads again'}
+      </button>
+    </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {uploads.filter(upload => upload.error).map(upload =>
       <p key={upload.id} role="alert" className="text-destructive">{upload.file.name}: {upload.error}</p>)}
