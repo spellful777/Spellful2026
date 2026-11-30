@@ -1,12 +1,15 @@
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FeedProfilePreview from './FeedProfilePreview';
-import { uploadedMediaUrl } from '@/lib/native-api';
+import AvatarWithFrame from './AvatarWithFrame';
 
 type Author = {
+  userId?: string;
   authorName: string | null;
   authorOfficial?: boolean;
   authorUsername: string | null;
   authorImage: string | null;
+  authorFrame?: string | null;
+  authorPreset?: string | null;
   createdAt: string;
 };
 
@@ -23,9 +26,10 @@ export function SparkThreadAuthor({ author, edited }: { author: Author; edited?:
   const name = author.authorName || author.authorUsername || 'Member';
   const date = new Date(author.createdAt);
   const identity = <>
-    <span aria-hidden="true" className="spark-thread-avatar">
-      {author.authorImage ? <img src={uploadedMediaUrl(author.authorImage)} alt="" /> : name.charAt(0).toUpperCase()}
-    </span>
+    <div aria-hidden="true" className="spark-thread-avatar">
+      <AvatarWithFrame userId={author.userId} src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
+        frameKey={author.authorFrame ?? ''} fitContainer size={28} alt="" />
+    </div>
     <span className="spark-author-name">
       <strong>{name}</strong>
       <OfficialAccountBadge official={author.authorOfficial} />

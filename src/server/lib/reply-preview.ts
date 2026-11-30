@@ -8,8 +8,11 @@ export const replyPreviewFields = {
   body: communityReplies.body,
   sparkMedia: communityReplies.sparkMedia, gifUrl: communityReplies.gifUrl,
   createdAt: communityReplies.createdAt,
+  userId: communityReplies.userId,
   name: user.name,
   authorOfficial,
   username: user.username,
   image: memberAvatar.as('preview_image'),
+  authorFrame: user.avatarFrame,
+  authorPreset: user.avatarPreset,
 };

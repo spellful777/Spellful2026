@@ -709,11 +709,16 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
       });
       const data = await r.json() as { ok?: boolean; error?: string };
       if (r.ok && data.ok) {
-        if (form.avatarPreset !== original.avatarPreset) {
+        const presetChanged = form.avatarPreset !== original.avatarPreset;
+        const frameChanged = form.avatarFrame !== original.avatarFrame;
+        if ((presetChanged || frameChanged) && session?.user.id) {
           const image = findDefaultAvatar(form.avatarPreset)?.src ?? avatarPreview;
-          if (image && session?.user.id) notifyAvatarChanged({ userId: session.user.id, image });
-          void refetch();
+          notifyAvatarChanged({ userId: session.user.id,
+            ...(presetChanged ? { image, avatarPreset: form.avatarPreset } : {}),
+            ...(frameChanged ? { avatarFrame: form.avatarFrame } : {}),
+          });
         }
+        if (presetChanged) void refetch();
         setSaved(true);
         setOriginal(form);
       }

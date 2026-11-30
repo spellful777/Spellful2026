@@ -21,7 +21,7 @@ export function SparkByline({ author, createdAt, stacked = false, community }: {
   const date = createdAt ? new Date(createdAt) : null;
   const validDate = date && Number.isFinite(date.getTime());
   const identity = <>
-    <AvatarWithFrame src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
+    <AvatarWithFrame userId={author.userId} src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
       frameKey={author.authorFrame ?? ''} size={36} alt="" className="spark-byline-avatar"/>
     <span className="spark-author-name">
       <strong>{name}</strong>

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import EditProfilePage from '@/pages/account/edit-profile';
 import ProfileStudioPage from '@/pages/account/profile';
+import { subscribeAvatarChanged } from '@/lib/profile-avatar-sync';
 
 const member = { id: 'studio-owner', name: 'Sable', username: 'sable' };
 vi.mock('@/lib/auth/auth-client', () => ({ useSession: () => ({ session: { user: member }, isPending: false, refetch: vi.fn() }) }));
@@ -11,11 +12,12 @@ vi.mock('@/lib/use-plus-entitlement', () => ({ useEntitlement: () => ({ data: { 
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function mount(identity = false, status = 200, saveResponse = async () => Response.json({ ok: true })) {
+function mount(identity = false, status = 200, saveResponse = async () => Response.json({ ok: true }), avatarFrame = '') {
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/profile/sable') return Response.json({ profile: {
       ...member, bio: 'A private note', bioVisibility: 'private', profileVisibility: 'public',
       coverPreset: 'cosmos', messagePermission: 'coven', invitePermission: 'nobody',
+      avatarFrame,
     } }, { status });
     if (url === '/api/profile' && init?.method === 'PATCH') return saveResponse();
     return Response.json(init?.method === 'PATCH' ? { ok: true } : {});
@@ -97,4 +99,43 @@ it('offers Retry after a failed owner lookup and keeps the editor closed', async
   mount(true, 503);
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Save Changes' })).not.toBeInTheDocument();
+});
+
+it.each([
+  ['changes a frame without changing the photo', 'amethyst', 'Emerald Oracle', 'emerald'],
+  ['clears the saved frame', 'amethyst', 'None', ''],
+])('%s only after the profile save succeeds', async (_name, initialFrame, label, nextFrame) => {
+  let finishSave!: (response: Response) => void;
+  const pending = new Promise<Response>(resolve => { finishSave = resolve; });
+  const fetcher = mount(false, 200, () => pending, initialFrame);
+  const changed = vi.fn();
+  const disconnect = subscribeAvatarChanged(changed);
+  try {
+    fireEvent.click(await screen.findByRole('button', { name: 'Avatar Frame' }));
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(changed).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/profile', expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ avatarFrame: nextFrame }),
+    })));
+    expect(changed).not.toHaveBeenCalled();
+    finishSave(Response.json({ ok: true }));
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledWith(expect.objectContaining({ userId: member.id, avatarFrame: nextFrame }));
+  } finally { disconnect(); }
+});
+
+it('does not change saved feed appearances when a frame save is rejected', async () => {
+  mount(false, 200, async () => Response.json({ error: 'Please try again.' }, { status: 503 }), 'amethyst');
+  const changed = vi.fn();
+  const disconnect = subscribeAvatarChanged(changed);
+  try {
+    fireEvent.click(await screen.findByRole('button', { name: 'Avatar Frame' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Emerald Oracle' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please try again.');
+    expect(changed).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+  } finally { disconnect(); }
 });

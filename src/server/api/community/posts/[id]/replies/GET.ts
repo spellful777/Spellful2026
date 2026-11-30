@@ -46,6 +46,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     userId: communityReplies.userId,
     authorName: user.name, authorOfficial,
     authorImage: memberAvatar,
+    authorFrame: user.avatarFrame,
+    authorPreset: user.avatarPreset,
     authorUsername: user.username,
     authorLocation: sql<string | null>`case when ${user.locationVisibility} = 'public' then ${user.location} else null end`,
   })

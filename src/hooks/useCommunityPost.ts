@@ -29,6 +29,8 @@ export interface CommunityReply {
   authorName: string | null;
   authorOfficial?: boolean;
   authorImage: string | null;
+  authorFrame?: string | null;
+  authorPreset?: string | null;
   authorUsername: string | null;
   authorLocation: string | null;
   likedBy?: string[];
@@ -75,6 +77,8 @@ export interface CommunityPostDetail {
   authorName: string | null;
   authorOfficial?: boolean;
   authorImage: string | null;
+  authorFrame?: string | null;
+  authorPreset?: string | null;
   authorUsername: string | null;
   authorLocation: string | null;
   categoryName: string | null;

@@ -21,11 +21,14 @@ export interface CommunityCategory {
 
 export interface FeedReply {
   id: number;
+  userId?: string;
   parentId: number | null;
   name: string | null;
   authorOfficial?: boolean;
   username: string | null;
   image: string | null;
+  authorFrame?: string | null;
+  authorPreset?: string | null;
   createdAt: string;
   body: string;
   gifUrl: string | null;

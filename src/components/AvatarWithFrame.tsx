@@ -1,5 +1,7 @@
 import { profileAvatar } from '@/lib/default-avatars';
 import { uploadedMediaUrl } from '@/lib/native-api';
+import { useEffect, useState } from 'react';
+import { subscribeAvatarChanged, type AvatarChange } from '@/lib/profile-avatar-sync';
 /**
  * AvatarWithFrame — shared component used by Profile Studio AND the live
  * /u/[username] public profile. Renders a circular avatar with an optional
@@ -70,10 +72,14 @@ export const FRAME_DEFS: FrameDef[] = [
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 export interface AvatarWithFrameProps {
+  /** Enables immediate refresh when this member saves their appearance. */
+  userId?: string;
   src?: string | null;
   avatarPreset?: string;
   frameKey?: string;
   size?: number;
+  /** Fit the whole image and frame inside an existing responsive avatar slot. */
+  fitContainer?: boolean;
   /** @deprecated No longer used — frames are available to all users */
   isPlus?: boolean;
   /** @deprecated No longer used — no Plus lock on frames */
@@ -84,30 +90,46 @@ export interface AvatarWithFrameProps {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function AvatarWithFrame({
+  userId,
   src,
   avatarPreset,
   frameKey = '',
   size = 96,
+  fitContainer = false,
   // isPlus and showLock accepted but ignored — frames are free for all
   alt = 'Avatar',
   className = '',
 }: AvatarWithFrameProps) {
+  const [savedAppearance, setSavedAppearance] = useState<AvatarChange | null>(null);
+  // A fresh server response takes precedence over an earlier local save.
+  useEffect(() => { setSavedAppearance(null); }, [userId, src, avatarPreset, frameKey]);
+  useEffect(() => {
+    if (!userId) return;
+    return subscribeAvatarChanged(change => {
+      if (change.userId === userId) setSavedAppearance(current => ({ ...current, ...change }));
+    });
+  }, [userId]);
+  const appearance = savedAppearance?.userId === userId ? savedAppearance : null;
+  const currentSrc = appearance?.image !== undefined ? appearance.image : src;
+  const currentPreset = appearance?.avatarPreset !== undefined ? appearance.avatarPreset ?? undefined : avatarPreset;
+  const currentFrame = appearance?.avatarFrame !== undefined ? appearance.avatarFrame ?? '' : frameKey;
   // Resolve avatar image source
-  const avatarSrc = profileAvatar(src, avatarPreset);
+  const avatarSrc = profileAvatar(currentSrc, currentPreset);
 
   // Resolve frame def
-  const frameDef = FRAME_DEFS.find(f => f.key === frameKey) ?? null;
+  const frameDef = FRAME_DEFS.find(f => f.key === currentFrame) ?? null;
 
   // Ring thickness and gap scale with avatar size
-  const ringThickness = Math.max(3, Math.round(size * 0.055));
-  const gap = Math.max(2, Math.round(size * 0.03));
+  const ringThickness = fitContainer ? 2 : Math.max(3, Math.round(size * 0.055));
+  const gap = fitContainer ? 1 : Math.max(2, Math.round(size * 0.03));
   const outerSize = size + (ringThickness + gap) * 2;
   const glowPx = Math.round(size * 0.12);
+  const imageSize = fitContainer ? `calc(100% - ${frameDef ? (ringThickness + gap) * 2 : 0}px)` : size;
 
   return (
     <div
       className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
-      style={{ width: outerSize, height: outerSize }}
+      style={{ width: fitContainer ? '100%' : outerSize, height: fitContainer ? '100%' : outerSize }}
     >
       {/* Frame ring — CSS border + box-shadow for depth */}
       {frameDef && (
@@ -131,8 +153,8 @@ export default function AvatarWithFrame({
       {/* Avatar circle */}
       <div
         style={{
-          width: size,
-          height: size,
+          width: imageSize,
+          height: imageSize,
           borderRadius: '50%',
           overflow: 'hidden',
           background: 'hsl(var(--muted))',
@@ -143,7 +165,7 @@ export default function AvatarWithFrame({
         <img
           src={uploadedMediaUrl(avatarSrc)}
           onError={event => {
-            const fallback = profileAvatar(null, avatarPreset);
+            const fallback = profileAvatar(null, currentPreset);
             if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback;
           }}
           alt={alt}
