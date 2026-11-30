@@ -73,6 +73,7 @@ export default function SignupPage() {
   // Marketing consent (unchecked by default — voluntary opt-in)
   const [consentBirthday, setConsentBirthday] = useState(false);
   const [consentMoon, setConsentMoon] = useState(false);
+  const [consentCommunity, setConsentCommunity] = useState(false);
 
   // Avatar picker
   const [selectedAvatar, setSelectedAvatar] = useState<string>(STARTER_AVATAR.key);
@@ -115,7 +116,7 @@ export default function SignupPage() {
     if (usernameAvailable === null || usernameChecking) { setError('Please wait while we check your username.'); return; }
     setLoading(true);
     try {
-      const registration = { name, email, password, marketingConsent: { birthday: consentBirthday, moon_seasonal: consentMoon } };
+      const registration = { name, email, password, marketingConsent: { birthday: consentBirthday, moon_seasonal: consentMoon, community: consentCommunity } };
       const result = await authClient.signUp.email(registration);
       if (!result) {
         setError('Something went wrong. Please try again.');
@@ -418,6 +419,13 @@ export default function SignupPage() {
                       />
                       <span className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                         Send me moon phase and seasonal emails (optional)
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input type="checkbox" checked={consentCommunity}
+                        onChange={e => setConsentCommunity(e.target.checked)} className="mt-0.5 accent-primary" />
+                      <span className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
+                        Send me an occasional Coven conversation starter (up to four a year). Some include a horoscope note if I save my birthday.
                       </span>
                     </label>
                   </div>

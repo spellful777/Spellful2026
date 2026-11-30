@@ -211,10 +211,13 @@ function createAuth() {
           before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src } }),
           after: async (createdUser, ctx) => {
             const consent = ctx?.path === '/sign-up/email' && ctx.body?.marketingConsent;
-            if (consent && typeof consent.birthday === 'boolean' && typeof consent.moon_seasonal === 'boolean') {
-              await db.execute(sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
-                VALUES (${createdUser.id}, 'birthday', ${consent.birthday}, 'signup', '1.0'),
-                       (${createdUser.id}, 'moon_seasonal', ${consent.moon_seasonal}, 'signup', '1.0')`);
+            if (consent && typeof consent === 'object') {
+              const choices = ['birthday', 'moon_seasonal', 'community'].filter(key => typeof consent[key] === 'boolean');
+              if (choices.length) {
+                const rows = choices.map(key => sql`(${createdUser.id}, ${key}, ${consent[key]}, 'signup', '1.0')`);
+                await db.execute(sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
+                  VALUES ${sql.join(rows, sql`, `)}`);
+              }
             }
             // For OAuth providers, the user is created already-verified.
             // Queue the welcome email server-side without depending on the browser.
