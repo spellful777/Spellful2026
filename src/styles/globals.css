@@ -1629,3 +1629,43 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
 .community-social .coven-friends-tab { gap: .2rem; font: 600 .75rem/1 var(--font-heading); color: hsl(var(--foreground)); }
 .coven-friends-tab svg { width: .8rem; height: .8rem; color: hsl(var(--primary)); }
 .community-social .feed-status:empty { margin: 0; padding: 0; }
+
+
+/* Spellful branded title starlight — decorative only, no layout footprint.
+   Main page headings and explicitly marked dashboard/graphic headings.
+   Keep account/profile names, editor controls and conversation titles quiet. */
+:where(main h1:not(.rich-text h1, .profile-identity h1, .studio-topbar h1, .spark-comments-header h1, .spark-draft-header h1), #home-universe, .spellful-starlit-heading) {
+  position: relative;
+}
+:where(main h1:not(.rich-text h1, .profile-identity h1, .studio-topbar h1, .spark-comments-header h1, .spark-draft-header h1), #home-universe, .spellful-starlit-heading)::before,
+:where(main h1:not(.rich-text h1, .profile-identity h1, .studio-topbar h1, .spark-comments-header h1, .spark-draft-header h1), #home-universe, .spellful-starlit-heading)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  opacity: .23;
+}
+:where(main h1:not(.rich-text h1, .profile-identity h1, .studio-topbar h1, .spark-comments-header h1, .spark-draft-header h1), #home-universe, .spellful-starlit-heading)::before {
+  background-image: radial-gradient(circle, #e8c985 0 1px, transparent 2px), radial-gradient(circle, #fff4dc 0 .65px, transparent 1.7px), radial-gradient(circle, #e8c985 0 .7px, transparent 1.7px);
+  background-size: 5px 5px, 4px 4px, 4px 4px;
+  background-position: 4% 8%, 94% 13%, 80% 93%;
+}
+:where(main h1:not(.rich-text h1, .profile-identity h1, .studio-topbar h1, .spark-comments-header h1, .spark-draft-header h1), #home-universe, .spellful-starlit-heading)::after {
+  background-image: radial-gradient(circle, #fff4dc 0 .8px, transparent 2px), radial-gradient(circle, #e8c985 0 .65px, transparent 1.6px);
+  background-size: 5px 5px, 4px 4px;
+  background-position: 99% 79%, 16% 96%;
+}
+@keyframes spellful-title-starlight {
+  0%, 100% { opacity: .12; }
+  48% { opacity: .48; }
+  65% { opacity: .25; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) :where(main h1:not(.rich-text h1, .profile-identity h1, .studio-topbar h1, .spark-comments-header h1, .spark-draft-header h1), #home-universe, .spellful-starlit-heading)::before {
+    animation: spellful-title-starlight 7.8s ease-in-out infinite;
+  }
+  html:not(.reduce-motion) :where(main h1:not(.rich-text h1, .profile-identity h1, .studio-topbar h1, .spark-comments-header h1, .spark-draft-header h1), #home-universe, .spellful-starlit-heading)::after {
+    animation: spellful-title-starlight 10.2s ease-in-out -3.6s infinite;
+  }
+}
