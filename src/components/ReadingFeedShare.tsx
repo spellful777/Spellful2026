@@ -7,7 +7,7 @@ import LoginPage from '@/pages/login';
 import type { SparkReading } from '@/lib/spark-reading';
 import { startSparkReadingDraft } from '@/lib/spark-reading-draft';
 
-export function ReadingFeedShare({ reading }: { reading: SparkReading }) {
+export function ReadingFeedShare({ reading, label = 'Share to feed' }: { reading: SparkReading; label?: string }) {
   const [draft, setDraft] = useState<{ id: string; path: string } | null>(null);
   const [signIn, setSignIn] = useState(false);
   const [published, setPublished] = useState<{ snapshot: string; id: number } | null>(null);
@@ -21,7 +21,7 @@ export function ReadingFeedShare({ reading }: { reading: SparkReading }) {
   }
 
   return <>
-    <Button type="button" variant="outline" className="min-h-11" onClick={openPreview}>Share to feed</Button>
+    <Button type="button" variant="outline" className="min-h-11" onClick={openPreview}>{label}</Button>
     {published?.snapshot === snapshot && <Link className="inline-flex items-center min-h-11 underline" to={'/community/post/' + published.id}>View post</Link>}
     <Dialog open={!!draft} onOpenChange={open => { if (!open) setDraft(null); }}>
       <DialogContent className="reading-share-dialog">

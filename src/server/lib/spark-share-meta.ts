@@ -24,7 +24,7 @@ export async function publicPostPreview(id:number) {
     .from(communityPosts).where(and(eq(communityPosts.id,id),eq(communityPosts.isHidden,false),postAudienceAllows())).limit(1);
   if (!post) return null;
   const reading = parseSparkReading(post.reading);
-  const names:Record<string,string>={tarot:'Tarot reading',natal:'Astrology reading',horoscope:'Daily horoscope',runes:'Rune reading',numerology:'Numerology reading',astrology:'Astrology reading'};
+  const names:Record<string,string>={synastry:'Natal compatibility chart',tarot:'Tarot reading',natal:'Astrology reading',horoscope:'Daily horoscope',runes:'Rune reading',numerology:'Numerology reading',astrology:'Astrology reading'};
   const text=Array.from((post.title || '').replace(/\s+/g,' ').trim()).slice(0,180).join('');
   const tarot=reading?.type==='tarot' ? projectTarot(reading)?.[0] : undefined;
   const photo=post.media?.find(item=>item.kind==='photo' && isSparkMediaId(item.id));

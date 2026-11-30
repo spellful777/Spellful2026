@@ -4,6 +4,12 @@ import { SPREADS } from './tarot-data';
 import { sharedReadingSchema, projectTarot } from './shared-reading';
 
 const angle = z.number().finite().min(0).lt(360);
+const synastry = z.object({
+  type: z.literal('synastry'),
+  mode: z.enum(['romantic', 'friendship']),
+  inner: z.array(angle).length(11),
+  outer: z.array(angle).length(11),
+}).strict();
 const natal = z.object({
   type: z.literal('natal'),
   ascendant: angle,
@@ -39,7 +45,7 @@ const numerology = z.object({
   type: z.literal('numerology'), label: z.enum(['Life Path', 'Expression']),
   number: z.number().int().refine(n => (n >= 1 && n <= 9) || [11,22,33].includes(n)),
 }).strict();
-export type SparkReading = z.infer<typeof runes> | z.infer<typeof planetReading> | z.infer<typeof numerology> | z.infer<typeof natal> | z.infer<typeof sharedReadingSchema> | SharedHoroscope;
+export type SparkReading = z.infer<typeof synastry> | z.infer<typeof runes> | z.infer<typeof planetReading> | z.infer<typeof numerology> | z.infer<typeof natal> | z.infer<typeof sharedReadingSchema> | SharedHoroscope;
 
 export function parseSparkReading(value: unknown): SparkReading | null {
   const rune = runes.safeParse(value);
@@ -56,6 +62,8 @@ export function parseSparkReading(value: unknown): SparkReading | null {
   if (number.success) return number.data;
   const daily = horoscope.safeParse(value);
   if (daily.success) return daily.data;
+  const comparison = synastry.safeParse(value);
+  if (comparison.success) return comparison.data;
   const chart = natal.safeParse(value);
   if (chart.success) return chart.data;
   const tarot = sharedReadingSchema.safeParse(value);

@@ -42,7 +42,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const [includeMeanings, setIncludeMeanings] = useState(false);
   const reading = sourceReading?.type === 'tarot' ? { ...sourceReading, includeInterpretations: includeMeanings } : sourceReading;
   const [topicChoice, setTopic] = useState<string | null>(null);
-  const topic = topicChoice ?? (reading?.type === 'natal' ? 'Astrology' : reading?.type === 'tarot' ? 'Tarot' : '');
+  const topic = topicChoice ?? ((reading?.type === 'natal' || reading?.type === 'synastry') ? 'Astrology' : reading?.type === 'tarot' ? 'Tarot' : '');
   const quote = feedQuote?.post ?? Number(params.get('quote'));
   const quotedPostId = Number.isSafeInteger(quote) && quote > 0 ? quote : undefined;
   const { post: original, loading: originalLoading } = usePostDetail(quotedPostId ?? null, session?.user.id);
@@ -228,6 +228,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             <SparkReadingAttachment reading={reading} />
             <p className="text-xs text-muted-foreground">{reading.type === 'natal'
               ? 'Shares the wheel without your birth details.'
+              : reading.type === 'synastry' ? 'Shares both sets of chart placements and the relationship type. Names and birth details stay private.'
               : reading.type === 'tarot' ? 'Shares the spread and any selected card meanings. Your question and private notes stay out.'
               : reading.type === 'runes' ? 'Shares the selected runes, positions and meanings.' : reading.type === 'planet' ? 'Shares this planet and sign interpretation.' : reading.type === 'numerology' ? 'Shares the calculated number and its meaning.' : 'Shares the sign, forecast date, headline, and horoscope paragraph.'}</p>
           </> : <p role="status" className="text-sm">This reading draft is unavailable. Open Post from the completed reading again.</p>

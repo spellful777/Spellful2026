@@ -7,6 +7,8 @@ import { apiOrigin } from '@/lib/native-api';
 import { projectTarot } from '@/lib/shared-reading';
 import { natalWheelSvg, type SparkReading } from '@/lib/spark-reading';
 
+import { comparisonWheelSvg } from '@/lib/comparison-wheel';
+
 type ReadingProps = { reading: SparkReading; postId?: number };
 
 export function SparkReadingAttachment({ reading, postId }: ReadingProps) {
@@ -47,6 +49,14 @@ function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: 
       </figcaption>
       <p className="my-1 break-words font-heading text-lg text-foreground">{reading.headline}</p>
       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{reading.body}</p>
+    </figure>;
+  }
+  if (reading.type === 'synastry') {
+    return <figure className="my-2 rounded-lg border border-border bg-background/60 p-3 text-center">
+      <figcaption className="font-heading">{reading.mode === 'romantic' ? 'Romantic' : 'Friendship'} compatibility chart</figcaption>
+      <img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(comparisonWheelSvg(reading))}
+        alt="Two natal charts on one zodiac wheel" width="360" height="360" className="mx-auto my-2 h-auto w-full max-w-64" />
+      <p className="text-sm text-muted-foreground">Person A · inner gold ring. Person B · outer lavender ring.</p>
     </figure>;
   }
   if (reading.type === 'natal') {

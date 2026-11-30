@@ -3,7 +3,7 @@
  * Calculates cross-chart aspects, composite midpoints, and compatibility scores.
  */
 
-import type { ChartData, PlanetPosition } from './astro-calculator';
+import type { ChartData } from './astro-calculator';
 import { getArchetype, getGrowthEdges } from './synastry-extras';
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -56,7 +56,7 @@ const ASPECT_DEFS: { angle: number; name: string; orb: number; harmony: number }
   { angle: 180, name: 'Opposition',  orb: 8, harmony: -0.5 },
 ];
 
-type PlanetKey = 'sun' | 'moon' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto' | 'ascendant';
+export type SynastryPoint = 'sun' | 'moon' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto' | 'ascendant';
 
 interface PairWeight {
   love?: number;
@@ -183,24 +183,18 @@ function angularDiff(a: number, b: number): number {
   return diff > 180 ? 360 - diff : diff;
 }
 
-function getLongitude(chart: ChartData, key: string): number {
-  // eslint-disable-next-line security/detect-object-injection
-  const pos = (chart as unknown as Record<string, PlanetPosition>)[key];
-  return pos?.longitude ?? 0;
-}
-
-const PLANET_KEYS_SYNASTRY: PlanetKey[] = [
+export const SYNASTRY_POINTS: SynastryPoint[] = [
   'sun', 'moon', 'mercury', 'venus', 'mars',
   'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'ascendant',
 ];
 
-export function calculateSynastry(chartA: ChartData, chartB: ChartData): SynastryResult {
+export function crossChartAspects(chartA: Pick<ChartData, SynastryPoint>, chartB: Pick<ChartData, SynastryPoint>): SynastryAspect[] {
   const aspects: SynastryAspect[] = [];
 
-  for (const keyA of PLANET_KEYS_SYNASTRY) {
-    for (const keyB of PLANET_KEYS_SYNASTRY) {
-      const lonA = getLongitude(chartA, keyA);
-      const lonB = getLongitude(chartB, keyB);
+  for (const keyA of SYNASTRY_POINTS) {
+    for (const keyB of SYNASTRY_POINTS) {
+      const lonA = chartA[keyA].longitude;
+      const lonB = chartB[keyB].longitude;
       const diff = angularDiff(lonA, lonB);
 
       for (const def of ASPECT_DEFS) {
@@ -235,6 +229,11 @@ export function calculateSynastry(chartA: ChartData, chartB: ChartData): Synastr
     }
   }
 
+  return aspects;
+}
+
+export function calculateSynastry(chartA: ChartData, chartB: ChartData): SynastryResult {
+  const aspects = crossChartAspects(chartA, chartB);
   const raw = { love: 0, stability: 0, sexual: 0, communication: 0, longterm: 0 };
   const maxW = { love: 0, stability: 0, sexual: 0, communication: 0, longterm: 0 };
 
