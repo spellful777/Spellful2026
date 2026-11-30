@@ -2754,6 +2754,7 @@ const OCCASION_LABELS: Record<string, string> = {
   full_moon: 'Full Moon',
   sabbat: 'Sabbat / Seasonal',
   re_engagement: 'Re-engagement',
+  community_check_in: 'Coven conversation invitation',
   discovery: 'Feature Discovery',
 };
 

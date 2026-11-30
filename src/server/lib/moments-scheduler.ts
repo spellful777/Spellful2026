@@ -1,6 +1,9 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { RowDataPacket } from 'mysql2';
 import { db } from '@/server/db/client.js';
+import { communityCategories } from '@/server/db/schema.js';
+import { forumAllows } from './community-post-access.js';
+import { communityPrompt, horoscopeNote, respectsInvitationSpacing } from './community-invitation.js';
 import { selectRows } from '@/server/db/select-rows';
 import { sendEmail } from '@/server/email.js';
 import { getEntitlement } from './plus-entitlement.js';
@@ -13,7 +16,7 @@ import {
 } from './moments-calendar.js';
 import {
   buildAnniversaryEmail, buildBirthdayEmail, buildDiscoveryEmail, buildFullMoonEmail,
-  buildNewMoonEmail, buildReEngagementEmail, buildSabbatEmail, type MomentsEmailResult,
+  buildNewMoonEmail, buildCommunityInvitation, buildSabbatEmail, type MomentsEmailResult,
 } from './moments-templates.js';
 
 interface Member {
@@ -22,7 +25,7 @@ interface Member {
   email: string;
   birthDate: string | null;
   joinedAt: Date | null;
-  lastLoginAt: Date | null;
+  sunSign: string | null;
   timezone: string | null;
 }
 
@@ -31,7 +34,7 @@ interface Occasion {
   key: string;
   type: string;
   category: string;
-  render: (options: TemplateOptions) => MomentsEmailResult;
+  render: (options: TemplateOptions) => MomentsEmailResult | Promise<MomentsEmailResult>;
 }
 interface SendRecord { dedup_key: string; scheduled_for: string; occasion: string; status: string }
 const DAY = 86_400_000;
@@ -78,9 +81,22 @@ function occasionsFor(member: Member, date: string, now: Date): Occasion[] {
   if (joined && now.getTime() - joined.getTime() > 7 * DAY) {
     result.push({ key: discoveryDedupKey(year, quarter), type: 'discovery', category: 'discovery', render: buildDiscoveryEmail });
   }
-  const lastActive = member.lastLoginAt ? new Date(member.lastLoginAt) : joined;
-  if (lastActive && now.getTime() - lastActive.getTime() > 30 * DAY) {
-    result.push({ key: reEngagementDedupKey(year, quarter), type: 're_engagement', category: 'community', render: buildReEngagementEmail });
+  if (joined && now.getTime() - joined.getTime() >= 30 * DAY) {
+    // Spread the quarterly invitations across the first four weeks using the original join date.
+    const start = Date.UTC(year, (quarter - 1) * 3, 1);
+    const offset = (joined.getUTCDate() - 1) % 28;
+    if (Date.parse(date) >= start + offset * DAY) {
+      result.push({ key: reEngagementDedupKey(year, quarter), type: 'community_check_in', category: 'community',
+        render: async ({ token }) => {
+          const prompt = communityPrompt(year, quarter);
+          const [forum] = await db.select({ name: communityCategories.name, slug: communityCategories.slug })
+            .from(communityCategories).where(and(eq(communityCategories.slug, prompt.slug), forumAllows())).limit(1);
+          const horoscope = prompt.includeHoroscope
+            ? horoscopeNote(member.birthDate, member.sunSign, now.toISOString().slice(0, 10)) : null;
+          return buildCommunityInvitation({ ...prompt, forum: forum ?? null, horoscope, token });
+        },
+      });
+    }
   }
   return result;
 }
@@ -96,8 +112,10 @@ async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
   if (hour < 9 || hour >= 20) return false;
   const occasions = occasionsFor(member, date, now);
   if (!occasions.length) return false;
+  const cutoff = new Date(Math.min(Date.parse(date) - 90 * DAY, Date.parse(date.slice(0, 4) + '-01-01')))
+    .toISOString().slice(0, 10);
   const [log] = await db.execute(sql`SELECT dedup_key, scheduled_for, occasion, status FROM moments_email_sends
-    WHERE user_id = ${member.id} AND scheduled_for >= ${date.slice(0, 4) + '-01-01'}
+    WHERE user_id = ${member.id} AND scheduled_for >= ${cutoff}
       AND (status IN ('sent','queued','sending','unconfirmed') OR
         (status = 'failed' AND (attempts >= 3 OR last_attempt_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE))))`);
   const history = selectRows<SendRecord>(log);
@@ -111,11 +129,12 @@ async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
       AND u.deletion_requested_at IS NULL AND mc.consented = 1`);
   const consent = new Set(selectRows<{ category: string }>(prefs).map(row => row.category));
   const occasion = occasions.find(item => consent.has(item.category) &&
-    (PERSONAL.has(item.type) || promotions < 2) && !history.some(row => row.dedup_key === item.key));
+    (PERSONAL.has(item.type) || promotions < 2) && respectsInvitationSpacing(item.type, date, history)
+    && !history.some(row => row.dedup_key === item.key));
   if (!occasion) return false;
 
   const token = await createMomentsToken(member.id, 'unsubscribe');
-  const wantsOffers = consent.has('plus_offers');
+  const wantsOffers = occasion.type !== 'community_check_in' && consent.has('plus_offers');
   // If entitlement lookup fails, withhold the promotion and keep the occasion mail.
   let includeOffer = false;
   if (wantsOffers) {
@@ -125,7 +144,7 @@ async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
   const variant = variantFor(member.id, ['a', 'b'] as const);
   const templateVariant = occasion.type === 'birthday' ? variantFor(member.id, ['a', 'b', 'c'] as const) : variant;
   const name = member.name?.replace(/[\r\n\t]+/g, ' ').trim() || 'friend';
-  const template = occasion.render({ name, variant, token,
+  const template = await occasion.render({ name, variant, token,
     isPlus: !includeOffer, plusCtaConsented: includeOffer });
 
   // Make the intent durable first. Only the worker that changes pending/failed to sending may dispatch.
@@ -179,10 +198,8 @@ export async function runMomentsScheduler(now = new Date()) {
       // A previous worker stopped between claim and acknowledgement. The gateway has no replay key.
       await db.execute(sql`UPDATE moments_email_sends SET status = 'unconfirmed',
         error_message = 'Delivery outcome unknown after restart.' WHERE status = 'sending'`);
-      // A scalar aggregate always returns one last-session value, including under ONLY_FULL_GROUP_BY.
       const [rows] = await db.execute(sql`SELECT u.id, u.name, u.email, u.birth_date AS birthDate,
-        u.created_at AS joinedAt, p.timezone,
-        (SELECT MAX(s.created_at) FROM session s WHERE s.user_id = u.id) AS lastLoginAt
+        u.created_at AS joinedAt, u.sun_sign AS sunSign, p.timezone
         FROM \`user\` u LEFT JOIN dashboard_preferences p ON p.user_id = u.id
         WHERE u.email_verified = 1 AND u.deletion_requested_at IS NULL
           AND EXISTS (SELECT 1 FROM marketing_consent c WHERE c.user_id = u.id AND c.consented = 1)`);

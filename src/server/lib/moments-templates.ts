@@ -483,49 +483,31 @@ export function buildDiscoveryEmail(opts: {
   };
 }
 
-// ─── Re-engagement Templates ──────────────────────────────────────────────────
-
-export function buildReEngagementEmail(opts: {
-  name: string;
-  variant: 'a' | 'b';
+export function buildCommunityInvitation(opts: {
+  question: string;
+  invitation: string;
+  forum: { slug: string; name: string } | null;
+  horoscope: { sign: string; headline: string } | null;
   token: string;
-  isPlus: boolean;
-  plusCtaConsented: boolean;
 }): MomentsEmailResult {
-  const { name, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
-  const unsub = unsubscribeUrl(token);
+  const { question, invitation, forum, horoscope, token } = opts;
+  const url = forum ? BASE_URL + '/community/' + encodeURIComponent(forum.slug) : BASE_URL + '/community?view=forums';
+  const label = forum ? 'Visit ' + forum.name : 'Explore the forums';
+  const note = horoscope ? 'From your ' + horoscope.sign + ' horoscope' : '';
+  const readingUrl = BASE_URL + '/horoscope';
   const prefs = preferencesUrl(token);
-  const showPlusCta = !isPlus && plusCtaConsented;
-
-  const variants = {
-    a: {
-      subject: `${firstName}, your coven misses you`,
-      preheader: `The magic is still here whenever you are ready to return.`,
-      bodyHtml: h1(`We have been thinking of you`) +
-        p(`${firstName}, it has been a while since we have seen you in the coven. Life gets busy — we understand. But your magic does not disappear when you step away.`) +
-        p(`Come back whenever you are ready. Your Grimoire is waiting, the community is here, and the moon keeps turning.`) +
-        goldButton('Return to Spellful', `${BASE_URL}/dashboard`),
-      text: `We have been thinking of you, ${firstName}\n\nIt has been a while since we have seen you in the coven. Your Grimoire is waiting, the community is here, and the moon keeps turning.\n\nReturn to Spellful: ${BASE_URL}/dashboard`,
-    },
-    b: {
-      subject: `A lot has happened since you were last here, ${firstName}`,
-      preheader: `New rituals, new community posts, and the moon has cycled several times.`,
-      bodyHtml: h1(`Welcome Back, ${firstName}`) +
-        p(`The coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.`) +
-        p(`Your space is exactly as you left it. Come back and see what you have missed.`) +
-        goldButton('See What is New', `${BASE_URL}/community`),
-      text: `Welcome Back, ${firstName}\n\nThe coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.\n\nSee what is new: ${BASE_URL}/community`,
-    },
-  };
-
-  const v = variants[variant];
-  const plusHtml = showPlusCta ? plusCtaBlock(firstName) : '';
-  const plusText = showPlusCta ? `\n\n---\nDiscover Spellful Plus: ${BASE_URL}/plus` : '';
-
+  const unsub = unsubscribeUrl(token);
   return {
-    subject: v.subject,
-    html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    subject: question,
+    html: emailShell({
+      subject: question, preheader: 'A conversation starter for your Coven.',
+      bodyHtml: h1(question) + p(invitation) + goldButton(escapeHtml(label), url)
+        + (horoscope ? divider() + p(note) + p(horoscope.headline)
+          + '<a href="' + readingUrl + '" style="color:#D9B85C">Read your horoscope</a>' : ''),
+      plusCtaHtml: '', preferencesUrl: prefs, unsubscribeUrl: unsub,
+    }),
+    text: [question, invitation, label + ' — ' + url,
+      ...(horoscope ? [note + '\n' + horoscope.headline, 'Read your horoscope — ' + readingUrl] : []),
+      'Email preferences — ' + prefs, 'Unsubscribe — ' + unsub].join('\n\n'),
   };
 }
