@@ -373,6 +373,21 @@ export async function runStartupMigration(): Promise<void> {
       console.error('startup.migration.community_post_followers.failed');
     }
 
+    // Retain the forum membership grants used by the existing hosted app.
+    try {
+      await conn.execute('ALTER TABLE community_categories ADD COLUMN members_only BOOLEAN NOT NULL DEFAULT FALSE');
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
+    }
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS community_forum_memberships (
+        category_id INT NOT NULL, user_id VARCHAR(36) NOT NULL,
+        UNIQUE KEY uq_forum_member(category_id,user_id),
+        FOREIGN KEY (category_id) REFERENCES community_categories(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
     // ── community_posts: audience + edited_at columns ────────────────────────
     for (const colDef of [
       `ALTER TABLE community_posts ADD COLUMN audience VARCHAR(20) NOT NULL DEFAULT 'public'`,

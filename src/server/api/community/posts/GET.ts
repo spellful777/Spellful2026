@@ -1,4 +1,4 @@
-import { activeCircleMember, followsPostAuthor, postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { activeCircleMember, forumAllows, followsPostAuthor, postAudienceAllows } from '@/server/lib/community-post-access.js';
 /**
  * GET /api/community/posts
  * Query params: filter (all|latest|chronological|personalized|popular|trending|unanswered|following|mine), category, page, limit
@@ -33,7 +33,7 @@ export default async function handler(req: Request, res: Response) {
   // Resolve category id
   let categoryId: number | undefined;
   if (categorySlug) {
-    const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(eq(communityCategories.slug, categorySlug)).limit(1);
+    const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(and(eq(communityCategories.slug, categorySlug), forumAllows(myId))).limit(1);
     if (!cat) return res.status(404).json({ error: 'Category not found' });
     categoryId = cat.id;
   }

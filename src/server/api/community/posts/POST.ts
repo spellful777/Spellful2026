@@ -7,7 +7,7 @@ import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityCategories, communityPolls } from '@/server/db/schema.js';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { activeCircleMember, visiblePostForMember } from '@/server/lib/community-post-access.js';
+import { activeCircleMember, forumAllows, postForumAllows, visiblePostForMember } from '@/server/lib/community-post-access.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 export default async function handler(req: Request, res: Response) {
@@ -61,13 +61,13 @@ export default async function handler(req: Request, res: Response) {
       return res.status(400).json({ error: 'Invalid original post' });
     }
     const [source] = await db.select({ id: communityPosts.id }).from(communityPosts)
-      .where(and(visiblePostForMember(quotedPostId, session.user.id), eq(communityPosts.audience, 'public'), isNull(communityPosts.circleId))).limit(1);
+      .where(and(visiblePostForMember(quotedPostId, session.user.id), eq(communityPosts.audience, 'public'), postForumAllows(), isNull(communityPosts.circleId))).limit(1);
     if (!source) return res.status(404).json({ error: 'Original post unavailable' });
     postBody += `<p><a href="/community/post/${source.id}">View original Coven post</a></p>`;
   }
 
   // Verify category exists
-  const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(eq(communityCategories.id, categoryId)).limit(1);
+  const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(and(eq(communityCategories.id, categoryId), forumAllows(session.user.id))).limit(1);
   if (!cat) return res.status(404).json({ error: 'Category not found' });
 
   const [result] = await db.insert(communityPosts).values({

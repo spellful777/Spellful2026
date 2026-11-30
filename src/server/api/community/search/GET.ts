@@ -1,4 +1,4 @@
-import { activeCircleMember, postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { activeCircleMember, forumAllows, postAudienceAllows } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityCategories, user } from '@/server/db/schema.js';
@@ -36,8 +36,9 @@ export default async function handler(req: Request, res: Response) {
     conditions.push(sql`locate(concat(',', lower(${tag}), ','), concat(',', replace(replace(lower(trim(${communityPosts.tags})), ', ', ','), ' ,', ','), ',')) > 0`);
   }
   if (category) {
-    const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(eq(communityCategories.slug, category)).limit(1);
-    if (cat) conditions.push(eq(communityPosts.categoryId, cat.id));
+    const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(and(eq(communityCategories.slug, category), forumAllows(myId))).limit(1);
+    if (!cat) return res.status(404).json({ error: 'Category not found' });
+    conditions.push(eq(communityPosts.categoryId, cat.id));
   }
 
   const posts = await db.select({

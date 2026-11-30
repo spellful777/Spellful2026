@@ -308,6 +308,48 @@ try {
   console.log(
     'PASS owner report queue and revoked member permissions on feed, search, thread, notifications and badge',
   );
+  const [forum] = await db.execute(
+    "INSERT INTO community_categories(name,slug,description,icon,members_only) VALUES ('Private study','private-study','Members only','moon',true)",
+  );
+  const forumId = forum.insertId;
+  const forumDiscussion = { categoryId: forumId, title: 'Private forum check', body: 'For study members' };
+  const addDiscussion = { method: 'POST', data: forumDiscussion };
+  await owner.request('/api/community/posts', { ...addDiscussion, status: 404 });
+  await db.execute('INSERT INTO community_forum_memberships(category_id,user_id) VALUES (?,?),(?,?)',
+    [forumId, author.id, forumId, reader.id]);
+  const forumPost = await author.request('/api/community/posts', { ...addDiscussion, status: 201 });
+  const forumThread = '/api/community/posts/' + forumPost.id;
+  async function checkForum(request, allowed) {
+    const categories = await request('/api/community/categories');
+    assert.equal(categories.some((item) => item.id === forumId), allowed);
+    for (const path of ['/api/community/posts?filter=chronological', '/api/community/search?q=Private%20forum']) {
+      const result = await request(path);
+      assert.equal(result.posts.some((post) => post.id === forumPost.id), allowed);
+    }
+    for (const path of ['/api/community/posts?category=private-study', '/api/community/search?q=Private&category=private-study', forumThread]) {
+      await request(path, { status: allowed ? 200 : 404 });
+    }
+  }
+  await checkForum(owner.request, false);
+  await checkForum(reader.request, true);
+  const forumReply = await reader.request(forumThread + '/replies', {
+    method: 'POST', status: 201, data: { body: 'Private forum reply' },
+  });
+  await author.request(forumThread + '/replies', {
+    method: 'POST', status: 201, data: { parentId: forumReply.id, body: 'Private forum response' },
+  });
+  const hasForumNotice = async () =>
+    (await reader.request(notifications)).notifications.some((notice) => notice.postId === forumPost.id);
+  assert.equal(await hasForumNotice(), true);
+  await db.execute('DELETE FROM community_forum_memberships WHERE category_id=? AND user_id=?', [forumId, reader.id]);
+  await checkForum(reader.request, false);
+  assert.equal(await hasForumNotice(), false);
+  await reader.request(forumThread + '/replies', { method: 'POST', status: 404, data: { body: 'After leaving' } });
+  const anonymousHearth = await client()('/api/community/hearth');
+  assert.equal(anonymousHearth.featured, null);
+  assert.deepEqual(anonymousHearth.recent, []);
+  console.log('PASS existing private forum membership, discovery, posting, replies, revocation and notifications');
+
   const fixturePassword = randomBytes(24).toString('hex');
   for (let pass = 0; pass < 2; pass++) {
     execFileSync(process.execPath, ['--import', 'tsx', 'scripts/seed.ts'], {

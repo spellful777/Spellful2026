@@ -1,4 +1,4 @@
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { forumAllows, postAudienceAllows } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityCategories, communityPosts } from '@/server/db/schema.js';
@@ -18,7 +18,7 @@ export default async function handler(req: Request, res: Response) {
       sortOrder: communityCategories.sortOrder,
     })
     .from(communityCategories)
-    .where(eq(communityCategories.isActive, true))
+    .where(forumAllows(session.user.id))
     .orderBy(communityCategories.sortOrder);
 
   // Get post counts per category

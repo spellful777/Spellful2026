@@ -1,5 +1,5 @@
 import { and, eq, sql, type SQLWrapper } from 'drizzle-orm';
-import { communityBlocks, communityPosts, covenConnections } from '@/server/db/schema.js';
+import { communityCategories, forumMemberships, communityBlocks, communityPosts, covenConnections } from '@/server/db/schema.js';
 
 export function followsPostAuthor(viewer: string) {
   return sql`exists (select 1 from user_follows
@@ -7,15 +7,25 @@ export function followsPostAuthor(viewer: string) {
       and user_follows.following_id = ${communityPosts.userId})`;
 }
 
+export function forumAllows(viewer?: string | SQLWrapper) {
+  const member = viewer ? sql`exists(select 1 from ${forumMemberships}
+    where ${forumMemberships.categoryId} = ${communityCategories.id} and ${forumMemberships.userId} = ${viewer})` : sql`false`;
+  return sql`(${communityCategories.isActive} = true and (${communityCategories.membersOnly} = false or ${member}))`;
+}
+
+export function postForumAllows(viewer?: string | SQLWrapper) {
+  return sql`exists(select 1 from ${communityCategories} where ${communityCategories.id} = ${communityPosts.categoryId} and ${forumAllows(viewer)})`;
+}
+
 // The caller separately decides whether a moderated post can be viewed by its author.
 export function postAudienceAllows(viewer?: string | SQLWrapper) {
   const publicPost = sql`${communityPosts.audience} = 'public'`;
-  if (!viewer) return sql`(${communityPosts.circleId} is null and ${publicPost})`;
+  if (!viewer) return sql`false`;
 
   const author = communityPosts.userId;
   const block = communityBlocks;
   const connection = covenConnections;
-  return sql`(not exists (select 1 from ${block} where
+  return sql`(${postForumAllows(viewer)} and not exists (select 1 from ${block} where
     (${block.blockerId} = ${viewer} and ${block.blockedId} = ${author}) or
     (${block.blockedId} = ${viewer} and ${block.blockerId} = ${author}))
     and (${communityPosts.circleId} is null or ${activeCircleMember(communityPosts.circleId, viewer)})
