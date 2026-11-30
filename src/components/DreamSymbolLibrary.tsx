@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { BookOpen, ChevronDown, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import dreamSymbolLibraryWordmark from '@/assets/dream-symbol-library-wordmark.png';
 import { categories, dreamSymbols, findSymbols, SOURCED, traditions, type DreamSymbol } from '@/lib/dream-symbols';
 
 const PAGE_SIZE = 20;
@@ -82,7 +83,15 @@ export default function DreamSymbolLibrary({ inJournal = false }: { inJournal?: 
   return (
     <section aria-label="Dream Symbol Library" className="space-y-5">
       <header>
-        <Heading className="text-3xl text-foreground sm:text-4xl" style={{ fontFamily: 'var(--font-heading)' }}>{dream_journal.symbolLibrary.heading}</Heading>
+        <Heading className="mx-auto mb-3 w-full max-w-md sm:max-w-lg">
+          <img
+            src={dreamSymbolLibraryWordmark}
+            alt={dream_journal.symbolLibrary.heading}
+            width={2172}
+            height={724}
+            className="block h-auto w-full"
+          />
+        </Heading>
         <p className="mt-2 max-w-prose leading-relaxed text-muted-foreground">
           Explore {dreamSymbols.length} dream symbols. {dream_journal.symbolLibrary.disclaimer}
         </p>
