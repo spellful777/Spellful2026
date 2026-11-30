@@ -1,4 +1,5 @@
 import { OWL_ID, OWL_NAME, OWL_HANDLE, OWL_AVATAR, OWL_BIO } from '@/lib/owl-identity';
+import { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/lib/team-identity';
 /**
  * Startup migration — adds any missing user-table columns.
  *
@@ -42,6 +43,11 @@ export async function runStartupMigration(): Promise<void> {
     step = 'read-user-schema';
     const [cols] = await (conn.execute('SHOW COLUMNS FROM user') as unknown as Promise<[ColumnRow[], unknown]>);
     const existing = new Set(cols.map((c) => c.Field));
+    // Rename the existing official account before later schema work can fail.
+    // Its stable ID preserves all previous posts, replies and conversations.
+    step = 'update-team-identity';
+    await conn.execute('UPDATE user SET name = ? WHERE id = ? AND NOT (name <=> ?)',
+      [SPELLFUL_TEAM_NAME, SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME]);
     step = 'apply-schema';
 
     const userAlters: Array<{ col: string; sql: string }> = [

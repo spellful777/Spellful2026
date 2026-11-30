@@ -37,7 +37,10 @@ export default async function conversation(req: Request, res: Response) {
   if (!spec) return res.sendStatus(404);
   const sourceKey = daily ? 'daily:' + daily.date : key;
   const visible = and(eq(posts.isHidden, false), postAudienceAllows(), postAudienceAllows(viewer));
-  const selectPost = () => db.select({ id: posts.id, title: posts.title, author: user.name, canReply: replyPermission(viewer) })
+  const selectPost = () => db.select({ id: posts.id, title: posts.title,
+    // An already-published daily thread may predate the system-account rename.
+    author: sql<string>`CASE WHEN ${user.id} = ${SPELLFUL_TEAM_ID} THEN ${SPELLFUL_TEAM_NAME} ELSE ${user.name} END`,
+    canReply: replyPermission(viewer) })
     .from(posts).innerJoin(user, eq(posts.userId, user.id));
   const [mapping] = await db.select().from(sources).where(eq(sources.key, sourceKey)).limit(1);
   let id = mapping?.postId;
