@@ -11,12 +11,13 @@ vi.mock('@/lib/use-plus-entitlement', () => ({ useEntitlement: () => ({ data: { 
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function mount(identity = false, status = 200) {
+function mount(identity = false, status = 200, saveResponse = async () => Response.json({ ok: true })) {
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/profile/sable') return Response.json({ profile: {
       ...member, bio: 'A private note', bioVisibility: 'private', profileVisibility: 'public',
       coverPreset: 'cosmos', messagePermission: 'coven', invitePermission: 'nobody',
     } }, { status });
+    if (url === '/api/profile' && init?.method === 'PATCH') return saveResponse();
     return Response.json(init?.method === 'PATCH' ? { ok: true } : {});
   });
   vi.stubGlobal('fetch', fetcher);
@@ -41,6 +42,41 @@ it('opens Edit profile on identity and submits just the edited value', async () 
     method: 'PATCH', body: JSON.stringify({ bio: 'Updated bio' }),
   })));
   expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
+  expect(screen.getByRole('status')).toHaveTextContent('Profile changes saved.');
+  fireEvent.change(field, { target: { value: 'Another unsaved edit' } });
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+});
+
+it.each([
+  ['a rejected request', async () => Response.json({ ok: true }, { status: 503 })],
+  ['an application error', async () => Response.json({ ok: false, error: 'Please check your profile details.' })],
+  ['a network failure', async () => { throw new Error('Offline'); }],
+])('keeps edits available without a saved confirmation after %s', async (_name, response) => {
+  mount(true, 200, response);
+  const field = await screen.findByPlaceholderText('Tell your story…');
+  fireEvent.change(field, { target: { value: 'Keep this edit' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  expect(await screen.findByRole('alert')).not.toBeEmptyDOMElement();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  expect(field).toHaveValue('Keep this edit');
+  expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+});
+
+it('does not announce pending or newer edits as saved', async () => {
+  let finishSave!: (response: Response) => void;
+  const response = new Promise<Response>(resolve => { finishSave = resolve; });
+  mount(true, 200, () => response);
+  const field = await screen.findByPlaceholderText('Tell your story…');
+  fireEvent.change(field, { target: { value: 'Submitted edit' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+  expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  fireEvent.change(field, { target: { value: 'Newer unsaved edit' } });
+  finishSave(Response.json({ ok: true }));
+  expect(await screen.findByRole('button', { name: 'Save Changes' })).toBeEnabled();
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  expect(field).toHaveValue('Newer unsaved edit');
 });
 
 it('previews an unsaved free hat and saves its canonical preset without changing other fields', async () => {

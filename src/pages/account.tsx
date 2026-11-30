@@ -1,5 +1,6 @@
 import { OWL_AVATAR } from '@/lib/spellful-owl';
 import BigThreeSummary from '@/components/BigThreeSummary';
+import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
 import { PlusLink } from '@/components/PlusNote';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
@@ -252,7 +253,10 @@ export default function AccountPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarError, setAvatarError] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [profileError, setProfileError] = useState('');
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -404,9 +408,13 @@ export default function AccountPage() {
   const [sunSign, setSunSign] = useState('');
   const [moonSign, setMoonSign] = useState('');
   const [risingSign, setRisingSign] = useState('');
+  const [birthDetailsSaving, setBirthDetailsSaving] = useState(false);
+  const [birthDetailsSaved, setBirthDetailsSaved] = useState(false);
+  const [birthDetailsError, setBirthDetailsError] = useState('');
 
   useEffect(() => {
     if (!session?.user) return;
+    setDisplayName(session.user.name ?? '');
     const u = session.user as { image?: string; twoFactorEnabled?: boolean; birthDate?: string; birthTime?: string; birthLocation?: string; sunSign?: string; moonSign?: string; risingSign?: string };
     setAvatarUrl(profileAvatar(u.image, (u as { avatarPreset?: string }).avatarPreset));
     setTwoFaEnabled(u.twoFactorEnabled ?? false);
@@ -502,17 +510,46 @@ export default function AccountPage() {
   }
 
   async function handleSaveProfile() {
+    if (profileSaving) return;
+    setProfileSaving(true);
     setProfileSaved(false);
+    setProfileError('');
     try {
-      await authClient.updateUser({ birthDate, birthTime, birthLocation, sunSign, moonSign, risingSign } as Record<string, string>);
+      const result = await authClient.updateUser({ name: displayName });
+      if (result.error || !result.data?.status) {
+        setProfileError(result.error?.message || 'Your profile could not be saved. Please try again.');
+        return;
+      }
       setProfileSaved(true);
-      setTimeout(() => setProfileSaved(false), 2500);
     } catch {
-      // silent
+      setProfileError('Your profile could not be saved. Please try again.');
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  async function handleSaveBirthDetails() {
+    if (birthDetailsSaving) return;
+    setBirthDetailsSaving(true);
+    setBirthDetailsSaved(false);
+    setBirthDetailsError('');
+    try {
+      const result = await authClient.updateUser({ birthDate, birthTime, birthLocation, sunSign, moonSign, risingSign } as Record<string, string>);
+      if (result.error || !result.data?.status) {
+        setBirthDetailsError(result.error?.message || 'Your birth details could not be saved. Please try again.');
+        return;
+      }
+      setBirthDetailsSaved(true);
+    } catch {
+      setBirthDetailsError('Your birth details could not be saved. Please try again.');
+    } finally {
+      setBirthDetailsSaving(false);
     }
   }
 
   async function handleSavePublicProfile() {
+    if (publicProfileLoading) return;
+    setPublicProfileSaved(false);
     setPublicProfileError('');
     setPublicProfileLoading(true);
     try {
@@ -523,9 +560,9 @@ export default function AccountPage() {
         body: JSON.stringify({ username, bio, location, witchPath, profileVisibility }),
       });
       const data = await res.json() as { ok?: boolean; error?: string };
-      if (data.error) { setPublicProfileError(data.error); }
-      else { setPublicProfileSaved(true); setTimeout(() => setPublicProfileSaved(false), 2500); }
-    } catch { setPublicProfileError('Failed to save profile'); }
+      if (res.ok && data.ok) { setPublicProfileSaved(true); }
+      else { setPublicProfileError(data.error || 'Your profile could not be saved. Please try again.'); }
+    } catch { setPublicProfileError('Your profile could not be saved. Please try again.'); }
     finally { setPublicProfileLoading(false); }
   }
 
@@ -972,15 +1009,17 @@ export default function AccountPage() {
                     <Label htmlFor="name" className="text-sm text-muted-foreground">Name</Label>
                     <Input
                       id="name"
-                      defaultValue={user.name ?? ''}
+                      value={displayName}
+                      disabled={profileSaving}
                       className="bg-muted border-border"
-                      onBlur={async (e) => { await authClient.updateUser({ name: e.target.value }); }}
+                      onChange={e => { setDisplayName(e.target.value); setProfileSaved(false); setProfileError(''); }}
                     />
                     <p className="text-xs text-muted-foreground">This is how you appear across Spellful.</p>
                   </div>
-                  <div className="mt-4">
-                    <Button onClick={handleSaveProfile} className="bg-primary text-primary-foreground">
-                      {profileSaved
+                  <div className="mt-4 space-y-3">
+                    <ProfileSaveFeedback saved={profileSaved} error={profileError} />
+                    <Button onClick={handleSaveProfile} disabled={profileSaving} className="bg-primary text-primary-foreground">
+                      {profileSaving ? 'Saving…' : profileSaved
                         ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span>
                         : 'Save Profile'}
                     </Button>
@@ -991,7 +1030,7 @@ export default function AccountPage() {
                 <SettingsCard>
                   <CardHeading icon={Globe}>{account.profileTab.publicProfileTitle}</CardHeading>
 
-                  <div className="space-y-4">
+                  <div className="space-y-4" onChangeCapture={() => { setPublicProfileSaved(false); setPublicProfileError(''); }}>
                     <div className="space-y-2">
                       <Label className="text-sm text-muted-foreground">{account.profileTab.usernameLabel}</Label>
                       {usernameCooldownDays !== null ? (
@@ -1061,6 +1100,7 @@ export default function AccountPage() {
                       </Label>
                       <textarea
                         value={bio}
+                        disabled={publicProfileLoading}
                         onChange={e => setBio(e.target.value)}
                         maxLength={160}
                         rows={3}
@@ -1074,6 +1114,7 @@ export default function AccountPage() {
                       <Label className="text-sm text-muted-foreground">Location</Label>
                       <Input
                         value={location}
+                        disabled={publicProfileLoading}
                         onChange={e => setLocation(e.target.value)}
                         placeholder="City, Country (optional)"
                         className="bg-muted border-border"
@@ -1085,6 +1126,7 @@ export default function AccountPage() {
                       <Label className="text-sm text-muted-foreground">Witch Path</Label>
                       <select
                         value={witchPath}
+                        disabled={publicProfileLoading}
                         onChange={e => setWitchPath(e.target.value)}
                         className="w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                         style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))' }}
@@ -1106,7 +1148,8 @@ export default function AccountPage() {
                         ] as const).map(({ value, label, icon: Icon, desc }) => (
                           <button
                             key={value}
-                            onClick={() => setProfileVisibility(value)}
+                            onClick={() => { setProfileVisibility(value); setPublicProfileSaved(false); setPublicProfileError(''); }}
+                            disabled={publicProfileLoading}
                             className={`p-3 rounded-xl border text-center transition-all focus:outline-none focus:ring-2 focus:ring-primary ${profileVisibility === value ? 'border-primary' : 'border-border hover:border-primary/40'}`}
                             style={profileVisibility === value ? { background: 'hsl(var(--primary) / 0.1)' } : {}}
                             aria-pressed={profileVisibility === value}
@@ -1146,7 +1189,7 @@ export default function AccountPage() {
                       />
                     </div>
 
-                    {publicProfileError && <p className="text-sm text-destructive">{publicProfileError}</p>}
+                    <ProfileSaveFeedback saved={publicProfileSaved} error={publicProfileError} />
 
                     <div className="flex items-center gap-3 pt-1">
                       <Button onClick={handleSavePublicProfile} disabled={publicProfileLoading} className="bg-primary text-primary-foreground">
@@ -1633,7 +1676,8 @@ export default function AccountPage() {
                   </div>
                   <p className="text-xs mb-5" style={{ color: 'hsl(var(--muted-foreground))' }}>Your story is written in the stars.</p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <fieldset disabled={birthDetailsSaving} className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-4"
+                    onChangeCapture={() => { setBirthDetailsSaved(false); setBirthDetailsError(''); }}>
                     <div className="min-w-0 space-y-2">
                       <Label htmlFor="birthDate" className="text-sm text-muted-foreground">{account.astroTab.birthDateLabel}</Label>
                       <Input id="birthDate" type="date" value={birthDate} onChange={e => setBirthDate(e.target.value)}
@@ -1669,15 +1713,16 @@ export default function AccountPage() {
                         </select>
                       </div>
                     ))}
-                  </div>
+                  </fieldset>
 
                   <p className="text-xs mt-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Birth details are private and never shown on your public profile.
                   </p>
 
-                  <div className="mt-4">
-                    <Button onClick={handleSaveProfile} className="bg-primary text-primary-foreground">
-                      {profileSaved
+                  <div className="mt-4 space-y-3">
+                    <ProfileSaveFeedback saved={birthDetailsSaved} error={birthDetailsError} successMessage="Birth details saved." />
+                    <Button onClick={handleSaveBirthDetails} disabled={birthDetailsSaving} className="bg-primary text-primary-foreground">
+                      {birthDetailsSaving ? 'Saving…' : birthDetailsSaved
                         ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />{account.astroTab.savedButton}</span>
                         : account.astroTab.saveButton}
                     </Button>

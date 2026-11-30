@@ -1179,7 +1179,9 @@ body:has(.spark-draft) nav[aria-label="Breadcrumb"] { display: none; }
 .studio-section { border-radius: 10px; }
 .studio-section > button { min-height: 42px; padding: 8px 12px; font-size: .93rem; }
 .studio-section > div > div { padding: 10px 12px; }
-.studio-save { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 10; justify-content: center; gap: 8px; padding: 7px; background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: 11px; }
+.studio-save { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 10; flex-direction: column; padding: 7px; background: hsl(var(--background)); border: 1px solid hsl(var(--border)); border-radius: 11px; }
+.studio-save-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.studio-save [role="status"]:not(:empty), .studio-save [role="alert"] { margin-bottom: 8px; }
 .studio-save .studio-save-button { min-height: 44px; width: min(60%, 230px); color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); }
 .studio-save .studio-save-button:disabled { opacity: .8; }
 @media (min-width: 768px) { .studio-save { bottom: 12px; } }

@@ -8,6 +8,7 @@ import { useLocation, useNavigate, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import ProfileLinkShareSheet from '@/components/ProfileLinkShareSheet';
+import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 import { PlusLink } from '@/components/PlusNote';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
@@ -690,8 +691,9 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
 
   // ── Save ───────────────────────────────────────────────────────────────────
   async function handleSave() {
+    if (saving) return;
     if ((previewFrame || coverPreview) && !isPlus) { setOfferUpgrade(true); return; }
-    setSaving(true); setError('');
+    setSaving(true); setSaved(false); setError('');
     try {
       const r = await fetch('/api/profile', {
         method: 'PATCH',
@@ -709,8 +711,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
         setSaved(true);
         setOriginal(form);
       }
-      else setError(data.error ?? 'Save failed');
-    } catch { setError('Save failed'); }
+      else setError(data.error ?? 'Couldn’t save your profile changes. Please try again.');
+    } catch { setError('Couldn’t save your profile changes. Please try again.'); }
     finally { setSaving(false); }
   }
 
@@ -1919,7 +1921,9 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
 
           {/* ── Save bar ── */}
           <div className="studio-save">
-            {isDirty && <Button variant="ghost" size="sm" onClick={() => { setForm(original); setSaved(false); setError(''); }}>Discard</Button>}
+            <ProfileSaveFeedback saved={saved && !isDirty && !saving} error={error} />
+            <div className="studio-save-actions">
+              {isDirty && <Button variant="ghost" size="sm" disabled={saving} onClick={() => { setForm(original); setSaved(false); setError(''); }}>Discard</Button>}
               <Button
                 size="sm"
                 onClick={() => void handleSave()}
@@ -1931,18 +1935,14 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                     <span className="w-3.5 h-3.5 border border-current border-t-transparent rounded-full animate-spin" />
                     Saving…
                   </span>
-                ) : saved ? (
+                ) : saved && !isDirty && !error ? (
                   <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5" /> Saved</span>
                 ) : (
                   'Save Changes'
                 )}
               </Button>
+            </div>
           </div>
-
-          {error && (
-            <p role="alert" className="text-sm text-center text-destructive pb-2">{error}</p>
-          )}
-
         </div>
       </main>
     </>
