@@ -13,6 +13,9 @@ describe('community owl',()=>{
     expect(isOwlReport(`${OWL_TAG} report this`)).toBe(true);
   });
   it('allows the reserved account to be tagged, without allowing registration or matching lookalikes',()=>{
+    expect(validateUsernameFormat('Spellbot')).toBe('reserved');
+    expect(mentionsOwl('Hi, @SpellBot!')).toBe(true);
+    expect(mentionsOwl('hello@spellbot.com')).toBe(false);
     expect(validateUsernameFormat('Spellful')).toBe('reserved');
     expect(mentionsOwl('Hi, @SpEllful!')).toBe(true);
     for (const text of ['hello@spellful.com','@spellful123','@spellful-support']) expect(mentionsOwl(text)).toBe(false);

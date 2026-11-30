@@ -66,6 +66,7 @@ export async function runStartupMigration(): Promise<void> {
       { col: 'profile_visibility',  sql: "ALTER TABLE user ADD COLUMN profile_visibility VARCHAR(20) DEFAULT 'private'" },
       { col: 'avatar_style',        sql: "ALTER TABLE user ADD COLUMN avatar_style VARCHAR(50) DEFAULT 'mystic-purple'" },
       { col: 'member_tour_pending', sql: 'ALTER TABLE user ADD COLUMN member_tour_pending BOOLEAN NOT NULL DEFAULT FALSE' },
+      { col: 'spellbot_signup_pending', sql: 'ALTER TABLE user ADD COLUMN spellbot_signup_pending BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'welcome_sent',        sql: 'ALTER TABLE user ADD COLUMN welcome_sent BOOLEAN DEFAULT FALSE' },
       { col: 'cover_image',         sql: 'ALTER TABLE user ADD COLUMN cover_image TEXT NULL DEFAULT NULL' },
       { col: 'cover_preset',        sql: "ALTER TABLE user ADD COLUMN cover_preset VARCHAR(50) NOT NULL DEFAULT ''" },
@@ -2022,15 +2023,22 @@ export async function runStartupMigration(): Promise<void> {
       SELECT SHA2(LOWER(REGEXP_SUBSTR(answer,'^[^.!?]+[.!?]')),256) FROM owl_interactions
       WHERE kind='welcome' OR answer LIKE 'Welcome to the Coven!%'`);
     await conn.commit();
-    // No sign-in credentials or staff privileges. A previous handle holder keeps their identity.
-    await conn.execute(`INSERT INTO user
-      (id,name,email,username,username_normalized,image,bio,profile_visibility,account_type,
-       guestbook_enabled,invite_permission,message_permission,hide_online_status)
-      VALUES (?, ?, 'community-owl@spellful.invalid',?,?,?,?,
-       'public','official',FALSE,'nobody','nobody',TRUE) ON DUPLICATE KEY UPDATE id=id`,
-      [OWL_ID, OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO]);
-    await conn.execute("UPDATE user SET name=?, bio=?, bio_visibility='public' WHERE id=?",
-      [OWL_NAME, OWL_BIO, OWL_ID]);
+    // Preserve the owl's ID so its existing conversations, cases and friendships stay linked.
+    // Only the system row may be renamed. A collision with a member must fail visibly.
+    const [owlRows] = await conn.execute<mysql.RowDataPacket[]>('SELECT id FROM user WHERE id = ?', [OWL_ID]);
+    if (owlRows.length) {
+      await conn.execute(`UPDATE user SET name=?, username=?, username_normalized=?, image=?, bio=?, profile_visibility='public',
+        bio_visibility='public', cover_image=NULL, cover_preset='spellful-default' WHERE id=?`,
+        [OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO, OWL_ID]);
+    } else {
+      await conn.execute(`INSERT INTO user
+        (id,name,email,username,username_normalized,image,bio,profile_visibility,bio_visibility,cover_preset,
+         account_type,guestbook_enabled,invite_permission,message_permission,hide_online_status)
+        VALUES (?, ?, 'community-owl@spellful.invalid',?,?,?,?,
+         'public','public','spellful-default','official',FALSE,'nobody','nobody',TRUE)`,
+        [OWL_ID, OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO]);
+    }
+
 
   } catch (e) {
     // Non-fatal — log and continue; the server still starts

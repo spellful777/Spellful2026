@@ -27,6 +27,7 @@ const routes: [RegExp, string, string, string][] = [
 
 const stop = new Set('a an the is are do does how why where what i me to can could would my of on in it this please tell about spellful'.split(' '));
 stop.add(OWL_NAME.toLowerCase());
+stop.add(OWL_TAG.slice(1));
 function terms(value: string) {
   return [...new Set(value.toLowerCase().match(/[a-z0-9]+/g) ?? [])].filter(word => !stop.has(word));
 }

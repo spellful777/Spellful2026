@@ -1,3 +1,4 @@
+import { OWL_HANDLE } from './owl-identity';
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import { normalizeUsername, validateUsernameFormat } from './username-rules';
 
@@ -9,9 +10,15 @@ export function allowsMentionsInTag(tag: string) {
   return tag !== 'a' && tag !== 'code' && tag !== 'pre' && !COMMUNITY_DISCARDED_TAGS.has(tag);
 }
 
+
+export function isOwlHandle(username: string) {
+  const handle = normalizeUsername(username);
+  return handle === OWL_HANDLE || handle === 'spellful';
+}
+
 export function communityMentionsInText(text: string) {
   const pattern = /(?<![\p{L}\p{N}_.@+%/-])@([A-Za-z0-9]{3,12})(?![\p{L}\p{N}_@-])/gu;
-  return Array.from(text.matchAll(pattern)).filter(match => match[1].toLowerCase() === 'spellful' || !validateUsernameFormat(match[1]));
+  return Array.from(text.matchAll(pattern)).filter(match => isOwlHandle(match[1]) || !validateUsernameFormat(match[1]));
 }
 
 export function communityMentionRecipients(html: string) {

@@ -318,6 +318,7 @@ export const routes: RouteObject[] = [
   { path: '/numerology', element: <Lazy><NumerologyPage /></Lazy> },
   { path: '/runes', element: <Lazy><RunesPage /></Lazy> },
   { path: '/compatibility', element: <Lazy><CompatibilityPage /></Lazy> },
+  { path: '/u/spellful', element: <Navigate to="/u/spellbot" replace /> },
   { path: '/profile/:username', element: <Lazy><ProfilePage /></Lazy> },
   {
     path: '/u/:username',

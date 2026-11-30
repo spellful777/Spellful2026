@@ -9,6 +9,8 @@ import { Users, Clock, UserCheck, UserX, UserMinus, RefreshCw, Moon, ShieldOff }
 import { Button } from '@/components/ui/button';
 import { OnlineDot } from '@/components/OnlineDot';
 import { BlockUserSheet } from '@/components/BlockUserSheet';
+import FollowMember from './FollowMember';
+import { OWL_ID } from '@/lib/spellful-owl';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -100,6 +102,11 @@ function MemberRow({
             <p className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
               @{member.otherUsername}
             </p>
+          )}
+          {member.status === 'pending' && member.requesterId === OWL_ID && (
+            <div className="mt-1">
+              <FollowMember author={OWL_ID} name={displayName} />
+            </div>
           )}
         </div>
 

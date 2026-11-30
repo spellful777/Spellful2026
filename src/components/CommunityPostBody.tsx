@@ -3,7 +3,8 @@ import { createElement, type ReactNode } from 'react';
 import FeedProfilePreview from './FeedProfilePreview';
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import { normalizeUsername } from '@/lib/username-rules';
-import { allowsMentionsInTag, COMMUNITY_DISCARDED_TAGS, communityMentionsInText } from '@/lib/community-mentions';
+import { allowsMentionsInTag, COMMUNITY_DISCARDED_TAGS, communityMentionsInText, isOwlHandle } from '@/lib/community-mentions';
+import { OWL_HANDLE } from '@/lib/owl-identity';
 
 const ALLOWED = new Set([
   'p', 'br', 'strong', 'em', 'u', 's', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -15,7 +16,7 @@ function renderMentions(text: string): ReactNode {
   for (const match of communityMentionsInText(text)) {
     const username = match[1];
     parts.push(text.slice(start, match.index));
-    parts.push(<FeedProfilePreview key={match.index} slug={normalizeUsername(username)} name={match[0]} className="text-primary">{match[0]}</FeedProfilePreview>);
+    parts.push(<FeedProfilePreview key={match.index} slug={isOwlHandle(username) ? OWL_HANDLE : normalizeUsername(username)} name={match[0]} className="text-primary">{match[0]}</FeedProfilePreview>);
     start = match.index + match[0].length;
   }
   return parts.length ? [...parts, text.slice(start)] : text;

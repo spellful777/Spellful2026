@@ -17,6 +17,7 @@ import { twoFactor } from 'better-auth/plugins';
 
 import { db } from '@/server/db/client';
 import { sql } from 'drizzle-orm';
+import { welcomeSpellbotMember } from '@/server/lib/spellbot-signup.js';
 import { user, session, account, verification, twoFactorTable } from '@/server/db/schema';
 import { getSecret } from '#airo/secrets';
 
@@ -49,6 +50,7 @@ function createAuth() {
 
     user: {
       additionalFields: {
+        spellbotSignupPending: { type: 'boolean', input: false, returned: false, required: false },
         isAdmin: {
           type: 'boolean',
           defaultValue: false,
@@ -208,10 +210,13 @@ function createAuth() {
       }),
     },
     databaseHooks: {
+      // A later session retries a welcome interrupted during account creation.
+      session: { create: { after: async session => { await welcomeSpellbotMember(session.userId); } } },
       user: {
         create: {
-          before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src } }),
+          before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src, spellbotSignupPending: true } }),
           after: async (createdUser, ctx) => {
+            await welcomeSpellbotMember(createdUser.id);
             const consent = ctx?.path === '/sign-up/email' && ctx.body?.marketingConsent;
             if (consent && typeof consent === 'object') {
               const choices = ['birthday', 'moon_seasonal', 'community'].filter(key => typeof consent[key] === 'boolean');

@@ -1,5 +1,5 @@
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
-import { communityMentionRecipients } from '@/lib/community-mentions';
+import { communityMentionRecipients, isOwlHandle } from '@/lib/community-mentions';
 import { db } from '@/server/db/client.js';
 import { communityMutes, communityNotifications, communityPosts, user } from '@/server/db/schema.js';
 import { getBlockedUserIds } from './block-check.js';
@@ -15,7 +15,7 @@ export async function notifyCommunityMentions({
   alreadyNotified?: string | string[];
   tx?: Pick<typeof db, 'select' | 'insert'>;
 }) {
-  const names = communityMentionRecipients(html).filter(name => name !== 'spellful');
+  const names = communityMentionRecipients(html).filter(name => !isOwlHandle(name));
   if (!names.length) return;
 
   const excluded = await getBlockedUserIds(actorId);

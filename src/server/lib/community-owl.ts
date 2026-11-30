@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { communityBlocks, communityFaq, communityMutes, communityNotifications, communityPosts, communityReplies, owlInteractions, owlWelcomeSequence, user } from '@/server/db/schema.js';
+import { OWL_HANDLE } from '@/lib/owl-identity';
 import { mentionsOwl, OWL_ID } from '@/lib/spellful-owl';
 import { sparkBodyHtml } from '@/lib/sparks';
 import { readableReplies, visiblePostForMember } from './community-post-access.js';
@@ -23,7 +24,7 @@ export async function owlConversation(tx: OwlTransaction, input: Conversation) {
   const tagged = mentionsOwl(text) || input.toOwl;
   const learning = !replyId && learningIntent.test(text) && !/\b(?:don’t|don't|do not|never) want to learn\b/i.test(text);
   if (member === OWL_ID || (!first && !tagged && !learning)) return;
-  const [owl] = await tx.select({id:user.id}).from(user).where(and(eq(user.id,OWL_ID), eq(user.usernameNormalized,'spellful'),
+  const [owl] = await tx.select({id:user.id}).from(user).where(and(eq(user.id,OWL_ID), eq(user.usernameNormalized,OWL_HANDLE),
     sql`not exists(select 1 from ${communityBlocks} where
       (${communityBlocks.blockerId}=${member} and ${communityBlocks.blockedId}=${OWL_ID}) or
       (${communityBlocks.blockerId}=${OWL_ID} and ${communityBlocks.blockedId}=${member}))`));

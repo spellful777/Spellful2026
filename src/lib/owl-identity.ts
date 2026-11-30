@@ -1,6 +1,6 @@
 export const OWL_ID = 'spellful-community-owl';
 export const OWL_NAME = 'Hexley';
-export const OWL_HANDLE = 'spellful';
+export const OWL_HANDLE = 'spellbot';
 export const OWL_TAG = `@${OWL_HANDLE}`;
 export const OWL_PROFILE = `/u/${OWL_HANDLE}`;
 export const OWL_AVATAR = '/assets/media/spellful-owl.webp';
