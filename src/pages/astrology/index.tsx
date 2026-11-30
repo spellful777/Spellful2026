@@ -1,3 +1,4 @@
+import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState } from 'react';
 import GlossaryTerm from '@/components/GlossaryTerm';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -166,7 +167,7 @@ export default function AstrologyIndexPage() {
                     style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
                   >
                     <div className="flex items-center gap-3 mb-3">
-                      <span className="text-3xl" aria-hidden="true">{sign.symbol}</span>
+                      <ZodiacIcon sign={sign.name} size={40} className="block" />
                       <div>
                         <div className="font-semibold" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{sign.name}</div>
                         <div className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{sign.dates}</div>
