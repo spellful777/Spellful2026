@@ -176,6 +176,10 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
       <HomeMoonSummary moon={moon} />
       <div className="flex flex-col gap-2"><MoonCycleStrip moon={moon} /><span className="text-xs text-primary">Explore the moon calendar →</span></div>
     </Link>
+    <section aria-labelledby="guest-community" className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[10rem_1fr] sm:items-center">
+      <img src="/airo-assets/images/pages/home/community-banner" alt="" loading="lazy" width={240} height={150} className="h-24 w-full rounded-xl object-cover sm:h-full" />
+      <div><p className="text-xs uppercase tracking-widest text-primary">Spellful Social · Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Find your people. Build your Coven.</h2><p className="my-2 text-sm text-muted-foreground">Discover a spiritual social network of your own. Share readings, follow your interests, join conversations, build friendships and express yourself with a personalized profile.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}>Join Spellful Social for free</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse public feed →</Link></div></div>
+    </section>
     <section id="explore" aria-labelledby="guest-free">
       <p className="text-xs uppercase tracking-widest text-primary">No account required to explore</p>
       <h2 id="guest-free" className="mb-3 mt-1 font-heading text-2xl">Discover your magic</h2>
@@ -191,21 +195,17 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
       </div>
       <p className="mt-2 text-xs text-muted-foreground">Some activities and personalized features require a free account.</p>
     </section>
-    <section aria-labelledby="guest-community" className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[10rem_1fr] sm:items-center">
-      <img src="/airo-assets/images/pages/home/community-banner" alt="" loading="lazy" width={240} height={150} className="h-24 w-full rounded-xl object-cover sm:h-full" />
-      <div><p className="text-xs uppercase tracking-widest text-primary">Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Magic is better together.</h2><p className="my-2 text-sm text-muted-foreground">Find your people, share readings, join conversations and follow your interests. Create a free account to participate.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}>Join the community</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse public feed →</Link></div></div>
-    </section>
     <section aria-labelledby="guest-member">
       <p className="text-xs uppercase tracking-widest text-primary">Free with an account</p><h2 id="guest-member" className="mt-1 font-heading text-2xl">Unlock more magic</h2>
       <p className="mb-3 mt-2 text-sm text-muted-foreground">Make your practice personal. No subscription required for core member features.</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {['Private Grimoire & saved readings','Personal sanctuary','Dream journaling','Shadow work','Academy lessons & progress','Coven & private messaging'].map(label => <div key={label} className={tile}><Lock size={16} className="shrink-0 text-primary" aria-hidden="true"/><span className="min-w-0 break-words">{label}{label.startsWith('Private Grimoire') && <img src={grimoireArt} alt="" className="mt-1 h-5 max-w-full object-contain object-left" />}{label === 'Dream journaling' && <img src={dreamArt} alt="" className="mt-1 h-5 max-w-full object-contain object-left" />}</span></div>)}
+        {['Private Grimoire & saved readings','Personal sanctuary','Dream journaling','Shadow work','Academy lessons & progress','Coven & private messaging'].map(label => <Link key={label} to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={tile}><Lock size={16} className="shrink-0 text-primary" aria-hidden="true"/><span className="min-w-0 break-words">{label}{label.startsWith('Private Grimoire') && <img src={grimoireArt} alt="" className="mt-1 h-5 max-w-full object-contain object-left" />}{label === 'Dream journaling' && <img src={dreamArt} alt="" className="mt-1 h-5 max-w-full object-contain object-left" />}</span></Link>)}
       </div>
       <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action+' mt-4'}>Unlock your free account <ArrowRight size={16} aria-hidden="true"/></Link>
     </section>
     <section aria-labelledby="guest-plus" className="rounded-2xl border border-primary/30 bg-card p-5">
       <p className="text-xs uppercase tracking-widest text-primary">Optional premium membership</p><h2 id="guest-plus" className="mt-1 font-heading text-2xl">A little more magic with Spellful Plus</h2>
-      <p className="my-3 text-sm text-muted-foreground">Make Spellful yours with advanced profile customization, celestial themes and unlimited custom practice routines. Core features remain free.</p>
+      <p className="my-3 text-sm text-muted-foreground">Make your social profile unmistakably yours with advanced profile customization and celestial themes. Stand out in your Coven, express your magical identity and unlock unlimited custom practice routines. Posting, following and core features remain free.</p>
       <Link to="/plus" onClick={() => recordHomepageMetric('home-plus-click')} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/40 px-5 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">Explore Spellful Plus <ArrowRight size={16} aria-hidden="true"/></Link>
     </section>
     <section className="rounded-xl border border-border bg-card p-4 text-center">
