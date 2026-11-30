@@ -827,6 +827,11 @@ export const communityWelcomePin = mysqlTable('community_welcome_pin', {
   postId: int('post_id').notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
 });
 
+export const owlWelcomeSequence = mysqlTable('owl_welcome_sequence', {
+  id: int('id').primaryKey(),
+  issued: int('issued', {unsigned:true}).notNull(),
+});
+
 export const owlWelcomes = mysqlTable('owl_welcomes', {
   memberId: varchar('member_id', {length:36}).primaryKey().references(() => user.id, {onDelete:'cascade'}),
 });

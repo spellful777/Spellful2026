@@ -1983,6 +1983,9 @@ export async function runStartupMigration(): Promise<void> {
       );
     }
     step = 'community-owl';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_welcome_sequence (
+      id INT PRIMARY KEY, issued INT UNSIGNED NOT NULL
+    ) ENGINE=InnoDB`);
     await conn.execute(`CREATE TABLE IF NOT EXISTS owl_welcomes (
       member_id VARCHAR(36) PRIMARY KEY, FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);

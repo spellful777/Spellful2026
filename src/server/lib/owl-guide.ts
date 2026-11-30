@@ -1,7 +1,6 @@
 import { ACADEMY_TOPICS } from '@/lib/academy-data';
 
 export interface OwlAnswer { text: string; path?: string; label?: string }
-export const welcome = 'Welcome to the Coven! I’m the resident owl. Tag @spellful if you need a hand. Wings are surprisingly versatile.';
 export const needsStaff = 'That one’s beyond my bookshelf. I’ve passed your question to the Spellful team. Watch your community notifications for their reply.';
 export const learningIntent = /\b(?:want(?:ing)? to (?:learn|study)|like to learn|trying to learn|teach me|new to|beginner (?:at|in)|where (?:can|should|do) I (?:start|learn)|how (?:can|do) I (?:learn|start)|interested in learning|help me (?:learn|understand)|looking for (?:a lesson|resources)|any tips for learning)\b/i;
 export const wantsStaff = /\b(?:human|real person|talk to (?:staff|someone)|contact (?:support|staff)|need (?:a )?moderator|broken|not working|isn.t working|doesn.t work|can.t (?:log|sign) in|charged twice)\b/i;
