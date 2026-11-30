@@ -29,22 +29,22 @@ function useDiscoveryList<T>(url: string, field: string) {
 
 export default function FeedDiscovery({ viewer }: { viewer?: string }) {
   const people = useDiscoveryList<Person>('/api/community/people?tab=suggested&limit=3' + (viewer ? '&member=1' : ''), 'people');
-  const suggestions = people.rows.filter(person => viewer || !guestDismissed(person.id));
+  const suggestions = people.rows.filter(person => viewer || (!!person.username && !guestDismissed(person.id)));
   const topics = useDiscoveryList<Topic>('/api/community/trending-topics', 'topics');
   const showPeople = suggestions.length > 0 || people.status === 'failed';
   const showTopics = topics.rows.length > 0 || topics.status === 'failed';
   if (!showPeople && !showTopics) return null;
   return <aside className="feed-discovery" aria-label="Community discovery">
     {showPeople && <section aria-labelledby="suggested-heading">
-      <div className="discovery-title"><h2 id="suggested-heading">Suggested people</h2><Link to="/community/discover">See all</Link></div>
+      <div className="discovery-title"><h2 id="suggested-heading">Suggested people</h2><Link to={viewer ? "/community/discover" : "/login?redirect=%2Fcommunity%2Fdiscover"}>See all</Link></div>
       {suggestions.map(person => <div className="discovery-person" key={person.id}>
-        <FeedProfilePreview className="discovery-identity" slug={person.username || '~' + person.id} name={person.name || person.username || 'Member'}>
+        <FeedProfilePreview className="discovery-identity" slug={person.username || '~' + person.id} name={viewer ? person.name || person.username || 'Member' : '@' + person.username}>
           <img alt="" width="36" height="36" src={uploadedMediaUrl(profileAvatar(person.image))} loading="lazy"
             onError={event => { if (event.currentTarget.getAttribute('src') !== STARTER_AVATAR.src) event.currentTarget.src = STARTER_AVATAR.src; }} />
-          <span><strong>{person.name || person.username || 'Member'}</strong>
+          <span><strong>{viewer ? person.name || person.username || 'Member' : '@' + person.username}</strong>
             <small>{person.reason}</small></span>
         </FeedProfilePreview>
-        <FollowMember author={person.id} name={person.name || person.username || 'member'} initial={person.following} />
+        <FollowMember author={person.id} name={viewer ? person.name || person.username || 'member' : '@' + person.username} initial={person.following} />
       </div>)}
       {people.status === 'failed' ? <button onClick={people.retry}>Retry suggestions</button> : null}
     </section>}
