@@ -11,7 +11,10 @@ const fullBuild = process.argv.includes('--build');
 // existing media tools before that early return. iOS/macOS build-only work does
 // not need the Linux server runtime; starting a server still verifies its tools.
 if (!fullBuild || (process.platform === 'linux' && process.arch === 'x64')) {
-  await prepareMediaRuntime();
+  await prepareMediaRuntime().catch(() => {
+    // A media dependency failure must not take down the rest of the site.
+    console.error('spark.media.runtime.unavailable: check media cache permissions and npm registry access');
+  });
 }
 
 // GoDaddy can promote the preview's client files without running the SSR build.
