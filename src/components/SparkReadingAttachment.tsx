@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { MEANINGS } from '@/lib/number-meanings';
 import { ALL_RUNES, SPREADS } from '@/lib/rune-data';
 import { PLANET_INTERPRETATIONS,SIGN_INTERPRETATIONS } from '@/lib/astro-interpretations';
 import { apiOrigin } from '@/lib/native-api';
 import { projectTarot } from '@/lib/shared-reading';
-import { natalWheelSvg, type SparkReading } from '@/lib/spark-reading';
+import type { SparkReading } from '@/lib/spark-reading';
 
 import { comparisonWheelSvg } from '@/lib/comparison-wheel';
+
+const NatalWheelPreview = lazy(() => import('./NatalWheelPreview'));
 
 type ReadingProps = { reading: SparkReading; postId?: number };
 
@@ -60,11 +62,11 @@ function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: 
     </figure>;
   }
   if (reading.type === 'natal') {
-    const imageUrl = postId ? apiOrigin + '/api/community/posts/' + postId + '/chart.svg'
-      : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(natalWheelSvg(reading));
+    const imageUrl = apiOrigin + '/api/community/posts/' + postId + '/chart.svg';
     return <figure className="my-2 rounded-lg border border-border bg-background/60 p-2 text-center">
       <figcaption className="text-sm font-medium">Natal chart wheel</figcaption>
-      <img src={imageUrl} alt="Natal chart wheel showing zodiac signs, houses, and planet placements" className="mx-auto max-h-56 w-auto max-w-full" loading="lazy" />
+      {postId ? <img src={imageUrl} alt="Natal chart wheel showing zodiac signs, houses, and planet placements" className="mx-auto max-h-56 w-auto max-w-full" loading="lazy" />
+        : <Suspense fallback={null}><NatalWheelPreview reading={reading} /></Suspense>}
       {postId && expanded && <a href={imageUrl} download="spellful-natal-wheel.svg" className="inline-flex min-h-9 items-center text-xs text-primary">Download wheel</a>}
     </figure>;
   }

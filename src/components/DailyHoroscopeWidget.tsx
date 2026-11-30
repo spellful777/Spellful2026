@@ -1,3 +1,4 @@
+import ZodiacIcon from '@/components/ZodiacIcon';
 /**
  * DailyHoroscopeWidget — compact Spellful-style horoscope card for the homepage.
  * Shows headline + body excerpt + Do/Don't preview + link to full reading.
@@ -8,12 +9,6 @@ import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
-
-const SIGN_SYMBOLS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 export default function DailyHoroscopeWidget() {
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
@@ -103,10 +98,7 @@ export default function DailyHoroscopeWidget() {
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5">
-            <span style={{ color: 'hsl(var(--primary))', fontSize: '1.25rem' }}>
-              {/* eslint-disable-next-line security/detect-object-injection */}
-              {SIGN_SYMBOLS[horoscope.sign] ?? '✦'}
-            </span>
+            <ZodiacIcon sign={horoscope.sign} size={28} className="block" />
             <span
               style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-heading)', fontSize: '0.9rem', fontStyle: 'italic' }}
             >

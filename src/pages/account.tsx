@@ -1,3 +1,4 @@
+import BigThreeSummary from '@/components/BigThreeSummary';
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
 import { PlusLink } from '@/components/PlusNote';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
@@ -57,11 +58,6 @@ function TwinkleStar({ x, y, delay }: { x: string; y: string; delay: number }) {
     >✦</motion.span>
   );
 }
-
-const ZODIAC_GLYPHS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋', Leo: '♌', Virgo: '♍',
-  Libra: '♎', Scorpio: '♏', Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 // ── Section card wrapper ──────────────────────────────────────────────────────
 function SettingsCard({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -797,33 +793,31 @@ export default function AccountPage() {
 
             {/* ── Tabs ── */}
             <Tabs defaultValue="profile">
-              {/* Tab bar */}
-              <TabsList
-                className="w-full mb-6 grid grid-cols-4 h-auto p-1 rounded-xl gap-1"
-                style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
-              >
-                {([
-                  { value: 'profile', icon: User, label: account.tabs.profile },
-                  { value: 'security', icon: ShieldCheck, label: account.tabs.security },
-                  { value: 'astro', icon: Star, label: account.tabs.astrology },
-                  { value: 'privacy', icon: ShieldOff, label: 'Privacy' },
-                  { value: 'accessibility', icon: Sliders, label: 'Accessibility' },
-                ] as const).map(({ value, icon: Icon, label }) => (
-                  <TabsTrigger
-                    key={value}
-                    value={value}
-                    className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all
-                      data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm
-                      data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
-                  >
-                    <Icon className="w-4 h-4 flex-shrink-0" />
-                    <span>{label}</span>
-                  </TabsTrigger>
-                ))}
-                {/* Customize tab — navigates to profile studio */}
+              <div className="mb-6 rounded-xl border border-border bg-muted p-1">
+                <TabsList aria-label="Account settings" className="flex h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-lg p-0.5">
+                  {([
+                    { value: 'profile', icon: User, label: account.tabs.profile },
+                    { value: 'security', icon: ShieldCheck, label: account.tabs.security },
+                    { value: 'astro', icon: Star, label: account.tabs.astrology },
+                    { value: 'privacy', icon: ShieldOff, label: 'Privacy' },
+                    { value: 'accessibility', icon: Sliders, label: 'Accessibility' },
+                  ] as const).map(({ value, icon: Icon, label }) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className="min-h-11 flex-auto shrink-0 gap-1.5 px-0.5 py-2 text-[0.8125rem] font-medium rounded-lg transition-colors sm:px-2 sm:text-sm
+                        data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm
+                        data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
+                    >
+                      <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
+                      <span>{label}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {/* Profile Studio is a destination outside the settings tabs. */}
                 <Link
                   to="/account/profile"
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all col-span-4 mt-1"
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all min-h-11 mt-1"
                   style={{
                     background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.18) 100%)',
                     border: '1px solid hsl(var(--primary) / 0.45)',
@@ -834,7 +828,7 @@ export default function AccountPage() {
                   <Sparkles className="w-4 h-4 flex-shrink-0" />
                   <span>Customize Profile</span>
                 </Link>
-              </TabsList>
+              </div>
 
               {/* ── Profile Tab ── */}
               <TabsContent value="profile" className="space-y-4">
@@ -1622,27 +1616,7 @@ export default function AccountPage() {
               {/* ── Astrology Tab ── */}
               <TabsContent value="astro" className="space-y-4">
 
-                {/* Cosmic summary strip — only when values are saved */}
-                {(sunSign || moonSign || risingSign) && (
-                  <div className="rounded-2xl px-5 py-4 flex items-center gap-4 flex-wrap"
-                    style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--primary) / 0.25)' }}>
-                    {[
-                      { label: 'Sun', sign: sunSign, glyph: '☀️' },
-                      { label: 'Moon', sign: moonSign, glyph: '🌙' },
-                      { label: 'Rising', sign: risingSign, glyph: '⬆️' },
-                    ].filter(item => item.sign).map(item => (
-                      <div key={item.label} className="flex items-center gap-2">
-                        <span className="text-base leading-none">{item.glyph}</span>
-                        <div>
-                          <p className="text-xs uppercase tracking-wide" style={{ color: 'hsl(var(--muted-foreground))' }}>{item.label}</p>
-                          <p className="text-sm font-medium leading-tight" style={{ color: 'hsl(var(--foreground))' }}>
-                            {ZODIAC_GLYPHS[item.sign] ?? ''} {item.sign}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <BigThreeSummary sunSign={sunSign} moonSign={moonSign} risingSign={risingSign} />
 
                 <SettingsCard>
                   <div className="flex items-center gap-2 mb-1">
@@ -1652,15 +1626,15 @@ export default function AccountPage() {
                   <p className="text-xs mb-5" style={{ color: 'hsl(var(--muted-foreground))' }}>Your story is written in the stars.</p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                       <Label htmlFor="birthDate" className="text-sm text-muted-foreground">{account.astroTab.birthDateLabel}</Label>
                       <Input id="birthDate" type="date" value={birthDate} onChange={e => setBirthDate(e.target.value)}
-                        className="bg-muted border-border" />
+                        className="w-full min-w-0 max-w-full bg-muted border-border" />
                     </div>
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                       <Label htmlFor="birthTime" className="text-sm text-muted-foreground">{account.astroTab.birthTimeLabel}</Label>
                       <Input id="birthTime" type="time" value={birthTime} onChange={e => setBirthTime(e.target.value)}
-                        className="bg-muted border-border" />
+                        className="w-full min-w-0 max-w-full bg-muted border-border" />
                     </div>
                     <div className="space-y-2 sm:col-span-2">
                       <Label htmlFor="birthLocation" className="text-sm text-muted-foreground">{account.astroTab.birthLocationLabel}</Label>

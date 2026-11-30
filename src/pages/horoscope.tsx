@@ -1,3 +1,4 @@
+import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -87,13 +88,6 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
     </div>
   );
 }
-
-// ── Sign symbol map ───────────────────────────────────────────────────────────
-const SIGN_SYMBOLS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function HoroscopePage() {
@@ -282,10 +276,7 @@ export default function HoroscopePage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span style={{ color: 'hsl(var(--primary))', fontSize: '1.6rem', lineHeight: 1, filter: 'drop-shadow(0 0 6px hsl(var(--primary) / 0.4))' }}>
-                    {/* eslint-disable-next-line security/detect-object-injection */}
-                    {SIGN_SYMBOLS[horoscope.sign] ?? '✦'}
-                  </span>
+                  <ZodiacIcon sign={horoscope.sign} size={36} className="block" />
                   <span
                     style={{
                       fontFamily: 'var(--font-heading)',

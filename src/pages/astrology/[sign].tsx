@@ -1,3 +1,4 @@
+import ZodiacIcon from '@/components/ZodiacIcon';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link, useParams } from 'react-router';
@@ -88,8 +89,8 @@ export default function ZodiacSignPage() {
               </ol>
             </nav>
 
-            <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }} className="text-8xl mb-4" aria-hidden="true">
-              {sign.symbol}
+            <motion.div initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }} className="mb-4" aria-hidden="true">
+              <ZodiacIcon sign={sign.name} size={80} />
             </motion.div>
 
             <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="text-xs tracking-widest uppercase mb-3" style={{ color: `hsl(var(${elementColor}))`, fontFamily: 'var(--font-sans)' }}>
@@ -205,7 +206,7 @@ export default function ZodiacSignPage() {
                 const s = ZODIAC_SIGNS.find((z) => z.name === name);
                 return s ? (
                   <Link key={name} to={`/astrology/${s.slug}`} className="flex items-center gap-2 px-4 py-2 rounded-full text-sm" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
-                    <span>{s.symbol}</span>
+                    <ZodiacIcon sign={s.name} size={22} className="block" />
                     {s.name}
                   </Link>
                 ) : null;
@@ -220,7 +221,7 @@ export default function ZodiacSignPage() {
             {prevSign ? (
               <Link to={`/astrology/${prevSign.slug}`} className="flex items-center gap-2 text-sm" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                 <ArrowLeft size={16} />
-                <span>{prevSign.symbol} {prevSign.name}</span>
+                <span className="inline-flex items-center gap-1.5"><ZodiacIcon sign={prevSign.name} size={20} />{prevSign.name}</span>
               </Link>
             ) : <div />}
             <Link to="/astrology" className="px-4 py-2 rounded-full text-sm" style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}>
@@ -228,7 +229,7 @@ export default function ZodiacSignPage() {
             </Link>
             {nextSign ? (
               <Link to={`/astrology/${nextSign.slug}`} className="flex items-center gap-2 text-sm" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                <span>{nextSign.symbol} {nextSign.name}</span>
+                <span className="inline-flex items-center gap-1.5"><ZodiacIcon sign={nextSign.name} size={20} />{nextSign.name}</span>
                 <ArrowRight size={16} />
               </Link>
             ) : <div />}

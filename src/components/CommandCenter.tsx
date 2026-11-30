@@ -1,3 +1,4 @@
+import AstroEventDetail from '@/components/AstroEventDetail';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
@@ -513,7 +514,7 @@ function CosmicCalendarCard() {
                   </p>
                   {ev.detail && (
                     <p className="text-xs mt-0.5 leading-snug" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                      {ev.detail}
+                      <AstroEventDetail event={ev} />
                     </p>
                   )}
                 </div>

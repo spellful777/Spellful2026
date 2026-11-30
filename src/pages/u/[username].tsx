@@ -1,3 +1,4 @@
+import BigThreeSummary from '@/components/BigThreeSummary';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FollowMember from '@/components/FollowMember';
 import { findTopic, topicPath } from '@/lib/spark-topics';
@@ -159,12 +160,6 @@ type GuestbookData = {
 };
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-const ZODIAC_SYMBOLS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 const ELEMENT_ICONS: Record<string, string> = {
   Fire: '🔥', Water: '💧', Earth: '🌿', Air: '💨', Spirit: '✨', Aether: '🌌',
@@ -830,26 +825,8 @@ export default function UserProfilePage() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35 }}
-              className="rounded-2xl border border-border bg-card px-2 py-3"
             >
-              <div className="grid grid-cols-3 divide-x divide-border">
-                {[
-                  { label: 'Sun', value: profile.sunSign, icon: '☀️' },
-                  { label: 'Moon', value: profile.moonSign, icon: '🌙' },
-                  { label: 'Rising', value: profile.risingSign, icon: '↑' },
-                ].map(({ label, value, icon }) => (
-                  <div key={label} className="flex flex-col items-center gap-0.5 px-2 py-1">
-                    {value ? (
-                      <>
-                        <span className="text-xs text-muted-foreground">{icon} {label}</span>
-                        <span className="text-xs font-semibold text-foreground">{ZODIAC_SYMBOLS[value] ?? ''} {value}</span>
-                      </>
-                    ) : (
-                      <span className="text-xs text-muted-foreground/30">—</span>
-                    )}
-                  </div>
-                ))}
-              </div>
+              <BigThreeSummary sunSign={profile.sunSign} moonSign={profile.moonSign} risingSign={profile.risingSign} />
             </motion.div>
           )}
 

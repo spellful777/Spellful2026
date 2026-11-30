@@ -1,3 +1,4 @@
+import ZodiacIcon from '@/components/ZodiacIcon';
 import { samplePath, sampleTitle } from '@/lib/academy-catalog';
 import { Link, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -57,7 +58,7 @@ export default function AcademyTopicPage() {
                 className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl shrink-0"
                 style={{ background: 'hsl(var(--muted))' }}
               >
-                {topic.icon}
+                {topic.slug === 'astrology' ? <ZodiacIcon sign="Aries" size={40} /> : topic.icon}
               </div>
               <div>
                 <h1 className="text-4xl md:text-5xl mb-2" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>

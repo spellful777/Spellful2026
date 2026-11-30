@@ -1,6 +1,7 @@
+import { natalWheelSvg } from './natal-wheel';
 import { describe, expect, it } from 'vitest';
 import { findTopic, topicPath } from './spark-topics';
-import { natalWheelSvg, parseSparkReading } from './spark-reading';
+import { parseSparkReading } from './spark-reading';
 import { projectTarot } from './shared-reading';
 
 const chart = { type: 'natal', ascendant: 22, houses: Array.from({ length: 12 }, (_, index) => index * 30),
@@ -17,8 +18,9 @@ describe('Spark reading projections', () => {
     if (approved?.type !== 'natal') throw Error('Missing natal projection');
     const svg = natalWheelSvg(approved);
     expect(svg).toMatch(/^<svg /);
-    expect(svg).toContain('♈');
-    expect(svg).not.toMatch(/metadata|latitude|longitude|birth|date|location|<script/i);
+    expect(svg.match(/<image /g)).toHaveLength(12);
+    expect(svg).toContain('<title>Aries</title>');
+    expect(svg.replace(/href="[^"]*"/g, '')).not.toMatch(/metadata|latitude|longitude|birth|date|location|<script/i);
   });
 
   it('uses the canonical spread, reversal and optional standard meaning, never private text', () => {

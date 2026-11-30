@@ -50,9 +50,9 @@
     "birthDateLabel": "Birth Date",
     "birthTimeLabel": "Birth Time",
     "birthLocationLabel": "Birth Location",
-    "sunSignLabel": "Sun Sign ☀️",
-    "moonSignLabel": "Moon Sign 🌙",
-    "risingSignLabel": "Rising Sign ⬆️",
+    "sunSignLabel": "Sun Sign",
+    "moonSignLabel": "Moon Sign",
+    "risingSignLabel": "Rising Sign",
     "saveButton": "Save Astrology Profile",
     "savedButton": "Saved"
   },
