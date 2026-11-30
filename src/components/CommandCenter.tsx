@@ -658,9 +658,18 @@ export default function CommandCenter({ name }: { name?: string | null }) {
         <Link to="/community" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
           <span className="relative shrink-0" aria-hidden="true"><Moon className="size-5" strokeWidth={1.6} /><Sparkles className="absolute -right-1 -top-1 size-3" strokeWidth={1.5} /></span>
           <span className="relative z-10 whitespace-nowrap">For You</span>
-          <svg className="pointer-events-none ml-auto h-9 w-[48%] text-primary" viewBox="0 0 180 36" fill="none" aria-hidden="true">
+          <svg className="pointer-events-none ml-auto h-9 w-[48%] text-primary" viewBox="0 0 180 36" fill="none" aria-hidden="true" focusable="false">
             <path d="M1 27 C35 43 55 2 90 15 S135 36 179 5" stroke="currentColor" strokeOpacity=".22" strokeDasharray="1 5" strokeLinecap="round" />
-            {[ [24,28,2], [57,14,3], [93,16,5], [132,23,2], [164,12,3] ].map(([x,y,s]) => <path key={x} d={`M${x-s} ${y} H${x+s} M${x} ${y-s} V${y+s}`} stroke="currentColor" strokeOpacity=".65" strokeLinecap="round" />)}
+            <g fill="currentColor" style={{ filter: 'drop-shadow(0 0 2px hsl(var(--primary) / 0.3))' }}>
+              {[ [24,27,6], [57,14,7], [93,16,9], [132,23,6], [164,12,7] ].map(([x,y,r]) => (
+                <path
+                  key={x}
+                  d="M0 -10 2.94 -4.05 9.51 -3.09 4.76 1.55 5.88 8.09 0 5 -5.88 8.09 -4.76 1.55 -9.51 -3.09 -2.94 -4.05Z"
+                  transform={`translate(${x} ${y}) scale(${r / 10})`}
+                  fillOpacity={r === 9 ? 1 : 0.85}
+                />
+              ))}
+            </g>
           </svg>
           <ChevronRight className="relative size-4 shrink-0" aria-hidden="true" />
         </Link>
