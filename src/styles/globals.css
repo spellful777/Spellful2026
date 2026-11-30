@@ -1458,7 +1458,7 @@ body:has([role='dialog'][data-state='open']) .feed-compose-button { visibility: 
 .feed-thread-reply .spark-thread-identity strong { font-size: .99rem; }
 .feed-thread-reply .spark-thread-handle { overflow-wrap: anywhere; }
 .feed-reply-body { padding-left: 31px; font-size: .9rem; overflow-wrap: anywhere; }
-.feed-reply-body button, .more-feed-replies { min-height: 44px; color: hsl(var(--muted-foreground)); font-size: .78rem; }
+.feed-reply-body > button, .more-feed-replies { min-height: 44px; color: hsl(var(--muted-foreground)); font-size: .78rem; }
 .feed-thread-reply .feed-thread-reply { margin-left: 10px; padding-left: 9px; }
 .feed-thread-reply[data-nested=true] .feed-thread-reply { margin-inline-start: 0; padding-inline-start: 0; border: 0; }
 @media (max-width:360px) { .community-header-controls { gap: 0; } .community-header-controls a[href="/community/discover"] { font-size: 0; } }
@@ -1513,12 +1513,15 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
 .panel-reply .spark-thread-byline { padding-left: 36px; position: relative; min-height: 26px; align-items: center; }
 .panel-reply .spark-thread-avatar { top: 0; left: 0; width: 28px; height: 28px; }
 .panel-reply-body, .panel-children, .panel-reply-actions { margin-left: 36px; overflow-wrap: anywhere; }
+.panel-reply-body { margin-top: 2px; }
+.panel-reply-body > .prose, .feed-reply-body > .prose { line-height: 1.4; }
 .panel-reply-actions { display: flex; align-items: center; font-size: .78rem; color: hsl(var(--muted-foreground)); }
 .panel-reply-actions > :first-child { position: absolute; top: .5rem; right: 0; display: flex; flex-direction: column; align-items: center; gap: .1rem; }
 .panel-reply-actions > :first-child svg { width: 17px; }
 .panel-reply-actions [aria-pressed=true] { color: hsl(var(--primary)); }
 .panel-reply-actions [aria-pressed=true] svg { fill: currentColor; }
-.panel-reply button, .panel-reply-actions a { min-height: 44px; min-width: 44px; }
+/* Inline @mentions are buttons on touch devices; only actions need these tall hit areas. */
+.panel-reply-actions > :is(button, a), .panel-reply > .panel-children { min-height: 44px; min-width: 44px; }
 .panel-reply > .reply-share-link { position: static; margin: -44px 0 0 92px; display: flex; align-items: center; }
 .panel-reply .panel-reply { padding-right: 0; }
 .panel-reply > ul { margin: 0 -3rem 0 .8rem; border-left: 1px solid hsl(var(--border)); padding-left: .55rem; }
