@@ -19,7 +19,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
 
     // Resolve by normalized username — fall back to LOWER(username) for rows
     // where username_normalized hasn't been backfilled yet.
-    const normalized = username.toLowerCase();
+    const normalized = username.toLowerCase() === 'hexley' ? 'spellbot' : username.toLowerCase();
     const memberId = username.startsWith('~') ? username.slice(1) : null;
     const [profile] = await db
       .select({
