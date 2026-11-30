@@ -339,7 +339,7 @@ function HomeActivity() {
     void fetch('/api/community/notifications/read', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ids: [id] }), keepalive: true }).catch(() => {});
   }
-  return <><section aria-label="Updates and messages" className="grid grid-cols-2 gap-2">
+  return <><section aria-label="Updates and messages" className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2">
     <Link to="/community/notifications" className="coven-press flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
       <Bell className="size-5 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" />
       <span className="min-w-0 flex-1"><span className="block leading-tight">Activity</span>
@@ -350,8 +350,8 @@ function HomeActivity() {
       </span>
       <ChevronRight className="size-4 shrink-0 text-primary/60" aria-hidden="true" />
     </Link>
-    <Link to="/messages" className="coven-press flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
-      <Mail className="size-5 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" /> <span className="min-w-0 flex-1 leading-tight">Inbox</span><ChevronRight className="size-4 shrink-0 text-primary/60" aria-hidden="true" />
+    <Link to="/messages" className="coven-press flex min-h-12 min-w-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
+      <Mail className="size-5 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" /> <span className="whitespace-nowrap leading-tight">Inbox</span>
     </Link>
   </section>
     {latest ? <article className="coven-invitation">
