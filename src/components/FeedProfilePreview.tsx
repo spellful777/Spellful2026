@@ -15,6 +15,7 @@ type Summary = {
   bio: string | null;
   covenCount: number;
   followerCount: number;
+  followingCount: number;
   inCoven: boolean;
   isOwn: boolean;
 };
@@ -61,6 +62,7 @@ function ProfileDetails({ slug, href }: { slug: string; href: string }) {
       <dl className="flex flex-wrap gap-x-5 text-sm">
         <div className="flex items-baseline gap-1"><dt className="order-2">Coven</dt><dd className="font-semibold">{summary.covenCount.toLocaleString()}</dd></div>
         <div className="flex items-baseline gap-1"><dt className="order-2">{summary.followerCount === 1 ? 'Follower' : 'Followers'}</dt><dd className="font-semibold">{summary.followerCount.toLocaleString()}</dd></div>
+        <div className="flex items-baseline gap-1"><dt className="order-2">Following</dt><dd className="font-semibold">{summary.followingCount?.toLocaleString() ?? '—'}</dd></div>
       </dl>
       {summary.inCoven && <p className="text-sm text-primary">In your Coven</p>}
       {summary.bio && <p className="line-clamp-3 break-words text-sm">{summary.bio}</p>}
