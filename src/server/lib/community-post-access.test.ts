@@ -75,6 +75,50 @@ describe('community post and reply audiences', () => {
     expect(posts()).not.toContain(16);
   });
 
+  it('keeps replies to quote posts shareable while retaining every source conversation', () => {
+    db.exec(`
+      insert into community_posts(id,user_id,audience,category_id,original_spark_id,original_reply_id) values
+        (16,'author','public',1,1,2),(17,'author','public',1,16,12),(18,'author','public',1,17,null);
+      insert into community_replies values (11,16,null,'author',0),(12,16,11,'pending',0);
+    `);
+    expect(posts()).toEqual(expect.arrayContaining([16,17,18]));
+    db.exec('update community_replies set is_hidden=1 where id=11');
+    expect(posts()).toContain(16);
+    expect(posts()).not.toContain(17);
+    expect(posts()).not.toContain(18);
+    db.exec('update community_replies set is_hidden=0 where id=11; update community_posts set is_hidden=1 where id=1');
+    for (const id of [16,17,18]) expect(posts()).not.toContain(id);
+  });
+
+  it('intersects the audience of a reply quote with all earlier source posts', () => {
+    db.exec(`
+      insert into community_posts(id,user_id,audience,category_id,original_spark_id,original_reply_id) values
+        (16,'author','public',1,1,null),(17,'pending','public',1,16,11);
+      insert into community_replies values (11,16,null,'pending',0);
+      update community_posts set audience='coven' where id=1;
+    `);
+    for (const id of [16,17]) {
+      expect(posts()).not.toContain(id);
+      expect(posts('reader')).not.toContain(id);
+    }
+    db.exec("insert into coven_connections values('author','reader','accepted')");
+    expect(posts('reader')).toEqual(expect.arrayContaining([16,17]));
+    db.exec('update community_posts set category_id=2 where id=1');
+    expect(posts('reader')).not.toContain(17);
+    db.exec("insert into community_forum_memberships values(2,'reader')");
+    expect(posts('reader')).toContain(17);
+    db.exec("update user set profile_visibility='private' where id='author'");
+    expect(posts('reader')).not.toContain(17);
+  });
+
+  it('excludes orphaned and cyclic reference chains instead of treating them as public roots', () => {
+    db.exec(`
+      insert into community_posts(id,user_id,audience,category_id,original_spark_id) values
+        (16,'author','public',1,999),(17,'author','public',1,18),(18,'author','public',1,17);
+    `);
+    for (const id of [16,17,18]) expect(posts()).not.toContain(id);
+  });
+
   it('requires forum membership even when a viewer follows the author', () => {
     db.exec("insert into community_forum_memberships values (2,'reader')");
     expect(posts('reader', true)).toEqual([1,3,10]);

@@ -4,7 +4,7 @@ import { db } from '@/server/db/client.js';
 import { communityCategories as forums, communityPosts as posts, communityReplies as replies, conversationSources as sources, user } from '@/server/db/schema.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { postAudienceAllows, readableReplies } from '@/server/lib/community-post-access.js';
-import { replyPermission } from '@/server/lib/conversation-settings.js';
+import { replyPermission, redistributionAllowed } from '@/server/lib/conversation-settings.js';
 import { conversationSource } from '@/server/lib/conversation-source.js';
 import { dailyCovenQuestion } from '@/server/lib/daily-coven-question.js';
 import { ensureTeamUser, SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/server/lib/welcome-message.js';
@@ -40,7 +40,7 @@ export default async function conversation(req: Request, res: Response) {
   const selectPost = () => db.select({ id: posts.id, title: posts.title,
     // An already-published daily thread may predate the system-account rename.
     author: sql<string>`CASE WHEN ${user.id} = ${SPELLFUL_TEAM_ID} THEN ${SPELLFUL_TEAM_NAME} ELSE ${user.name} END`,
-    canReply: replyPermission(viewer) })
+    canReply: replyPermission(viewer), audience: posts.audience, allowReshares: redistributionAllowed() })
     .from(posts).innerJoin(user, eq(posts.userId, user.id));
   const [mapping] = await db.select().from(sources).where(eq(sources.key, sourceKey)).limit(1);
   let id = mapping?.postId;

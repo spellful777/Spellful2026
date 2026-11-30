@@ -57,18 +57,39 @@ export function visibleReplyCount(viewer?: string | SQLWrapper) {
     and replies.id in (${readableReplies(viewer)}))`.mapWith(Number);
 }
 
-// Reference posts never carry a copy of a source. Limit redistribution to a public,
-// first-party source in a public forum, and re-check it each time the wrapper is read.
-export function sharedSourceAllows(viewer?: string | SQLWrapper) {
+function referenceSourceVisible(viewer?: string | SQLWrapper) {
   const sourceAudience = viewer
     ? sql`(origin.audience = 'public' or origin.user_id = ${viewer} or (origin.audience = 'coven' and ${acceptedFriend(viewer, sql`origin.user_id`)}))`
     : sql`origin.audience = 'public'`;
   const sourceForum = viewer ? sql`(cat.members_only = false or exists(select 1 from ${forumMemberships} fm where fm.category_id=cat.id and fm.user_id=${viewer}))` : sql`cat.members_only=false`;
+  return sql`origin.is_hidden=false and (${sourceAudience}) and cat.is_active=true and ${sourceForum}
+    and ${authorVisible(sql`origin.user_id`, viewer)}`;
+}
+
+// Replies can belong to quote posts. Walk references from accessible roots so every
+// ancestor keeps its own audience, forum, author and reply visibility. A deleted
+// source, missing parent or reference cycle cannot become a readable root.
+function readableReferencePosts(viewer?: string | SQLWrapper) {
+  return sql`with recursive eligible_sources as (
+    select origin.id,origin.original_spark_id from community_posts origin
+      join community_categories cat on cat.id=origin.category_id
+    where ${referenceSourceVisible(viewer)} and (origin.original_reply_id is null or exists (
+      select 1 from community_replies source_reply where source_reply.id=origin.original_reply_id
+        and source_reply.post_id=origin.original_spark_id and source_reply.id in (${readableReplies(viewer)})))
+  ), reference_tree(id) as (
+    select id from eligible_sources where original_spark_id is null
+    union all select origin.id from eligible_sources origin
+      join reference_tree parent on origin.original_spark_id=parent.id
+  ) select id from reference_tree`;
+}
+
+// Shares retain references, never copies. Re-check the complete source conversation
+// on every read so a public wrapper cannot reveal restricted source content.
+export function sharedSourceAllows(viewer?: string | SQLWrapper) {
   return sql`(${communityPosts.originalSparkId} is null or exists (
     select 1 from community_posts origin join community_categories cat on cat.id=origin.category_id
-    where origin.id=${communityPosts.originalSparkId} and origin.original_spark_id is null
-      and origin.is_hidden=false and (${sourceAudience}) and cat.is_active=true and ${sourceForum}
-      and ${authorVisible(sql`origin.user_id`, viewer)}
+    where origin.id=${communityPosts.originalSparkId} and ${referenceSourceVisible(viewer)}
+      and (origin.original_spark_id is null or origin.id in (${readableReferencePosts(viewer)}))
       and (${communityPosts.originalReplyId} is null or exists (
         select 1 from community_replies sr where sr.id=${communityPosts.originalReplyId} and sr.post_id=origin.id
           and sr.id in (${readableReplies(viewer)})))

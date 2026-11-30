@@ -48,16 +48,18 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const topic = topicChoice ?? ((reading?.type === 'natal' || reading?.type === 'synastry') ? 'Astrology' : reading?.type === 'tarot' ? 'Tarot' : '');
   const quote = feedQuote?.post ?? Number(params.get('quote'));
   const quotedPostId = Number.isSafeInteger(quote) && quote > 0 ? quote : undefined;
-  const { post: original, loading: originalLoading } = usePostDetail(quotedPostId ?? null, session?.user.id);
+  const { post: original, loading: originalLoading, error: originalError, reload: reloadOriginal } = usePostDetail(quotedPostId ?? null, session?.user.id);
   const replyParam = feedQuote?.reply ?? Number(params.get('quoteReply'));
   const quotedReplyId = Number.isSafeInteger(replyParam) && replyParam > 0 ? replyParam : undefined;
-  const { replies } = useReplies(quotedReplyId ? quotedPostId ?? null : null, 'chrono', session?.user.id);
+  const { replies, loading: repliesLoading, error: repliesError, reload: reloadReplies } = useReplies(quotedReplyId ? quotedPostId ?? null : null, 'chrono', session?.user.id);
   const quotedReply = replies.find(item => item.id === quotedReplyId);
   const recipient = quotedReply?.parentId ? replies.find(item => item.id === quotedReply.parentId)?.authorUsername : original?.authorUsername;
+  const quoteLoading = !!quotedPostId && (originalLoading || (!!quotedReplyId && repliesLoading));
+  const quoteUnavailable = !!quotedPostId && !quoteLoading && (!original || original.allowReshares !== true || (!!quotedReplyId && !quotedReply));
   const attachments = useSparkAttachments(Boolean(session && !quotedPostId && !readingId));
   const canPublish = !attachments.busy && !attachments.replacement &&
     (!!text.trim() || attachments.uploads.length > 0 || !!reading) &&
-    (!quotedReplyId || !!quotedReply) && (!readingId || !!reading) && (!quotedPostId || original?.allowReshares === true) && attachments.uploads.every(upload => upload.state === 'ready');
+    !quoteLoading && !quoteUnavailable && (!quotedReplyId || !!quotedReply) && (!readingId || !!reading) && (!quotedPostId || original?.allowReshares === true) && attachments.uploads.every(upload => upload.state === 'ready');
   const [audience, setAudience] = useState<'public' | 'coven'>(readingId ? 'coven' : 'public');
   const [policy,setPolicy] = useState<ReplyPolicy>('everyone');
   const [reshareChoice,setReshareChoice] = useState<boolean | null>(null);
@@ -215,11 +217,11 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       {!inline && <Helmet><title>Post — Spellful</title></Helmet>}
       <form ref={form} onSubmit={publish} className="spark-draft-form">
         {!inline && <header className="spark-draft-header">
-          {closeButton}<Heading>{readingDraft ? 'Share to feed' : 'Post'}</Heading>{postButton}
+          {closeButton}<Heading>{quotedReplyId ? 'Quote reply' : quotedPostId ? 'Quote post' : readingDraft ? 'Share to feed' : 'Post'}</Heading>{postButton}
         </header>}
         <div className="spark-draft-card">
           {inline ? <header className="draft-byline">
-            {avatar}<div><div className="draft-identity"><strong>{author?.name || member?.username}</strong>{communityPicker}</div><Heading>New post</Heading></div>
+            {avatar}<div><div className="draft-identity"><strong>{author?.name || member?.username}</strong>{communityPicker}</div><Heading>{quotedReplyId ? 'Quote reply' : quotedPostId ? 'Quote post' : 'New post'}</Heading></div>
             {closeButton}
           </header> : author && <div className="spark-draft-author">{avatar}<strong>{author.name}</strong>{communityPicker}</div>}
           {selectedForum && (needsAudienceChange ? <div className="community-audience" role="status">
@@ -246,8 +248,11 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
               : reading.type === 'tarot' ? 'Shares the spread and any selected card meanings. Your question and private notes stay out.'
               : reading.type === 'runes' ? 'Shares the selected runes, positions and meanings.' : reading.type === 'planet' ? 'Shares this planet and sign interpretation.' : reading.type === 'numerology' ? 'Shares the calculated number and its meaning.' : 'Shares the sign, forecast date, headline, and horoscope paragraph.'}</p>
           </> : <p role="status" className="text-sm">This reading draft is unavailable. Open Post from the completed reading again.</p>
-          : quotedPostId ? originalLoading ? <p>Loading original Post…</p> : <OriginalSparkCard spark={original?.audience === 'public' && quotedReply ? {id: original.id, title: '', authorName: quotedReply.authorName, authorOfficial: quotedReply.authorOfficial, replyId: quotedReply.id, replyBody: quotedReply.body, recipient, gifUrl: quotedReply.gifUrl, sparkMedia: quotedReply.sparkMedia ?? null, imageUrl: null} : original?.audience === 'public' && !quotedReplyId ? {
-            id: original.id, title: original.title, authorName: original.authorName, authorOfficial: original.authorOfficial, imageUrl: original.imageUrl,
+          : quotedPostId ? quoteLoading ? <p role="status">Loading original {quotedReplyId ? 'reply' : 'post'}…</p>
+          : originalError || repliesError ? <p role="status" className="text-sm">Couldn’t load the original {quotedReplyId ? 'reply' : 'post'}. <button type="button" className="min-h-11 underline" onClick={() => { reloadOriginal(); reloadReplies(); }}>Retry</button></p>
+          : quoteUnavailable ? <p role="status" className="text-sm">{original && (!quotedReplyId || quotedReply) ? 'Quotes and reshares are unavailable for this conversation.' : 'This reply or its conversation is no longer available.'}</p>
+          : <OriginalSparkCard spark={original?.audience === 'public' && quotedReply ? {id: original.id, title: '', authorName: quotedReply.authorName, authorUsername: quotedReply.authorUsername, authorOfficial: quotedReply.authorOfficial, replyId: quotedReply.id, replyBody: quotedReply.body, recipient, gifUrl: quotedReply.gifUrl, sparkMedia: quotedReply.sparkMedia ?? null, imageUrl: null} : original?.audience === 'public' && !quotedReplyId ? {
+            id: original.id, title: original.title, authorName: original.authorName, authorUsername: original.authorUsername, authorOfficial: original.authorOfficial, imageUrl: original.imageUrl,
             sparkMedia: original.sparkMedia ?? null, sparkReading: original.sparkReading,
           } : null} /> : <SparkAttachments attachments={attachments} disabled={submitting} />}
           {addingLocation ? <div className="flex flex-wrap items-center gap-2 text-sm">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ReshareMenu } from './ReshareMenu';
 import { Heart, MessageCircle, MoreHorizontal, Bookmark } from 'lucide-react';
@@ -8,9 +8,10 @@ import { publicShareUrl, shareContent } from '@/lib/share-studio';
 import { sparkReplyPath } from '@/lib/spark-comments';
 import type { CommunityReply } from '@/hooks/useCommunityPost';
 
-export function SparkCommentActions({ reply, onReply, locked, compact = false, canInteract = true, audience, allowReshares, onUpdate }: {
+export function SparkCommentActions({ reply, onReply, onQuote, locked, compact = false, canInteract = true, audience, allowReshares, onUpdate }: {
   reply: Pick<CommunityReply, 'id' | 'postId' | 'liked' | 'likedBy' | 'favorited' | 'likeCount' | 'reshared'>;
   onReply: () => void;
+  onQuote?: () => void;
   compact?: boolean;
   locked: boolean;
   canInteract?: boolean;
@@ -21,16 +22,22 @@ export function SparkCommentActions({ reply, onReply, locked, compact = false, c
   const [share, setShare] = useState(false);
   const [report, setReport] = useState(false);
   const [status, setStatus] = useState('');
+  const [sharedPostId, setSharedPostId] = useState<number | null>(null);
+  const quoting = useRef(false);
   const location = useLocation();
   const link = '/login?redirect=' + encodeURIComponent(location.pathname + location.search + location.hash);
   async function toggleReshare() {
     if (pending) return;
-    setPending(true); setStatus('');
+    setPending(true); setStatus(''); setSharedPostId(null);
     try {
       const response = await fetch('/api/community/replies/' + reply.id + '/reshare', {method: 'POST',
         headers: {'Content-Type':'application/json'}, body: JSON.stringify({reshared: !reply.reshared})});
       if (!response.ok) throw Error();
-      onUpdate({...reply, ...await response.json()});
+      const result = await response.json() as { id?: number; reshared: boolean };
+      // The returned id belongs to the new feed post, not to this source reply.
+      onUpdate({...reply, reshared: result.reshared});
+      if (result.reshared && Number.isSafeInteger(result.id) && result.id! > 0) setSharedPostId(result.id!);
+      setStatus(result.reshared ? 'Reply reshared to your feed.' : 'Reshare removed from your feed.');
     } catch { setStatus('Couldn’t reshare this reply. Its audience may have changed.'); }
     finally {setPending(false);}
   }
@@ -56,10 +63,12 @@ export function SparkCommentActions({ reply, onReply, locked, compact = false, c
     }
   }
 
-  const actions = <ReshareMenu postId={reply.postId} replyId={reply.id} allowed={allowReshares ?? audience === 'public'} active={!!reply.reshared} busy={pending} signedIn={canInteract} onToggle={toggleReshare}/>;
+  const actions = <ReshareMenu postId={reply.postId} replyId={reply.id} allowed={allowReshares ?? audience === 'public'} active={!!reply.reshared} busy={pending} signedIn={canInteract} onToggle={toggleReshare}
+    onQuote={() => { quoting.current = true; setShare(false); onQuote?.(); }}/>;
   const saveButton = canInteract ? <button type="button" onClick={() => change('favorited')} disabled={pending} aria-pressed={Boolean(reply.favorited)}
       aria-label={reply.favorited ? 'Remove from Grimoire' : 'Save reply to Grimoire'}><Bookmark className={reply.favorited ? 'fill-current' : ''}/>{compact && (reply.favorited ? 'Remove from Grimoire' : 'Save to Grimoire')}</button>
     : <Link to={link} aria-label="Sign in to save reply"><Bookmark/>{compact && 'Sign in to save reply'}</Link>;
+  const moreButton = <button type="button" className="reply-share-link" onClick={() => {quoting.current = false; setStatus('');setShare(true);}} aria-label={compact ? "More reply options" : "Share reply or copy link"}><MoreHorizontal size={18}/></button>;
   return <>
     <div className={compact ? 'panel-reply-actions' : 'spark-comment-actions'}>
       {canInteract ? <button type="button" onClick={() => change('liked')} disabled={pending} aria-pressed={reply.liked}
@@ -67,15 +76,16 @@ export function SparkCommentActions({ reply, onReply, locked, compact = false, c
         : <Link to={link} aria-label="Sign in to like reply"><Heart/>{reply.likeCount || ''}</Link>}
       {canInteract ? <button type="button" onClick={onReply} disabled={locked} aria-label="Reply">{compact ? 'Reply' : <MessageCircle/>}</button>
         : <Link to={link} aria-label="Sign in to reply">{compact ? 'Reply' : <MessageCircle/>}</Link>}
-      {!compact && <>{actions}{saveButton}</>}
+      {actions}
+      {compact ? moreButton : saveButton}
     </div>
-    <button type="button" className="reply-share-link" onClick={() => {setStatus('');setShare(true);}} aria-label={compact ? "More reply options" : "Share reply or copy link"}><MoreHorizontal size={18}/></button>
+    {!compact && moreButton}
     {!!reply.likedBy?.length && <p className="text-xs text-muted-foreground">
       Liked by {reply.likedBy.join(', ')}{reply.likeCount > reply.likedBy.length ? ` and ${reply.likeCount - reply.likedBy.length} others` : ''}
     </p>}
-    {!share && status && status !== 'Link copied.' && status !== 'Select and copy the link above.' && <p role="status" className="text-xs">{status} {status === 'Saved to your Grimoire' && <Link className="underline" to="/grimoire?saved=posts">View</Link>}</p>}
+    {!share && status && status !== 'Link copied.' && status !== 'Select and copy the link above.' && <p role="status" className="text-xs">{status} {status === 'Saved to your Grimoire' && <Link className="underline" to="/grimoire?saved=posts">View</Link>}{status === 'Reply reshared to your feed.' && sharedPostId && <Link className="underline" to={'/community/post/' + sharedPostId}>View post</Link>}</p>}
     <Dialog open={share} onOpenChange={setShare}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm" onCloseAutoFocus={event => { if (quoting.current) event.preventDefault(); }}>
         <DialogTitle>{compact ? 'Reply options' : 'Share reply'}</DialogTitle>
         {compact && <div className="panel-more-actions">{actions}{saveButton}</div>}
         <DialogDescription>{audience === 'public'
@@ -96,7 +106,7 @@ export function SparkCommentActions({ reply, onReply, locked, compact = false, c
         }}>Share externally</button>
         {canInteract ? <button type="button" className="min-h-11" onClick={() => { setShare(false); setReport(true); }}>Report reply</button>
           : <Link className="inline-flex min-h-11 items-center" to={link}>Sign in to report reply</Link>}
-        {status && <p role="status" className="text-xs">{status} {status === 'Saved to your Grimoire' && <Link className="underline" to="/grimoire?saved=posts">View</Link>}</p>}
+        {status && <p role="status" className="text-xs">{status} {status === 'Saved to your Grimoire' && <Link className="underline" to="/grimoire?saved=posts">View</Link>}{status === 'Reply reshared to your feed.' && sharedPostId && <Link className="underline" to={'/community/post/' + sharedPostId}>View post</Link>}</p>}
       </DialogContent>
     </Dialog>
     {report && <ReportModal targetType="reply" targetId={reply.id} onClose={() => setReport(false)} />}

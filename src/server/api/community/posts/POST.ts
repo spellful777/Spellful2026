@@ -92,8 +92,10 @@ export default async function handler(req: Request, res: Response) {
       if (!Number.isSafeInteger(quotedPostId) || quotedPostId < 1 || !body.trim()) return res.status(400).json({ error: 'Add a comment to quote.' });
       const [source] = await db.select({ id: communityPosts.id, original: communityPosts.reshareOf })
         .from(communityPosts).where(and(visiblePostForMember(quotedPostId, session.user.id),
-          eq(communityPosts.type, 'spark'), isNull(communityPosts.originalSparkId), redistributionAllowed())).limit(1);
-      if (!source) return res.status(404).json({ error: 'Original Spark unavailable.' });
+          quotedReplyId === undefined ? eq(communityPosts.type, 'spark') : undefined,
+          quotedReplyId === undefined ? isNull(communityPosts.originalSparkId) : undefined,
+          redistributionAllowed())).limit(1);
+      if (!source) return res.status(404).json({ error: 'Original post unavailable.' });
       originalSparkId = source.id;
       if (quotedReplyId !== undefined) {
         const [reply] = await db.select({ id: communityReplies.id }).from(communityReplies)
@@ -133,6 +135,12 @@ export default async function handler(req: Request, res: Response) {
         const [source] = await tx.select({id:communityPosts.id}).from(communityPosts)
           .where(and(visiblePostForMember(originalSparkId,session.user.id),redistributionAllowed())).for('update');
         if (!source) return null;
+        if (quotedReplyId !== undefined) {
+          const [reply] = await tx.select({id:communityReplies.id}).from(communityReplies)
+            .where(and(eq(communityReplies.id,quotedReplyId),eq(communityReplies.postId,originalSparkId),
+              sql`${communityReplies.id} in (${readableReplies(session.user.id)})`)).for('update');
+          if (!reply) return null;
+        }
       }
       const uploads = mediaIds.length ? await tx.select({ id: sparkMediaUploads.id, kind: sparkMediaUploads.kind })
         .from(sparkMediaUploads).where(and(inArray(sparkMediaUploads.id, mediaIds),

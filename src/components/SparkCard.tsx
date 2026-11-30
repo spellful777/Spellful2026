@@ -57,10 +57,10 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
     opener.current = document.activeElement as HTMLElement;
     setTarget(to); setFocusInput(focus); setPanel(true);
   }
-  function closeReplies() {
+  function closeReplies(restoreFocus = true) {
     setPanel(false); setTarget(null);
     if (returned) window.history.replaceState({...window.history.state, replyDraft: undefined}, '');
-    requestAnimationFrame(() => opener.current?.focus({preventScroll:true}));
+    if (restoreFocus) requestAnimationFrame(() => opener.current?.focus({preventScroll:true}));
   }
 
   if (deleted) return null;
@@ -91,7 +91,12 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
       {post.replyReshare && source?.replyId && source.actions ? <SparkCommentActions
         reply={{id:source.replyId,postId:source.id,liked:source.actions.liked,likeCount:source.actions.likeCount,
           favorited:source.actions.saved,reshared:source.actions.reshared,...replyChange}} canInteract={canInteract} audience={post.audience ?? 'public'} allowReshares={source.allowReshares} locked={source.canReply === false}
-        onReply={() => navigate(sparkReplyPath(source.id,source.replyId!))} onUpdate={setReplyChange}/>
+        onReply={() => navigate(sparkReplyPath(source.id,source.replyId!))} onUpdate={update => {
+          setReplyChange(update);
+          if ((replyChange.reshared ?? source.actions?.reshared) && update.reshared === false && session?.user.id === post.userId) {
+            setDeleted(true); onDeleted?.(post.id);
+          }
+        }}/>
         : post.reshareOf && source?.actions ? <SparkActions post={{id:source.id,audience:post.audience,allowReshares:source.allowReshares,liked:source.actions.liked,
           likeCount:source.actions.likeCount,replyCount:source.actions.replyCount,bookmarked:source.actions.saved,reshared:source.actions.reshared}}
           canInteract={canInteract} /> :

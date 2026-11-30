@@ -36,7 +36,7 @@ export function SparkMediaGallery({ media, reply = false }: { media?: SparkMedia
 export function OriginalSparkCard({ spark }: { spark?: OriginalSpark | null }) {
   if (!spark) return <p className="mt-2 text-sm text-muted-foreground">Original Post unavailable.</p>;
   if (spark.replyId) return <div className="mt-2 rounded-lg border border-border p-2">
-    <strong>{spark.authorName || 'Member'}<OfficialAccountBadge official={spark.authorOfficial} /></strong>
+    <strong>{spark.authorUsername ? <Link to={'/u/' + encodeURIComponent(spark.authorUsername)}>{spark.authorName || '@' + spark.authorUsername}<span className="ml-1 font-normal text-muted-foreground">@{spark.authorUsername}</span></Link> : spark.authorName || 'Member'}<OfficialAccountBadge official={spark.authorOfficial} /></strong>
     <small className="block">Replying to {spark.recipient ? '@' + spark.recipient : 'the original post'}</small>
     <CommunityPostBody html={spark.replyBody || ''}/>{spark.gifUrl && <ReplyGif url={spark.gifUrl} />}
     <SparkMediaGallery media={spark.sparkMedia} reply />
