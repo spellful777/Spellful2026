@@ -27,7 +27,7 @@ export const SPELLFUL_TEAM_NAME = 'Spellful Team';
 export const SPELLFUL_TEAM_EMAIL = 'team@spellful.com';
 
 /** Ensure the Spellful Team virtual user exists in the database. */
-async function ensureTeamUser(): Promise<void> {
+export async function ensureTeamUser(): Promise<void> {
   if (!db) return;
   const [existing] = await db
     .select({ id: user.id })
@@ -43,7 +43,7 @@ async function ensureTeamUser(): Promise<void> {
       emailVerified: true,
       isAdmin: false,
       profileVisibility: 'public',
-    });
+    }).onDuplicateKeyUpdate({ set: { id: sql`id` } });
   }
 }
 

@@ -684,6 +684,12 @@ export const communityPosts = mysqlTable('community_posts', {
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
 
+export const conversationSources = mysqlTable('community_conversation_sources', {
+  key: varchar('source_key', { length: 160 }).primaryKey(),
+  postId: int('post_id').unique().references(() => communityPosts.id, { onDelete: 'set null' }),
+  published: boolean('published').notNull().default(false),
+});
+
 export const communityWriteReceipts = mysqlTable('community_write_receipts', {
   userId: varchar('user_id', {length:36}).notNull().references(() => user.id, {onDelete:'cascade'}),
   token: varchar('token', {length:36}).notNull(),

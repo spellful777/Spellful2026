@@ -1,3 +1,4 @@
+import { CovenConversation } from '@/components/CovenConversation';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link, useParams } from 'react-router';
@@ -300,6 +301,7 @@ export default function TarotCardDetailPage() {
           </section>
         )}
 
+        <section className="mx-auto max-w-3xl px-6 py-4"><CovenConversation source={'card-' + card.id} label="Card discussion" /></section>
         {/* Share */}
         <section className="py-8 px-6 md:px-10 border-t" style={{ borderColor: 'hsl(var(--border))' }}>
           <div className="max-w-5xl mx-auto flex justify-center">

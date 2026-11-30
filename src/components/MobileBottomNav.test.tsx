@@ -22,6 +22,7 @@ it.each([
   lookup.mockReturnValue({ session: member ? { user: { id: 'reader' } } : null, isPending: false });
   render(<MemoryRouter initialEntries={['/']}><MobileBottomNav /><Location /></MemoryRouter>);
   const nav = within(screen.getByRole('navigation', { name: 'Mobile bottom navigation' }));
+  expect(nav.getAllByRole('link').map(link => link.textContent)).toEqual(['Home', 'Explore', 'Coven', 'Grimoire', 'You']);
   const coven = nav.getByRole('link', { name: 'Coven' });
   const home = nav.getByRole('link', { name: 'Home' });
   fireEvent.click(coven);

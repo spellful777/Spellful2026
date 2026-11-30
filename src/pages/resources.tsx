@@ -1,3 +1,4 @@
+import { CovenConversation } from '@/components/CovenConversation';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -146,6 +147,7 @@ export default function ResourcesPage() {
               <h3>{tarot.courtCards.title}</h3>
               <p>{tarot.courtCards.description}</p>
             </aside>
+            <CovenConversation source="guide-suits" />
           </section>
           <section
             hidden={selected !== 'tarot-spreads'}
@@ -195,6 +197,7 @@ export default function ResourcesPage() {
                 </div>
               </article>
             ))}
+            <CovenConversation source="guide-spreads" />
           </section>
           <section
             hidden={selected !== 'numerology'}
@@ -244,6 +247,7 @@ export default function ResourcesPage() {
                 </article>
               ))}
             </div>
+            <CovenConversation source="guide-numerology" />
           </section>
           <section
             hidden={selected !== 'angel-numbers'}
@@ -279,6 +283,7 @@ export default function ResourcesPage() {
                 </article>
               ))}
             </div>
+            <CovenConversation source="guide-angel-numbers" />
           </section>
           <footer>
             <Link className="resource-action" to="/learn">

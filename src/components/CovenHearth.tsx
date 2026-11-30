@@ -98,7 +98,7 @@ function QotdCard({ qotd }: { qotd: Qotd }) {
         </p>
       )}
       <Link
-        to="/community/new"
+        to="/community?view=feed#daily-question"
         className="inline-flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-80"
         style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}
       >

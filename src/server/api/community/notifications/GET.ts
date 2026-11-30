@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { and, count, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
-import { communityNotifications as event, communityPosts, communityMutes, user } from '@/server/db/schema.js';
+import { communityNotifications as event, communityReplies, communityPosts, communityMutes, user } from '@/server/db/schema.js';
 import { visibleCommunityNotification } from '@/server/lib/community-notification-access.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
@@ -11,9 +11,16 @@ export default async function handler(req:Request,res:Response) {
   res.setHeader('Cache-Control','private, no-store');
   const visible = visibleCommunityNotification(viewer);
   if (req.query.summary === '1') {
-    const [row] = await db.select({n:count()}).from(event).leftJoin(communityPosts,eq(event.postId,communityPosts.id))
-      .where(and(visible,eq(event.isRead,false),inArray(event.type,['reply','direct_reply'])));
-    return res.json({unreadReplies:row.n});
+    const unread = and(visible, eq(event.isRead, false), inArray(event.type, ['reply', 'direct_reply']));
+    const [[row], [latest]] = await Promise.all([
+      db.select({ n: count() }).from(event).leftJoin(communityPosts, eq(event.postId, communityPosts.id)).where(unread),
+      db.select({ id: event.id, postId: communityPosts.id, title: communityPosts.title, replyId: communityReplies.id,
+        body: communityReplies.body, author: user.name }).from(event)
+        .innerJoin(communityPosts, eq(event.postId, communityPosts.id))
+        .innerJoin(communityReplies, and(eq(event.replyId, communityReplies.id), eq(communityReplies.postId, communityPosts.id)))
+        .innerJoin(user, eq(user.id, communityReplies.userId)).where(unread).orderBy(desc(event.id)).limit(1),
+    ]);
+    return res.json({ unreadReplies: row.n, latestReply: latest ?? null });
   }
   const page = Math.max(1,Number.parseInt(String(req.query.page))||1);
   const like = sql`${event.type} in ('conversation_post_like','conversation_reply_like')`;

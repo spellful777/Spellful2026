@@ -1949,6 +1949,12 @@ export async function runStartupMigration(): Promise<void> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
+    step = 'community-conversation-sources';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS community_conversation_sources (
+      source_key VARCHAR(160) PRIMARY KEY, post_id INT NULL UNIQUE, published BOOLEAN NOT NULL DEFAULT FALSE,
+      FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
     step = 'people-discovery';
     await conn.execute(`CREATE TABLE IF NOT EXISTS people_preferences (
       user_id VARCHAR(36) PRIMARY KEY, topics JSON NULL, personalized BOOLEAN NOT NULL DEFAULT TRUE,

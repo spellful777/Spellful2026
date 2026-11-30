@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { authClient } from '@/lib/auth/auth-client';
 import { TAROT_CARDS } from '@/lib/tarot-data';
+import { discussionPath } from '@/components/CovenConversation';
 import { samplePath, sampleTitle } from '@/lib/academy-catalog';
 import { recordAcademySample } from '@/lib/academy-metrics';
 
@@ -97,6 +98,7 @@ export default function FirstReading() {
         {error && <p role="alert" className="mt-2">{error}</p>}
       </div>}
     </section>
+    {card && <Link className="inline-flex min-h-11 items-center text-primary underline" to={discussionPath('card-' + card.id)}>Discuss {card.name} in Coven</Link>}
     <Link className="text-primary underline" to="/learn/tarot/three-card-story">Next lesson · Read three tarot cards as one story</Link>
   </main>;
 }

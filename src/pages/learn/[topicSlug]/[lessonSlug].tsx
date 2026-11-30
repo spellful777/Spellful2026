@@ -1,3 +1,4 @@
+import { CovenConversation } from '@/components/CovenConversation';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -374,6 +375,7 @@ function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?:
               </div>
             )}
 
+            <CovenConversation source={'lesson:' + topic.slug + ':' + lesson.slug} label="Lesson discussion" />
             {/* Prev / Next navigation */}
             <div className="flex items-center justify-between gap-4 pt-4" style={{ borderTop: '1px solid hsl(var(--border))' }}>
               {prevLesson ? (

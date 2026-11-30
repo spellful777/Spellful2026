@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useNavigationType } from 'react-router'
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { returningFollow } from './FollowMember';
 import HomeSocialMenu from './HomeSocialMenu';
+import { CovenConversation } from './CovenConversation';
 import SparkCard from './SparkCard';
 import SparkComposer from './SparkComposer';
 import FeedDiscovery from './FeedDiscovery';
@@ -26,8 +27,10 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const [restore] = useState(() => returningFollow() ?? (back ? positions.get(key) : undefined));
   const params = new URLSearchParams(location.search);
   const following = params.get('view') === 'following' || params.get('filter') === 'following';
-  const guestFollowing = following && !viewer;
-  const filter = following ? 'following' : viewer ? 'for-you' : 'public';
+  const friends = params.get('view') === 'friends' || params.get('filter') === 'friends';
+  const personal = following || friends;
+  const guestFollowing = personal && !viewer;
+  const filter = friends ? 'friends' : following ? 'following' : viewer ? 'for-you' : 'public';
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(true);
@@ -142,11 +145,11 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   }, [key]);
 
   useEffect(() => {
-    if (!following || !viewer) return;
+    if (!personal || !viewer) return;
     const refresh = () => setEpoch(value => value + 1);
     window.addEventListener('spellful:following-changed', refresh);
     return () => window.removeEventListener('spellful:following-changed', refresh);
-  }, [following, viewer]);
+  }, [personal, viewer]);
 
   function postDeleted(id: number) {
     setPosts(current => current.filter(post => post.id !== id).map(post =>
@@ -204,7 +207,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <SquarePen size={20} aria-hidden="true" />Post
     </button>}
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
-      <Link className="home-feed-link" aria-current={!forums && !following ? 'page' : undefined} to="/community">
+      <Link className="home-feed-link" aria-current={!forums && !personal ? 'page' : undefined} to="/community">
         {viewer ? <img className="feed-tab-wordmark" src={forYouTab} alt="For You" /> : 'Public feed'}
       </Link>
       {viewer
@@ -212,29 +215,31 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
             <img className="feed-tab-wordmark feed-tab-wordmark--following" src={followingTab} alt="Following" />
           </Link>
         : <Link className="home-feed-link" to="/community/discover">People</Link>}
+      {viewer && <Link className="home-feed-link coven-friends-tab" aria-current={friends && !forums ? 'page' : undefined} to="/community?view=friends">Friends</Link>}
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">
         <img className="feed-tab-wordmark feed-tab-wordmark--forums" src={forumsTab} alt="Forums" />
       </Link>
     </nav>
-    {!viewer && !forums && !following && <p className="px-1 text-sm text-muted-foreground">Read public posts and replies. Sign in to share yours.</p>}
+    {!viewer && !forums && !personal && <p className="px-1 text-sm text-muted-foreground">Read public posts and replies. Sign in to share yours.</p>}
     {!anchorPresent && editorCard}
     {published && <div className="feed-published" role="status">Post published. <Link to={'/community/post/' + published}>View post</Link></div>}
     {published && !following && receipt.post && !posts.some(post => post.id === published) &&
       <SparkCard compact post={receipt.post} onDeleted={postDeleted} canInteract={!!viewer}/>}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
-      <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=following')}>Sign in to see your following feed</Link>
+      <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=' + (friends ? 'friends' : 'following'))}>Sign in to see your {friends ? 'friends' : 'following'} feed</Link>
       <p><Link to="/community">Browse public posts</Link></p>
     </section> : <>
+      {!personal && <CovenConversation source="daily" label="Daily question" inline />}
       {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setEpoch(e => e + 1); }}>New posts</button>}
       {posts.map((post, index) => <Fragment key={post.id}>
         {draft?.before === post.id && editorCard}
         <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer} />
-        {!following && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
+        {!personal && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
       </Fragment>)}
       <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load()}>Couldn’t load posts. Retry</button>
-        : busy ? 'Loading posts…' : !more ? posts.length ? 'You’re all caught up.' : following
-          ? <>Posts from Coven friends and accounts you follow appear here, newest first. <Link className="underline" to="/community/discover">Find people</Link></> : 'No public posts yet.' : <button onClick={() => void load()}>Load more posts</button>}</div>
-      {!following && !posts.length && !busy && <FeedDiscovery viewer={viewer} />}
+        : busy ? 'Loading posts…' : !more ? posts.length ? 'You’re all caught up.' : personal
+          ? <><p>{friends ? 'Posts from your accepted Coven friends appear here.' : 'Follow someone who shares your interests to see their posts here.'}</p><Link className="inline-flex min-h-11 items-center text-primary underline" to="/community/discover?tab=interests">{friends ? 'Find Coven friends' : 'Find people to follow'}</Link></> : null : <button onClick={() => void load()}>Load more posts</button>}</div>
+      {!personal && !posts.length && !busy && !error && <FeedDiscovery viewer={viewer} />}
     </>}
   </main></FeedQuoteContext.Provider>;
 }

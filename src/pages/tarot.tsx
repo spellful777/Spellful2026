@@ -1,7 +1,8 @@
+import { discussionPath } from '@/components/CovenConversation';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { tarot } from 'virtual:content';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import MoonNightSky from '@/components/MoonNightSky';
@@ -1658,6 +1659,8 @@ export default function TarotPage() {
                       <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                         {drawn.positionLabel}
                       </p>
+                      {flippedCards.has(i) && <Link className="inline-flex min-h-11 items-center text-center text-sm text-primary"
+                        aria-label={'Discuss ' + drawn.card.name + ' in Coven'} to={discussionPath('card-' + drawn.card.id)}>Discuss this card</Link>}
                       {!flippedCards.has(i) && (
                         <p className="text-xs text-center" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
                           Tap to reveal

@@ -378,8 +378,8 @@ export default function CommunityPage() {
     <p role="status" className="text-sm text-muted-foreground">Loading Coven…</p>
   </main>;
   const view = new URLSearchParams(location.search).get('view');
-  if (!view || ['feed', 'forums', 'groups', 'following'].includes(view)) {
-    if (!session && sessionCheckFailed && (view === 'following' || new URLSearchParams(location.search).get('filter') === 'following')) return <SessionCheckRetry />;
+  if (!view || ['feed', 'forums', 'groups', 'following', 'friends'].includes(view)) {
+    if (!session && sessionCheckFailed && ([view, new URLSearchParams(location.search).get('filter')].some(value => value === 'following' || value === 'friends'))) return <SessionCheckRetry />;
     return <CommunitySocial key={(session?.user.id ?? 'guest') + location.key}
       viewer={session?.user.id} image={session?.user.image} username={(session?.user as {username?: string})?.username}
       forums={view === 'groups' || view === 'forums'} />;

@@ -25,6 +25,7 @@ interface EngagementData {
     lessons: { topic: string; lesson: string; starts: number; completed: number }[];
     events: { metric: string; n: number }[];
   };
+  newcomerConversations?: { cohort: number; received: number; continued: number; replyRate: number | null; continuationRate: number | null };
   weeklyActiveMembers: number;
   firstWeekActivation: { total: number; activated: number; rate: number | null };
   postsWithReplies: number;
@@ -334,6 +335,16 @@ export default function AdminEngagementPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, ease: 'easeOut' as const }}
             >
+              {data.newcomerConversations && <section aria-labelledby="new-member-conversations" className="mb-8">
+                <h2 id="new-member-conversations" className="font-heading text-xl">New member conversations</h2>
+                <p className="mb-3 text-sm text-muted-foreground">Members who joined 14–44 days ago. Each member counts once per measure.</p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <RateCard icon={MessageSquare} label="First-week reply" rate={data.newcomerConversations.replyRate}
+                    num={data.newcomerConversations.received} den={data.newcomerConversations.cohort} description="new members received a reply from someone else in their first week." />
+                  <RateCard icon={MessageSquare} label="Continued the conversation" rate={data.newcomerConversations.continuationRate}
+                    num={data.newcomerConversations.continued} den={data.newcomerConversations.received} description="reply recipients answered in the same thread within seven days." />
+                </div>
+              </section>}
               {/* Section: Activity */}
               <h2
                 className="text-xs font-semibold uppercase tracking-widest mb-3"

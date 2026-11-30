@@ -6,7 +6,7 @@ import CosmicPulse from './CosmicPulse';
 import cosmicPulseWordmark from '@/assets/cosmic-pulse-wordmark.png';
 import socialLogo from '@/assets/spellful-social.webp';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
-import { HomeMoonSummary, MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
+import { MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
 import { moonGlyph } from '@/lib/moon-phase-engine';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import SparkItLink from '@/components/SparkItLink';
@@ -26,19 +26,20 @@ function HomeMoonLink({ community = false }: { community?: boolean }) {
   if (!community) return <Link to="/moon-calendar" className={className}>{contents}</Link>;
   return <Dialog>
     <DialogTrigger asChild>
-      <button type="button" className="home-social-surface coven-press w-full rounded-2xl px-4 py-3 text-left focus-visible:outline focus-visible:outline-primary">
-        <span className="mb-2 block"><MoonCycleStrip moon={moon} /></span>
-        <span className="flex items-center justify-between">
-          <HomeMoonSummary moon={moon} />
-          <span className="sr-only">Open Cosmic Pulse</span>
-          <ChevronRight className="ml-3 size-4 shrink-0 text-primary/50" aria-hidden="true" />
-        </span>
+      <button type="button" className="home-social-surface coven-press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left focus-visible:outline focus-visible:outline-primary">
+        <span className="shrink-0 text-2xl" aria-hidden="true">{moonGlyph(phase)}</span>
+        <span className="sr-only">Tonight’s moon, </span>
+        <span className="min-w-0 font-heading text-base">{phase ?? 'Moon calendar'}</span>
+        {moon && <span className="ml-auto text-xs text-accent">{moon.illumination}% illuminated</span>}
+        <span className="sr-only">Open Cosmic Pulse</span>
+        <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
       </button>
     </DialogTrigger>
     <DialogContent className="max-h-[80dvh] overflow-auto">
       <DialogTitle className="min-w-0 pr-8">
         <img src={cosmicPulseWordmark} alt="Cosmic Pulse" width={832} height={107} className="block h-auto w-52 max-w-full" />
       </DialogTitle>
+      <MoonCycleStrip moon={moon} />
       <CosmicPulse expanded />
     </DialogContent>
   </Dialog>;

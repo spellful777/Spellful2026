@@ -8,7 +8,7 @@ import { findTopic } from '@/lib/spark-topics';
 import { communityLikePreviews } from '@/server/lib/community-like-previews.js';
 import { sparkReshares } from '@/server/lib/spark-reshares.js';
 import { loadOriginalSparks } from '@/server/lib/original-sparks.js';
-import { followingFeedAuthor, followsPostAuthor, postAudienceAllows, readableReplies, visibleReplyCount, forumAllows } from '@/server/lib/community-post-access.js';
+import { covenWithPostAuthor, followingFeedAuthor, followsPostAuthor, postAudienceAllows, readableReplies, visibleReplyCount, forumAllows } from '@/server/lib/community-post-access.js';
 /**
  * GET /api/community/posts
  * Query params: filter (all|latest|chronological|personalized|popular|trending|unanswered|following|mine), category, kind (spark|discussion), page, limit
@@ -30,7 +30,7 @@ export default async function handler(req: Request, res: Response) {
   const filter = (req.query.filter as string) || 'latest';
   const forYou = filter === 'for-you';
   const publicFeed = forYou || filter === 'public' || filter === 'feed';
-  if (!myId && (forYou || filter === 'following')) {
+  if (!myId && (forYou || filter === 'following' || filter === 'friends')) {
     return res.status(401).json({ error: 'Sign in to view this feed' });
   }
   // A hidden forum, account or reference can also make a welcome ineligible.
@@ -58,6 +58,10 @@ export default async function handler(req: Request, res: Response) {
   if (categoryId) conditions.push(eq(communityPosts.categoryId, categoryId));
   if (filter === 'unanswered') conditions.push(eq(communityPosts.replyCount, 0));
   if (filter === 'mine' && myId) conditions.push(eq(communityPosts.userId, myId));
+  if (filter === 'friends' && myId) conditions.push(covenWithPostAuthor(myId));
+  // The daily invitation has its own feed slot. Keep unused prompts out of discovery.
+  if (publicFeed) conditions.push(sql`not exists (select 1 from community_conversation_sources src where src.post_id=${communityPosts.id}
+    and (src.source_key=concat('daily:', utc_date()) or ${visibleReplyCount(myId)}=0))`);
   const follows = myId ? followsPostAuthor(myId) : sql`false`;
   if (filter === 'following' && myId) conditions.push(followingFeedAuthor(myId));
   const joinedCommunity = myId ? sql`((${communityPosts.forumPost} = true or ${communityPosts.type} <> 'spark')
@@ -113,7 +117,7 @@ export default async function handler(req: Request, res: Response) {
 
   const recent = [desc(communityPosts.createdAt), desc(communityPosts.id)];
   let orderBy = [desc(communityPosts.isPinned), ...recent];
-  if (['public','feed', 'following', 'chronological'].includes(filter)) orderBy = recent;
+  if (['public','feed', 'following', 'friends', 'chronological'].includes(filter)) orderBy = recent;
   if (filter === 'public' || filter === 'feed') orderBy = [desc(welcomePinned), ...recent];
   if (forYou) orderBy = [desc(welcomePinned), desc(rank), desc(communityPosts.id)];
   if (filter === 'public' && req.query.preview === '1') {

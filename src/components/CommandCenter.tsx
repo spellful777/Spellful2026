@@ -9,6 +9,9 @@ import type { AstroEvent } from '@/lib/astro-feed';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { HomeMoonSummary, MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
+import { CovenConversation } from './CovenConversation';
+import { CommunityPostBody } from './CommunityPostBody';
+import { sparkReplyPath } from '@/lib/spark-comments';
 import TwinkleStars from '@/components/TwinkleStars';
 import cosmicCalendarWordmark from '@/assets/cosmic-calendar-wordmark.png';
 
@@ -307,7 +310,8 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
 // ─── Inner Universe grid ──────────────────────────────────────────────────────
 function HomeActivity() {
   const summary = useSocialSummary();
-  const [replies, setReplies] = useState(0);
+  type RecentReply = { id: number; postId: number; replyId: number; title: string; author: string; body: string };
+  const [activity, setActivity] = useState<{ unreadReplies: number; latestReply?: RecentReply | null } | null>(null);
   useEffect(() => {
     const abort = new AbortController();
     let pending = false;
@@ -316,9 +320,9 @@ function HomeActivity() {
       pending = true;
       try {
         const result = await fetch('/api/community/notifications?summary=1', { signal: abort.signal, cache: 'no-store' });
-        if (!result.ok) return;
-        const data = await result.json() as { unreadReplies?: number };
-        if (!abort.signal.aborted) setReplies(data.unreadReplies ?? 0);
+        if (!result.ok) { if (!abort.signal.aborted) setActivity(null); return; }
+        const data = await result.json();
+        if (!abort.signal.aborted) setActivity(data);
       } catch { /* Keep the last confirmed count. */ }
       finally { pending = false; }
     }
@@ -328,7 +332,13 @@ function HomeActivity() {
     return () => { abort.abort(); window.clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
   const requests = summary?.pendingRequests ?? 0;
-  return <section aria-label="Updates and messages" className="flex gap-1 rounded-xl border border-border bg-card px-2">
+  const replies = activity?.unreadReplies ?? 0;
+  const latest = activity?.latestReply;
+  function read(id: number) {
+    void fetch('/api/community/notifications/read', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: [id] }), keepalive: true }).catch(() => {});
+  }
+  return <><section aria-label="Updates and messages" className="flex gap-1 rounded-xl border border-border bg-card px-2">
     <Link to="/community/notifications" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-1">
       <Bell className="size-4 shrink-0 text-primary" aria-hidden="true" />
       <span className="min-w-0 flex-1"><strong className="block text-sm">Activity</strong>
@@ -342,7 +352,15 @@ function HomeActivity() {
     <Link to="/messages" className="flex min-h-12 shrink-0 items-center gap-1.5 border-l border-border px-2 text-xs text-muted-foreground">
       <Mail className="size-4" aria-hidden="true" /> Inbox
     </Link>
-  </section>;
+  </section>
+    {latest ? <article className="coven-invitation">
+      <div className="coven-invitation-byline"><span>{latest.author || 'A member'} replied to you</span></div>
+      <h2>{latest.title}</h2>
+      <div className="coven-reply-preview line-clamp-2"><CommunityPostBody html={latest.body || 'Shared a reply'} /></div>
+      <div className="coven-invitation-actions"><Link to={sparkReplyPath(latest.postId, latest.replyId)}
+        onClick={() => read(latest.id)}>Continue conversation</Link></div>
+    </article> : activity && <CovenConversation source="guidance" label="Daily guidance in Coven" />}
+  </>;
 }
 
 function InnerUniverseGrid() {

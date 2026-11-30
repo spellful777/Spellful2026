@@ -5,9 +5,9 @@ import { useNotificationCounts } from '@/hooks/useNotificationCounts';
 import { mobileDestination, type MobileDestination } from '@/lib/mobile-navigation';
 
 const TABS = [
+  { label: 'Home', href: '/', Icon: Home, private: false },
   { label: 'Explore', href: '/explore', Icon: Search, private: false },
   { label: 'Coven', href: '/community', Icon: Users, private: false },
-  { label: 'Home', href: '/', Icon: Home, private: false },
   { label: 'Grimoire', href: '/grimoire', Icon: BookOpen, private: true },
   { label: 'You', href: '/account', Icon: User, private: true },
 ] satisfies { label: MobileDestination; href: string; Icon: typeof Home; private: boolean }[];
