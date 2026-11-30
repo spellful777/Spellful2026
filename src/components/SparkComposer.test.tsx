@@ -1,0 +1,144 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ComponentProps, ReactNode } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/auth/auth-client', () => ({
+  useSession: () => ({
+    session: { user: { id: 'member', name: 'Luna', username: 'luna' } },
+    isPending: false,
+  }),
+}));
+vi.mock('@dr.pogodin/react-helmet', () => ({
+  Helmet: ({ children }: { children: ReactNode }) => children,
+}));
+
+import SparkComposer from './SparkComposer';
+
+const draftKey = 'community:draft:member:post';
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.stubGlobal('CSS', { supports: () => false });
+});
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+function PostDestination() {
+  const location = useLocation();
+  return <h1>Published post: {location.pathname}</h1>;
+}
+
+function mount(
+  createPost = vi.fn(async (_request: RequestInit) => Response.json({ id: 42 })),
+  props: ComponentProps<typeof SparkComposer> = {},
+) {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, request?: RequestInit) => {
+    const url = String(input);
+    if (url === '/api/community/posts' && request?.method === 'POST') return createPost(request);
+    if (url === '/api/community/categories') return Response.json([]);
+    if (url === '/api/community/spark-media/config') {
+      return Response.json({ enabled: false, photos: 4, photoBytes: 10485760, videoBytes: 52428800 });
+    }
+    throw new Error('Unexpected composer request: ' + url);
+  }));
+  render(<MemoryRouter initialEntries={['/community?compose=1']}>
+    <Routes>
+      <Route path="/community/post/:id" element={<PostDestination />} />
+      <Route path="*" element={<SparkComposer inline {...props} />} />
+    </Routes>
+  </MemoryRouter>);
+  return createPost;
+}
+
+it('keeps an empty or whitespace-only post disabled and rejects direct form submission', async () => {
+  const onPublished = vi.fn();
+  const createPost = mount(undefined, { onPublished });
+  const field = screen.getByRole('textbox', { name: 'Your Post' });
+  expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
+  fireEvent.submit(field.closest('form')!);
+  fireEvent.change(field, { target: { value: '   ' } });
+  expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
+  fireEvent.submit(field.closest('form')!);
+  await act(async () => {});
+  expect(createPost).not.toHaveBeenCalled();
+  expect(onPublished).not.toHaveBeenCalled();
+});
+
+it('shows Posting… and blocks duplicate requests until the server confirms the post', async () => {
+  let finish!: (response: Response) => void;
+  const createPost = vi.fn((_request: RequestInit) => new Promise<Response>(resolve => { finish = resolve; }));
+  const onPublished = vi.fn();
+  sessionStorage.setItem(draftKey, JSON.stringify({ text: 'A little moon magic.', audience: 'public' }));
+  mount(createPost, { onPublished });
+  const field = screen.getByRole('textbox', { name: 'Your Post' });
+  expect(field).toHaveValue('A little moon magic.');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  const posting = screen.getByRole('button', { name: 'Posting…' });
+  expect(posting).toBeDisabled();
+  expect(posting).toHaveAttribute('aria-busy', 'true');
+  expect(field).toHaveAttribute('readonly');
+  fireEvent.click(posting);
+  fireEvent.submit(field.closest('form')!);
+  expect(createPost).toHaveBeenCalledTimes(1);
+  expect(onPublished).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(draftKey)).not.toBeNull();
+
+  await act(async () => finish(Response.json({ id: 42 })));
+  expect(onPublished).toHaveBeenCalledExactlyOnceWith(42, 'public');
+  expect(sessionStorage.getItem(draftKey)).toBeNull();
+  expect(createPost).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the draft after an HTTP failure and allows a safe retry', async () => {
+  const createPost = vi.fn(async (_request: RequestInit) => Response.json({ id: 42 }))
+    .mockResolvedValueOnce(Response.json({ error: 'Please try again.' }, { status: 503 }));
+  const onPublished = vi.fn();
+  sessionStorage.setItem(draftKey, JSON.stringify({ text: 'Keep my words.', audience: 'public' }));
+  mount(createPost, { onPublished });
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Please try again.');
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my words.');
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).not.toHaveAttribute('readonly');
+  expect(onPublished).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(draftKey)).not.toBeNull();
+  const retry = screen.getByRole('button', { name: 'Retry post' });
+  expect(retry).toBeEnabled();
+  fireEvent.click(retry);
+
+  await waitFor(() => expect(onPublished).toHaveBeenCalledExactlyOnceWith(42, 'public'));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(sessionStorage.getItem(draftKey)).toBeNull();
+  expect(createPost).toHaveBeenCalledTimes(2);
+  const first = JSON.parse(createPost.mock.calls[0][0].body as string);
+  const second = JSON.parse(createPost.mock.calls[1][0].body as string);
+  expect(first.body).toBe('Keep my words.');
+  expect(second.draftToken).toBe(first.draftToken);
+});
+
+it('does not confirm success when an HTTP success response has no created post ID', async () => {
+  const createPost = vi.fn(async (_request: RequestInit) => Response.json({}));
+  const onPublished = vi.fn();
+  sessionStorage.setItem(draftKey, JSON.stringify({ text: 'Wait for a real post.', audience: 'public' }));
+  mount(createPost, { onPublished });
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/couldn.t publish/i);
+  expect(screen.getByRole('button', { name: 'Retry post' })).toBeEnabled();
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Wait for a real post.');
+  expect(onPublished).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem(draftKey)).not.toBeNull();
+});
+
+it('preserves standalone navigation to the confirmed post', async () => {
+  const createPost = mount(undefined, { inline: false });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'A standalone post.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  expect(await screen.findByRole('heading', { name: 'Published post: /community/post/42' })).toBeInTheDocument();
+  expect(createPost).toHaveBeenCalledTimes(1);
+});

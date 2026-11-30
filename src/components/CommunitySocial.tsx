@@ -6,6 +6,7 @@ import HomeSocialMenu from './HomeSocialMenu';
 import { CovenConversation } from './CovenConversation';
 import SparkCard from './SparkCard';
 import SparkComposer from './SparkComposer';
+import PostPublishedNotice from './PostPublishedNotice';
 import FeedDiscovery from './FeedDiscovery';
 import { SquarePen, UsersRound } from 'lucide-react';
 import { FeedQuoteContext, type FeedQuote } from '@/lib/feed-composer';
@@ -47,6 +48,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const [draft, setDraft] = useState<Draft | null>(() => back && viewer && typeof window !== 'undefined' && window.history.state?.feedEditor?.viewer === viewer
     ? window.history.state.feedEditor.draft : null);
   const [published, setPublished] = useState<number | null>(location.state?.publishedPost ?? null);
+  const [dismissedReceipt, setDismissedReceipt] = useState<number | null>(null);
   const receipt = usePostDetail(published,viewer);
   const [keyboard, setKeyboard] = useState(false);
   const pages = useRef(0);
@@ -179,15 +181,16 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   function closeComposer(id?: number, audience?: string) {
     window.history.replaceState({ ...window.history.state, feedEditor: undefined }, '');
     setDraft(null);
-    if (id && audience === 'coven' && !following) {
-      navigate('/community?view=following', {state:{publishedPost:id}});
-      return;
-    }
+    // Keep the receipt when changing only the feed query (the component can stay mounted).
     setPublished(id ?? null);
     requestAnimationFrame(() => {
       window.scrollTo({ top: id ? 0 : previousY.current, behavior: 'instant' });
       postButton.current?.focus({ preventScroll: true });
     });
+    if (id && audience === 'coven' && !following) {
+      navigate('/community?view=following', {state:{publishedPost:id}});
+      return;
+    }
     if (id && !forums && !following) {
       setEpoch(value => value + 1);
     }
@@ -222,7 +225,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     </nav>
     {!viewer && !forums && !personal && <section className="rounded-xl border border-primary/30 bg-card p-3"><h2 className="font-heading text-lg">Find your people on Spellful</h2><p className="my-2 text-sm text-muted-foreground">Read public conversations freely. Create an account to post, reply, follow members, build your Coven and personalize your profile.</p><div className="flex flex-wrap items-center gap-3"><Link className="social-primary" to="/signup?from=community">Create free account</Link><Link className="text-sm text-primary" to="/login?redirect=%2Fcommunity">Sign in</Link></div></section>}
     {!anchorPresent && editorCard}
-    {published && <div className="feed-published" role="status">Post published. <Link to={'/community/post/' + published}>View post</Link></div>}
+    {published && published !== dismissedReceipt && <PostPublishedNotice postId={published} onDismiss={() => setDismissedReceipt(published)} />}
     {published && !following && receipt.post && !posts.some(post => post.id === published) &&
       <SparkCard compact post={receipt.post} onDeleted={postDeleted} canInteract={!!viewer}/>}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">

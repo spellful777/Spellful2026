@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { FeedQuote } from '@/lib/feed-composer';
-import { MapPin, MessageSquareText, X } from 'lucide-react';
+import { ArrowUp, LoaderCircle, MapPin, MessageSquareText, X } from 'lucide-react';
 import PostOptionsSheet from './PostOptionsSheet';
 import { useCommunityCategories } from '@/hooks/useCommunity';
 import { SPARK_COMPOSE } from '@/lib/community-navigation';
@@ -182,8 +182,11 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             <X aria-hidden="true" className="size-6" />
           </button>);
   const postButton = (<button type="submit" disabled={(!!destination && audience === 'coven') || (!session && !readingDraft) || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
-            aria-busy={submitting} className="spark-draft-post coven-press gold-action">
-            {privateReport ? (submitting ? 'Sending…' : 'Send private report') : submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : error ? 'Retry post' : 'Post'}
+            aria-busy={submitting}
+            aria-label={inline && selectedForum && !submitting && !privateReport ? (error ? 'Retry post to ' : 'Post to ') + selectedForum.name : undefined}
+            className="spark-draft-post coven-press gold-action">
+            {submitting ? <LoaderCircle size={18} aria-hidden="true" className="spark-post-spinner" /> : <ArrowUp size={18} aria-hidden="true" />}
+            <span>{privateReport ? (submitting ? 'Sending…' : 'Send private report') : submitting ? 'Posting…' : error ? 'Retry post' : !inline && selectedForum ? 'Post to ' + selectedForum.name : 'Post'}</span>
           </button>);
   const avatar = author && (<img src={uploadedMediaUrl(profileAvatar(author.image, member?.avatarPreset))} alt="" onError={event => {
               const fallback = profileAvatar(null, member?.avatarPreset);
@@ -268,7 +271,6 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             onClick={() => setAddingLocation(true)}><MapPin size={16} aria-hidden="true" />Add location</button>}
           {inline ? <div className="draft-toolbar">
             <PostOptionsSheet audience={audience} onChange={setAudience} onDone={() => field.current?.focus({preventScroll:true})} forumLink={forumLink}>{extraSettings}</PostOptionsSheet>
-            <span className="draft-toolbar-space"/>
             {count > 0 && <small id="inline-spark-count" aria-invalid={overLimit}>{count} / {SPARK_LIMIT}</small>}
             {postButton}
           </div> : <div className="feed-post-options">
@@ -285,6 +287,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           {extraSettings}
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <p role="status" className="sr-only">{submitting ? privateReport ? 'Sending your private report…' : 'Posting your post…' : ''}</p>
         </div>
         {!inline && forumLink}
       </form>
