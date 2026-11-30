@@ -15,7 +15,11 @@ import {
 import { privacy_sanctuary as pg } from 'virtual:content';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+import { FeedRankingDetails } from '@/components/FeedRankingDetails';
+import { feedViewOptions, homeFeedViews, isHomeFeedView, type HomeFeedView } from '@/lib/home-feed';
+
 interface PrivacySettings {
+  homeFeedView: HomeFeedView;
   profileVisibility: 'public' | 'coven' | 'private';
   discoverable: boolean;
   searchIndexed: boolean;
@@ -157,14 +161,17 @@ export default function PrivacySanctuaryPage() {
                 <CardTitle className="text-sm">Feed and ranking transparency</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p><strong>Following</strong> shows posts from accounts you follow, newest first.</p>
-                <p>
-                  <strong>Discover</strong> shows posts from accounts you don’t follow. It uses the post date,
-                  whether it’s a question, and its reply count. Questions from the past two weeks with fewer
-                  than three replies come first, then other recent posts with fewer than three replies.
-                  Newer posts come first within each group.
-                </p>
-                <p>Both views respect post visibility, Circle membership, and blocks.</p>
+                <div className="space-y-2">
+                  <Label htmlFor="home-feed-default">Default Home feed</Label>
+                  <select id="home-feed-default" value={settings.homeFeedView ?? 'following'}
+                    className="block min-h-11 w-full rounded-md border border-input bg-background px-3 text-foreground"
+                    onChange={event => {
+                      if (isHomeFeedView(event.target.value)) update('homeFeedView', event.target.value);
+                    }}>
+                    {feedViewOptions.map(view => <option key={view} value={view}>{homeFeedViews[view].label}</option>)}
+                  </select>
+                </div>
+                <FeedRankingDetails />
                 <Link to="/" className="inline-flex text-primary underline underline-offset-4">Open Home feed</Link>
               </CardContent>
             </Card>

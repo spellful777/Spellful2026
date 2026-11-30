@@ -205,3 +205,29 @@ export async function verifyReplyLink(origin, account, postId, replyId) {
     console.log('PASS mobile member login and notification link to reply and original reading');
   });
 }
+
+export async function verifyDefaultFeed(origin, cookies) {
+  await withMobilePage(origin, async (page) => {
+    await page.context().addCookies(cookies);
+    await page.goto(origin + '/account/privacy');
+    const select = page.getByLabel('Default Home feed');
+    await select.waitFor();
+    const decline = page.getByRole('button', { name: 'Decline', exact: true });
+    if (await decline.isVisible()) await decline.click();
+    assert.equal(await select.inputValue(), 'following');
+    await select.selectOption('trending');
+    const saved = page.waitForResponse(r => r.url() === origin + '/api/account/privacy-settings' && r.request().method() === 'PATCH');
+    await page.getByRole('button', { name: /save/i }).first().click();
+    assert.equal((await saved).status(), 200, 'save default feed');
+    await page.getByRole('link', { name: 'Open Home feed' }).click();
+    const navigation = page.getByRole('navigation', { name: 'Home feed' });
+    await navigation.getByRole('button', { name: 'Trending', pressed: true }).waitFor();
+    await navigation.getByRole('button', { name: 'Discover' }).click();
+    await navigation.getByRole('button', { name: 'Discover', pressed: true }).waitFor();
+    await page.reload();
+    await navigation.getByRole('button', { name: 'Trending', pressed: true }).waitFor();
+    await page.getByText('How your feed works').click();
+    await page.getByText(/Each like counts once and each reply counts twice/).waitFor();
+    console.log('PASS mobile feed preferences save to the member account and restore on a new visit');
+  });
+}

@@ -9,6 +9,7 @@ import { user } from '@/server/db/schema.js';
 import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
+import { isHomeFeedView, type HomeFeedView } from '@/lib/home-feed';
 type VisibilityLevel = 'public' | 'coven' | 'private';
 type MessagePermission = 'everyone' | 'coven' | 'nobody';
 
@@ -21,6 +22,7 @@ interface PrivacyUpdate {
   birthdayVisibility?: VisibilityLevel;
   shareBirthdayInFeed?: boolean;
   guestbookEnabled?: boolean;
+  homeFeedView?: HomeFeedView;
   shareFollowers?: boolean;
   mentionsAllowed?: boolean;
   notifPreviewPrivate?: boolean;
@@ -59,6 +61,10 @@ export default async function handler(req: Request, res: Response): Promise<void
   }
   if (body.shareBirthdayInFeed !== undefined) update.shareBirthdayInFeed = Boolean(body.shareBirthdayInFeed);
   if (body.guestbookEnabled !== undefined) update.guestbookEnabled = Boolean(body.guestbookEnabled);
+  if (body.homeFeedView !== undefined) {
+    if (!isHomeFeedView(body.homeFeedView)) { res.status(400).json({ error: 'Invalid Home feed view' }); return; }
+    update.homeFeedView = body.homeFeedView;
+  }
   if (body.shareFollowers !== undefined) {
     if (typeof body.shareFollowers !== 'boolean') { res.status(400).json({ error: 'Invalid shareFollowers' }); return; }
     update.shareFollowers = body.shareFollowers;

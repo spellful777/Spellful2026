@@ -5,9 +5,38 @@ import { Button } from '@/components/ui/button';
 import { useCommunityNotifications, useCommunityPosts } from '@/hooks/useCommunity';
 import { PostCard } from './community/index';
 
+import { FeedRankingDetails } from '@/components/FeedRankingDetails';
+import { feedViewOptions, homeFeedViews, isHomeFeedView, type HomeFeedView } from '@/lib/home-feed';
+
 export default function HomeFeed() {
+  const [initialView, setInitialView] = useState<HomeFeedView>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    let active = true;
+    async function loadView() {
+      let view: HomeFeedView = 'following';
+      try {
+        const response = await fetch('/api/account/privacy-settings', { signal: controller.signal });
+        if (response.ok) {
+          const saved = (await response.json()).settings?.homeFeedView;
+          if (isHomeFeedView(saved)) view = saved;
+        }
+      } catch { /* The feed is still usable with its default view. */ }
+      finally {
+        window.clearTimeout(timer);
+        if (active) setInitialView(view);
+      }
+    }
+    void loadView();
+    return () => { active = false; window.clearTimeout(timer); controller.abort(); };
+  }, []);
+  return initialView ? <Feed initialView={initialView} /> : <main className="p-4" role="status">Loading your feed…</main>;
+}
+
+function Feed({ initialView }: { initialView: HomeFeedView }) {
   const unread = useCommunityNotifications();
-  const [filter, setFilter] = useState<'following' | 'discover'>('following');
+  const [filter, setFilter] = useState<HomeFeedView>(initialView);
   const [page, setPage] = useState(1);
   const [newPosts, setNewPosts] = useState(false);
   const anchor = useRef<{ id: string; top: number; scrollY: number } | null>(null);
@@ -72,12 +101,12 @@ export default function HomeFeed() {
         </div>
       </div>
       <nav aria-label="Home feed" className="flex flex-wrap gap-2">
-        {(['following', 'discover'] as const).map(option => (
+        {feedViewOptions.map(option => (
           <Button key={option} variant={filter === option ? 'default' : 'outline'} aria-pressed={filter === option} onClick={() => {
             setFilter(option);
             setPage(1);
           }}>
-            {option === 'following' ? 'Following' : 'Discover'}
+            {homeFeedViews[option].label}
           </Button>
         ))}
         <Button asChild variant="outline"><Link to="/community/discover">Find people to follow</Link></Button>
@@ -85,15 +114,10 @@ export default function HomeFeed() {
       </nav>
       <details className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
         <summary className="cursor-pointer font-medium">How your feed works</summary>
-        <p className="mt-2 text-muted-foreground">
-          <strong>Following</strong> shows posts from people you follow, newest first.
-        </p>
-        <p className="mt-2 text-muted-foreground">
-          <strong>Discover</strong> shows posts from people you don’t follow. It gives questions with fewer than three replies
-          first priority, followed by other posts with fewer than three replies, when published in the past two weeks.
-          Within each priority, newer posts appear first.
-        </p>
-        <p className="mt-2 text-muted-foreground">Both views respect post visibility, Circle membership, and blocks.</p>
+        <div className="mt-3 space-y-3">
+          <FeedRankingDetails />
+          <Link className="text-primary underline" to="/account/privacy">Choose your default feed</Link>
+        </div>
       </details>
       {newPosts && <div className="sticky top-16 z-20"><Button onClick={refresh}>New posts</Button></div>}
       {error ? (
@@ -106,7 +130,7 @@ export default function HomeFeed() {
           {(!loading || anchor.current) && posts.map(post => <PostCard key={post.id} post={post} />)}
           {loading && !anchor.current && <p role="status">Loading posts…</p>}
           {!loading && !posts.length && (
-            <p role="status">{filter === 'following' ? 'Follow members to see their posts here.' : 'No new conversations to discover yet.'}</p>
+            <p role="status">{filter === 'following' ? 'Follow members to see their posts here.' : filter === 'trending' ? 'No conversations are trending this week yet.' : 'No new conversations to discover yet.'}</p>
           )}
         </div>
       )}

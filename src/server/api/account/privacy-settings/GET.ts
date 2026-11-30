@@ -23,6 +23,7 @@ export default async function handler(req: Request, res: Response): Promise<void
       birthdayVisibility: user.birthdayVisibility,
       shareBirthdayInFeed: user.shareBirthdayInFeed,
       guestbookEnabled: user.guestbookEnabled,
+      homeFeedView: user.homeFeedView,
       shareFollowers: user.shareFollowers,
       mentionsAllowed: user.mentionsAllowed,
       notifPreviewPrivate: user.notifPreviewPrivate,
@@ -36,5 +37,6 @@ export default async function handler(req: Request, res: Response): Promise<void
 
   if (!row) { res.status(404).json({ error: 'User not found' }); return; }
 
+  res.set('Cache-Control', 'private, no-store');
   res.json({ settings: row });
 }

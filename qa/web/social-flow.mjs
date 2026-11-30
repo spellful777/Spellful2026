@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import mysql from 'mysql2/promise';
-import { verifyMobileSignup, verifyReplyLink, verifyReadingResults, verifyTarotGroupShare } from './member-browser.mjs';
+import { verifyDefaultFeed, verifyMobileSignup, verifyReplyLink, verifyReadingResults, verifyTarotGroupShare } from './member-browser.mjs';
 
 const host = '127.0.0.1';
 const port = Number(process.env.QA_MYSQL_PORT || 3306);
@@ -350,6 +350,18 @@ try {
   assert.deepEqual(anonymousHearth.recent, []);
   console.log('PASS existing private forum membership, discovery, posting, replies, revocation and notifications');
 
+  await verifyDefaultFeed(origin, mobile.cookies);
+  const preferences = '/api/account/privacy-settings';
+  assert.equal((await author.request(preferences)).settings.homeFeedView, 'trending');
+  assert.equal((await reader.request(preferences)).settings.homeFeedView, 'following');
+  await author.request(preferences, { method: 'PATCH', data: { homeFeedView: 'unknown' }, status: 400 });
+  const { id: quietId } = await author.request('/api/community/posts', { method: 'POST', status: 201,
+    data: { categoryId: category.insertId, title: 'Quiet study', body: 'A new discussion.' } });
+  const trendingCursor = '/api/community/posts?filter=trending&afterId=' + (quietId - 1);
+  assert.equal((await reader.request(trendingCursor)).hasNewPosts, false);
+  await reader.request('/api/community/posts/' + quietId + '/replies', { method: 'POST', status: 201, data: { body: 'Joining in.' } });
+  assert.equal((await author.request(trendingCursor)).hasNewPosts, true);
+  console.log('PASS Trending announces only newly posted conversations with engagement');
   const fixturePassword = randomBytes(24).toString('hex');
   for (let pass = 0; pass < 2; pass++) {
     execFileSync(process.execPath, ['--import', 'tsx', 'scripts/seed.ts'], {

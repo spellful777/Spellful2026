@@ -49,6 +49,11 @@ export default async function handler(req: Request, res: Response) {
     conditions.push(ne(communityPosts.userId, myId), sql`not ${follows}`);
   }
 
+  const engagement = sql`coalesce(${communityPosts.likeCount}, 0) + 2 * coalesce(${communityPosts.replyCount}, 0)`;
+  if (filter === 'trending') {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    conditions.push(gte(communityPosts.createdAt, since), sql`${engagement} > 0`);
+  }
   if (typeof req.query.afterId === 'string') {
     const afterId = Number(req.query.afterId);
     if (!Number.isSafeInteger(afterId) || afterId < 0) {
@@ -77,12 +82,7 @@ export default async function handler(req: Request, res: Response) {
 
   if (filter === 'active' && circleId !== undefined) orderBy = [desc(communityPosts.updatedAt), ...recent];
 
-  if (filter === 'trending') {
-    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const engagement = sql`coalesce(${communityPosts.likeCount}, 0) + 2 * coalesce(${communityPosts.replyCount}, 0)`;
-    conditions.push(gte(communityPosts.createdAt, since), sql`${engagement} > 0`);
-    orderBy = [desc(engagement), ...recent];
-  }
+  if (filter === 'trending') orderBy = [desc(engagement), ...recent];
 
   const [posts, [{ total, newestId }]] = await Promise.all([
     db.select({
