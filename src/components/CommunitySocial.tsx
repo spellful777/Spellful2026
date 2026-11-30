@@ -148,6 +148,12 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     return () => window.removeEventListener('spellful:following-changed', refresh);
   }, [following, viewer]);
 
+  function postDeleted(id: number) {
+    setPosts(current => current.filter(post => post.id !== id).map(post =>
+      post.originalSparkId === id ? { ...post, originalSpark: null } : post));
+    setPublished(current => current === id ? null : current);
+  }
+
   function openComposer(quote?: FeedQuote) {
     if (draft && !quote) return;
     previousY.current = window.scrollY;
@@ -214,7 +220,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     {!anchorPresent && editorCard}
     {published && <div className="feed-published" role="status">Post published. <Link to={'/community/post/' + published}>View post</Link></div>}
     {published && !following && receipt.post && !posts.some(post => post.id === published) &&
-      <SparkCard compact post={receipt.post} canInteract={!!viewer}/>}
+      <SparkCard compact post={receipt.post} onDeleted={postDeleted} canInteract={!!viewer}/>}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
       <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=following')}>Sign in to see your following feed</Link>
       <p><Link to="/community">Browse public posts</Link></p>
@@ -222,7 +228,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setEpoch(e => e + 1); }}>New posts</button>}
       {posts.map((post, index) => <Fragment key={post.id}>
         {draft?.before === post.id && editorCard}
-        <SparkCard compact post={post} canInteract={!!viewer} />
+        <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer} />
         {!following && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
       </Fragment>)}
       <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load()}>Couldn’t load posts. Retry</button>

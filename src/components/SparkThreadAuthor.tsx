@@ -26,8 +26,10 @@ export function SparkThreadAuthor({ author, edited }: { author: Author; edited?:
     <span aria-hidden="true" className="spark-thread-avatar">
       {author.authorImage ? <img src={uploadedMediaUrl(author.authorImage)} alt="" /> : name.charAt(0).toUpperCase()}
     </span>
-    <strong>{name}</strong>
-    <OfficialAccountBadge official={author.authorOfficial} />
+    <span className="spark-author-name">
+      <strong>{name}</strong>
+      <OfficialAccountBadge official={author.authorOfficial} />
+    </span>
     {author.authorUsername && <span className="spark-thread-handle">@{author.authorUsername}</span>}
   </>;
   return <div className="spark-thread-byline">

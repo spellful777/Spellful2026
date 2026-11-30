@@ -1,6 +1,6 @@
 import { PlusLink, PlusNote } from '@/components/PlusNote';
 import { HOME_FEED, COMMUNITY_FEED } from '@/lib/community-navigation';
-import { useRef, useState, useEffect } from 'react';
+import { useRef } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
@@ -12,7 +12,8 @@ import { ContentListContext } from '@airo/content';
 import AstroFeed from '@/components/AstroFeed';
 import CommandCenter from '@/components/CommandCenter';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client.tsx';
-import { getMoonPhase, moonGlyph } from '@/lib/moon-phase-engine';
+import { useHomeMoon } from '@/components/HomeMoonCycle';
+import { moonGlyph } from '@/lib/moon-phase-engine';
 import { InstallBanner } from '@/components/InstallSpellful';
 
 // ─── Seeded stars (SSR-safe) ──────────────────────────────────────────────────
@@ -41,20 +42,6 @@ const FEATURE_ACCENTS: Record<string, string> = {
   journal: '--grimoire-dream',
   academy: '--accent',
 };
-
-// ─── Live moon data hook ──────────────────────────────────────────────────────
-function useLiveMoon() {
-  const [data, setData] = useState<{ phaseName: string; illumination: number } | null>(null);
-  useEffect(() => {
-    try {
-      const result = getMoonPhase(new Date());
-      setData({ phaseName: result.phase, illumination: Math.round(result.illumination) });
-    } catch {
-      // fall back to content layer value
-    }
-  }, []);
-  return data;
-}
 
 // ─── Section label ────────────────────────────────────────────────────────────
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -167,7 +154,7 @@ export default function HomePage() {
 function SpellfulHome() {
   const { session } = useSession();
   const heroRef = useRef<HTMLDivElement>(null);
-  const liveMoon = useLiveMoon();
+  const liveMoon = useHomeMoon();
   const siteUrl = 'https://spellful.com';
 
   const moon = home.moon;

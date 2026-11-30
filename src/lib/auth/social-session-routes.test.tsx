@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import CommunityPage from '../../pages/community/index';
@@ -115,4 +115,63 @@ it('takes a member from the homepage dashboard to the Community composer', async
   fireEvent.click(screen.getByRole('link', { name: 'For You' }));
   expect(screen.getByRole('status')).toHaveTextContent('/community');
   expect(await screen.findByRole('button', { name: 'New post' })).toBeEnabled();
+});
+
+it('lets the author cancel, retry and delete their post directly in the feed', async () => {
+  lookup.mockReturnValue({ data: { user: { id: 'author' } }, isPending: false });
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
+  const posts = [
+    { id: 4, userId: 'author', authorName: 'Sage', title: 'My post' },
+    { id: 5, userId: 'other', authorName: 'Fern', title: 'Another post' },
+  ].map(post => ({ ...post, type: 'spark', audience: 'public' }));
+  let attempts = 0;
+  const fetch = vi.fn(async (path: string, options?: RequestInit) => {
+    if (options?.method === 'DELETE' && path === '/api/community/posts/4') {
+      return new Response(null, { status: ++attempts === 1 ? 503 : 204 });
+    }
+    return Response.json(path.startsWith('/api/community/posts?') ? { posts, total: 2 } : {});
+  });
+  vi.stubGlobal('fetch', fetch);
+  openPage('/community');
+  async function options(name: string) {
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'More actions for ' + name + '’s Post' }), { key: 'Enter' });
+    return within(await screen.findByRole('menu'));
+  }
+  const other = await options('Fern');
+  expect(other.queryByText('Delete post')).toBeNull();
+  fireEvent.keyDown(other.getByText('Report post'), { key: 'Escape' });
+  async function confirm() {
+    const menu = await options('Sage');
+    fireEvent.click(menu.getByText('Delete post'));
+    return within(await screen.findByRole('alertdialog'));
+  }
+  fireEvent.click((await confirm()).getByText('Cancel'));
+  expect(attempts).toBe(0);
+  const dialog = await confirm();
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete post' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Try again');
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete post' }));
+  await screen.findByRole('link', { name: 'Another post' });
+  await waitFor(() => expect(screen.queryByText('My post')).toBeNull());
+  expect(attempts).toBe(2);
+});
+
+it('carries the homepage moon cycle and illumination into the Coven preview and opens Cosmic Pulse', async () => {
+  lookup.mockReturnValue({ data: { user: { id: 'reader' } }, isPending: false });
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })));
+  openPage('/');
+  const home = screen.getByRole('link', { name: /Tonight.s Moon/ });
+  const percent = within(home).getByText(/% illuminated/).textContent!;
+  const phase = within(home).getByText(/Moon|Gibbous|Crescent|Quarter/, { selector: '.font-heading' }).textContent!;
+  const cycle = document.querySelector('[aria-labelledby="home-sanctuary-title"] header span[aria-hidden="true"]');
+  expect(cycle?.children).toHaveLength(8);
+  const markers = cycle!.innerHTML;
+  fireEvent.click(screen.getByRole('link', { name: 'For You' }));
+  const preview = await screen.findByRole('button', { name: /Open Cosmic Pulse/ });
+  expect(preview).toHaveTextContent(phase);
+  expect(preview).toHaveTextContent(percent);
+  expect(preview.querySelector('[aria-hidden="true"]')?.innerHTML).toBe(markers);
+  fireEvent.click(preview);
+  expect(await screen.findByRole('dialog', { name: 'Cosmic Pulse' })).toBeVisible();
 });

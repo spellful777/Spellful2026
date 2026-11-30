@@ -7,26 +7,9 @@ import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import { getUpcomingEvents, formatEventDate, formatEventDay } from '@/lib/astro-feed';
 import type { AstroEvent } from '@/lib/astro-feed';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
-import { getMoonPhase } from '@/lib/moon-phase-engine';
+import { HomeMoonSummary, MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
 import TwinkleStars from '@/components/TwinkleStars';
 import cosmicCalendarWordmark from '@/assets/cosmic-calendar-wordmark.png';
-
-// ─── Moon glyph ───────────────────────────────────────────────────────────────
-function moonGlyph(phase: string): string {
-  const p = phase.toLowerCase();
-  if (p.includes('new'))             return '🌑';
-  if (p.includes('waxing crescent')) return '🌒';
-  if (p.includes('first quarter'))   return '🌓';
-  if (p.includes('waxing gibbous'))  return '🌔';
-  if (p.includes('full'))            return '🌕';
-  if (p.includes('waning gibbous'))  return '🌖';
-  if (p.includes('last quarter') || p.includes('third quarter')) return '🌗';
-  if (p.includes('waning crescent')) return '🌘';
-  return '🌙';
-}
-
-// Moon phase dot strip — decorative ◐ ● ◑ ○ style
-const PHASE_DOTS = ['◯', '◔', '◑', '◕', '●', '◕', '◑', '◔'];
 
 const SIGN_SYMBOLS: Record<string, string> = {
   Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
@@ -90,61 +73,6 @@ function CompactCard({
 }
 
 // ─── Tonight's Moon card ──────────────────────────────────────────────────────
-interface MoonProps {
-  phaseName: string;
-  sign: string;
-  illumination: number;
-  message: string;
-  moonBarLabel: string;
-}
-
-function MoonCard({ moon }: { moon: MoonProps }) {
-  return (
-    <CompactCard href="/moon-ritual" delay={0.1}>
-      <div className="flex items-center gap-3 flex-1 min-w-0">
-        {/* Moon glyph in a soft circle */}
-        <div
-          className="w-16 h-16 rounded-full flex items-center justify-center text-4xl shrink-0"
-          style={{
-            background: 'hsl(var(--primary) / 0.12)',
-            border: '1px solid hsl(var(--primary) / 0.25)',
-          }}
-          aria-hidden="true"
-        >
-          {moonGlyph(moon.phaseName)}
-        </div>
-        <div className="min-w-0">
-          <p
-            className="text-xs uppercase tracking-widest mb-0.5"
-            style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.18em', fontSize: '0.65rem' }}
-          >
-            {moon.moonBarLabel}
-          </p>
-          <p
-            className="leading-tight truncate"
-            style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem', fontWeight: 400, color: 'hsl(var(--foreground))' }}
-          >
-            {moon.phaseName}
-          </p>
-          <p
-            className="text-xs mt-0.5"
-            style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)' }}
-          >
-            {moon.sign ? `${moon.sign} · ` : ''}{moon.illumination}% illuminated
-          </p>
-          <p
-            className="text-xs mt-1 line-clamp-1"
-            style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontStyle: 'italic' }}
-          >
-            {moon.message}
-          </p>
-        </div>
-      </div>
-      <span className="text-sm ml-3 shrink-0" style={{ color: 'hsl(var(--primary) / 0.5)' }} aria-hidden="true">›</span>
-    </CompactCard>
-  );
-}
-
 // ─── Your Daily Guidance card — full inline layout, no extra click ────────────
 function useDailyGuidance() {
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
@@ -649,47 +577,7 @@ export default function CommandCenter({ name }: { name?: string | null }) {
   const firstName = name?.trim().split(/\s+/)[0];
   const guidance = useDailyGuidance();
 
-  // Compute moon data internally — safe on SSR (static initial) and hydrates client-side
-  const [moon, setMoon] = useState<{
-    phaseName: string;
-    sign: string;
-    illumination: number;
-    message: string;
-    moonBarLabel: string;
-  }>({
-    phaseName: 'Full Moon',
-    sign: '',
-    illumination: 100,
-    message: 'The moon illuminates your path.',
-    moonBarLabel: "Tonight's Moon",
-  });
-
-  useEffect(() => {
-    try {
-      const result = getMoonPhase(new Date());
-      setMoon(prev => ({
-        ...prev,
-        phaseName: result.phase,
-        illumination: Math.round(result.illumination),
-      }));
-    } catch {
-      // keep defaults
-    }
-  }, []);
-
-  // Pick a phase dot index based on phase name
-  const phaseIndex = (() => {
-    const p = moon.phaseName.toLowerCase();
-    if (p.includes('new'))             return 0;
-    if (p.includes('waxing crescent')) return 1;
-    if (p.includes('first quarter'))   return 2;
-    if (p.includes('waxing gibbous'))  return 3;
-    if (p.includes('full'))            return 4;
-    if (p.includes('waning gibbous'))  return 5;
-    if (p.includes('last quarter') || p.includes('third quarter')) return 6;
-    if (p.includes('waning crescent')) return 7;
-    return 4;
-  })();
+  const moon = useHomeMoon();
 
   return (
     <section
@@ -726,27 +614,15 @@ export default function CommandCenter({ name }: { name?: string | null }) {
             My Sanctuary
           </Link>
         </div>
-        {/* Moon phase dot strip */}
-        <div className="flex items-center justify-center gap-1.5 sm:justify-start" aria-hidden="true">
-          {PHASE_DOTS.map((dot, i) => (
-            <span
-              key={i}
-              style={{
-                fontSize: i === phaseIndex ? '1rem' : '0.65rem',
-                color: i === phaseIndex ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.4)',
-                transition: 'all 0.2s',
-                lineHeight: 1,
-              }}
-            >
-              {dot}
-            </span>
-          ))}
-        </div>
+        <MoonCycleStrip moon={moon} />
       </motion.header>
 
       {/* ── Cards stack ── */}
       <div className="px-4 pb-8 flex flex-col gap-3">
-        <MoonCard moon={moon} />
+        <CompactCard href="/moon-ritual" delay={0.1}>
+          <HomeMoonSummary moon={moon} />
+          <ChevronRight className="ml-3 size-4 shrink-0 text-primary/50" aria-hidden="true" />
+        </CompactCard>
         <DailyGuidanceCard {...guidance} />
         <HomeActivity />
         <InnerUniverseGrid />

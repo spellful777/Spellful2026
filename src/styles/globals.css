@@ -853,7 +853,7 @@ html.high-contrast {
 .spark-original > .mb-3:empty, .spark-original-text:empty, .spark-thread-dock:empty { display: none; }
 .spark-original > a { align-self: flex-start; }
 .spark-original-text, .spark-comment-row .prose {
-  margin: .12rem 0 0; color: var(--thread-ink); font: 400 1.07rem/1.34 Georgia, serif; white-space: pre-wrap;
+  margin: .12rem 0 0; color: var(--thread-ink); font: 400 1.07rem/1.34 var(--font-sans); white-space: pre-wrap;
 }
 .spark-thread-heading { display: flex; justify-content: space-between; align-items: baseline; }
 .spark-thread-byline {
@@ -1157,7 +1157,7 @@ body:has(.spark-draft) nav[aria-label="Breadcrumb"] { display: none; }
 .profile-tabs button { font-size: .95rem; }
 .profile-about-feature > a { display: inline-flex; align-items: center; gap: 5px; }
 .profile-reply-original { display: block; border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 10px; }
-.profile-reply-original strong, .spark-byline strong { font-family: var(--font-heading), Georgia, serif; }
+.profile-reply-original strong { font-family: var(--font-heading), Georgia, serif; }
 .profile-reply-original small, .profile-reply-thread > a:first-child { color: hsl(var(--muted-foreground)); }
 .profile-reply-thread { display: grid; gap: 8px; margin: 4px 0 5px 21px; padding-left: 20px; border-left: 2px solid hsl(var(--accent)); }
 
@@ -1228,7 +1228,7 @@ body:has(.spark-draft) nav[aria-label="Breadcrumb"] { display: none; }
 .spark-byline-meta :is(time,.spark-byline-handle) { font-size: .72rem; color: hsl(var(--muted-foreground)); }
 .spark-byline-meta time::before { content: none; }
 .timeline-spark-compact .spark-text {
-  margin-top: 8px; padding: 0; font: 1.08rem/1.38 var(--font-heading), Georgia, serif;
+  margin-top: 8px; padding: 0; font: 1rem/1.5 var(--font-sans);
 }
 .timeline-spark-compact .spark-actions { display: flex; gap: 8px; margin-top: 2px; border: 0; }
 .timeline-spark-compact .spark-actions > :is(a,span) { min-width: 44px; }
@@ -1480,9 +1480,13 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
 }
 .feed-author-line, .feed-community-picker { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem; min-width: 0; }
 .feed-author-line { overflow-wrap: anywhere; }
-.feed-author-line strong { font-family: var(--font-sans); }
+.spark-author-name { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; gap: .2rem; }
+.spark-author-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spark-author-name .official-account-badge { width: .86em; height: .86em; margin: 0; }
+.spark-byline-author .spark-author-name, .spark-thread-identity .spark-author-name { font-family: var(--font-sans); }
+.spark-thread-identity .spark-author-name strong { font-family: inherit; }
 .feed-author-line small, .feed-author-line time { color: hsl(var(--muted-foreground)); font-size: .75rem; }
-.feed-byline > a { flex-shrink: 0; }
+.feed-byline > .spark-byline-author { flex-shrink: 1; }
 .feed-forum, .feed-community-picker { color: hsl(var(--primary)); }
 .feed-community-picker select { color: inherit; max-width: 12rem; background: transparent; min-height: 44px; font-size: .85rem; }
 .feed-community-picker option { background: hsl(var(--card)); color: hsl(var(--foreground)); }

@@ -23,8 +23,10 @@ export function SparkByline({ author, createdAt, stacked = false, community }: {
   const identity = <>
     <AvatarWithFrame src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
       frameKey={author.authorFrame ?? ''} size={36} alt="" className="spark-byline-avatar"/>
-    <strong>{name}</strong>
-    <OfficialAccountBadge official={author.authorOfficial} />
+    <span className="spark-author-name">
+      <strong>{name}</strong>
+      <OfficialAccountBadge official={author.authorOfficial} />
+    </span>
   </>;
   return <div className="spark-byline feed-byline">
     {slug ? <FeedProfilePreview slug={slug} name={name} official={author.authorOfficial} className="spark-byline-author">{identity}</FeedProfilePreview>

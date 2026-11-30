@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { topicPath } from '@/lib/spark-topics';
 import { SparkThreadAuthor } from '@/components/SparkThreadAuthor';
+import { DeletePostDialog } from '@/components/DeletePostDialog';
 import { SparkActions } from '@/components/SparkActions';
 import { CommentLinkPreview } from '@/components/CommentLinkPreview';
 import { ReplyGif } from '@/components/ReplyGif';
@@ -485,7 +486,6 @@ export default function PostThreadPage() {
   const [postEditSaving, setPostEditSaving] = useState(false);
   const [postEditError, setPostEditError] = useState(false);
   const [postConfirmDelete, setPostConfirmDelete] = useState(false);
-  const [postDeleting, setPostDeleting] = useState(false);
 
   const signInPath = '/login?redirect=' + encodeURIComponent(pathname + hash);
 
@@ -541,14 +541,6 @@ export default function PostThreadPage() {
       setMuteStatus(muted ? 'Conversation muted.' : 'Conversation unmuted.');
     } catch { setMuteStatus('Couldn’t change conversation notifications.'); }
     finally { setMuting(false); }
-  };
-
-  const deletePost = async () => {
-    if (!post) return;
-    setPostDeleting(true);
-    const res = await fetch(`/api/community/posts/${post.id}`, { method: 'DELETE' });
-    setPostDeleting(false);
-    if (res.ok) navigate(post.categorySlug ? `/community/${post.categorySlug}` : '/community');
   };
 
   const handleReplyDeleted = (_replyId: number) => {
@@ -953,34 +945,9 @@ export default function PostThreadPage() {
           ) : null}
 
           {spark && editorOpen && !replyTo && composer}
-          {/* Post confirm delete */}
-          <AnimatePresence>
-            {postConfirmDelete && post && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 flex items-center justify-between gap-3"
-              >
-                <p className="text-sm text-destructive font-medium">Delete this post and all its replies?</p>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setPostConfirmDelete(false)}
-                    className="text-xs px-3 py-1.5 rounded border border-border text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={deletePost}
-                    disabled={postDeleting}
-                    className="text-xs px-3 py-1.5 rounded bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors disabled:opacity-50"
-                  >
-                    {postDeleting ? 'Deleting…' : 'Delete post'}
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {postConfirmDelete && post && <DeletePostDialog postId={post.id}
+            onCancel={() => setPostConfirmDelete(false)}
+            onDeleted={() => navigate(post.categorySlug ? `/community/${post.categorySlug}` : '/community')} />}
 
           {/* Post edit form */}
           <AnimatePresence>
