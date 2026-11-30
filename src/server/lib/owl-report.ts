@@ -1,6 +1,5 @@
 import type { Response } from 'express';
 import { and, eq, sql } from 'drizzle-orm';
-import { db } from '@/server/db/client.js';
 import { communityNotifications, communityPosts, communityReplies, communityReports, owlInteractions, user } from '@/server/db/schema.js';
 import { readableReplies, visiblePostForMember } from './community-post-access.js';
 import { OWL_ID } from '@/lib/spellful-owl';

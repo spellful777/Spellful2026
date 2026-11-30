@@ -39,6 +39,7 @@ export const user = mysqlTable('user', {
   pronouns: varchar('pronouns', { length: 60 }).default(''),
   interestTags: json('interest_tags').$type<string[]>(),
   socialLinks: json('social_links').$type<Record<string, string>>(),
+  memberTourPending: boolean('member_tour_pending').notNull().default(false),
   welcomeSent: boolean('welcome_sent').default(false),
   commentGifsEnabled: boolean('comment_gifs_enabled'),
   shareLikesWithCoven: boolean('share_likes_with_coven').notNull().default(false),

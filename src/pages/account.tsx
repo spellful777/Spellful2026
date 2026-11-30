@@ -1,3 +1,4 @@
+import { OWL_AVATAR } from '@/lib/spellful-owl';
 import BigThreeSummary from '@/components/BigThreeSummary';
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
 import { PlusLink } from '@/components/PlusNote';
@@ -832,6 +833,13 @@ export default function AccountPage() {
 
               {/* ── Profile Tab ── */}
               <TabsContent value="profile" className="space-y-4">
+
+                <Link to="/account?tour=welcome" preventScrollReset
+                  className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground hover:border-primary focus-visible:outline-primary">
+                  <img src={OWL_AVATAR} alt="" width={32} height={32} className="size-8 rounded-full" />
+                  Take the Spellful tour
+                  <ChevronRight aria-hidden="true" className="ml-auto size-4 text-primary" />
+                </Link>
 
                 {/* ── Profile Studio CTA ── */}
                 <Link

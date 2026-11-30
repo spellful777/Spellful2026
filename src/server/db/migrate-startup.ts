@@ -65,6 +65,7 @@ export async function runStartupMigration(): Promise<void> {
       { col: 'witch_path',          sql: "ALTER TABLE user ADD COLUMN witch_path VARCHAR(100) DEFAULT ''" },
       { col: 'profile_visibility',  sql: "ALTER TABLE user ADD COLUMN profile_visibility VARCHAR(20) DEFAULT 'private'" },
       { col: 'avatar_style',        sql: "ALTER TABLE user ADD COLUMN avatar_style VARCHAR(50) DEFAULT 'mystic-purple'" },
+      { col: 'member_tour_pending', sql: 'ALTER TABLE user ADD COLUMN member_tour_pending BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'welcome_sent',        sql: 'ALTER TABLE user ADD COLUMN welcome_sent BOOLEAN DEFAULT FALSE' },
       { col: 'cover_image',         sql: 'ALTER TABLE user ADD COLUMN cover_image TEXT NULL DEFAULT NULL' },
       { col: 'cover_preset',        sql: "ALTER TABLE user ADD COLUMN cover_preset VARCHAR(50) NOT NULL DEFAULT ''" },

@@ -56,7 +56,8 @@ if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const sessionRead = method === 'GET' &&
       /^\/api\/(conversations|messages|groups|presence|profile|keys|message-requests)(?:\/|$)/.test(url.pathname);
-    if ((authPath || sessionRead) && (local || url.origin === apiOrigin)) {
+    const tourWrite = method === 'PUT' && url.pathname === '/api/account/member-tour';
+    if ((authPath || sessionRead || tourWrite) && (local || url.origin === apiOrigin)) {
       const target = apiOrigin + url.pathname + url.search;
       const request = input instanceof Request ? new Request(input, init) : new Request(target, init);
       return fetchNativeJson(target, request);

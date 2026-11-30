@@ -12,7 +12,7 @@ import Website from '@/layouts/Website';
 import Breadcrumbs from '@/components/Breadcrumbs';
 import BackToTop from '@/components/BackToTop';
 import RecentlyVisited, { useRecentPages } from '@/components/RecentlyVisited';
-import SolarReturnModal from '@/components/SolarReturnModal';
+import MemberWalkthrough from '@/components/MemberWalkthrough';
 import CovenAlertToast from '@/components/CovenAlertToast';
 
 /**
@@ -92,7 +92,10 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       <MobileBottomNav />
       {!communityHome && !exploreHome && <BackToTop />}
       {!communityHome && <RecentlyVisited />}
-      <SolarReturnModal />
+      {!isPending && viewerId && !['/signup', '/login'].includes(pathname.replace(/\/$/, '')) && (
+        <MemberWalkthrough key={viewerId} memberId={viewerId}
+          pending={'memberTourPending' in session.user && session.user.memberTourPending === true} />
+      )}
       <CovenAlertToast />
     </Website>
   );

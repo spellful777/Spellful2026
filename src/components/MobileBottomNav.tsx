@@ -1,16 +1,7 @@
 import { Link, useLocation } from 'react-router';
-import { BookOpen, Home, Search, User, Users } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { useNotificationCounts } from '@/hooks/useNotificationCounts';
-import { mobileDestination, type MobileDestination } from '@/lib/mobile-navigation';
-
-const TABS = [
-  { label: 'Home', href: '/', Icon: Home, private: false },
-  { label: 'Explore', href: '/explore', Icon: Search, private: false },
-  { label: 'Coven', href: '/community', Icon: Users, private: false },
-  { label: 'Grimoire', href: '/grimoire', Icon: BookOpen, private: true },
-  { label: 'You', href: '/account', Icon: User, private: true },
-] satisfies { label: MobileDestination; href: string; Icon: typeof Home; private: boolean }[];
+import { mobileDestination, MEMBER_TABS } from '@/lib/mobile-navigation';
 
 export default function MobileBottomNav() {
   const { session, isPending } = useSession();
@@ -21,7 +12,7 @@ export default function MobileBottomNav() {
   return <nav aria-label="Mobile bottom navigation" aria-hidden={isPending || undefined}
     data-home-palette={pathname === '/' && (session || new URLSearchParams(search).get('feed') === 'explore') ? true : undefined}
     className="fixed inset-x-0 bottom-0 z-50 grid min-h-14 grid-cols-5 border-t border-primary/20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-    {!isPending && TABS.map(({ label, href, Icon, private: authRequired }) => {
+    {!isPending && MEMBER_TABS.map(({ label, href, Icon, private: authRequired }) => {
       const destination = href;
       const selected = active === label;
       const badge = label === 'Coven' && session ? counts.total : 0;

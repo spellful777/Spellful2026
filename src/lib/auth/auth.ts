@@ -55,6 +55,8 @@ function createAuth() {
           input: false,
           returned: true,
         },
+        // Set on account creation, including social sign-up. Migrated members keep the database default.
+        memberTourPending: { type: 'boolean', defaultValue: true, input: false, returned: true },
         // No defaultValue — must be NULL until the user sets one.
         // An empty-string default causes ER_DUP_ENTRY on the unique index
         // when a second user signs up before choosing a username.
