@@ -51,6 +51,19 @@ export default function FaqPage() {
     finally { setLoading(false); }
   }
 
+  useEffect(() => {
+    if (!data) return;
+    function openLinkedQuestion() {
+      const id = Number(window.location.hash.match(/^#faq-(\d+)$/)?.[1]);
+      if (!id || !data?.items.some(item => item.id === id)) return;
+      setOpenIds(ids => new Set([...ids,id]));
+      document.getElementById('faq-'+id)?.scrollIntoView({block:'center'});
+    }
+    openLinkedQuestion();
+    window.addEventListener('hashchange',openLinkedQuestion);
+    return () => window.removeEventListener('hashchange',openLinkedQuestion);
+  }, [data]);
+
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     void loadFaq(search, activeCategory !== 'All' ? activeCategory : undefined);
@@ -215,7 +228,7 @@ export default function FaqPage() {
 // ── Accordion item ────────────────────────────────────────────────────────────
 function FaqAccordionItem({ item, isOpen, onToggle }: { item: FaqItem; isOpen: boolean; onToggle: () => void }) {
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
+    <div id={'faq-'+item.id} className="rounded-xl border border-border bg-card overflow-hidden">
       <button
         onClick={onToggle}
         className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-muted/30 transition-colors"

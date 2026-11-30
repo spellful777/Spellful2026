@@ -1,3 +1,4 @@
+import { isOwlReport } from '@/lib/spellful-owl';
 import { ConversationSettings } from './ConversationSettings';
 import { validReplyPolicy, type ReplyPolicy } from '@/lib/conversation-settings';
 import { useCommunitySubmission } from '@/lib/use-community-submission';
@@ -93,6 +94,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const count = countSparkCharacters(text);
+  const privateReport = isOwlReport(text);
   const overLimit = count > SPARK_LIMIT;
   const author = session?.user;
   const member = author as { username?: string; avatarPreset?: string } | undefined;
@@ -148,7 +150,14 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
         headers: { 'Content-Type': 'application/json' },
         body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, postLocation: postLocation.trim() || undefined, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
       });
-      const result = await response.json() as { id?: number; error?: string };
+      const result = await response.json() as { id?: number; error?: string; privateReport?: boolean };
+      if (response.ok && result.privateReport) {
+        didPublish.current = true;
+        markSubmitted();
+        try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }
+        navigate('/community/notifications');
+        return;
+      }
       if (!response.ok || !result.id) throw new Error(result.error ?? 'Couldn’t publish your Post.');
       didPublish.current = true;
       markSubmitted();
@@ -170,7 +179,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           </button>);
   const postButton = (<button type="submit" disabled={(!!destination && audience === 'coven') || (!session && !readingDraft) || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
             aria-busy={submitting} className="spark-draft-post coven-press gold-action">
-            {submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : error ? 'Retry post' : 'Post'}
+            {privateReport ? (submitting ? 'Sending…' : 'Send private report') : submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : error ? 'Retry post' : 'Post'}
           </button>);
   const avatar = author && (<img src={profileAvatar(author.image, member?.avatarPreset)} alt="" onError={event => {
               const fallback = profileAvatar(null, member?.avatarPreset);
@@ -219,6 +228,8 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           <textarea ref={field} id="spark-text" value={text} readOnly={submitting}
             onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading ? "Add a caption (optional)…" : "What’s on your mind?"}
             aria-describedby={inline ? count ? 'inline-spark-count' : undefined : 'spark-count'} aria-invalid={overLimit} />
+          {privateReport ? <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>
+            : !text && !readingId && !quotedPostId && <p className="text-xs text-muted-foreground">Tag @spellful for help or a lesson.</p>}
           {readingId ? reading ? <>
             <p className="text-xs text-muted-foreground">Feed preview · {audience === 'public' ? 'Public' : 'Coven only'}</p>
             {reading.type === 'tarot' && <label className="flex min-h-11 items-center gap-2 text-sm">

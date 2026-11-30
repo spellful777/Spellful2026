@@ -12,7 +12,7 @@ const SECTIONS = [
   {
     icon: <Flag className="w-5 h-5" />,
     title: 'Reporting Content',
-    body: 'Every post, comment, and member profile has a report option in the three-dot menu. Reports are confidential and reviewed by the moderation team. You can report harassment, hate speech, spam, scams, harmful misinformation, inappropriate content, and privacy violations.',
+    body: 'Every post, comment, and member profile has a report option in the three-dot menu. You can also reply “@spellful report this” on a post or comment. Your report goes privately to the moderation team, and the owl confirms it in community notifications. You can report harassment, hate speech, spam, scams, harmful misinformation, inappropriate content, and privacy violations.',
     action: null,
   },
   {

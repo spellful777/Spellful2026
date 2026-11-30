@@ -1,3 +1,7 @@
+import { communityQuestionText } from '@/lib/community-mentions';
+import { claimFirstPost, owlConversation } from '@/server/lib/community-owl.js';
+import { isOwlReport } from '@/lib/spellful-owl';
+import { receiveOwlReport } from '@/server/lib/owl-report.js';
 import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
 import { generateDailyHoroscope } from '@/lib/horoscope-engine';
 import { findTopic } from '@/lib/spark-topics';
@@ -45,6 +49,15 @@ export default async function handler(req: Request, res: Response) {
   const { replyPolicy = 'everyone', allowReshares = audience === 'public' } = req.body;
   if (!validReplyPolicy(replyPolicy) || typeof allowReshares !== 'boolean') {
     return res.status(400).json({ error: 'Choose valid conversation settings.' });
+  }
+  const questionText = typeof body !== 'string' ? '' : type==='spark' ? body : communityQuestionText(body);
+  const reportText = isOwlReport(questionText) ? questionText : (type !== 'spark' && typeof title==='string' && isOwlReport(title) ? title+' '+questionText : '');
+  if (reportText) {
+    if (countSparkCharacters(reportText) > (type==='spark' ? SPARK_LIMIT : 500) || (Array.isArray(mediaIds) && mediaIds.length) || sparkReading || sharedReading || imageUrl)
+      return res.status(400).json({error:'Please send a short text-only report.'});
+    const link = reportText.match(/(?:^|\s)(?:https:\/\/spellful\.com)?\/community\/post\/(\d+)\b(?:#reply-(\d+))?/i);
+    return receiveOwlReport(res,{member:session.user.id,postId:quotedPostId ?? (link ? Number(link[1]) : undefined),
+      replyId:quotedReplyId ?? (link?.[2] ? Number(link[2]) : undefined),details:reportText,token:req.body.draftToken});
   }
   if (type === 'spark') {
     if (postLocation != null && (typeof postLocation !== 'string' || postLocation.length > 80 || /[\u0000-\u001f\u007f]/u.test(postLocation))) {
@@ -127,6 +140,7 @@ export default async function handler(req: Request, res: Response) {
         .orderBy(asc(sparkMediaUploads.id)).for('update') : [];
       if (uploads.length !== mediaIds.length || !fitsSparkMedia(uploads.map(upload => upload.kind))) return null;
       const byId = new Map(uploads.map(upload => [upload.id, upload]));
+      const first = await claimFirstPost(tx,session.user.id);
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, forumPost: categoryId !== undefined, type, title: text, body: sparkBodyHtml(text),
         replyPolicy, allowReshares, audience, imageUrl: imageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, postLocation: location, sparkTopic: topic, sparkReading: reading,
@@ -134,6 +148,7 @@ export default async function handler(req: Request, res: Response) {
       }).$returningId();
       if (uploads.length) await tx.update(sparkMediaUploads).set({ postId: created.id })
         .where(inArray(sparkMediaUploads.id, mediaIds));
+      await owlConversation(tx,{member:session.user.id,postId:created.id,text,first});
       return created;
     });
     if (conflict) return res.status(409).json({error:'This submission belongs to a different draft.'});
@@ -176,28 +191,32 @@ export default async function handler(req: Request, res: Response) {
   const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(and(eq(communityCategories.id, categoryId), forumAllows(session.user.id))).limit(1);
   if (!cat) return res.status(404).json({ error: 'Category not found' });
 
-  const [result] = await db.insert(communityPosts).values({
-    userId: session.user.id,
-    categoryId,
-    type,
-    title: title.trim().slice(0, 300),
-    body: postBody, replyPolicy, allowReshares,
-    audience,
-    tags: tags.slice(0, 500),
-    imageUrl: imageUrl ?? null,
-  });
-
-  const postId = (result as unknown as { insertId: number }).insertId;
-
-  // Create poll if provided
-  if (poll?.question && Array.isArray(poll.choices) && poll.choices.length >= 2 && poll.choices.length <= 6) {
-    await db.insert(communityPolls).values({
-      postId,
-      question: poll.question.slice(0, 500),
-      choices: poll.choices.map((c: string) => c.trim()).filter(Boolean),
-      closesAt: poll.closesAt ? new Date(poll.closesAt) : null,
+  const postId = await db.transaction(async tx => {
+    const [result] = await tx.insert(communityPosts).values({
+      userId: session.user.id,
+      categoryId,
+      type,
+      title: title.trim().slice(0, 300),
+      body: postBody, replyPolicy, allowReshares,
+      audience,
+      tags: tags.slice(0, 500),
+      imageUrl: imageUrl ?? null,
     });
-  }
+
+    const postId = result.insertId;
+
+    // Create poll if provided
+    if (poll?.question && Array.isArray(poll.choices) && poll.choices.length >= 2 && poll.choices.length <= 6) {
+      await tx.insert(communityPolls).values({
+        postId,
+        question: poll.question.slice(0, 500),
+        choices: poll.choices.map((c: string) => c.trim()).filter(Boolean),
+        closesAt: poll.closesAt ? new Date(poll.closesAt) : null,
+      });
+    }
+    await owlConversation(tx,{member:session.user.id,postId,text:title.trim()+' '+questionText});
+    return postId;
+  });
 
   await notifyCommunityMentions({ html: body, actorId: session.user.id, postId }).catch(() => {
     console.error('community.mention-notifications.failed');

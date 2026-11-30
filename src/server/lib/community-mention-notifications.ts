@@ -15,7 +15,7 @@ export async function notifyCommunityMentions({
   alreadyNotified?: string | string[];
   tx?: Pick<typeof db, 'select' | 'insert'>;
 }) {
-  const names = communityMentionRecipients(html);
+  const names = communityMentionRecipients(html).filter(name => name !== 'spellful');
   if (!names.length) return;
 
   const excluded = await getBlockedUserIds(actorId);

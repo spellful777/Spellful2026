@@ -1,3 +1,7 @@
+import { communityQuestionText } from '@/lib/community-mentions';
+import { OWL_ID, isOwlReport } from '@/lib/spellful-owl';
+import { owlConversation } from '@/server/lib/community-owl.js';
+import { receiveOwlReport } from '@/server/lib/owl-report.js';
 import { isSparkMediaId } from '@/lib/spark-media';
 import { maxSparkPhotos } from '@/server/lib/spark-media.js';
 import { replyPreviewFields } from '@/server/lib/reply-preview.js';
@@ -29,6 +33,13 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   const [post] = await db.select({ userId: communityPosts.userId, type: communityPosts.type, isLocked: communityPosts.isLocked }).from(communityPosts).where(visiblePostForMember(postId, session.user.id)).limit(1);
   if (!post) return res.status(404).json({ error: 'Post not found' });
+  const questionText = typeof req.body.body !== 'string' ? '' : post.type==='spark' ? req.body.body : communityQuestionText(req.body.body);
+  if (isOwlReport(questionText)) {
+    if (countSparkCharacters(questionText) > (post.type==='spark' ? SPARK_COMMENT_LIMIT : 500) || req.body.mediaIds?.length || req.body.gifUrl || req.body.sharedReading)
+      return res.status(400).json({error:'Send a text-only report of up to 280 characters.'});
+    return receiveOwlReport(res,{member:session.user.id,postId,replyId:req.body.parentId ?? undefined,
+      details:questionText,token:req.body.draftToken});
+  }
   if (post.isLocked) return res.status(403).json({ error: 'Post is locked' });
 
   const { suppressLinkPreview, body = '', parentId, followUp = false, sharedReading, gifUrl: rawGif, mediaIds = [] } = req.body as {
@@ -111,6 +122,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       .where(eq(communityPosts.id, postId));
     const recipients = await notifyConversationReply({postId,replyId:result.insertId,actor:session.user.id,owner:post.userId,parent:parentAuthor}, tx);
     if (!followUp) await notifyCommunityMentions({tx,html:replyBody,actorId:session.user.id,postId,replyId:result.insertId,alreadyNotified:recipients});
+    await owlConversation(tx,{member:session.user.id,postId,replyId:result.insertId,depth,text:questionText,toOwl:parentAuthor===OWL_ID});
     return {id: result.insertId};
   });
   if (invalidPhotos) return res.status(409).json({error:'A photo is no longer available. Remove it and attach it again.'});

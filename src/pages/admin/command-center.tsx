@@ -1,3 +1,4 @@
+import { OwlInbox } from '@/components/admin/OwlInbox';
 /**
  * /admin/command-center — Owner Command Center
  * 9-tab unified control panel. Owner-only (platform_role = 'owner').
@@ -52,6 +53,7 @@ const TABS = [
   { id: 'dashboard',     label: 'Dashboard',       icon: LayoutDashboard },
   { id: 'members',       label: 'Members',          icon: Users },
   { id: 'community',     label: 'Community',        icon: MessageSquare },
+  { id: 'owl',           label: '@spellful support', icon: HelpCircle },
   { id: 'messaging',     label: 'Messaging',        icon: Mail },
   { id: 'monetization',  label: 'Monetization',     icon: CreditCard },
   { id: 'email',         label: 'Email Marketing',  icon: TrendingUp },
@@ -3311,6 +3313,7 @@ export default function CommandCenterPage() {
     switch (activeTab) {
       case 'dashboard':    return <DashboardTab />;
       case 'integrations': return <IntegrationsTab />;
+      case 'owl':          return <OwlInbox />;
       case 'help':         return <HelpTab />;
       case 'members':
         return <MembersTab />;

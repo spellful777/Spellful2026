@@ -1,8 +1,9 @@
+import { isOwlReport } from '@/lib/spellful-owl';
 import type { FeedReply } from '@/hooks/useCommunity';
 import { profileAvatar } from '@/lib/default-avatars';
 import { useCommunitySubmission } from '@/lib/use-community-submission';
 import { useState, useEffect, useId, useRef } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useNavigate, useLocation } from 'react-router';
 import { SparkAttachments, useSparkAttachments } from './SparkAttachments';
 import { ReplyGif } from './ReplyGif';
 import { useSession } from '@/lib/auth/auth-client';
@@ -84,6 +85,8 @@ function ReplyDraft({
     try { sessionStorage.setItem(draftKey, JSON.stringify({body, gifUrl, removedPreview,
       photos: photos.uploads.filter(u => u.state === 'ready').map(u => ({ id: u.id, kind: u.kind, name: u.file.name }))})); } catch { /* optional storage */ }
   }, [draftKey, loadedKey, body, gifUrl, removedPreview, photos.uploads]);
+  const navigate = useNavigate();
+  const privateReport = isOwlReport(body);
   const count = countSparkCharacters(body);
   const tooLong = !!sparkAuthor && count > SPARK_COMMENT_LIMIT;
   useEffect(() => {
@@ -124,6 +127,7 @@ function ReplyDraft({
       setGifUrl(null);
       setGifOpen(false);
       setFollowUp(false);
+      if (created.privateReport) { navigate('/community/notifications'); return; }
       onSubmitted(created.id, created.reply);
       onClear();
     } catch (failure) {
@@ -195,9 +199,10 @@ function ReplyDraft({
           onClick={() => setGifOpen(open => !open)}>
           <span aria-hidden="true" className="rounded border border-current px-1 text-xs font-semibold">GIF</span>
         </button>}
-        <button type="button" className="thread-send" aria-label={error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
+        <button type="button" className="thread-send" aria-label={privateReport ? 'Send private report' : error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
       </div>
       <SparkAttachments attachments={photos} disabled={submitting} photosOnly />
+      {privateReport && <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>}
       {showCount && <small id={countId} aria-invalid={tooLong}>{count} / {SPARK_COMMENT_LIMIT}</small>}
       {optionsOpen && <div className="thread-extras">
         <details><summary>Post options</summary><Link to="/community/new" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: photos.uploads.length || gifUrl ? 'Your attachments stay in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
@@ -227,7 +232,7 @@ function ReplyDraft({
     {input}
     <SparkAttachments attachments={photos} disabled={submitting} photosOnly />
     <div className="flex justify-end mt-2"><Button size="sm" disabled={disabled} onClick={submit}><Send size={14}/>
-      {submitting ? community_post.postingLabel : followUp ? 'Post follow-up' : community_post.postReplyLabel}
+      {privateReport ? 'Send private report' : submitting ? community_post.postingLabel : followUp ? 'Post follow-up' : community_post.postReplyLabel}
     </Button></div>
   </div>;
 }

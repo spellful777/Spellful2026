@@ -827,6 +827,29 @@ export const communityWelcomePin = mysqlTable('community_welcome_pin', {
   postId: int('post_id').notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
 });
 
+export const owlWelcomes = mysqlTable('owl_welcomes', {
+  memberId: varchar('member_id', {length:36}).primaryKey().references(() => user.id, {onDelete:'cascade'}),
+});
+export const owlReportLocks = mysqlTable('owl_report_locks', {
+  memberId: varchar('member_id', {length:36}).primaryKey().references(() => user.id, {onDelete:'cascade'}),
+});
+
+export const owlInteractions = mysqlTable('owl_interactions', {
+  id: int('id').primaryKey().autoincrement(),
+  memberId: varchar('member_id', {length:36}).notNull().references(() => user.id, {onDelete:'cascade'}),
+  kind: varchar('kind', {length:20}).notNull(),
+  status: varchar('status', {length:16}).notNull(),
+  postId: int('post_id').references(() => communityPosts.id, {onDelete:'set null'}),
+  replyId: int('reply_id').references(() => communityReplies.id, {onDelete:'set null'}),
+  reportId: int('report_id').unique().references(() => communityReports.id, {onDelete:'set null'}),
+  question: text('question'),
+  answer: text('answer').notNull(),
+  path: varchar('path', {length:250}),
+  staffId: varchar('staff_id', {length:36}),
+  staffNote: text('staff_note'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, t => [index('idx_owl_status').on(t.status,t.id), index('idx_owl_member').on(t.memberId,t.kind,t.createdAt)]);
+
 export const communityNotifications = mysqlTable('community_notifications', {
   id: int('id').primaryKey().autoincrement(),
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),

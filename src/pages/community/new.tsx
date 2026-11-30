@@ -352,7 +352,8 @@ function DiscussionComposer() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dataToSend),
       });
-      const data = await res.json().catch(() => ({})) as { id?: number; error?: string };
+      const data = await res.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean };
+      if (res.ok && data.privateReport) { navigate('/community/notifications'); return; }
       if (!res.ok || !data.id) throw new Error(data.error ?? community_new.errors.generic);
       navigate(followUpPostId ? `${destination}#reply-${data.id}` : `/community/post/${data.id}`);
     } catch (failure) {

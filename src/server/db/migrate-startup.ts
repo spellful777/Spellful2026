@@ -1,3 +1,4 @@
+import { OWL_ID, OWL_AVATAR } from '@/lib/spellful-owl';
 /**
  * Startup migration — adds any missing user-table columns.
  *
@@ -1981,6 +1982,39 @@ export async function runStartupMigration(): Promise<void> {
         [rows]
       );
     }
+    step = 'community-owl';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_welcomes (
+      member_id VARCHAR(36) PRIMARY KEY, FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_report_locks (
+      member_id VARCHAR(36) PRIMARY KEY, FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.beginTransaction();
+    const [backfill] = await conn.execute<mysql.ResultSetHeader>(
+      "INSERT IGNORE INTO spellful_data_migrations (name) VALUES ('owl_existing_posters')"
+    );
+    if (backfill.affectedRows) await conn.execute(`INSERT IGNORE INTO owl_welcomes (member_id)
+      SELECT DISTINCT user_id FROM community_posts WHERE type='spark' AND reshare_of IS NULL`);
+    await conn.commit();
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_interactions (
+      id INT PRIMARY KEY AUTO_INCREMENT, member_id VARCHAR(36) NOT NULL, kind VARCHAR(20) NOT NULL,
+      status VARCHAR(16) NOT NULL, post_id INT NULL, reply_id INT NULL, report_id INT UNIQUE,
+      question TEXT, answer TEXT NOT NULL, path VARCHAR(250), staff_id VARCHAR(36), staff_note TEXT,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_owl_status(status,id), INDEX idx_owl_member(member_id,kind,created_at),
+      FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE,
+      FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE SET NULL,
+      FOREIGN KEY (reply_id) REFERENCES community_replies(id) ON DELETE SET NULL,
+      FOREIGN KEY (report_id) REFERENCES community_reports(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    // No sign-in credentials or staff privileges. A previous handle holder keeps their identity.
+    await conn.execute(`INSERT INTO user
+      (id,name,email,username,username_normalized,image,bio,profile_visibility,account_type,
+       guestbook_enabled,invite_permission,message_permission,hide_online_status)
+      VALUES (?, 'Spellful Owl · Bot', 'community-owl@spellful.invalid','spellful','spellful',?,?,
+       'public','official',FALSE,'nobody','nobody',TRUE) ON DUPLICATE KEY UPDATE id=id`,
+      [OWL_ID, OWL_AVATAR, 'Your community owl. Tag @spellful for a hand finding things. To flag a post privately, reply “@spellful report this”. A human reviews reports.']);
+
   } catch (e) {
     // Non-fatal — log and continue; the server still starts
     const code = e instanceof Error && 'code' in e && typeof e.code === 'string'

@@ -19,7 +19,7 @@ import { community_notifications } from 'virtual:content';
 
 interface CommunityNotification {
   id: number;
-  type: 'unavailable' | 'conversation' | 'direct_reply' | 'reply' | 'like' | 'mention' | 'follow_up' | 'answer' | 'follow' | 'system';
+  type: 'owl' | 'owl_staff' | 'unavailable' | 'conversation' | 'direct_reply' | 'reply' | 'like' | 'mention' | 'follow_up' | 'answer' | 'follow' | 'system';
   postId: number | null;
   replyId: number | null;
   message: string | null;
@@ -69,7 +69,7 @@ function NotifRow({
   const isConversation = ['unavailable','direct_reply','reply','like'].includes(notif.type);
   const ago = formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true });
   const isMuted = notif.postId ? mutedPostIds.has(notif.postId) : false;
-  const typeLabel = notif.type === 'unavailable' ? 'Unavailable' : notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
+  const typeLabel = notif.type === 'owl_staff' ? 'Staff follow-up' : notif.type === 'owl' ? 'Private owl message' : notif.type === 'unavailable' ? 'Unavailable' : notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
     ? 'Follow-up'
     : community_notifications.types[notif.type] ?? community_notifications.types.system;
 
@@ -129,7 +129,8 @@ function NotifRow({
         </p>
 
         }
-        {notif.message && (destination
+        {notif.type==='owl' && notif.message?.includes('\n/') ? <p className="text-sm">{notif.message.split('\n/')[0]}{' '}
+          <Link className="text-primary underline" onClick={handleClick} to={'/'+notif.message.split('\n/')[1]}>Open resource</Link></p> : notif.message && (destination
           ? <Link className="mt-0.5 block text-sm text-foreground hover:underline" to={destination} onClick={handleClick}>{notif.message}</Link>
           : <p className="mt-0.5 text-xs text-muted-foreground">{notif.message}</p>
         )}
