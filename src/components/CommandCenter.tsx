@@ -372,9 +372,10 @@ function InnerUniverseGrid() {
     </div>
     <div className="grid grid-cols-3 gap-1.5">
       {UNIVERSE_ITEMS.map(({ href, icon: Icon, label }) => <Link key={href} to={href}
-        className="coven-press flex min-h-12 min-w-0 items-center gap-1 rounded-xl border border-border bg-card px-1.5 text-xs hover:border-primary/50">
-        <Icon className="size-4 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" />
-        <span>{label}</span>
+        className="coven-press flex min-h-12 min-w-0 items-center gap-1.5 rounded-xl border border-border bg-card px-2 text-xs text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary sm:gap-2 sm:px-3 sm:text-sm"
+        style={{ fontFamily: 'var(--font-sans)' }}>
+        <Icon className="size-4 shrink-0 text-primary sm:size-5" strokeWidth={1.6} aria-hidden="true" />
+        <span className="min-w-0 leading-tight">{label}</span>
       </Link>)}
     </div>
   </section>;
@@ -623,8 +624,16 @@ export default function CommandCenter({ name }: { name?: string | null }) {
         <DailyGuidanceCard {...guidance} />
         <HomeActivity />
         <InnerUniverseGrid />
+        <Link to="/community" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
+          <span className="relative shrink-0" aria-hidden="true"><Moon className="size-5" strokeWidth={1.6} /><Sparkles className="absolute -right-1 -top-1 size-3" strokeWidth={1.5} /></span>
+          <span className="relative z-10 whitespace-nowrap">For You</span>
+          <svg className="pointer-events-none ml-auto h-9 w-[48%] text-primary" viewBox="0 0 180 36" fill="none" aria-hidden="true">
+            <path d="M1 27 C35 43 55 2 90 15 S135 36 179 5" stroke="currentColor" strokeOpacity=".22" strokeDasharray="1 5" strokeLinecap="round" />
+            {[ [24,28,2], [57,14,3], [93,16,5], [132,23,2], [164,12,3] ].map(([x,y,s]) => <path key={x} d={`M${x-s} ${y} H${x+s} M${x} ${y-s} V${y+s}`} stroke="currentColor" strokeOpacity=".65" strokeLinecap="round" />)}
+          </svg>
+          <ChevronRight className="relative size-4 shrink-0" aria-hidden="true" />
+        </Link>
         <CosmicWeatherStrip forecast={guidance.horoscope} />
-        <Link to="/community" className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm text-primary"><Sparkles className="size-4" /> For You <ChevronRight className="ml-auto size-4" /></Link>
         <CosmicCalendarCard />
       </div>
     </section>
