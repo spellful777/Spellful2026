@@ -2723,6 +2723,7 @@ function HelpTab() {
 type EmailDays = 7 | 30 | 90;
 
 interface EmailKpis {
+  unconfirmed: number;
   total: number; sent: number; failed: number; skipped: number;
   uniqueRecipients: number; deliveryRate: number | null;
 }
@@ -2791,22 +2792,24 @@ function EmailMarketingTab() {
     if (!data?.scheduler) return;
     setPauseLoading(true);
     try {
-      await fetch('/api/moments/status', {
+      const response = await fetch('/api/moments/status', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ paused: !data.scheduler.paused }),
       });
+      if (!response.ok) throw new Error();
       await load(days);
-    } catch { /* non-fatal */ }
+    } catch { setError('Could not change the scheduler status.'); }
     setPauseLoading(false);
   }
 
   async function runNow() {
     setRunLoading(true);
     try {
-      await fetch('/api/moments/run', { method: 'POST' });
+      const response = await fetch('/api/moments/run', { method: 'POST' });
       await load(days);
-    } catch { /* non-fatal */ }
+      if (!response.ok) setError('The scheduler reported an error. Check the latest run below.');
+    } catch { setError('Could not reach the scheduler.'); }
     setRunLoading(false);
   }
 
@@ -2814,6 +2817,12 @@ function EmailMarketingTab() {
   const labelStyle = { color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: '0.75rem', textTransform: 'uppercase' as const, letterSpacing: '0.05em' } as const;
   const valueStyle = { color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)', fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.1 } as const;
   const subStyle = { color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: '0.75rem' } as const;
+
+  const scheduler = data?.scheduler;
+  const schedulerStatus = !scheduler?.lastRunAt ? 'Awaiting first run'
+    : scheduler.lastRunErrorDetail || scheduler.lastRunErrorCount > 0 ? 'Error'
+    : Date.now() - Date.parse(scheduler.lastRunAt) > 45 * 60_000 ? 'Overdue' : 'Healthy';
+  const statusLabel = scheduler?.paused ? 'Paused' : schedulerStatus;
 
   const sortedOccasions = data ? [...data.occasions].sort((a, b) => {
     if (sortCol === 'deliveryRate') return (b.deliveryRate ?? -1) - (a.deliveryRate ?? -1);
@@ -2866,7 +2875,7 @@ function EmailMarketingTab() {
         </div>
       )}
 
-      {!loading && !error && data && (
+      {!loading && data && (
         <>
           {/* Scheduler status card */}
           <div style={cardStyle}>
@@ -2876,22 +2885,11 @@ function EmailMarketingTab() {
                 <div className="flex items-center gap-2 mt-1">
                   <span className="inline-block w-2.5 h-2.5 rounded-full"
                     style={{
-                      background: !data.scheduler
-                        ? 'hsl(var(--muted-foreground))'
-                        : data.scheduler.paused
-                          ? 'hsl(var(--warning))'
-                          : (data.scheduler.consecutiveFailDays > 0 || data.scheduler.lastRunErrorDetail)
-                            ? 'hsl(var(--destructive))'
-                            : 'hsl(var(--success))',
+                      background: statusLabel === 'Healthy' ? 'hsl(var(--success))'
+                        : statusLabel === 'Error' ? 'hsl(var(--destructive))' : 'hsl(var(--warning))',
                     }} />
                   <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
-                    {!data.scheduler
-                      ? 'No state yet'
-                      : data.scheduler.paused
-                        ? 'Paused'
-                        : (data.scheduler.consecutiveFailDays > 0 || data.scheduler.lastRunErrorDetail)
-                          ? 'Error'
-                          : 'Healthy'}
+                    {statusLabel}
                   </span>
                 </div>
                 {data.scheduler && (
@@ -2931,12 +2929,13 @@ function EmailMarketingTab() {
           {/* KPI cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Total Sends', value: data.kpis.total.toLocaleString(), sub: `last ${days} days` },
-              { label: 'Delivered', value: data.kpis.sent.toLocaleString(), sub: 'status = sent' },
+              { label: 'Campaign records', value: data.kpis.total.toLocaleString(), sub: `last ${days} days` },
+              { label: 'Accepted by email provider', value: data.kpis.sent.toLocaleString(), sub: 'Gateway receipt recorded' },
               { label: 'Failed', value: data.kpis.failed.toLocaleString(), sub: 'status = failed', warn: data.kpis.failed > 0 },
-              { label: 'Skipped', value: data.kpis.skipped.toLocaleString(), sub: 'dedup / no consent' },
+              { label: 'Skipped', value: data.kpis.skipped.toLocaleString(), sub: 'Logged skips' },
               { label: 'Unique Recipients', value: data.kpis.uniqueRecipients.toLocaleString(), sub: 'deduplicated' },
-              { label: 'Delivery Rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ total', note: 'Provider-accepted; not confirmed inbox delivery' },
+              { label: 'Unconfirmed', value: (data.kpis.unconfirmed ?? 0).toLocaleString(), sub: 'Missing gateway acknowledgement', warn: data.kpis.unconfirmed > 0 },
+              { label: 'Acceptance rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ total', note: 'Based on gateway receipts' },
             ].map(k => (
               <div key={k.label} style={cardStyle}>
                 <p style={labelStyle}>{k.label}</p>
@@ -3006,7 +3005,7 @@ function EmailMarketingTab() {
                 </table>
               </div>
               <p style={{ ...subStyle, marginTop: '0.75rem', fontStyle: 'italic' }}>
-                Delivery rate = sent ÷ total attempts. Does not confirm inbox delivery or open tracking.
+                Acceptance rate is the percentage of campaign records with a gateway receipt.
               </p>
             </div>
           )}

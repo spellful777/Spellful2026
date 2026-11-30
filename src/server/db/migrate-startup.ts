@@ -1335,6 +1335,17 @@ export async function runStartupMigration(): Promise<void> {
       }
     }
 
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS email_events (
+        id INT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(36) NOT NULL, event_type VARCHAR(60) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'queued', attempts INT NOT NULL DEFAULT 0,
+        message_id VARCHAR(255), last_error VARCHAR(500), queued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        sent_at TIMESTAMP NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY email_events_user_event_uidx (user_id, event_type),
+        FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
     // ── marketing_consent table ──────────────────────────────────────────────
     // One row per (userId, category). Upserted on every preference change.
     try {
@@ -1388,6 +1399,18 @@ export async function runStartupMigration(): Promise<void> {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.moments_email_sends.error', msg: msg.slice(0, 120) }));
+    }
+
+    // Existing installations retain their historical receipts and get a bounded retry counter.
+    const [sendColumns] = await conn.query<mysql.RowDataPacket[]>('SHOW COLUMNS FROM moments_email_sends');
+    const sendLogAdditions = [
+      ['attempts', 'ALTER TABLE moments_email_sends ADD COLUMN attempts INT NOT NULL DEFAULT 0'],
+      ['last_attempt_at', 'ALTER TABLE moments_email_sends ADD COLUMN last_attempt_at TIMESTAMP NULL'],
+    ] as const;
+    for (const [column, alter] of sendLogAdditions) {
+      if (sendColumns.some(row => row.Field === column)) continue;
+      try { await conn.execute(alter); }
+      catch (err) { if ((err as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw err; }
     }
 
     // ── moments_scheduler_state table ────────────────────────────────────────

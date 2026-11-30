@@ -30,20 +30,26 @@ function apiDevPlugin(): Plugin {
     name: "api-dev",
     apply: "serve",
     configureServer(server: ViteDevServer) {
-      let startupMigration: Promise<void> | undefined;
+      const startupMigration = process.env.NODE_ENV === 'production'
+        ? server.ssrLoadModule('/src/server/db/migrate-startup.ts').then(mod => mod.runStartupMigration())
+        : undefined;
+      if (startupMigration) {
+        let closed = false;
+        let stop: (() => void) | undefined;
+        server.httpServer?.once('close', () => { closed = true; stop?.(); });
+        void startupMigration.then(() => server.ssrLoadModule('/src/server/lib/moments-scheduler.ts'))
+          .then(mod => {
+            if (closed) return;
+            stop = mod.stopMomentsScheduler;
+            mod.startMomentsScheduler();
+          }).catch(() => console.error('moments.scheduler.start_failed'));
+      }
 
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith("/api")) return next();
         try {
+          await startupMigration;
           const mod = await server.ssrLoadModule("/src/server/entry.ts");
-          // GoDaddy can serve the published app through Vite, where the
-          // standalone server's startup code does not run.
-          if (process.env.NODE_ENV === "production") {
-            startupMigration ??= server
-              .ssrLoadModule("/src/server/db/migrate-startup.ts")
-              .then(({ runStartupMigration }) => runStartupMigration());
-            await startupMigration;
-          }
           const handler = mod.default;
           handler(req, res, next);
         } catch (err) {

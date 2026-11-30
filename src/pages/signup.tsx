@@ -115,7 +115,8 @@ export default function SignupPage() {
     if (usernameAvailable === null || usernameChecking) { setError('Please wait while we check your username.'); return; }
     setLoading(true);
     try {
-      const result = await authClient.signUp.email({ name, email, password });
+      const registration = { name, email, password, marketingConsent: { birthday: consentBirthday, moon_seasonal: consentMoon } };
+      const result = await authClient.signUp.email(registration);
       if (!result) {
         setError('Something went wrong. Please try again.');
         return;
@@ -134,8 +135,6 @@ export default function SignupPage() {
 
   async function saveSignupMeta() {
     try {
-      // Trigger welcome email (belt-and-suspenders fallback — server hook is primary)
-      void fetch('/api/welcome-email', { method: 'POST', credentials: 'include' });
       // Save signup source if provided (fire-and-forget)
       if (signupSource) {
         void fetch('/api/account/signup-source', {
@@ -145,16 +144,6 @@ export default function SignupPage() {
           body: JSON.stringify({ source: signupSource }),
         });
       }
-      // Save marketing consent choices (fire-and-forget)
-      void fetch('/api/account/email-consent', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          categories: { birthday: consentBirthday, moon_seasonal: consentMoon },
-          source: 'signup',
-        }),
-      });
       // Save chosen username (authenticated now — session just created)
       if (username) {
         await fetch('/api/username/change', {
@@ -225,7 +214,8 @@ export default function SignupPage() {
     setResending(true);
     setError('');
     try {
-      await (authClient as unknown as { emailOtp?: { sendVerificationOtp: (opts: { email: string; type: string }) => Promise<void> } }).emailOtp?.sendVerificationOtp({ email, type: 'email-verification' });
+      const result = await authClient.emailOtp.sendVerificationOtp({ email, type: 'email-verification' });
+      if (result.error) setError('Could not resend code. Please try again.');
     } catch {
       setError('Could not resend code. Please try again.');
     } finally {
@@ -354,14 +344,14 @@ export default function SignupPage() {
                     <div className="relative">
                       <Input id="password" type={showPassword ? 'text' : 'password'} value={password}
                         onChange={e => setPassword(e.target.value)} placeholder="••••••••" required
-                        autoComplete="new-password" className="bg-muted border-border pr-10" minLength={8} />
+                        autoComplete="new-password" className="bg-muted border-border pr-10" minLength={12} />
                       <button type="button" onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}>
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">Minimum 8 characters</p>
+                    <p className="text-xs text-muted-foreground">Minimum 12 characters</p>
                   </div>
 
                   {/* ── How did you hear about us? ── */}

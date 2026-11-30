@@ -1550,6 +1550,8 @@ export const momentsEmailSends = mysqlTable(
     dedupKey:     varchar('dedup_key', { length: 80 }).notNull(),
     templateVariant: varchar('template_variant', { length: 40 }).notNull().default('a'),
     status:       varchar('status', { length: 20 }).notNull().default('queued'),
+    attempts:     int('attempts').notNull().default(0),
+    lastAttemptAt: timestamp('last_attempt_at'),
     messageId:    varchar('message_id', { length: 255 }),
     errorMessage: varchar('error_message', { length: 500 }),
     // Whether a Plus CTA was included (free member + consented)

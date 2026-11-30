@@ -5,8 +5,8 @@
  */
 
 const BASE_URL = 'https://spellful.com';
-const EMAIL_HEADER_URL = 'https://spellful.com/airo-assets/images/email/header-banner';
-const EMAIL_FOOTER_URL = 'https://spellful.com/airo-assets/images/email/footer-banner';
+const EMAIL_HEADER_URL = 'https://spellful.com/assets/media/email-header-banner-45daac55.jpg';
+const EMAIL_FOOTER_URL = 'https://spellful.com/assets/media/email-footer-banner-7fcc502a.jpg';
 
 export interface EmailTemplateOptions {
   /** Short headline shown below the logo */

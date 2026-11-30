@@ -16,6 +16,7 @@ import { emailOTP } from 'better-auth/plugins';
 import { twoFactor } from 'better-auth/plugins';
 
 import { db } from '@/server/db/client';
+import { sql } from 'drizzle-orm';
 import { user, session, account, verification, twoFactorTable } from '@/server/db/schema';
 import { getSecret } from '#airo/secrets';
 
@@ -112,6 +113,13 @@ function createAuth() {
       minPasswordLength: 12,
     },
 
+    emailVerification: {
+      afterEmailVerification: async verified => {
+        const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
+        await sendWelcomeEmail(verified.id);
+      },
+    },
+
     // ── Email OTP — verification on signup & password reset ──────────────────
     plugins: [
       emailOTP({
@@ -201,12 +209,18 @@ function createAuth() {
       user: {
         create: {
           before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src } }),
-          after: async (createdUser) => {
+          after: async (createdUser, ctx) => {
+            const consent = ctx?.path === '/sign-up/email' && ctx.body?.marketingConsent;
+            if (consent && typeof consent.birthday === 'boolean' && typeof consent.moon_seasonal === 'boolean') {
+              await db.execute(sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
+                VALUES (${createdUser.id}, 'birthday', ${consent.birthday}, 'signup', '1.0'),
+                       (${createdUser.id}, 'moon_seasonal', ${consent.moon_seasonal}, 'signup', '1.0')`);
+            }
             // For OAuth providers, the user is created already-verified.
             // Queue the welcome email server-side without depending on the browser.
             if (createdUser.emailVerified) {
               const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
-              void sendWelcomeEmail(createdUser.id);
+              await sendWelcomeEmail(createdUser.id);
             }
           },
         },

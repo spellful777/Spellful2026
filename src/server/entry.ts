@@ -1420,9 +1420,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 
 	void databaseReady.then(startSparkMediaCleanup).catch(() => console.error('spark.media.cleanup.failed'));
 
-	// Boot the Spellful Moments lifecycle email scheduler.
-	// Runs once at boot (after a 10s delay) then every 24 hours.
-	startMomentsScheduler();
+	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
 
 	// ── Account deletion purge job ────────────────────────────────────────────
 	// Runs every 6 hours. Permanently deletes accounts where deletion was
