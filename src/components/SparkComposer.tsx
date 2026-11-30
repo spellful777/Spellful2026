@@ -231,6 +231,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             aria-describedby={inline ? count ? 'inline-spark-count' : undefined : 'spark-count'} aria-invalid={overLimit} />
           {privateReport ? <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>
             : !text && !readingId && !quotedPostId && <p className="text-xs text-muted-foreground">Need a hand? Tag <Link to={OWL_PROFILE} className="text-primary underline">{OWL_NAME} ({OWL_TAG})</Link>.</p>}
+          {/^@(?:hexley|spellbot)(?:\s|$)/i.test(text) && !privateReport && <p className="text-xs text-muted-foreground"><Link to="/community/help/faq#hexley-commands" className="text-primary underline">Explore Hexley’s commands</Link> · Try @hexley wisdom</p>}
           {readingId ? reading ? <>
             <p className="text-xs text-muted-foreground">Feed preview · {audience === 'public' ? 'Public' : 'Coven only'}</p>
             {reading.type === 'tarot' && <label className="flex min-h-11 items-center gap-2 text-sm">
