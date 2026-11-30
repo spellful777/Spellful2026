@@ -3795,7 +3795,7 @@ export default function MessagesPage() {
                         <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center"
                           style={{ background: 'hsl(var(--muted))' }}>
                           {req.requesterImage ? (
-                            <img src={req.requesterImage} alt={req.requesterName ?? ''} className="w-full h-full object-cover" />
+                            <img src={uploadedMediaUrl(req.requesterImage)} alt={req.requesterName ?? ''} className="w-full h-full object-cover" />
                           ) : (
                             <span className="text-sm font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>
                               {(req.requesterName ?? req.requesterUsername ?? '?')[0].toUpperCase()}
@@ -4428,7 +4428,7 @@ function GroupThreadView({ group, messages, members, loading, myId, draft, setDr
           <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
             style={{ background: 'linear-gradient(135deg, hsl(var(--accent)) 0%, hsl(var(--primary)) 100%)' }}>
             {activeGroup?.avatarUrl ? (
-              <img src={activeGroup.avatarUrl} alt={activeGroup.name} className="w-full h-full rounded-full object-cover" />
+              <img src={uploadedMediaUrl(activeGroup.avatarUrl)} alt={activeGroup.name} className="w-full h-full rounded-full object-cover" />
             ) : (
               <Users className="w-4 h-4" style={{ color: 'hsl(var(--primary-foreground))' }} />
             )}
@@ -4464,7 +4464,7 @@ function GroupThreadView({ group, messages, members, loading, myId, draft, setDr
                     style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
                     <div className="w-4 h-4 rounded-full overflow-hidden flex-shrink-0"
                       style={{ background: 'hsl(var(--muted-foreground) / 0.3)' }}>
-                      {m.image && <img src={m.image} alt={m.name ?? ''} className="w-full h-full object-cover" />}
+                      {m.image && <img src={uploadedMediaUrl(m.image)} alt={m.name ?? ''} className="w-full h-full object-cover" />}
                     </div>
                     <span style={{ color: 'hsl(var(--foreground))' }}>{m.name ?? m.username ?? 'Member'}</span>
                     {m.role === 'admin' && <span style={{ color: 'hsl(var(--primary))' }}>★</span>}

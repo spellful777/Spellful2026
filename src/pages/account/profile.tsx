@@ -1,5 +1,7 @@
 import { DEFAULT_AVATARS, findDefaultAvatar, profileAvatar } from '@/lib/default-avatars';
 import { uploadedMediaUrl } from '@/lib/native-api';
+import AvatarUpload from '@/components/AvatarUpload';
+import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
 import { SPARK_TOPICS as INTEREST_SUGGESTIONS } from '@/lib/spark-topics';
 import { parseProfileFeature, type ProfileFeature } from '@/lib/profile-feature';
 import { ACCENTS, COVER_PRESETS } from '@/lib/profile-look';
@@ -18,7 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  Camera, Check, X, Eye, Plus, Trash2, ChevronDown, ChevronUp,
+  Check, X, Eye, Plus, Trash2, ChevronDown, ChevronUp,
   Sparkles, Palette, BookOpen, Wand2, Settings2, ArrowLeft, ExternalLink,
   FileText, Clock, CheckCircle2, AlertTriangle, Share2,
 } from 'lucide-react';
@@ -180,6 +182,7 @@ function accentCss(key: string): string {
 // ─── Small collapsible section wrapper ───────────────────────────────────────
 function Collapsible({ title, children, defaultOpen = false }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
   return (
     <div className="studio-section rounded-xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
       <button
@@ -255,7 +258,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [offerUpgrade, setOfferUpgrade] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<StudioTab>(editingIdentity ? 'about' : 'look');
+  const [activeTab, setActiveTab] = useState<StudioTab>(location.hash === '#profile-picture' ? 'look' : editingIdentity ? 'about' : 'look');
   const [previewMode, setPreviewMode] = useState<'me' | 'public' | 'coven'>('me');
   const [tagInput, setTagInput] = useState('');
 
@@ -315,7 +318,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [previewStats, setPreviewStats] = useState({ covenCount: 0, followerCount: 0 });
 
 
-  const avatarRef = useRef<HTMLInputElement>(null);
+  const focusedPhotoLocation = useRef<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
 
@@ -323,8 +326,26 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
 
   // ── Auth redirect ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!isPending && !session && !sessionCheckFailed) navigate('/login?redirect=' + encodeURIComponent(location.pathname), { replace: true });
-  }, [session, isPending, sessionCheckFailed, location.pathname, navigate]);
+    if (!isPending && !session && !sessionCheckFailed) navigate('/login?redirect=' + encodeURIComponent(location.pathname + location.search + location.hash), { replace: true });
+  }, [session, isPending, sessionCheckFailed, location.pathname, location.search, location.hash, navigate]);
+
+  useEffect(() => {
+    if (location.hash === '#profile-picture') setActiveTab('look');
+    else focusedPhotoLocation.current = null;
+  }, [location.key, location.hash]);
+
+  useEffect(() => {
+    if (location.hash !== '#profile-picture' || loading || isPending || ent.isLoading || activeTab !== 'look'
+      || focusedPhotoLocation.current === location.key) return;
+    const frame = requestAnimationFrame(() => {
+      const section = document.getElementById('profile-picture');
+      if (!section) return;
+      section.scrollIntoView({ block: 'start', behavior: 'auto' });
+      (section.querySelector<HTMLButtonElement>('[data-avatar-upload]') ?? section).focus({ preventScroll: true });
+      focusedPhotoLocation.current = location.key;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [location.key, location.hash, loading, isPending, ent.isLoading, activeTab]);
 
   // ── Load identity ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -662,36 +683,17 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
     return null;
   }
 
-  // ── Upload helpers ─────────────────────────────────────────────────────────
-
-
-  async function uploadAvatar(file: File) {
-    setAvatarUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('avatar', file);
-      const r = await fetch('/api/account/avatar', { method: 'POST', body: fd, credentials: 'include' });
-      const data = await r.json() as { url?: string; error?: string; code?: string };
-      if (r.ok && data.url) {
-        setAvatarPreview(data.url);
-        void refetch();
-        setOriginal(current => ({ ...current, avatarPreset: '' }));
-        set('avatarPreset', '');
-      } else if (data.code === 'PLUS_REQUIRED') {
-        setError('Custom avatar upload requires Spellful Plus.');
-      } else {
-        setError(data.error ?? 'Avatar upload failed');
-      }
-    } catch {
-      setError('Avatar upload failed. Please try again.');
-    } finally {
-      setAvatarUploading(false);
-    }
+  function handleAvatarUploaded(url: string) {
+    setAvatarPreview(url);
+    setOriginal(current => ({ ...current, avatarPreset: '' }));
+    set('avatarPreset', '');
+    if (session?.user.id) notifyAvatarChanged({ userId: session.user.id, image: url });
+    void refetch();
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
   async function handleSave() {
-    if (saving) return;
+    if (saving || avatarUploading) return;
     if ((previewFrame || coverPreview) && !isPlus) { setOfferUpgrade(true); return; }
     setSaving(true); setSaved(false); setError('');
     try {
@@ -707,7 +709,11 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
       });
       const data = await r.json() as { ok?: boolean; error?: string };
       if (r.ok && data.ok) {
-        if (form.avatarPreset !== original.avatarPreset) void refetch();
+        if (form.avatarPreset !== original.avatarPreset) {
+          const image = findDefaultAvatar(form.avatarPreset)?.src ?? avatarPreview;
+          if (image && session?.user.id) notifyAvatarChanged({ userId: session.user.id, image });
+          void refetch();
+        }
         setSaved(true);
         setOriginal(form);
       }
@@ -727,7 +733,6 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const previewUsername = username;
   const profilePath = '/u/' + encodeURIComponent(username || memberSlug || '');
   const displayName = form.name || session?.user?.name || 'Your Name';
-  const initials = displayName.slice(0, 2).toUpperCase();
   const avatarSrc = findDefaultAvatar(form.avatarPreset)?.src ?? profileAvatar(avatarPreview ?? session?.user?.image);
 
   // Visibility helper — respects the preview mode toggle
@@ -1096,83 +1101,55 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                     </div>
                   </Collapsible>
                   {/* Avatar */}
-                  <Collapsible title="Profile picture">
-                    <div className="space-y-3">
-                      {/* Current avatar preview + upload button */}
-                      <div className="flex items-center gap-4">
-                        <div className="relative flex-shrink-0">
-                          <div className="w-16 h-16 rounded-full overflow-hidden flex items-center justify-center" style={{ background: 'hsl(var(--muted))', boxShadow: `0 0 0 2px ${accent}` }}>
-                            {avatarSrc
-                              ? <img src={uploadedMediaUrl(avatarSrc)} alt={displayName} className="w-full h-full object-cover" />
-                              : <span className="text-xl font-serif" style={{ color: accent }}>{initials}</span>
-                            }
-                          </div>
-                          {ent.data.isPlus && (
-                            <>
-                              <button
-                                onClick={() => { if (!avatarUploading) avatarRef.current?.click(); }}
-                                disabled={avatarUploading}
-                                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center transition-opacity disabled:opacity-60"
-                                style={{ background: accent, color: 'hsl(var(--primary-foreground))' }}
-                                aria-label={avatarUploading ? 'Uploading…' : 'Upload custom photo'}
-                              >
-                                {avatarUploading
-                                  ? <span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
-                                  : <Camera className="w-3 h-3" />}
-                              </button>
-                              <input ref={avatarRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="hidden"
-                                onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAvatar(f); }} />
-                            </>
-                          )}
-                        </div>
-                        <div className="text-xs space-y-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                          {ent.data.isPlus ? (
-                            <>
-                              <p className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>Custom photo</p>
-                              <p>Upload your own · JPG, PNG, WebP, HEIC · max 5 MB</p>
-                            </>
-                          ) : (
-                            <>
-                              <p className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>Custom photo</p>
-                              {ent.canExplorePlus && !offerUpgrade && (
-                                <p className="text-sm">Use your own photo with <PlusLink />.</p>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </div>
+                  <div id="profile-picture" tabIndex={-1} className="scroll-mt-24 rounded-xl focus:outline-none">
+                    <Collapsible title="Profile picture" defaultOpen={location.hash === '#profile-picture'}>
+                      <div className="space-y-4">
+                        <AvatarUpload
+                          key={session?.user.id}
+                          image={avatarSrc}
+                          name={displayName}
+                          isPlus={isPlus}
+                          membershipLoading={ent.isLoading}
+                          canExplorePlus={ent.canExplorePlus}
+                          onRetryMembership={ent.refetch}
+                          onUploaded={handleAvatarUploaded}
+                          onBusyChange={setAvatarUploading}
+                          disabled={saving || avatarUploading}
+                          accent={accent}
+                        />
 
-                      {/* Default avatar preset grid — available to all members */}
-                      <div>
-                        <p className="text-xs mb-2" style={{ color: 'hsl(var(--muted-foreground))' }}>Choose a preset avatar</p>
-                        <div className="grid grid-cols-5 gap-2">
-                          {DEFAULT_AVATARS.map(av => (
-                            <button
-                              key={av.key}
-                              onClick={() => set('avatarPreset', av.key)}
-                              className="relative rounded-full overflow-hidden transition-all"
-                              style={{
-                                width: '48px', height: '48px',
-                                outline: form.avatarPreset === av.key ? `3px solid ${accent}` : '3px solid transparent',
-                                outlineOffset: '2px',
-                              }}
-                              disabled={avatarUploading}
-                              aria-pressed={form.avatarPreset === av.key}
-                              aria-label={av.label}
-                              title={av.label}
-                            >
-                              <img src={av.src} alt={av.label} className="w-full h-full object-cover" />
-                              {form.avatarPreset === av.key && (
-                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/40">
-                                  <Check className="w-4 h-4 text-white drop-shadow" />
-                                </div>
-                              )}
-                            </button>
-                          ))}
+                        {/* Default avatar preset grid — available to all members */}
+                        <div>
+                          <p className="text-xs mb-2" style={{ color: 'hsl(var(--muted-foreground))' }}>Choose a preset avatar</p>
+                          <div className="grid grid-cols-5 gap-2">
+                            {DEFAULT_AVATARS.map(av => (
+                              <button
+                                key={av.key}
+                                onClick={() => set('avatarPreset', av.key)}
+                                className="relative rounded-full overflow-hidden transition-all"
+                                style={{
+                                  width: '48px', height: '48px',
+                                  outline: form.avatarPreset === av.key ? `3px solid ${accent}` : '3px solid transparent',
+                                  outlineOffset: '2px',
+                                }}
+                                disabled={avatarUploading}
+                                aria-pressed={form.avatarPreset === av.key}
+                                aria-label={av.label}
+                                title={av.label}
+                              >
+                                <img src={av.src} alt={av.label} className="w-full h-full object-cover" />
+                                {form.avatarPreset === av.key && (
+                                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/40">
+                                    <Check className="w-4 h-4 text-white drop-shadow" />
+                                  </div>
+                                )}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </Collapsible>
+                    </Collapsible>
+                  </div>
                 </>
               )}
 
@@ -1927,7 +1904,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
               <Button
                 size="sm"
                 onClick={() => void handleSave()}
-                disabled={saving || (!isDirty && !previewFrame && !coverPreview)}
+                disabled={saving || avatarUploading || (!isDirty && !previewFrame && !coverPreview)}
                 className="studio-save-button"
               >
                 {saving ? (

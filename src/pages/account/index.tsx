@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * /account — Redesigned account hub
  * Compact user summary → Profile Studio card → grouped settings menu
@@ -90,7 +91,7 @@ export default function AccountPage() {
         <div className="flex items-center gap-3 mb-5">
           {user.image ? (
             <img
-              src={user.image}
+              src={uploadedMediaUrl(user.image)}
               alt={user.name ?? pg.fallbackName}
               className="w-12 h-12 rounded-full object-cover border-2 flex-shrink-0"
               style={{ borderColor: 'hsl(var(--primary)/0.5)' }}

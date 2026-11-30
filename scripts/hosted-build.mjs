@@ -28,7 +28,7 @@ function hashFiles(paths) {
 
 function compilerInputs() {
   return ['package-lock.json', 'vite.config.ts', 'postcss.config.js', 'tailwind.config.js',
-    'tsconfig.json', 'tsconfig.node.json', 'index.html', 'airo-media.json', ...filesIn('src'),
+    'tsconfig.json', 'tsconfig.node.json', 'index.html', 'airo-media.json', 'scripts/media-runtime.mjs', ...filesIn('src'),
     ...filesIn('export-plugins')];
 }
 
@@ -48,7 +48,7 @@ function committedRevision(paths) {
 }
 
 function writeMarker(release) {
-  const revision = committedRevision(['src','export-plugins','scripts/hosted-build', ...compilerInputs().filter(p => !p.includes('/'))])
+  const revision = committedRevision(['src','export-plugins','scripts/hosted-build', 'scripts/media-runtime.mjs', ...compilerInputs().filter(p => !p.includes('/'))])
     ?? release.sourceRevision;
   if (!/^[a-f0-9]{40}$/.test(revision ?? '')) return;
   writeFileSync('dist/client/spellful-build.json', JSON.stringify({ revision, packageSha256: release.sha256 }) + '\n');
@@ -68,14 +68,17 @@ function installedStamp(archiveHash) {
 
 function readArchive(release) {
   if (release.parts === undefined) return existsSync(archive) ? readFileSync(archive) : null;
-  if (!Array.isArray(release.parts) || release.parts.length === 0 ||
+  if (!Array.isArray(release.parts) || release.parts.length === 0 || release.parts.length > 999 ||
       release.parts.some((name, index) => name !== partName(index))) {
     throw Error('Invalid hosted build archive parts');
   }
   return Buffer.concat(release.parts.map(name => {
     const path = join(archiveDirectory, name);
     if (!existsSync(path)) throw Error(`Missing hosted build archive part: ${name}`);
-    if (!lstatSync(path).isFile()) throw Error(`Invalid hosted build archive part: ${name}`);
+    const details = lstatSync(path);
+    if (!details.isFile() || details.size === 0 || details.size > maxPartBytes) {
+      throw Error(`Invalid hosted build archive part: ${name}`);
+    }
     return readFileSync(path);
   }));
 }
@@ -111,6 +114,7 @@ if (process.argv.includes('--pack-hosted-build')) {
   execFileSync('tar', ['--format=ustar', '--owner=0', '--group=0', '--mtime=1970-01-01',
     '-czf', archive, '-C', 'dist', '--null', '-T', '-'], { input: files.join('\0') + '\0' });
   const bytes = readFileSync(archive);
+  if (Math.ceil(bytes.length / maxPartBytes) > 999) throw Error('Hosted build exceeds the supported archive size');
   const parts = bytes.length > maxPartBytes
     ? Array.from({ length: Math.ceil(bytes.length / maxPartBytes) }, (_, index) => partName(index))
     : undefined;
@@ -122,7 +126,7 @@ if (process.argv.includes('--pack-hosted-build')) {
   writeFileSync(manifest, JSON.stringify({
     inputs: inputHash(), sha256: digest(bytes),
     ...(parts ? { parts } : {}),
-    sourceRevision: committedRevision(['src', 'export-plugins', ...compilerInputs().filter(p => !p.includes('/'))]),
+    sourceRevision: committedRevision(['src', 'export-plugins', 'scripts/media-runtime.mjs', ...compilerInputs().filter(p => !p.includes('/'))]),
   }, null, 2) + '\n');
   if (parts) rmSync(archive);
   for (const name of readdirSync(archiveDirectory)) {

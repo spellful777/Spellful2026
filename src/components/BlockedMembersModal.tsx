@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * BlockedMembersModal — view and manage blocked users from within Messages.
  * Fetches from GET /api/blocks and allows unblocking via DELETE /api/blocks/:userId.
@@ -97,7 +98,7 @@ export default function BlockedMembersModal({ open, onClose }: Props) {
                     <div className="w-10 h-10 rounded-full flex-shrink-0 overflow-hidden flex items-center justify-center"
                       style={{ background: 'hsl(var(--muted-foreground) / 0.2)' }}>
                       {u.image
-                        ? <img src={u.image} alt={u.name ?? ''} className="w-full h-full object-cover" />
+                        ? <img src={uploadedMediaUrl(u.image)} alt={u.name ?? ''} className="w-full h-full object-cover" />
                         : <span className="text-base font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>
                             {(u.name ?? u.username ?? '?')[0].toUpperCase()}
                           </span>

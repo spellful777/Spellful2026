@@ -5,6 +5,7 @@ import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { URL } from "node:url";
+import { prepareMediaRuntime } from './scripts/media-runtime.mjs';
 
 
 
@@ -29,7 +30,8 @@ function apiDevPlugin(): Plugin {
   return {
     name: "api-dev",
     apply: "serve",
-    configureServer(server: ViteDevServer) {
+    async configureServer(server: ViteDevServer) {
+      if (process.env.NODE_ENV === 'production') await prepareMediaRuntime();
       const startupMigration = process.env.NODE_ENV === 'production'
         ? server.ssrLoadModule('/src/server/db/migrate-startup.ts').then(mod => mod.runStartupMigration())
         : undefined;
@@ -46,7 +48,7 @@ function apiDevPlugin(): Plugin {
       }
 
       server.middlewares.use(async (req, res, next) => {
-        if (!req.url?.startsWith("/api")) return next();
+        if (!req.url?.startsWith("/api") && !req.url?.startsWith('/airo-assets/uploads/avatars/')) return next();
         try {
           await startupMigration;
           const mod = await server.ssrLoadModule("/src/server/entry.ts");

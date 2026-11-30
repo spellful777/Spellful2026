@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * MyCoven — Coven dashboard tab
  * Shows: All Coven Members, Online Members, Pending Invitations, Sent Invitations
@@ -36,7 +37,7 @@ function MemberAvatar({ name, image, userId }: { name: string | null; image: str
     <div className="relative flex-shrink-0">
       {image ? (
         <img
-          src={image}
+          src={uploadedMediaUrl(image)}
           alt={name ?? 'Member'}
           className="w-11 h-11 rounded-full object-cover"
           style={{ border: '2px solid hsl(var(--border))' }}
@@ -456,7 +457,7 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
               <Link to={s.username ? `/profile/${s.username}` : '#'} className="flex-shrink-0">
                 <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center" style={{ background: 'hsl(var(--muted))' }}>
                   {s.image ? (
-                    <img src={s.image} alt={s.name ?? ''} className="w-full h-full object-cover" />
+                    <img src={uploadedMediaUrl(s.image)} alt={s.name ?? ''} className="w-full h-full object-cover" />
                   ) : (
                     <span className="text-sm font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       {(s.name ?? s.username ?? '?')[0].toUpperCase()}

@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 import { OWL_NAME } from '@/lib/owl-identity';
 import { OwlInbox } from '@/components/admin/OwlInbox';
 /**
@@ -599,7 +600,7 @@ function MembersTab() {
             {/* Avatar */}
             <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden" style={{ background: 'hsl(var(--muted))' }}>
               {m.image
-                ? <img src={m.image} alt="" className="w-full h-full object-cover" />
+                ? <img src={uploadedMediaUrl(m.image)} alt="" className="w-full h-full object-cover" />
                 : <span className="text-xs font-bold" style={{ color: 'hsl(var(--muted-foreground))' }}>{(m.name ?? m.username ?? '?')[0]?.toUpperCase()}</span>
               }
             </div>

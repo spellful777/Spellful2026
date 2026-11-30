@@ -1,0 +1,69 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import type { ReactNode } from 'react';
+import { DEFAULT_AVATARS } from '@/lib/default-avatars';
+
+const auth = vi.hoisted(() => ({
+  session: { user: { id: 'member', name: 'Luna', email: 'luna@example.test', username: 'luna', image: '/hat.png', bio: 'Saved bio', location: 'Saved town' } },
+  refetch: vi.fn(),
+}));
+vi.mock('@/lib/auth/auth-client', () => ({
+  useSession: () => ({ session: auth.session, isPending: false, refetch: auth.refetch }),
+  signOut: vi.fn(), authClient: {},
+}));
+vi.mock('@/lib/use-plus-entitlement', () => ({
+  useEntitlement: () => ({ data: { isPlus: true }, isLoading: false, canExplorePlus: false, refetch: vi.fn() }),
+}));
+vi.mock('@/lib/native-api', () => ({ uploadedMediaUrl: (url: string) => url }));
+vi.mock('@dr.pogodin/react-helmet', () => ({ Helmet: ({ children }: { children: ReactNode }) => children }));
+
+import AccountPage from './account';
+
+beforeEach(() => {
+  auth.session = { user: { id: 'member', name: 'Luna', email: 'luna@example.test', username: 'luna', image: '/hat.png', bio: 'Saved bio', location: 'Saved town' } };
+  auth.refetch.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it.each(['custom photo', 'default avatar'])('preserves unsaved fields through a %s session refresh', async kind => {
+  const uploaded = kind === 'custom photo' ? '/airo-assets/uploads/avatars/saved.jpg' : DEFAULT_AVATARS[1].src;
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.startsWith('/api/account/avatar')) return Response.json({ url: uploaded });
+    return Response.json({ applications: [], categories: [], badges: [], accountType: 'community_member' });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const page = () => <MemoryRouter><AccountPage /></MemoryRouter>;
+  const view = render(page());
+  const bio = await screen.findByDisplayValue('Saved bio');
+  const name = screen.getByLabelText('Name');
+  const location = screen.getByPlaceholderText('City, Country (optional)');
+  fireEvent.change(name, { target: { value: 'My unsaved name' } });
+  fireEvent.change(bio, { target: { value: 'My unsaved bio' } });
+  fireEvent.change(location, { target: { value: 'My unsaved town' } });
+
+  if (kind === 'custom photo') {
+    await userEvent.upload(screen.getByLabelText('Select a profile photo from your device'), new File(['photo'], 'portrait.jpg', { type: 'image/jpeg' }));
+  } else {
+    fireEvent.click(screen.getByRole('button', { name: `${DEFAULT_AVATARS[1].label} witch hat` }));
+  }
+  await waitFor(() => expect(auth.refetch).toHaveBeenCalledOnce());
+
+  // The pending lookup may re-emit an older session before the updated image.
+  auth.session = { ...auth.session, user: { ...auth.session.user } };
+  view.rerender(page());
+  expect(name).toHaveValue('My unsaved name');
+  expect(bio).toHaveValue('My unsaved bio');
+  expect(location).toHaveValue('My unsaved town');
+
+  auth.session = { ...auth.session, user: { ...auth.session.user, image: uploaded } };
+  view.rerender(page());
+  expect(name).toHaveValue('My unsaved name');
+  expect(bio).toHaveValue('My unsaved bio');
+  expect(location).toHaveValue('My unsaved town');
+  expect(screen.getByRole('img', { name: "Luna's profile photo" })).toHaveAttribute('src', uploaded);
+});

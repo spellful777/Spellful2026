@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 import { OWL_NAME, OWL_PROFILE, OWL_TAG } from '@/lib/owl-identity';
 import { isOwlReport } from '@/lib/spellful-owl';
 import { ConversationSettings } from './ConversationSettings';
@@ -182,7 +183,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             aria-busy={submitting} className="spark-draft-post coven-press gold-action">
             {privateReport ? (submitting ? 'Sending…' : 'Send private report') : submitting ? 'Posting…' : selectedForum ? 'Post to ' + selectedForum.name : error ? 'Retry post' : 'Post'}
           </button>);
-  const avatar = author && (<img src={profileAvatar(author.image, member?.avatarPreset)} alt="" onError={event => {
+  const avatar = author && (<img src={uploadedMediaUrl(profileAvatar(author.image, member?.avatarPreset))} alt="" onError={event => {
               const fallback = profileAvatar(null, member?.avatarPreset);
               if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback;
             }} />);

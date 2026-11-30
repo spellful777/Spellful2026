@@ -1087,7 +1087,7 @@ export default function UserProfilePage() {
                       <div key={entry.id} className="flex items-start gap-2">
                         <div className="w-7 h-7 rounded-full bg-muted overflow-hidden shrink-0">
                           {entry.authorImage ? (
-                            <img src={entry.authorImage} alt={entry.authorName ?? ''} className="w-full h-full object-cover" width={28} height={28} />
+                            <img src={uploadedMediaUrl(entry.authorImage)} alt={entry.authorName ?? ''} className="w-full h-full object-cover" width={28} height={28} />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <Wand2 className="w-3 h-3 text-muted-foreground" />

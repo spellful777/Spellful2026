@@ -2,7 +2,8 @@ import { OWL_AVATAR } from '@/lib/spellful-owl';
 import BigThreeSummary from '@/components/BigThreeSummary';
 import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
-import { PlusLink } from '@/components/PlusNote';
+import AvatarUpload from '@/components/AvatarUpload';
+import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
@@ -18,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import {
-  User, Star, LogOut, Sparkles, Camera, Eye, EyeOff,
+  User, Star, LogOut, Sparkles, Eye, EyeOff,
   ShieldCheck, ShieldOff, Shield, Smartphone, Key, Check, X, QrCode,
   Globe, Lock, Users, Monitor, Trash2, Activity, Bell, MessageSquare as MessageSquareIcon,
   Download, AlertTriangle, Sliders, Type, Contrast, Wand2, CheckCircle2, Award, Crown, ChevronRight,
@@ -246,11 +247,12 @@ const OFFICIAL_BADGE_LABELS: Record<string, { label: string; emoji: string }> = 
 export default function AccountPage() {
   const navigate = useNavigate();
   const { session, isPending, refetch } = useSession();
-  const { data: { isPlus }, canExplorePlus } = useEntitlement();
+  const entitlement = useEntitlement();
+  const { data: { isPlus } } = entitlement;
 
   // Profile state
   const [avatarUrl, setAvatarUrl] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarRefresh = useRef<{ userId: string; image: string } | null>(null);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarError, setAvatarError] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -414,8 +416,17 @@ export default function AccountPage() {
 
   useEffect(() => {
     if (!session?.user) return;
-    setDisplayName(session.user.name ?? '');
     const u = session.user as { image?: string; twoFactorEnabled?: boolean; birthDate?: string; birthTime?: string; birthLocation?: string; sunSign?: string; moonSign?: string; risingSign?: string };
+    const savedAvatar = avatarRefresh.current;
+    if (savedAvatar?.userId === session.user.id) {
+      // Refresh navigation/composer photos without erasing unsaved account fields.
+      // A refetch may first emit the old session before returning the new image.
+      setAvatarUrl(savedAvatar.image);
+      if (u.image === savedAvatar.image) avatarRefresh.current = null;
+      return;
+    }
+    avatarRefresh.current = null;
+    setDisplayName(session.user.name ?? '');
     setAvatarUrl(profileAvatar(u.image, (u as { avatarPreset?: string }).avatarPreset));
     setTwoFaEnabled(u.twoFactorEnabled ?? false);
     const extUser = u as { username?: string; bio?: string; location?: string; witchPath?: string; profileVisibility?: string };
@@ -455,44 +466,18 @@ export default function AccountPage() {
     navigate('/');
   }
 
-  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  function handleAvatarUploaded(url: string) {
+    setAvatarUrl(url);
     setAvatarError('');
-    if (file.size > 5 * 1024 * 1024) {
-      setAvatarError('Image must be 5 MB or smaller.');
-      e.target.value = '';
-      return;
+    if (session?.user.id) {
+      avatarRefresh.current = { userId: session.user.id, image: url };
+      notifyAvatarChanged({ userId: session.user.id, image: url });
     }
-    const objectUrl = URL.createObjectURL(file);
-    const valid = await new Promise<boolean>(resolve => {
-      const img = new Image();
-      img.onload = () => { URL.revokeObjectURL(objectUrl); resolve(img.width === img.height); };
-      img.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(false); };
-      img.src = objectUrl;
-    });
-    if (!valid) {
-      setAvatarError('Photo must be square (equal width and height).');
-      e.target.value = '';
-      return;
-    }
-    setAvatarLoading(true);
-    try {
-      const formData = new FormData();
-      formData.append('avatar', file);
-      const res = await fetch('/api/account/avatar', { method: 'POST', body: formData, credentials: 'include' });
-      const data = await res.json() as { url?: string; error?: string };
-      if (res.ok && data.url) { setAvatarUrl(data.url); void refetch(); }
-      else if (data.error) { setAvatarError(data.error); }
-    } catch {
-      setAvatarError('Upload failed. Please try again.');
-    } finally {
-      setAvatarLoading(false);
-      e.target.value = '';
-    }
+    void refetch();
   }
 
   async function handleSelectDefaultAvatar(avatarSlotUrl: string) {
+    if (avatarLoading || avatarUrl === avatarSlotUrl) return;
     setAvatarError('');
     setAvatarLoading(true);
     try {
@@ -503,7 +488,7 @@ export default function AccountPage() {
         body: JSON.stringify({ url: avatarSlotUrl }),
       });
       const data = await res.json() as { url?: string; error?: string };
-      if (res.ok && data.url) { setAvatarUrl(data.url); void refetch(); }
+      if (res.ok && data.url) handleAvatarUploaded(data.url);
       else setAvatarError(data.error ?? 'Your hat could not be saved.');
     } catch { setAvatarError('Your hat could not be saved. Please try again.'); }
     finally { setAvatarLoading(false); }
@@ -922,47 +907,24 @@ export default function AccountPage() {
                   <div className="mb-1">
                     <h2 className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>Choose Your Magical Look</h2>
                     <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      Choose the witch hat that feels like you.
+                      Choose a free witch hat or upload your own photo with Plus.
                     </p>
                   </div>
 
-                  {/* Current avatar preview + upload */}
-                  <div className="flex items-center gap-4 mt-4 mb-5">
-                    <div className="relative flex-shrink-0">
-                      <div className="w-20 h-20 rounded-full overflow-hidden flex items-center justify-center"
-                        style={{
-                          background: 'hsl(var(--muted))',
-                          boxShadow: '0 0 0 2px hsl(var(--primary) / 0.6), 0 0 0 4px hsl(var(--background))',
-                        }}>
-                        {avatarLoading ? (
-                          <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                            className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
-                        ) : avatarUrl ? (
-                          <img src={uploadedMediaUrl(avatarUrl)} alt={user.name ?? 'Your avatar'} className="w-full h-full object-cover" />
-                        ) : (
-                          <span className="text-2xl font-serif" style={{ color: 'hsl(var(--primary))' }}>{initials}</span>
-                        )}
-                      </div>
-                      {isPlus && <>
-                        <button
-                          onClick={() => fileInputRef.current?.click()}
-                          className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary"
-                          style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
-                          aria-label="Upload custom photo"
-                        >
-                          <Camera className="w-3.5 h-3.5" />
-                        </button>
-                        <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp"
-                          className="hidden" onChange={handleAvatarChange} />
-                      </>}
-                    </div>
-                    <div className="space-y-0.5">
-                      <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>Your current look</p>
-                      <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{isPlus ? account.profileTab.uploadHint : 'Choose from the nine witch hats below.'}</p>
-                      {canExplorePlus && <p className="text-sm leading-relaxed text-muted-foreground">Prefer your own photo? <PlusLink /> includes photo uploads.</p>}
-                      {isPlus && <p className="text-xs text-muted-foreground">{account.profileTab.uploadConstraints}</p>}
-                      {avatarError && <p className="text-xs mt-1" style={{ color: 'hsl(var(--destructive))' }}>{avatarError}</p>}
-                    </div>
+                  <div id="profile-picture" className="mt-4 mb-5 scroll-mt-24">
+                    <AvatarUpload
+                      key={user.id}
+                      image={avatarUrl || profileAvatar(user.image)}
+                      name={user.name || 'Your account'}
+                      isPlus={isPlus}
+                      membershipLoading={entitlement.isLoading}
+                      canExplorePlus={entitlement.canExplorePlus}
+                      onRetryMembership={entitlement.refetch}
+                      onUploaded={handleAvatarUploaded}
+                      onBusyChange={setAvatarLoading}
+                      disabled={avatarLoading}
+                    />
+                    {avatarError && <p role="alert" className="mt-2 text-sm text-destructive">{avatarError}</p>}
                   </div>
 
                   {/* Witch hat preset grid */}

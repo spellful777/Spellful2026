@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 import { isOwlReport } from '@/lib/spellful-owl';
 import type { FeedReply } from '@/hooks/useCommunity';
 import { profileAvatar } from '@/lib/default-avatars';
@@ -186,7 +187,7 @@ function ReplyDraft({
         className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-1 focus:ring-primary"
       />);
   if (sparkAuthor) return <section className="thread-editor" aria-label="Inline reply">
-    <img className="thread-editor-avatar" src={profileAvatar(session?.user.image, (session?.user as {avatarPreset?:string})?.avatarPreset)} alt=""/>
+    <img className="thread-editor-avatar" src={uploadedMediaUrl(profileAvatar(session?.user.image, (session?.user as {avatarPreset?:string})?.avatarPreset))} alt=""/>
     <div className="thread-editor-content">
       <div className="thread-recipient"><span>Replying to <CommentHandle name={replyTo ? handleName(replyTo) : sparkAuthor}/></span>
         {(onClose || replyTo) && <button aria-label="Close reply" disabled={submitting} onClick={onClose || onClear}><X size={15}/></button>}

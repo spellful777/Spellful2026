@@ -27,7 +27,7 @@
     ],
     "plusItems": [
       "Everything in Free, plus:",
-      "Upload your own profile photo",
+      "Upload your own profile photo from your device",
       "Choose additional Spellful profile banners",
       "Personalize profile accent colors",
       "Optional Supporter badge (opt-in)"
@@ -38,6 +38,11 @@
     "body": "Spellful believes spiritual education should be accessible to everyone. Plus supports the platform so we can keep the core experience free for all."
   },
   "faq": [
+    {
+      "id": "faq-profile-photo",
+      "question": "Can I upload my own profile photo?",
+      "answer": "Yes. Spellful Plus members can upload a personal photo from their phone or computer in Account or Profile Studio. Your saved photo appears on your profile, posts, replies and messages. Free members can choose from the nine Spellful avatars."
+    },
     {
       "id": "faq-1",
       "question": "What is Spellful Plus?",

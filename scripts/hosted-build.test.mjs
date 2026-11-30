@@ -4,17 +4,17 @@ import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 
 test('hosted startup repairs missing and damaged compiled files on a warm start', () => {
   const root = mkdtempSync(join(tmpdir(), 'spellful-hosted-build-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const path = name => join(root, name);
-  for (const dir of ['scripts', 'src', 'export-plugins', 'public', 'dist/bin', 'dist/client/assets']) {
+  for (const dir of ['scripts', 'src', 'export-plugins', 'public', 'dist/bin', 'dist/client/assets', 'fixture-tools']) {
     mkdirSync(path(dir), { recursive: true });
   }
-  for (const name of ['ensure-production-build.mjs', 'hosted-build.mjs']) {
+  for (const name of ['ensure-production-build.mjs', 'hosted-build.mjs', 'media-runtime.mjs']) {
     cpSync(new URL(name, import.meta.url), path('scripts/' + name));
   }
   for (const name of ['package-lock.json', 'vite.config.ts', 'postcss.config.js', 'tailwind.config.js',
@@ -28,7 +28,12 @@ test('hosted startup repairs missing and damaged compiled files on a warm start'
   writeFileSync(path('dist/client/index.html'), '<script src="/assets/app.js"></script>');
   writeFileSync(path('dist/server.bundle.mjs'), "import './bin/coven.js';");
 
-  const env = { ...process.env, NOMAD_TASK_DIR: root };
+  // The restore test needs no real encoders or downloads. Executable fixture
+  // tools satisfy the startup preflight independently of the host environment.
+  for (const name of ['ffmpeg', 'ffprobe']) {
+    writeFileSync(path('fixture-tools/' + name), '#!' + process.execPath + '\nconsole.log("fixture tool");\n', { mode: 0o755 });
+  }
+  const env = { ...process.env, NOMAD_TASK_DIR: root, PATH: path('fixture-tools') + delimiter + process.env.PATH };
   const run = (...args) => execFileSync(process.execPath, args, { cwd: root, env, encoding: 'utf8' });
   const start = () => run('scripts/ensure-production-build.mjs');
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -76,7 +81,9 @@ function multipartFixture() {
   for (const dir of ['scripts/hosted-build', 'src', 'export-plugins', 'public', 'dist/bin', 'dist/client/assets']) {
     mkdirSync(path(dir), { recursive: true });
   }
-  cpSync(new URL('hosted-build.mjs', import.meta.url), path('scripts/hosted-build.mjs'));
+  for (const name of ['hosted-build.mjs', 'media-runtime.mjs']) {
+    cpSync(new URL(name, import.meta.url), path('scripts/' + name));
+  }
   for (const name of ['package-lock.json', 'vite.config.ts', 'postcss.config.js', 'tailwind.config.js',
     'tsconfig.json', 'tsconfig.node.json', 'index.html', 'airo-media.json']) writeFileSync(path(name), '');
   const content = randomBytes(9 * 1024 * 1024);
@@ -140,6 +147,12 @@ test('multipart restore rejects missing, corrupt, or unsafe parts before changin
   writeFileSync(part, corrupt);
   assert.throws(restore, /Invalid hosted build checksum/);
   assert.equal(statSync(script).mtimeMs, 1234000);
+
+  for (const invalidSize of [0, 8 * 1024 * 1024 + 1]) {
+    writeFileSync(part, Buffer.alloc(invalidSize));
+    assert.throws(restore, /Invalid hosted build archive part/);
+    assert.equal(statSync(script).mtimeMs, 1234000);
+  }
 
   rmSync(part);
   assert.throws(restore, /Missing hosted build archive part/);

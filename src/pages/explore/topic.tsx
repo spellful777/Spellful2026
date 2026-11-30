@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -52,7 +53,7 @@ export function TopicActivity({ topic }: { topic: string }) {
         <h2 className="mb-1 font-semibold">Members</h2>
         <div className="flex gap-2 overflow-x-auto">
           {members.map(member => <Link key={member.username} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-border px-2 text-sm" to={'/u/' + encodeURIComponent(member.username)}>
-            {member.image && <img src={member.image} alt="" className="size-6 rounded-full object-cover" />}
+            {member.image && <img src={uploadedMediaUrl(member.image)} alt="" className="size-6 rounded-full object-cover" />}
             {member.name ?? '@' + member.username}
           </Link>)}
           {!members.length && <p className="text-sm text-muted-foreground">No discoverable members yet.</p>}
