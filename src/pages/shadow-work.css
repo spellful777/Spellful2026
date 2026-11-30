@@ -1,0 +1,240 @@
+.sw-page {
+  width: min(100%, 46rem);
+  margin: auto;
+  padding: 1rem clamp(1rem, 4vw, 2rem) 6rem;
+  color: hsl(var(--foreground));
+}
+.sw-page h1,
+.sw-page h2,
+.sw-grid strong {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  line-height: 1.16;
+}
+.sw-page p {
+  line-height: 1.55;
+}
+.sw-hero,
+.sw-practice {
+  border: 1px solid hsl(var(--primary) / 0.23);
+  border-radius: 1rem;
+  background:
+    radial-gradient(
+      ellipse at top right,
+      hsl(var(--accent) / 0.13),
+      transparent 72%
+    ),
+    hsl(var(--card));
+  padding: clamp(1rem, 4.5vw, 2rem);
+}
+.sw-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.sw-hero::before {
+  position: absolute;
+  content: "";
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: url("/assets/media/decorative-floral-crescent-right-f6944581.png")
+    top 0.4rem right 0.5rem / clamp(4rem, 20vw, 9rem) auto no-repeat;
+  opacity: 0.7;
+}
+.sw-hero h1 {
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  margin: 0.1rem 0 0.5rem;
+}
+.sw-hero p {
+  max-width: 32rem;
+}
+.sw-page a,
+.sw-link {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.sw-hero a,
+.sw-related a,
+.sw-topline button,
+.sw-guide summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+.sw-hero a,
+.sw-topline,
+.sw-stage,
+.sw-grid span,
+.sw-related a,
+.sw-note {
+  font-size: 0.875rem;
+}
+.sw-hero a,
+.sw-related a {
+  text-decoration: none;
+}
+.sw-guide {
+  margin: 0.75rem 0 1.4rem;
+  border-block: 1px solid hsl(var(--border));
+}
+.sw-guide summary {
+  width: 100%;
+  padding: 0.35rem 0.15rem;
+  cursor: pointer;
+  list-style: none;
+}
+.sw-guide summary::-webkit-details-marker {
+  display: none;
+}
+.sw-guide summary svg {
+  flex: none;
+  color: hsl(var(--primary));
+}
+.sw-guide summary svg:last-child {
+  margin-left: auto;
+}
+.sw-guide[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.sw-guide > div {
+  padding: 0 0.25rem 1rem;
+}
+.sw-guide h2 {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 1.3rem;
+}
+.sw-guide a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.sw-choices h2,
+.sw-practice h2 {
+  font-size: clamp(1.55rem, 4vw, 2.1rem);
+}
+.sw-choices > p,
+.sw-practice > p,
+.sw-guide p {
+  color: hsl(var(--muted-foreground));
+}
+.sw-choices > p {
+  margin: 0.4rem 0 1rem;
+}
+.sw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.sw-grid button {
+  text-align: left;
+  padding: 0.9rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.8rem;
+  background: hsl(var(--card));
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+}
+.sw-grid button:hover,
+.sw-grid button:focus-visible {
+  border-color: hsl(var(--primary));
+}
+.sw-grid span,
+.sw-topline,
+.sw-stage {
+  color: hsl(var(--primary));
+}
+.sw-grid strong {
+  font-size: 1.3rem;
+}
+.sw-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.sw-practice h2 {
+  margin: 0.55rem 0 0.8rem;
+}
+.sw-practice .sw-stage {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+}
+.sw-practice textarea {
+  display: block;
+  width: 100%;
+  margin: 0.9rem 0 0;
+  padding: 0.75rem;
+  border-radius: 0.65rem;
+  font: inherit;
+  color: inherit;
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  resize: vertical;
+}
+.sw-page :focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+.sw-page h2:focus {
+  outline: none;
+}
+.sw-link,
+.sw-actions button,
+.sw-actions a {
+  min-height: 44px;
+}
+.sw-practice .sw-starter {
+  padding: 0.55rem 0.85rem;
+  border-left: 2px solid hsl(var(--primary));
+}
+.sw-actions,
+.sw-related {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+}
+.sw-actions {
+  margin: 0.8rem 0 0.45rem;
+}
+.sw-actions a {
+  display: inline-flex;
+  align-items: center;
+}
+.sw-related {
+  margin-top: 1.4rem;
+  border-top: 1px solid hsl(var(--border));
+}
+.sw-review {
+  margin: 0.75rem 0;
+}
+.sw-review div {
+  border-top: 1px solid hsl(var(--border));
+  padding: 0.6rem 0;
+}
+.sw-review dt {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+}
+.sw-review dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 0.35rem;
+}
+@media (max-width: 25rem) {
+  .sw-grid button {
+    padding: 0.75rem;
+  }
+  .sw-grid strong {
+    font-size: 1.15rem;
+  }
+}
+@media (max-width: 21rem) {
+  .sw-grid {
+    grid-template-columns: 1fr;
+  }
+}

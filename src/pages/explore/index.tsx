@@ -11,7 +11,7 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import {
   Search, Star, Moon, Sparkles, Leaf, GraduationCap,
-  Globe, BookOpen, Scroll, Heart, CalendarDays, Layers,
+  Globe, BookOpen, Scroll, Heart, CalendarDays, Layers, Eclipse,
   ChevronRight, ChevronDown, X,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -74,6 +74,7 @@ const CATEGORIES: ExploreCategory[] = [
       { label: 'Dream Symbol Library', href: '/dream-symbols', icon: <BookOpen className="w-5 h-5" />, desc: 'Dream meanings across cultures', tags: ['dream', 'symbol', 'dictionary', 'sleep', 'interpretation', 'animals', 'death'] },
       { label: 'Dream Journal', href: '/dream-journal', icon: <BookOpen className="w-5 h-5" />, desc: 'Encrypted dream records', tags: ['dream', 'journal', 'sleep', 'subconscious'] },
       { label: 'Compatibility', href: '/compatibility', icon: <Heart className="w-5 h-5" />, desc: 'Synastry & connections', tags: ['compatibility', 'synastry', 'relationships'] },
+      { label: 'Shadow Work', href: '/shadow-work', icon: <Eclipse className="w-5 h-5" />, desc: 'Guided self-reflection', tags: ['inner work', 'journal', 'growth', 'boundaries', 'reflection', 'self-compassion'] },
     ],
   },
   {

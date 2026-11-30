@@ -48,8 +48,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       .where(eq(grimoireEntries.id, id));
 
     res.json({ message: 'Entry updated' });
-  } catch (error) {
-    console.error('[grimoire/PUT] DB error:', error);
+  } catch {
+    console.error('[grimoire/PUT] Could not write the private entry');
     res.status(500).json({ error: 'Failed to update entry', message: 'Internal server error' });
   }
 }

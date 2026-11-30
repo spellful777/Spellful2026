@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express';
 import { db } from '../../db/client.js';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { grimoireEntries, user } from '../../db/schema.js';
 import { getAuthSession } from '../../lib/auth-session.js';
 
 export default async function handler(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
   const session = await getAuthSession(req);
   if (!session) return res.status(401).json({ error: 'Unauthorized' });
 
@@ -37,7 +38,30 @@ export default async function handler(req: Request, res: Response) {
     });
     return result ? res.status(201).json(result) : res.status(409).json({error:'A dream vault already exists.'});
   }
-  const validTypes = ['spell', 'herb', 'crystal', 'ritual', 'tarot', 'dream', 'journal', 'rune', 'numerology'];
+  // Guided reflections carry a client request ID so retrying a lost response
+  // does not create a second entry. Ordinary Grimoire edits still use the same row.
+  if (type === 'shadow-work' && req.body.requestId !== undefined) {
+    const { requestId, authorId } = req.body;
+    if (authorId !== session.user.id) return res.sendStatus(403);
+    if (typeof requestId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)
+      || typeof title !== 'string' || !title.trim() || title.length > 255
+      || typeof content !== 'string' || !content.trim() || content.length > 9000) return res.sendStatus(400);
+    const owner = session.user.id;
+    const result = await db.transaction(async tx => {
+      await tx.select({ id: user.id }).from(user).where(eq(user.id, owner)).for('update');
+      const [previous] = await tx.select({ id: grimoireEntries.id, content: grimoireEntries.content })
+        .from(grimoireEntries).where(and(eq(grimoireEntries.userId, owner), eq(grimoireEntries.type, type),
+          sql`json_unquote(json_extract(${grimoireEntries.metadata}, '$.shadowRequestId')) = ${requestId}`)).limit(1);
+      if (previous) return { id: previous.id, status: previous.content === content ? 200 : 409 };
+      const [entry] = await tx.insert(grimoireEntries).values({
+        userId: owner, type, title, content, entryDate: new Date().toISOString().slice(0, 10),
+        metadata: { shadowRequestId: requestId },
+      }).$returningId();
+      return { id: entry.id, status: 201 };
+    });
+    return res.status(result.status).json({ id: result.id });
+  }
+  const validTypes = ['shadow-work', 'spell', 'herb', 'crystal', 'ritual', 'tarot', 'dream', 'journal', 'rune', 'numerology'];
   if (!validTypes.includes(type)) {
     return res.status(400).json({ error: 'Invalid entry type' });
   }
@@ -58,8 +82,8 @@ export default async function handler(req: Request, res: Response) {
     });
 
     res.status(201).json({ id: result.insertId, message: 'Entry created' });
-  } catch (error) {
-    console.error('[grimoire/POST] DB error:', error);
+  } catch {
+    console.error('[grimoire/POST] Could not write the private entry');
     res.status(500).json({ error: 'Failed to create entry', message: 'Internal server error' });
   }
 }

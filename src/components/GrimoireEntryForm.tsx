@@ -1,6 +1,6 @@
 import { grimoire } from 'virtual:content';
 import { useEffect,useState } from 'react';
-import { Star,Sparkles,Moon,Leaf,Gem,FlameKindling,ScrollText,CloudMoon,NotebookPen } from 'lucide-react';
+import { Star,Sparkles,Moon,Leaf,Gem,FlameKindling,ScrollText,CloudMoon,NotebookPen,Eclipse } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -43,6 +43,7 @@ export const ENTRY_TYPES = [
   { value: 'rune', label: 'Rune', icon: Moon, colorVar: '--accent' },
   { value: 'numerology', label: 'Numerology', icon: Sparkles, colorVar: '--primary' },
   { value: 'dream', label: 'Dream', icon: CloudMoon, colorVar: '--grimoire-dream' },
+  { value: 'shadow-work', label: 'Shadow Work', icon: Eclipse, colorVar: '--primary' },
   { value: 'journal', label: 'Journal', icon: NotebookPen, colorVar: '--muted-foreground' },
 ] as const;
 

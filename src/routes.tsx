@@ -30,6 +30,7 @@ const MoonRitualPage = lazy(() => import('./pages/moon-ritual'));
 const DashboardPage = lazy(() => import('./pages/dashboard'));
 const TimelinePage = lazy(() => import('./pages/timeline'));
 const CalendarPage = lazy(() => import('./pages/calendar'));
+const ShadowWorkPage = lazy(() => import('./pages/shadow-work'));
 const DreamSymbolsPage = lazy(() => import('./pages/dream-symbols'));
 const DreamJournalPage = lazy(() => import('./pages/dream-journal'));
 const SanctuaryPage = lazy(() => import('./pages/sanctuary'));
@@ -263,6 +264,10 @@ export const routes: RouteObject[] = [
   {
     path: '/calendar',
     element: <Lazy><CalendarPage /></Lazy>,
+  },
+  {
+    path: '/shadow-work',
+    element: <Lazy><ShadowWorkPage /></Lazy>,
   },
   {
     path: '/dream-symbols',

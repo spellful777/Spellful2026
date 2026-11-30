@@ -46,6 +46,7 @@ const NAV: NavItem[] = [
       { label: 'Numerology', href: '/numerology' },
       { label: 'Dream Symbol Library', href: '/dream-symbols' },
       { label: 'Dream Journal', href: '/dream-journal', authRequired: true },
+      { label: 'Shadow Work', href: '/shadow-work' },
       // Moon & Astrology
       { label: 'Moon Calendar', href: '/moon-calendar' },
       { label: 'Moon Ritual', href: '/moon-ritual' },

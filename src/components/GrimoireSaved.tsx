@@ -193,7 +193,7 @@ export function GrimoireCard({ item, onRead, onOrganize, onStar, onEdit, onDelet
   }
   const url = itemLink(item);
   const title = itemTitle(item);
-  const type = item.kind === 'entry' ? item.destination : labels[item.kind];
+  const type = item.kind === 'entry' ? (item.destination === 'shadow-work' ? 'Shadow Work' : item.destination) : labels[item.kind];
   const detail = item.detail || {};
   const firstDraw = detail.cards?.[0];
   const card = firstDraw && getCardById(firstDraw.cardId);
