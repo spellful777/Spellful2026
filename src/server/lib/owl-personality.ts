@@ -45,7 +45,7 @@ function choose<T>(items: readonly T[], seed: string): T {
 }
 const cards = ['The Fool — a fresh start and curiosity.','The Magician — resourcefulness and intention.','The High Priestess — intuition and reflection.','The Empress — nourishment and creativity.','The Emperor — structure and boundaries.','The Hierophant — tradition and learning.','The Lovers — values and meaningful choices.','The Chariot — focus and determination.','Strength — patience and gentle courage.','The Hermit — solitude and insight.','Wheel of Fortune — change and cycles.','Justice — balance and accountability.','The Hanged Man — a new perspective.','Death — endings and transformation.','Temperance — moderation and balance.','The Devil — noticing unhelpful attachments.','The Tower — disruption and reassessment.','The Star — hope and renewal.','The Moon — uncertainty and intuition.','The Sun — clarity and joy.','Judgement — reflection and renewal.','The World — completion and integration.'];
 export function owlCommand(text: string, seed: string): OwlAnswer | undefined {
-  const match = text.trim().match(/^@spellbot\s+(wisdom|roast me|blessing|fact|tarot|moon|spell|surprise me|help)[.!?]?$/i);
+  const match = text.trim().match(/^@(?:spellbot|hexley)\s+(wisdom|roast me|blessing|fact|tarot|moon|spell|surprise me|help)[.!?]?$/i);
   if (!match) return;
   let command = match[1]!.toLowerCase();
   if (command === 'surprise me') command = choose(['wisdom','roast me','blessing','fact','tarot'],seed);
