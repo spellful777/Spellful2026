@@ -311,6 +311,36 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
 // ─── Inner Universe grid ──────────────────────────────────────────────────────
 function HomeActivity() {
   const summary = useSocialSummary();
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let pending = false;
+    async function refreshUnread() {
+      if (document.hidden || pending || controller.signal.aborted) return;
+      pending = true;
+      try {
+        const response = await fetch('/api/conversations', { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) return;
+        type ConversationCount = { unreadCount?: number };
+        const raw = await response.json() as ConversationCount[] | { conversations?: ConversationCount[] };
+        const conversations = Array.isArray(raw) ? raw : raw.conversations;
+        if (!Array.isArray(conversations) || controller.signal.aborted) return;
+        setUnreadMessages(conversations.reduce((total, conversation) =>
+          total + (Number.isFinite(conversation.unreadCount) ? Math.max(0, Math.floor(conversation.unreadCount!)) : 0), 0));
+      } catch { /* Keep the last confirmed unread count. */ }
+      finally { pending = false; }
+    }
+    void refreshUnread();
+    const timer = window.setInterval(refreshUnread, 15000);
+    window.addEventListener('focus', refreshUnread);
+    document.addEventListener('visibilitychange', refreshUnread);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshUnread);
+      document.removeEventListener('visibilitychange', refreshUnread);
+    };
+  }, []);
   type RecentReply = { id: number; postId: number; replyId: number; title: string; author: string; body: string };
   const [activity, setActivity] = useState<{ unreadReplies: number; latestReply?: RecentReply | null } | null>(null);
   useEffect(() => {
@@ -352,6 +382,7 @@ function HomeActivity() {
     </Link>
     <Link to="/messages" className="coven-press flex min-h-12 min-w-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
       <Mail className="size-5 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" /> <span className="whitespace-nowrap leading-tight">Inbox</span>
+      {unreadMessages > 0 && <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground tabular-nums" aria-label={`${unreadMessages} unread ${unreadMessages === 1 ? 'message' : 'messages'}`}>{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
     </Link>
   </section>
     {latest ? <article className="coven-invitation">
