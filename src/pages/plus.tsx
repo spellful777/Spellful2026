@@ -26,7 +26,7 @@ const pricing = plus.pricing ?? {
 
 const meta = (plus as { meta?: { title: string; description: string } }).meta ?? {
   title: 'Spellful Plus — Deepen Your Practice',
-  description: 'Unlock advanced profile customization, unlimited routines, celestial themes, and more with Spellful Plus.',
+  description: 'Personalize your profile with your own photo, curated banners and accent colors.',
 };
 
 const whyFree = (plus as { whyFree?: { heading: string; body: string } }).whyFree ?? {
@@ -78,46 +78,9 @@ function SupporterBadgeIcon({ size = 20 }: { size?: number }) {
 // ── Feature tab data ───────────────────────────────────────────────────────────
 
 const FEATURE_TABS = [
-  {
-    id: 'practice',
-    icon: '✦',
-    label: 'Practice Studio',
-    headline: 'Your practice, your way.',
-    body: 'A customizable personal practice home with rearrangeable widgets — your tarot, moon phase, journal, and routines arranged exactly how you want them.',
-    detail: 'Drag and drop widgets to build a dashboard that reflects your unique path. Morning ritual? Evening reflection? Your Studio adapts.',
-  },
-  {
-    id: 'themes',
-    icon: '🎨',
-    label: 'Celestial Themes',
-    headline: 'A sanctuary that feels like yours.',
-    body: 'Additional celestial color palettes and alternate dashboard layouts to make Spellful feel uniquely yours.',
-    detail: 'Choose from deep midnight, twilight lavender, forest dusk, and more — each crafted to honor the aesthetic of your practice.',
-  },
-  {
-    id: 'routines',
-    icon: '📅',
-    label: 'Routine Builder Pro',
-    headline: 'Unlimited rituals, beautifully organized.',
-    body: 'Unlimited custom practice routines, flexible reminder schedules, and saved templates. Free accounts include one routine.',
-    detail: 'Build morning rituals, moon cycle practices, seasonal sabbat preparations, and more — with reminders that honor your schedule.',
-  },
-  {
-    id: 'profile',
-    icon: '🖼️',
-    label: 'Profile Art',
-    headline: 'Make your profile unmistakably yours.',
-    body: 'Upload your own avatar photo as a Plus member. Choose from curated banner presets and 15 color frame styles to personalize your profile.',
-    detail: 'Your profile becomes a true reflection of your practice — upload your own avatar photo, choose a beautiful banner preset, and wrap it in a stunning color frame.',
-  },
-  {
-    id: 'badge',
-    icon: '✦',
-    label: 'Supporter Badge',
-    headline: 'Wear your support with grace.',
-    body: 'An optional, tasteful celestial emblem you can choose to display on your profile and posts.',
-    detail: 'Showing your support for free spiritual education — always opt-in, never required, never intrusive.',
-  },
+  { id: 'profile', icon: '✦', label: 'Personal Profile', headline: 'Make your profile unmistakably yours.', body: 'Upload a profile photo directly from your device and choose from existing Spellful banners.', detail: 'The default banner remains free. Additional curated banners are included with Plus; custom banner uploads are not offered.' },
+  { id: 'accent', icon: '✦', label: 'Profile Accents', headline: 'A little color, uniquely yours.', body: 'Choose a curated accent color for your member profile.', detail: 'Preview the available colors below.' },
+  { id: 'badge', icon: '✦', label: 'Supporter Badge', headline: 'Support independent spiritual education.', body: 'Choose whether to display your supporter badge.', detail: 'Always optional, never a requirement to participate.' },
 ] as const;
 
 // ── Profile Studio Preview ─────────────────────────────────────────────────────
@@ -129,7 +92,7 @@ const PREVIEW_BANNERS: ReadonlyArray<{ id: string; label: string; free: boolean;
   { id: 'ember',     label: 'Ember',           free: false, gradient: '', image: '/airo-assets/images/profile-covers/ember' },
   { id: 'forest',    label: 'Forest',          free: false, gradient: '', image: '/airo-assets/images/profile-covers/forest' },
   { id: 'cosmos',    label: 'Cosmos',          free: false, gradient: '', image: '/airo-assets/images/profile-covers/cosmos' },
-  { id: 'rose-mist', label: 'Rose Mist',       free: false, gradient: '', image: '/airo-assets/images/profile-covers/rose-mist' },
+  { id: 'rose', label: 'Rose Mist',       free: false, gradient: '', image: '/airo-assets/images/profile-covers/rose-mist' },
   { id: 'free',      label: 'Default',         free: true,  gradient: 'linear-gradient(135deg, hsl(248 41% 10%) 0%, hsl(251 39% 14%) 100%)' },
 ];
 
@@ -148,7 +111,7 @@ const PREVIEW_FRAMES = [
 ];
 
 function ProfileStudioPreview() {
-  const [banner, setBanner] = useState<string>('free');
+  const [banner, setBanner] = useState<string>('spellful-default');
   const [accentId, setAccentId] = useState<string>('free');
   const [frame, setFrame] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'banner' | 'accent' | 'frame'>('banner');
@@ -274,7 +237,7 @@ function ProfileStudioPreview() {
       <div className="border-t px-5 py-4 space-y-4" style={{ borderColor: 'hsl(var(--border))' }}>
         {/* Tab selector */}
         <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
-          {(['banner', 'accent', 'frame'] as const).map((t) => (
+          {(['banner', 'accent'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setActiveTab(t)}
@@ -483,7 +446,7 @@ export default function PlusPage() {
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
-  const [activeFeature, setActiveFeature] = useState<string>('practice');
+  const [activeFeature, setActiveFeature] = useState<string>('profile');
   const isNative = Capacitor.getPlatform() === 'ios';
 
   useEffect(() => {
@@ -584,7 +547,7 @@ export default function PlusPage() {
             </h1>
 
             <p className="text-base md:text-lg text-muted-foreground mb-10 max-w-xl mx-auto leading-relaxed">
-              Create a sanctuary that reflects your unique path with celestial themes, personalized rituals, and magical tools designed around your practice.
+              Make your corner of the community your own with a personal profile photo, curated Spellful banners and profile accent colors.
             </p>
 
             <PurchaseCta
@@ -612,7 +575,7 @@ export default function PlusPage() {
               Discover Your Plus Features
             </h2>
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Every feature is designed to deepen your practice — not gate it.
+              More self-expression. Never less freedom.
             </p>
           </motion.div>
 
@@ -682,7 +645,7 @@ export default function PlusPage() {
               Your Profile, Your Way
             </h2>
             <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-              Try the advanced profile editor below — see exactly what Plus unlocks.
+              Preview curated Spellful banners and accent colors before subscribing.
             </p>
           </motion.div>
           <motion.div
