@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router';
 import { useSession } from '@/lib/auth/auth-client';
 import { useNotificationCounts } from '@/hooks/useNotificationCounts';
+import { COMMUNITY_REQUESTS } from '@/lib/community-navigation';
 import { mobileDestination, MEMBER_TABS } from '@/lib/mobile-navigation';
 
 export default function MobileBottomNav() {
@@ -15,17 +16,21 @@ export default function MobileBottomNav() {
     {!isPending && MEMBER_TABS.map(({ label, href, Icon, private: authRequired }) => {
       const destination = href;
       const selected = active === label;
-      const badge = label === 'Coven' && session ? counts.total : 0;
-      return <Link key={label} to={authRequired && !session ? '/login?redirect=' + encodeURIComponent(href) : destination}
-        aria-current={selected ? 'page' : undefined} aria-label={badge ? `${label}, ${badge} new activity` : label}
+      const badge = label === 'Coven' && session ? counts.requests : 0;
+      return <div key={label} className="relative min-w-0">
+      <Link to={authRequired && !session ? '/login?redirect=' + encodeURIComponent(href) : destination}
+        aria-current={selected ? 'page' : undefined} aria-label={label}
         className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 focus-visible:outline focus-visible:outline-primary ${selected ? 'text-primary' : 'text-accent'}`}>
         {selected && <span className="absolute left-1/2 top-0 h-0.5 w-8 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true" />}
         <span className="relative">
           <Icon size={22} strokeWidth={1.6} aria-hidden="true" />
-          {badge > 0 && <span className="absolute -right-2 -top-1 rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
         </span>
         <span className="text-[10px] font-medium leading-none">{label}</span>
-      </Link>;
+      </Link>
+      {badge > 0 && <Link to={COMMUNITY_REQUESTS} aria-label={`${badge} pending Coven requests`} className="absolute right-0 top-0 z-10 flex min-h-8 min-w-8 items-start justify-center pt-1 focus-visible:outline focus-visible:outline-primary">
+        <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{badge > 99 ? '99+' : badge}</span>
+      </Link>}
+      </div>;
     })}
   </nav>;
 }
