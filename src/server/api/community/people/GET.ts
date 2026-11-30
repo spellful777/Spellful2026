@@ -34,6 +34,7 @@ export default async function handler(req: Request, res: Response) {
   const handle = q.replace(/^@/,'');
   const requested = Number(req.query.limit) || 20;
   const limit = Math.min(50, Math.max(1, Math.floor(requested)));
+  if (!viewer && (tab !== 'suggested' || q || area || topic || source || resume || req.query.after || limit > 3)) return res.status(401).json({error:'Sign in to discover members.'});
   const anchors = text(req.query.after).split(',').filter(Boolean).slice(-50);
   if (!['suggested','interests','area'].includes(tab) || (area && !isArea(area)) || (topic && !interests.includes(topic)))
     return res.status(400).json({error:'Unknown discovery filter.'});
@@ -58,6 +59,7 @@ export default async function handler(req: Request, res: Response) {
     const matches = (tag: string) => sql`json_contains(${publicTags},${JSON.stringify(tag)})`;
     const conditions = [eligible(viewer)!];
     if (viewer) conditions.push(sql`${user.id} <> ${viewer}`);
+    else conditions.push(sql`${user.username} is not null and ${user.username} <> ''`);
     if (source) conditions.push(sql`${user.id} <> ${source}`);
     if (selectedTopic) conditions.push(matches(selectedTopic));
     if (tab === 'area') conditions.push(sql`p.listed_area=${area}`);
@@ -114,9 +116,9 @@ export default async function handler(req: Request, res: Response) {
       else if (r.connected) {reason='Followed by someone you follow';detail='Someone you follow has a public following list that includes this member.';}
       else if (r.recent) {reason='Recently shared a public post';detail='This member contributed to a public conversation in the last 30 days.';}
       else if (r.newcomer) {reason='New to Spellful';detail='This member joined in the last 30 days.';}
-      return {id:r.id,username:r.username,name:r.name || r.username || 'Member',image:profileAvatar(r.image),
+      return {id:r.id,username:r.username,name:viewer ? r.name || r.username || 'Member' : '@' + r.username,image:profileAvatar(r.image),
         following:!!r.following,reason,detail};
     });
-    return res.json({people,settings,relatedTopic,hasMore:rows.length>limit});
+    return res.json({people,settings,relatedTopic,hasMore:!!viewer && rows.length>limit});
   } catch { return res.status(503).json({error:'People discovery is temporarily unavailable. Try again.'}); }
 }
