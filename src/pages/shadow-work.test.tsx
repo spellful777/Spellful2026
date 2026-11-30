@@ -21,6 +21,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("shows the branded wordmark as the accessible page heading", () => {
+  lookup.mockReturnValue({ user: null });
+  render(page());
+  const heading = screen.getByRole("heading", { level: 1, name: "Shadow Work" });
+  const image = screen.getByRole("img", { name: "Shadow Work" });
+  expect(heading).toContainElement(image);
+  expect(image).toHaveAttribute("width", "960");
+  expect(image).toHaveAttribute("height", "320");
+  expect(screen.getByText(/Get curious about the parts of yourself/)).toBeVisible();
+});
+
 it.each(shadowPractices)(
   "lets a visitor reflect on $title without creating a record",
   (practice) => {

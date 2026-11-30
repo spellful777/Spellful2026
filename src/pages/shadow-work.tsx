@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import shadowWorkWordmark from "@/assets/shadow-work-wordmark.png";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import {
   BookOpen,
   ChevronDown,
-  Eclipse,
   LockKeyhole,
   Pause,
 } from "lucide-react";
@@ -367,11 +367,15 @@ export default function ShadowWorkPage() {
         {base && <link rel="canonical" href={base + "/shadow-work"} />}
       </Helmet>
       <header className="sw-hero">
-        <Link to="/explore">
-          <Eclipse size={16} />
-          Inner Work
-        </Link>
-        <h1>Shadow Work</h1>
+        <h1>
+          <img
+            src={shadowWorkWordmark}
+            alt="Shadow Work"
+            width={960}
+            height={320}
+            className="sw-wordmark"
+          />
+        </h1>
         <p>
           Get curious about the parts of yourself you tend to tuck away. Start
           with one small moment from your day.
