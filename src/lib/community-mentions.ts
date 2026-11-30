@@ -13,7 +13,7 @@ export function allowsMentionsInTag(tag: string) {
 
 export function isOwlHandle(username: string) {
   const handle = normalizeUsername(username);
-  return handle === OWL_HANDLE || handle === 'spellful';
+  return handle === OWL_HANDLE || handle === 'spellful' || handle === 'hexley';
 }
 
 export function communityMentionsInText(text: string) {
