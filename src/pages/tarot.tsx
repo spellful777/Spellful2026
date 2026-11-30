@@ -1162,12 +1162,14 @@ function GuestInvitePanel() {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function TarotPage() {
-  const { hash, key } = useLocation();
+  const { hash, key, search } = useLocation();
+  const spreadId = new URLSearchParams(search).get('spread');
+  const requestedSpread = SPREADS.find(spread => spread.id === spreadId) ?? SPREADS[0];
   useEffect(() => {
     if (hash === '#reading') document.getElementById('reading')?.scrollIntoView();
   }, [hash, key]);
   const { isAuthenticated } = useSession();
-  const [selectedSpread, setSelectedSpread] = useState<SpreadDefinition>(SPREADS[0]);
+  const [selectedSpread, setSelectedSpread] = useState<SpreadDefinition>(requestedSpread);
   const [phase, setPhase] = useState<'select' | 'shuffle' | 'draw' | 'reading'>('select');
   const [intention, setIntention] = useState('');
   const [drawnCards, setDrawnCards] = useState<DrawnCard[]>([]);
@@ -1195,7 +1197,7 @@ export default function TarotPage() {
     }
   }, []);
 
-  const handleSpreadSelect = (spread: SpreadDefinition) => {
+  const handleSpreadSelect = useCallback((spread: SpreadDefinition) => {
     setSelectedSpread(spread);
     setPhase('select');
     setDrawnCards([]);
@@ -1203,7 +1205,11 @@ export default function TarotPage() {
     setSelectedCard(null);
     setSaved(false);
     setSaveError('');
-  };
+  }, []);
+
+  useEffect(() => {
+    if (spreadId) handleSpreadSelect(requestedSpread);
+  }, [spreadId, requestedSpread, handleSpreadSelect]);
 
   const handleShuffle = () => {
     shuffleDoneRef.current = false;

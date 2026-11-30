@@ -26,6 +26,7 @@ import { getLesson } from '@/lib/academy-data';
 import { sparkReplyPath } from '@/lib/spark-comments';
 
 type Detail = {
+  resourceSpread?: string;
   author?: string;
   context?: string;
   content?: string;
@@ -131,6 +132,7 @@ export function ReadingDetail({ item }: { item: LibraryItem }) {
           </section>
         ) : null,
       )}
+      {detail.resourceSpread && <Link to={'/resources#spread-' + encodeURIComponent(detail.resourceSpread)}>View spread diagram</Link>}
       {detail.notes && <p>{detail.notes}</p>}
       {detail.tags && <small>{detail.tags}</small>}
     </div>

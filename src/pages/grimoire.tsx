@@ -149,17 +149,26 @@ function Library() {
         next.delete(key);
     setParams(next, { replace });
   }
-  async function edit(id: number) {
+  async function edit(id: number, signal?: AbortSignal) {
     setActionError('');
     try {
-      const r = await fetch('/api/grimoire/' + id, { cache: 'no-store' });
+      const r = await fetch('/api/grimoire/' + id, { cache: 'no-store', signal });
       if (!r.ok) throw Error();
-      setEditor(await r.json());
+      const entry = await r.json();
+      if (signal?.aborted) return;
+      setEditor(entry);
       setOpenItem(null);
     } catch {
-      setActionError('Couldn’t open this entry. Try again.');
+      if (!signal?.aborted) setActionError('Couldn’t open this entry. Try again.');
     }
   }
+  const entryId = Number(params.get('entry'));
+  useEffect(() => {
+    if (!Number.isSafeInteger(entryId) || entryId < 1) return;
+    const stop = new AbortController();
+    void edit(entryId, stop.signal);
+    return () => stop.abort();
+  }, [entryId]);
   async function save(data: Partial<GrimoireEntry>) {
     const existing = editor && editor !== 'new';
     const r = await fetch('/api/grimoire' + (existing ? '/' + editor.id : ''), {

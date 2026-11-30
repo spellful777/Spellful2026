@@ -1,7 +1,7 @@
 {
   "hero": {
     "title": "Sacred Knowledge",
-    "subtitle": "Explore the ancient arts of tarot, numerology, and intuitive spreads. These teachings have guided seekers for centuries — let them illuminate your path."
+    "subtitle": "Look up a tarot suit, choose a spread, or explore the meaning of a number."
   },
   "tarot": {
     "sectionTitle": "The Minor Arcana",
@@ -91,8 +91,8 @@
     "sectionTitle": "Numerology",
     "personalYear": {
       "title": "Personal Year Number",
-      "intro": "Your Personal Year Number reveals the overarching theme and energy of your current year. It shifts on your birthday each year, guiding your focus and intentions.",
-      "howTo": "Add your birth month + birth day + current year, then reduce to a single digit (or master number 11/22).",
+      "intro": "Spellful uses the calendar year for this cycle. Find your number and use its theme as a question for the year ahead.",
+      "howTo": "Reduce your birth month, birth day, and the digits of the calendar year separately. Add those three results and reduce again. At each step, keep 11, 22, or 33 if you reach one.",
       "years": [
         {
           "id": "py1",
@@ -147,13 +147,31 @@
           "number": "9",
           "theme": "Completion & Release",
           "description": "A year of endings, forgiveness, and clearing. Release what has run its course with gratitude, and prepare your heart for the new cycle that awaits."
+        },
+        {
+          "id": "py11",
+          "number": "11",
+          "theme": "Intuition & Insight",
+          "description": "Listen for a quieter idea. What could you learn by giving it your attention this year?"
+        },
+        {
+          "id": "py22",
+          "number": "22",
+          "theme": "Vision & Structure",
+          "description": "Choose a long-term intention and give it a practical first step. What could you build with consistent care?"
+        },
+        {
+          "id": "py33",
+          "number": "33",
+          "theme": "Compassion & Service",
+          "description": "Consider how you want to care for others while respecting your own limits. What form of support feels sustainable?"
         }
       ]
     },
     "lifeLesson": {
       "title": "Life Lesson Number",
       "intro": "Your Life Lesson Number (also called Life Path Number) is the most significant number in your chart. It reveals your core purpose, natural gifts, and the lessons your soul chose to master in this lifetime.",
-      "howTo": "Add all digits of your full birth date (month + day + year), then reduce to a single digit or master number.",
+      "howTo": "Reduce your birth month, birth day, and the digits of your birth year separately. Add the results and reduce again, keeping 11, 22, and 33 at each step.",
       "numbers": [
         {
           "id": "ll1",
@@ -220,6 +238,12 @@
           "number": "22",
           "lesson": "The Master Builder",
           "description": "The most powerful life path — you are here to turn visionary dreams into tangible reality on a grand scale. Your lesson is to ground your gifts in practical, disciplined action."
+        },
+        {
+          "id": "ll33",
+          "number": "33",
+          "lesson": "The Teacher",
+          "description": "This interpretation connects learning with compassion. Consider where sharing your experience might support someone else."
         }
       ]
     }
