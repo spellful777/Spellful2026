@@ -1,13 +1,13 @@
 import { Link, useLocation } from 'react-router';
 import { useSession } from '@/lib/auth/auth-client';
-import { useNotificationCounts } from '@/hooks/useNotificationCounts';
+import { useSocialSummary } from '@/hooks/useSocialSummary';
 import { COMMUNITY_REQUESTS } from '@/lib/community-navigation';
 import { mobileDestination, MEMBER_TABS } from '@/lib/mobile-navigation';
 
 export default function MobileBottomNav() {
   const { session, isPending } = useSession();
   const { pathname, search } = useLocation();
-  const { counts } = useNotificationCounts();
+  const summary = useSocialSummary(Boolean(session));
   const active = mobileDestination(pathname, search);
 
   return <nav aria-label="Mobile bottom navigation" aria-hidden={isPending || undefined}
@@ -16,7 +16,7 @@ export default function MobileBottomNav() {
     {!isPending && MEMBER_TABS.map(({ label, href, Icon, private: authRequired }) => {
       const destination = href;
       const selected = active === label;
-      const badge = label === 'Coven' && session ? counts.requests : 0;
+      const badge = label === 'Coven' && session ? (summary?.pendingRequests ?? 0) : 0;
       return <div key={label} className="relative min-w-0">
       <Link to={authRequired && !session ? '/login?redirect=' + encodeURIComponent(href) : destination}
         aria-current={selected ? 'page' : undefined} aria-label={label}
