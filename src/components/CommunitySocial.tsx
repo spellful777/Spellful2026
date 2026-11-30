@@ -214,7 +214,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
         ? <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">
             <img className="feed-tab-wordmark feed-tab-wordmark--following" src={followingTab} alt="Following" />
           </Link>
-        : <Link className="home-feed-link" to="/community/discover">People</Link>}
+        : null}
       {viewer && <Link className="home-feed-link coven-friends-tab" aria-current={friends && !forums ? 'page' : undefined} to="/community?view=friends"><UsersRound aria-hidden="true" /><span>Friends</span></Link>}
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">
         <img className="feed-tab-wordmark feed-tab-wordmark--forums" src={forumsTab} alt="Forums" />
