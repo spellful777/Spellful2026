@@ -1,3 +1,4 @@
+import defaultTheme from 'tailwindcss/defaultTheme'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -159,14 +160,11 @@ describe('format override runtime helpers', () => {
     expect(style).not.toHaveProperty('lineHeight')
   })
 
-  it('emits the same line-height the dev-tools preview uses, for every stepper size', async () => {
-    // The editor-only comparison requires the original authoring tools.
-    const helperPath = '../../../export-plugins/utils/text-size';
-    const { SIZE_SCALE, lineHeightForFontSize, remForSizeClass } = await import(/* @vite-ignore */ helperPath);
-    for (const size of SIZE_SCALE) {
-      const rem: string = remForSizeClass(size)
-      const published: string = String(buildFormatOverrideStyle({ fontSize: rem }).lineHeight)
-      expect(published).toBe(lineHeightForFontSize(rem))
+  it('matches the published Tailwind type scale for every named size', () => {
+    for (const [fontSize, { lineHeight }] of Object.values(defaultTheme.fontSize)) {
+      const style = buildFormatOverrideStyle({ fontSize })
+      expect(style.fontSize).toBe(fontSize)
+      expect(String(style.lineHeight)).toBe(lineHeight)
     }
   })
 

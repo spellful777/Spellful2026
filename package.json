@@ -12,6 +12,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "start": "node dist/server.bundle.mjs",
     "build": "vite build && vite build --ssr src/server/entry.ts",
     "preview": "vite preview",
     "test": "vitest",

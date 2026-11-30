@@ -2,11 +2,12 @@
 // Only this newly created database and user are used by the application.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import mysql from 'mysql2/promise';
 import { verifyMobileSignup, verifyReplyLink, verifyReadingResults, verifyTarotGroupShare } from './member-browser.mjs';
@@ -19,6 +20,7 @@ const password = randomBytes(32).toString('hex');
 const temp = await mkdtemp(join(tmpdir(), 'spellful-qa-'));
 const log = await open(join(temp, 'server.log'), 'w', 0o600);
 const mailbox = new Map();
+const birthdayRecipients = [];
 const mail = createServer(async (req, res) => {
   try {
     assert.equal(req.url, '/api/email/send');
@@ -26,6 +28,7 @@ const mail = createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     const message = JSON.parse(body);
     assert.ok(message.to.every((address) => address.endsWith('@spellful.test')));
+    if (/birthday/i.test(message.subject)) birthdayRecipients.push(...message.to);
     const code = message.text?.match(/\b\d{6}\b/);
     if (code && message.subject === 'Verify your Spellful email') mailbox.set(message.to[0], code[0]);
     res.setHeader('content-type', 'application/json');
@@ -143,7 +146,10 @@ try {
   });
   await db.query('SET FOREIGN_KEY_CHECKS=0;\n' + exported.slice(start) + '\nSET FOREIGN_KEY_CHECKS=1;');
   await new Promise((resolve, reject) => mail.once('error', reject).listen(2525, host, resolve));
-  server = spawn(process.execPath, ['dist/server.bundle.mjs'], { env, stdio: ['ignore', log.fd, log.fd] });
+  const appDir = process.env.QA_STAGING_PACKAGE || process.cwd();
+  server = spawn(process.execPath, ['dist/server.bundle.mjs'], {
+    cwd: appDir, env, stdio: ['ignore', log.fd, log.fd],
+  });
   let ready = false;
   for (let i = 0; i < 180 && !ready; i++) {
     if (server.exitCode !== null) throw Error('Web server exited before readiness');
@@ -155,6 +161,10 @@ try {
     if (!ready) await delay(250);
   }
   assert.ok(ready, 'web app and circle migration ready');
+  if (process.env.QA_STAGING_PACKAGE) {
+    const marker = await (await fetch(origin + '/spellful-build.json')).json();
+    assert.equal(marker.revision, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim());
+  }
   await client()('/api/community/posts', { status: 401 });
   const mobile = await verifyMobileSignup(origin, mailbox);
   const author = { ...mobile, request: client(mobile.cookies) };
@@ -298,6 +308,50 @@ try {
   console.log(
     'PASS owner report queue and revoked member permissions on feed, search, thread, notifications and badge',
   );
+  const fixturePassword = randomBytes(24).toString('hex');
+  for (let pass = 0; pass < 2; pass++) {
+    execFileSync(process.execPath, ['--import', 'tsx', 'scripts/seed.ts'], {
+      env: { ...env, SPELLFUL_SEED_PASSWORD: fixturePassword },
+    });
+    const [[counts]] = await db.query(`SELECT
+      (SELECT COUNT(*) FROM user WHERE email IN ('admin@spellful.test','sage@spellful.test','raven@spellful.test','ember@spellful.test')) AS members,
+      (SELECT COUNT(*) FROM community_categories WHERE slug IN ('general','tarot','spells','moon','herbs','crystals','astrology','shadow-work')) AS categories,
+      (SELECT COUNT(*) FROM grimoire_entries WHERE user_id = u.id) AS entries,
+      (SELECT COUNT(*) FROM timeline_entries WHERE user_id = u.id AND is_private) AS timeline,
+      (SELECT COUNT(*) FROM tarot_readings WHERE user_id = u.id) AS readings,
+      (SELECT COUNT(*) FROM moon_rituals WHERE user_id = u.id) AS rituals,
+      (SELECT COUNT(*) FROM community_posts WHERE title = 'Welcome to the Spellful Community' AND is_pinned AND reply_count = 1) AS welcome,
+      (SELECT COUNT(*) FROM community_replies WHERE user_id = u.id) AS replies
+      FROM user u WHERE email = 'sage@spellful.test'`);
+    assert.deepEqual({ ...counts }, { members: 4, categories: 8, entries: 1, timeline: 1, readings: 1, rituals: 1, welcome: 1, replies: 1 });
+  }
+  const fixture = client();
+  await fixture('/api/auth/sign-in/email', {
+    method: 'POST', data: { email: 'sage@spellful.test', password: fixturePassword },
+  });
+  assert.equal((await fixture('/api/auth/get-session')).user.email, 'sage@spellful.test');
+  console.log('PASS repeated local fixture setup preserves unique members, discussions, private readings and sign-in');
+  // Exercise two workers against the same consenting member and local mail gateway.
+  await owner.request('/api/moments/status', { method: 'PATCH', data: { paused: true } });
+  assert.equal((await owner.request('/api/moments/status')).paused, true);
+  await db.execute("UPDATE user SET birth_date = DATE_FORMAT(UTC_DATE(), '%Y-%m-%d') WHERE email IN ('sage@spellful.test','ember@spellful.test')");
+  await db.execute(`INSERT INTO marketing_consent (user_id, category, consented)
+    SELECT id, 'birthday', email = 'sage@spellful.test' FROM user WHERE email IN ('sage@spellful.test','ember@spellful.test')`);
+  const runScheduler = () => promisify(execFile)(process.execPath, ['--import', 'tsx', '--input-type=module', '-e',
+    "import {runMomentsScheduler} from './src/server/lib/moments-scheduler.ts'; import {closeConnection} from './src/server/db/client.ts'; try { const r=await runMomentsScheduler(); if(r.errors) process.exitCode=1; } finally {await closeConnection()}",
+  ], { env });
+  await runScheduler();
+  assert.deepEqual(birthdayRecipients, []);
+  await owner.request('/api/moments/status', { method: 'PATCH', data: { paused: false } });
+  await db.execute('UPDATE moments_scheduler_state SET last_run_date=NULL WHERE id=1');
+  await Promise.all([runScheduler(), runScheduler()]);
+  await runScheduler();
+  assert.deepEqual(birthdayRecipients, ['sage@spellful.test']);
+  const [sent] = await db.query("SELECT status, message_id FROM moments_email_sends WHERE occasion='birthday'");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].status, 'sent');
+  assert.ok(sent[0].message_id);
+  console.log('PASS paused and simultaneous Moments workers honor consent and send one birthday email');
 } finally {
   if (server && server.exitCode === null) {
     const exited = new Promise((resolve) => server.once('exit', resolve));

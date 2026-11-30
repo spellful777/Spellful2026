@@ -31,11 +31,28 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run type-check
-      - run: npm run build
+      - name: Prepare the compiled staging app
+        run: |
+          node qa/web/staging-package.mjs "$RUNNER_TEMP/spellful-staging"
+          cd "$RUNNER_TEMP/spellful-staging"
+          npm ci --omit=dev --no-audit --no-fund
+          npm run build
       - run: node qa/web/social-flow.mjs
         env:
+          QA_STAGING_PACKAGE: ${{ runner.temp }}/spellful-staging
           QA_MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
           QA_MYSQL_ROOT_PASSWORD: local-ci-only
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: Spellful-social-staging-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/spellful-staging/dist
+            ${{ runner.temp }}/spellful-staging/package.json
+            ${{ runner.temp }}/spellful-staging/package-lock.json
+          retention-days: 14
+          if-no-files-found: error
 
   unit-tests:
     runs-on: ubuntu-latest

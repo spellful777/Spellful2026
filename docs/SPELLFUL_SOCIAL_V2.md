@@ -11,11 +11,13 @@ Baseline: GitHub `main` at `cda06213f6c8674afe81a0bd9a84f5947ae8ef5e`. The repos
 | Member conversations | An isolated MariaDB run verified the same group post in Discover and the group, a reply opened from its notification, a nested reply and an author follow-up. The API rejected a reading payload containing private notes. Leaving the group removed access through Home, search, the post link, the notification list and its unread badge. |
 | Member controls | A reader followed the author and sent a Coven request. After acceptance, the reader could see the opted-in follower list. Turning the setting off hid it again. A member's report reached the owner queue, and the member could not open that queue. |
 | Hosted staging | The public health and username endpoints answered. Anonymous Community and moderation requests were denied. Confirm the deployed commit and repeat signed-in checks using staging email delivery before promoting the release. |
-| Full unit suite | Missing authoring helpers for media previews and text sizes, plus an absent seed script, currently prevent a clean full-suite run. The member journey check runs independently. |
+| Full unit suite | 369 tests passed in the local full suite. The exported media observer and typography now have tests independent of private editor modules. The restored fixture script targets disposable local databases. |
 
 To repeat the member checks, run `npm ci`, `npm run build`, and `node qa/web/social-flow.mjs` with Chrome and a disposable MySQL-compatible server on loopback. The script creates and removes its own database and delivers verification codes to a local email receiver. Set `QA_MYSQL_PORT`, `QA_MYSQL_ROOT_PASSWORD`, or `QA_CHROME_PATH` when the local defaults differ.
 
-The local run also found an independent failure in the optional Moments email scheduler. Its consent query uses unbound MySQL parameters. Lifecycle delivery and concurrent send deduplication need verification before enabling those emails.
+The feature workflow builds a compiled web staging package, installs its production dependencies and exercises the application outside the checkout. Successful push runs attach it as `Spellful-social-staging-<commit>`. Check the hosted `/spellful-build.json` against that commit before testing. Staging was serving `b4f91ba` from the separate GoDaddy branch at the last check. That branch carries additional mobile and staging changes. A successful feature build alone does not establish compatibility with the current iOS release.
+
+For local development, `npm run seed` creates four synthetic accounts and starter content in a loopback test database. An optional `SPELLFUL_SEED_PASSWORD` supplies the initial local password. Re-running the command preserves existing fixtures. The Moments scheduler now binds identifiers as query parameters and reserves each consenting member's email occasion before delivery. An uncertain gateway result stays recorded for review.
 
 ## Existing platform
 

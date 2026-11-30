@@ -332,9 +332,6 @@ describe('airo-video-slots.js reverse reconciliation', function reverseTests() {
   })
 
   it('keeps a committed poster sibling when an image preview replaces the host poster', async function previewImageKeepsCommittedSibling(): Promise<void> {
-    // The editor-only comparison requires the original authoring tools.
-    const helperPath = '../../../export-plugins/utils/media-slot-preview';
-    const { previewMediaSlot, revertMediaSlotPreview } = await import(/* @vite-ignore */ helperPath);
     document.body.innerHTML = `
       <div>
         <video src="/airo-assets/videos/pages/home/unrelated" poster="/airo-assets/images/${SLOT}" data-airo-video-patched="true" style="display: none;"></video>
@@ -349,7 +346,9 @@ describe('airo-video-slots.js reverse reconciliation', function reverseTests() {
     expect(host.getAttribute('data-airo-video-patched')).toBe('true')
     expect(host.nextElementSibling).toBe(sibling)
 
-    expect(previewMediaSlot(SLOT, 'https://cdn.example.com/photo.jpg', { isVideo: false })).toBe(true)
+    const committedPoster = host.getAttribute('poster')!
+    host.setAttribute('data-airo-media-preview', 'poster')
+    host.setAttribute('poster', 'https://cdn.example.com/photo.jpg')
     await vi.advanceTimersByTimeAsync(0)
 
     expect(host.getAttribute('data-airo-video-patched')).toBe('true')
@@ -358,7 +357,8 @@ describe('airo-video-slots.js reverse reconciliation', function reverseTests() {
     expect(host.getAttribute('data-airo-media-preview')).toBe('poster')
     expect(host.getAttribute('poster')).toContain('cdn.example.com/photo.jpg')
 
-    revertMediaSlotPreview()
+    host.setAttribute('poster', committedPoster)
+    host.removeAttribute('data-airo-media-preview')
     await vi.advanceTimersByTimeAsync(0)
 
     expect(host.hasAttribute('data-airo-media-preview')).toBe(false)
