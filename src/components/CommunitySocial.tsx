@@ -208,7 +208,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     </button>}
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
       <Link className="home-feed-link" aria-current={!forums && !personal ? 'page' : undefined} to="/community">
-        {viewer ? <img className="feed-tab-wordmark" src={forYouTab} alt="For You" /> : 'Public feed'}
+        {viewer ? <img className="feed-tab-wordmark" src={forYouTab} alt="For You" /> : <span className="inline-flex items-center justify-center gap-1.5"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAdCAMAAAD8QJ61AAAAYFBMVEUAAADVqk/wznHJlTnz4YvQrVmpllyXbSiQbi22hjG1ijlwURuxj0fayIS7t4+abyrMrmC1iDi3kUTHsm9WMwyndy6ohzfbxXbu24nDkz3Ju5Plx3M/f398VRp/VVVmmWY6D3tsAAAAIHRSTlMA7PH27J8WXCHfnRlfWRGcUWSiKhPpIHC1uxOzBE4GBXaAdT8AAAE4SURBVHjafVKJloMgDMwEIoJar57bPf7/LzegsnZLO77nQ2aCmSFEL9E39B5T/Z6vuX34rv6Q6BYMl8+Yhe0KZtwvRI4Y8G4tFjDzwuo22F5nogB/XHnda3cdN62KZzrmeiD8668RlirbFA5PDhpgoK9FUDGOzx5H3LblxbaFEBpvzuuSuRhYMCcZUiIAvRAY8PBaIMY5TUcVxtRlwTkaRE3euAJfIdUBIzkTSgcs4Y3GREPjEz/Es+OdGu3Qecj5ke/sOgt1suAQ5YeID33m7mpZ8j3pu4XQdxevegO2cAd4fd+0YS3CBsl3/4NocTRerJWa+lP/2MqnwDdUGROLYkfa7WHHz/c0c70P/Zql0/Qv3YKURcpwPwzqOPcph7GUsQthmsIUgv54KmacJ6b3qhnoreSEiegXthQK2zYNuvsAAAAASUVORK5CYII=" alt="" width={22} height={20} className="shrink-0 object-contain" />Public feed</span>}
       </Link>
       {viewer
         ? <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">
