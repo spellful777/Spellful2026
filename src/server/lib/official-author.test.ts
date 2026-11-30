@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { MySqlDialect } from 'drizzle-orm/mysql-core';
 import { expect, it } from 'vitest';
 import { OWL_ID } from '@/lib/owl-identity';
@@ -22,7 +22,7 @@ it('recognizes Hexley’s system account while preserving role-based badges and 
     ] as const) {
       db.exec('delete from user');
       insert.run(id, role, legacy);
-      expect(read.get(...params)?.official).toBe(expected);
+      expect(read.get(...params as SQLInputValue[])?.official).toBe(expected);
     }
   } finally {
     db.close();
