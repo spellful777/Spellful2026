@@ -204,9 +204,14 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
       <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action+' mt-4'}>Unlock your free account <ArrowRight size={16} aria-hidden="true"/></Link>
     </section>
     <section aria-labelledby="guest-plus" className="rounded-2xl border border-primary/30 bg-card p-5">
-      <p className="text-xs uppercase tracking-widest text-primary">Optional premium membership</p><h2 id="guest-plus" className="mt-1 font-heading text-2xl">A little more magic with Spellful Plus</h2>
-      <p className="my-3 text-sm text-muted-foreground">Make your social profile unmistakably yours with advanced profile customization and celestial themes. Stand out in your Coven, express your magical identity and unlock unlimited custom practice routines. Posting, following and core features remain free.</p>
+      <p className="text-xs uppercase tracking-widest text-primary">Optional premium membership</p><h2 id="guest-plus" className="mt-1 font-heading text-2xl">Make the magic yours with Spellful Plus</h2>
+      <p className="my-3 text-sm text-muted-foreground">Upload your own profile photo, choose from additional Spellful banners, personalize your profile accent colors and optionally display a supporter badge. Posting, following, private saved content and core spiritual resources remain free.</p>
       <Link to="/plus" onClick={() => recordHomepageMetric('home-plus-click')} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/40 px-5 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">Explore Spellful Plus <ArrowRight size={16} aria-hidden="true"/></Link>
+    </section>
+    <section aria-labelledby="guest-creators" className="rounded-2xl border border-border bg-card p-5">
+      <h2 id="guest-creators" className="font-heading text-2xl">Share your craft. Grow your community.</h2>
+      <p className="my-3 text-sm text-muted-foreground">Tarot readers, astrologers, artists and spiritual educators can apply for a free creator account. Every application requires manual approval; Plus is never required. Our planned creator marketplace will have no Spellful commissions or listing fees.</p>
+      <Link to="/creators" className="inline-flex min-h-11 items-center text-sm text-primary">Explore the creator program →</Link>
     </section>
     <section className="rounded-xl border border-border bg-card p-4 text-center">
       <h2 className="font-heading text-2xl">The stars are brighter with you here.</h2><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action+' mt-4'}>Join Spellful for free</Link><p className="mt-3 text-xs text-muted-foreground">Already a member? <Link to="/login" className="text-primary underline">Sign in</Link></p>
