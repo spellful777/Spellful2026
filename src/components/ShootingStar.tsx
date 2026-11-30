@@ -2,7 +2,7 @@
  * ShootingStar — canvas-based realistic meteor animation.
  *
  * Technique:
- *   - requestAnimationFrame loop drives a head along a straight diagonal path.
+ *   - requestAnimationFrame loop drives a head along a rising, gently curved diagonal path.
  *   - Each frame the head's position is pushed onto a trail buffer.
  *   - The trail is drawn as a series of line segments whose width and opacity
  *     taper from the head (bright, wide) toward the tail (transparent, thin).
@@ -35,12 +35,12 @@ interface Sample {
 }
 
 // ─── Animation constants ──────────────────────────────────────────────────────
-const TRAIL_DURATION_MS = 320;   // how long a sample stays in the trail
+const TRAIL_DURATION_MS = 580;   // how long a sample stays in the trail
 const HEAD_RADIUS       = 2.2;   // px — bright leading dot
 const TRAIL_MAX_WIDTH   = 2.0;   // px — widest part of trail (just behind head)
-const TRAVEL_DURATION   = 680;   // ms — head travels across the path
+const TRAVEL_DURATION   = 1100;   // ms — head travels across the path
 const ENTER_DURATION    = 80;    // ms — head fades in
-const EXIT_DURATION     = 180;   // ms — head dims; trail dissolves after
+const EXIT_DURATION     = 580;   // ms — head dims; trail dissolves after
 
 export default function ShootingStar({
   initialDelay = 800,
@@ -69,17 +69,16 @@ export default function ShootingStar({
     if (!context) return;
     const ctx = context;
 
-    const W = canvas.width;
-    const H = canvas.height;
+    const W = canvas.offsetWidth;
+    const H = canvas.offsetHeight;
 
-    // Pick a random start in the upper-left quadrant, end in the lower-right.
-    // Angle is naturally diagonal (roughly 25–40°).
-    const startX = W * (0.05 + Math.random() * 0.25);
-    const startY = H * (0.04 + Math.random() * 0.18);
-    const travelX = W * (0.45 + Math.random() * 0.25);
-    const travelY = H * (0.18 + Math.random() * 0.14);
-    const endX   = startX + travelX;
-    const endY   = startY + travelY;
+    // Match the Sanctuary welcome arc, using CSS pixel coordinates.
+    const startX = W * 0.10;
+    const startY = H * 0.86;
+    const endX = W * 0.94;
+    const endY = H * 0.12;
+    const controlX = W * 0.49;
+    const controlY = H * 0.02;
 
     const trail: Sample[] = [];
     const startTime = performance.now();
@@ -108,17 +107,18 @@ export default function ShootingStar({
       // ── Head position ───────────────────────────────────────────────────────
       // Use a very slight ease-in-out so it doesn't look like a UI slide,
       // but keep it close to linear so it reads as a real meteor.
-      const t  = travelProgress;
-      const et = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; // gentle ease-in-out
-      const hx = startX + (endX - startX) * et;
-      const hy = startY + (endY - startY) * et;
+      const et = travelProgress;
+      const u = 1 - et;
+      const hx = u * u * startX + 2 * u * et * controlX + et * et * endX;
+      const hy = u * u * startY + 2 * u * et * controlY + et * et * endY;
 
-      // Record sample
-      trail.push({ x: hx, y: hy, t: now });
+      if (elapsed <= ENTER_DURATION + TRAVEL_DURATION) {
+        trail.push({ x: hx, y: hy, t: now });
+      }
 
       // Prune old samples
       const cutoff = now - TRAIL_DURATION_MS;
-      while (trail.length > 1 && trail[0].t < cutoff) trail.shift();
+      while (trail.length > 0 && trail[0].t < cutoff) trail.shift();
 
       // ── Draw ────────────────────────────────────────────────────────────────
       ctx.clearRect(0, 0, W, H);
@@ -141,7 +141,7 @@ export default function ShootingStar({
 
           ctx.save();
           ctx.globalAlpha = segAlpha * 0.9;
-          ctx.strokeStyle = `rgba(230, 225, 255, 1)`;
+          ctx.strokeStyle = `rgba(255, 232, 180, 1)`;
           ctx.lineWidth   = lineWidth;
           ctx.lineCap     = 'round';
           ctx.beginPath();
@@ -152,7 +152,7 @@ export default function ShootingStar({
           // Soft outer glow on the freshest quarter of the trail
           if (widthFrac > 0.75) {
             ctx.globalAlpha = segAlpha * 0.18;
-            ctx.strokeStyle = `rgba(200, 190, 255, 1)`;
+            ctx.strokeStyle = `rgba(225, 174, 89, 1)`;
             ctx.lineWidth   = lineWidth * 3.5;
             ctx.beginPath();
             ctx.moveTo(prev.x, prev.y);
@@ -163,13 +163,27 @@ export default function ShootingStar({
         }
       }
 
+      // Fine, deterministic embers drift away from the wake and dissolve.
+      for (let i = 0; i < trail.length; i += 3) {
+        const p = trail[i];
+        const age = (now - p.t) / TRAIL_DURATION_MS;
+        if (age < 0.08 || age >= 1) continue;
+        const seed = Math.sin(p.x * 12.9898 + p.y * 78.233);
+        ctx.globalAlpha = (1 - age) * 0.55;
+        ctx.fillStyle = '#f7d99a';
+        ctx.beginPath();
+        ctx.arc(p.x - age * 5, p.y + seed * age * 13, 0.55 + Math.abs(seed) * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
       // Head glow (drawn on top of trail)
       if (headAlpha > 0.01) {
         // Outer bloom
         const bloom = ctx.createRadialGradient(hx, hy, 0, hx, hy, HEAD_RADIUS * 6);
-        bloom.addColorStop(0,   `rgba(210, 205, 255, ${headAlpha * 0.35})`);
-        bloom.addColorStop(0.5, `rgba(200, 195, 255, ${headAlpha * 0.12})`);
-        bloom.addColorStop(1,   `rgba(180, 175, 240, 0)`);
+        bloom.addColorStop(0,   `rgba(255, 218, 145, ${headAlpha * 0.35})`);
+        bloom.addColorStop(0.5, `rgba(238, 185, 98, ${headAlpha * 0.12})`);
+        bloom.addColorStop(1,   `rgba(210, 155, 75, 0)`);
         ctx.save();
         ctx.fillStyle = bloom;
         ctx.beginPath();
@@ -180,8 +194,8 @@ export default function ShootingStar({
         // Inner bright core
         const core = ctx.createRadialGradient(hx, hy, 0, hx, hy, HEAD_RADIUS);
         core.addColorStop(0,   `rgba(255, 255, 255, ${headAlpha})`);
-        core.addColorStop(0.6, `rgba(240, 238, 255, ${headAlpha * 0.8})`);
-        core.addColorStop(1,   `rgba(220, 215, 255, 0)`);
+        core.addColorStop(0.6, `rgba(255, 245, 216, ${headAlpha * 0.8})`);
+        core.addColorStop(1,   `rgba(255, 221, 151, 0)`);
         ctx.save();
         ctx.fillStyle = core;
         ctx.beginPath();
@@ -194,10 +208,7 @@ export default function ShootingStar({
       if (elapsed < totalDuration) {
         rafRef.current = requestAnimationFrame(frame);
       } else {
-        // Final clear after trail fully dissolves
-        timerRef.current = setTimeout(() => {
-          ctx.clearRect(0, 0, W, H);
-        }, TRAIL_DURATION_MS + 50);
+        ctx.clearRect(0, 0, W, H);
       }
     }
 
@@ -226,8 +237,10 @@ export default function ShootingStar({
 
     const resize = () => {
       if (!canvas) return;
-      canvas.width  = canvas.offsetWidth;
-      canvas.height = canvas.offsetHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(canvas.offsetWidth * dpr);
+      canvas.height = Math.round(canvas.offsetHeight * dpr);
+      canvas.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     resize();
     const ro = new ResizeObserver(resize);
