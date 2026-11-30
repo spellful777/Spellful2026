@@ -43,13 +43,9 @@ interface SavedReading {
 }
 
 // ── Spread layout diagrams ────────────────────────────────────────────────────
-function SpreadDiagram({ spreadId }: { spreadId: string }) {
-  const size = 10;
-  const gap = 4;
-  const cardW = size;
-  const cardH = Math.round(size * 1.8);
-
-  const positions: Array<{ x: number; y: number }> = useMemo(() => {
+function spreadCoordinates(spreadId: string) {
+  const cardW = 10, cardH = 18, gap = 4;
+  return (() => {
     switch (spreadId) {
       case 'one-card':
         return [{ x: 0, y: 0 }];
@@ -85,7 +81,15 @@ function SpreadDiagram({ spreadId }: { spreadId: string }) {
       default:
         return [{ x: 0, y: 0 }];
     }
-  }, [spreadId, cardW, cardH]);
+  })();
+
+}
+
+function SpreadDiagram({ spreadId }: { spreadId: string }) {
+  const cardW = 10;
+  const cardH = 18;
+
+  const positions = spreadCoordinates(spreadId);
 
   const maxX = Math.max(...positions.map(p => p.x)) + cardW;
   const maxY = Math.max(...positions.map(p => p.y)) + cardH;
@@ -1360,12 +1364,8 @@ export default function TarotPage() {
     }
   };
 
-  const cardCount = selectedSpread.positions.length;
-  const gridCols =
-    cardCount === 1 ? 'grid-cols-1 max-w-[200px] mx-auto' :
-    cardCount <= 3 ? 'grid-cols-3 max-w-2xl mx-auto' :
-    cardCount === 4 ? 'grid-cols-2 sm:grid-cols-4' :
-    'grid-cols-3 sm:grid-cols-5';
+  const layout = spreadCoordinates(selectedSpread.id);
+  const layoutWidth = Math.max(...layout.map(p => p.x)) + 10;
 
   const allFlipped = drawnCards.length > 0 && flippedCards.size === drawnCards.length;
   const someFlipped = flippedCards.size > 0 && !allFlipped;
@@ -1643,9 +1643,9 @@ export default function TarotPage() {
                   )}
                 </div>
 
-                <div className={`grid ${gridCols} gap-4`}>
+                <div className="grid mx-auto w-full gap-y-4" style={{ maxWidth: layoutWidth * 18, gridTemplateColumns: `repeat(${layoutWidth}, minmax(0, 1fr))` }}>
                   {drawnCards.map((drawn, i) => (
-                    <div key={i} className="flex flex-col items-center gap-2">
+                    <div key={i} className="flex flex-col items-center gap-1 min-w-0" style={{ gridColumn: `${layout[i].x + 1} / span 10`, gridRow: layout[i].y / 22 + 1 }}>
                       <div className="w-full" style={{ aspectRatio: '5 / 9' }}>
                         <FlipCard
                           card={drawn.card}
