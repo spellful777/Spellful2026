@@ -30,7 +30,7 @@ const FAQS = [
   },
   {
     q: 'What does the Creator badge actually do?',
-    a: 'Approved creators receive a visible badge on their public profile and community posts. It signals to the community that your content has been reviewed and meets our standards. It does not grant moderation powers or financial benefits.',
+    a: 'Approved creators receive a visible badge on their public profile and community posts. It signals to the community that your content has been reviewed and meets our standards. It does not grant moderation powers. Creator approval is independent of Plus membership.',
   },
   {
     q: 'Can I apply as both a creator and an organization?',
@@ -149,6 +149,7 @@ export default function CreatorsPage() {
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8 leading-relaxed" style={{ fontFamily: 'var(--font-sans)' }}>
                 {creators.hero.subheading}
               </p>
+              <p className="text-sm text-primary mb-4">Free creator applications. Manual approval required. No Plus subscription required.</p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 <Button asChild size="lg" className="w-full sm:w-auto">
                   <Link to="/creator-application?type=creator">
