@@ -1,6 +1,6 @@
-import { constants, createWriteStream, existsSync } from 'node:fs';
+import { constants, createWriteStream } from 'node:fs';
 import { access, mkdir, readdir, rm, stat } from 'node:fs/promises';
-import { join, resolve, isAbsolute } from 'node:path';
+import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
@@ -9,7 +9,8 @@ import { isSparkMediaId, type SparkMediaKind } from '@/lib/spark-media';
 import { db } from '@/server/db/client.js';
 import { communityPosts, sparkMediaUploads } from '@/server/db/schema.js';
 import { getAuthSession } from './auth-session.js';
-import { mediaProcessors, processSparkMedia, sparkMediaFilename, InvalidMedia } from './spark-media-processing.js';
+import { processSparkMedia, sparkMediaFilename, InvalidMedia } from './spark-media-processing.js';
+import { getSparkMediaReadiness, getSparkMediaStorageRoots, type SparkMediaReadinessStatus } from './spark-media-readiness.js';
 import { postAudienceAllows, readableReplies } from './community-post-access.js';
 
 const setting = (key: string, fallback: number, ceiling: number) => {
@@ -23,27 +24,22 @@ const limits = {
   videoBytes: setting('SPARK_MEDIA_VIDEO_MB', 50, 50) * MB,
   videoSeconds: setting('SPARK_MEDIA_VIDEO_SECONDS', 30, 30),
 };
-const storage = () => {
-  const directory = process.env.SPARK_MEDIA_DIR ??
-    (existsSync('/shared-storage') ? '/shared-storage/private/spark-media' : undefined);
-  return directory && isAbsolute(directory) ? resolve(directory) : null;
-};
 const active = new Map<string, { viewer: string; abort: AbortController; stopped: Promise<void> }>();
 const uploadLifetime = setting('SPARK_MEDIA_DRAFT_HOURS', 24, 168) * 3600000;
 
-async function canUpload() {
-  const root = storage();
-  if (!root || process.env.SPARK_MEDIA_UPLOADS_ENABLED === 'false') return false;
-  try {
-    await mkdir(root, { recursive: true, mode: 0o700 });
-    await Promise.all([access(root, constants.W_OK | constants.X_OK), mediaProcessors()]);
-    return true;
-  } catch {
-    return false;
+let lastReadiness: SparkMediaReadinessStatus | undefined;
+async function uploadReadiness() {
+  const readiness = await getSparkMediaReadiness();
+  if (readiness.status !== lastReadiness) {
+    if (!readiness.enabled) console.warn('spark.media.unavailable', { reason: readiness.status });
+    else if (lastReadiness) console.info('spark.media.ready');
+    lastReadiness = readiness.status;
   }
+  return readiness;
 }
 export async function sparkMediaConfig(_req: Request, res: Response) {
-  res.set('Cache-Control', 'no-store').json({ ...limits, enabled: await canUpload() });
+  const readiness = await uploadReadiness();
+  res.set('Cache-Control', 'no-store').json({ ...limits, enabled: readiness.enabled });
 }
 
 export const maxSparkPhotos = limits.photos;
@@ -56,8 +52,8 @@ export function fitsSparkMedia(kinds: SparkMediaKind[]) {
 export async function uploadSparkMedia(req: Request, res: Response) {
   const viewer = (await getAuthSession(req))?.user?.id;
   if (!viewer) return res.sendStatus(401);
-  const root = storage();
-  if (!root || !await canUpload()) return res.status(503).json({ error: 'Spark uploads are currently unavailable.' });
+  const { root, enabled } = await uploadReadiness();
+  if (!root || !enabled) return res.status(503).json({ error: 'Photo and video uploads are temporarily unavailable. Please try again.' });
   const id = req.params.id;
   const kind = req.query.kind;
   if (!isSparkMediaId(id) || (kind !== 'photo' && kind !== 'video')) return res.sendStatus(400);
@@ -127,9 +123,9 @@ export async function uploadSparkMedia(req: Request, res: Response) {
 export async function deleteSparkMedia(req: Request, res: Response) {
   const viewer = (await getAuthSession(req))?.user?.id;
   if (!viewer) return res.sendStatus(401);
-  const root = storage();
+  const roots = getSparkMediaStorageRoots();
   const id = req.params.id;
-  if (!root || !isSparkMediaId(id)) return res.sendStatus(404);
+  if (!roots.length || !isSparkMediaId(id)) return res.sendStatus(404);
   const running = active.get(id);
   if (running?.viewer === viewer) {
     running.abort.abort();
@@ -137,14 +133,17 @@ export async function deleteSparkMedia(req: Request, res: Response) {
   }
   const [result] = await db.delete(sparkMediaUploads).where(and(eq(sparkMediaUploads.id, id),
     eq(sparkMediaUploads.userId, viewer), isNull(sparkMediaUploads.postId)));
-  if (result.affectedRows) await rm(join(root, id), { recursive: true, force: true });
+  if (result.affectedRows) {
+    const removed = await Promise.allSettled(roots.map(root => rm(join(root, id), { recursive: true, force: true })));
+    if (removed.some(item => item.status === 'rejected')) console.warn('spark.media.draft_cleanup.failed');
+  }
   return res.sendStatus(204);
 }
 
 export async function readSparkMedia(req: Request, res: Response) {
-  const root = storage();
+  const roots = getSparkMediaStorageRoots();
   const id = req.params.id;
-  if (!root || !isSparkMediaId(id)) return res.sendStatus(404);
+  if (!roots.length || !isSparkMediaId(id)) return res.sendStatus(404);
   const viewer = (await getAuthSession(req))?.user?.id;
   const poster = req.path.endsWith('/poster');
   const query = db.select({ kind: sparkMediaUploads.kind }).from(sparkMediaUploads);
@@ -155,16 +154,30 @@ export async function readSparkMedia(req: Request, res: Response) {
     .where(and(eq(sparkMediaUploads.id, id), eq(communityPosts.isHidden, false), postAudienceAllows(viewer),
       or(isNull(sparkMediaUploads.replyId), sql`${sparkMediaUploads.replyId} in (${readableReplies(viewer)})`))).limit(1);
   if (!attachment) return res.sendStatus(404);
+  const filename = sparkMediaFilename(attachment.kind, poster);
+  // Preserve media saved on the old private mount, after the same audience checks.
+  let directory: string | undefined;
+  for (const root of roots) {
+    try {
+      await access(join(root, id, filename), constants.R_OK);
+      directory = join(root, id);
+      break;
+    } catch { /* Try the other known private storage location. */ }
+  }
+  if (!directory) return res.sendStatus(404);
   res.set('Cache-Control', 'private, no-store');
   res.set('X-Content-Type-Options', 'nosniff');
-  return res.sendFile(sparkMediaFilename(attachment.kind, poster), { root: join(root, id), cacheControl: false }, error => {
+  return res.sendFile(filename, { root: directory, cacheControl: false }, error => {
     if (error && !res.headersSent) res.sendStatus(404);
   });
 }
 
 async function cleanSparkMedia(root: string) {
-  await mkdir(root, { recursive: true, mode: 0o700 });
-  for (const id of await readdir(root)) {
+  const ids = await readdir(root).catch(error => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  });
+  for (const id of ids) {
     if (!isSparkMediaId(id) || active.has(id)) continue;
     const directory = join(root, id);
     const details = await stat(directory).catch(() => null);
@@ -181,14 +194,15 @@ async function cleanSparkMedia(root: string) {
 }
 
 export function startSparkMediaCleanup() {
-  const root = storage();
-  if (!root) return;
+  if (!getSparkMediaStorageRoots().length) return;
   let running = false;
   const sweep = async () => {
     if (running) return;
     running = true;
-    try { await cleanSparkMedia(root); }
-    catch { console.error('spark.media.cleanup.failed'); }
+    try {
+      const results = await Promise.allSettled(getSparkMediaStorageRoots().map(cleanSparkMedia));
+      if (results.some(result => result.status === 'rejected')) console.error('spark.media.cleanup.failed');
+    }
     finally { running = false; }
   };
   void sweep();

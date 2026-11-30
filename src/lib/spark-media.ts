@@ -11,6 +11,7 @@ export interface SparkMediaLimits {
 
 export const sparkMediaPath = (id: string, poster = false) =>
   `${apiOrigin}/api/community/spark-media/${id}${poster ? '/poster' : ''}`;
+export const sparkMediaConfigPath = () => `${apiOrigin}/api/community/spark-media/config`;
 export const isSparkMediaId = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
 
