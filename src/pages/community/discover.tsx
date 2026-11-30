@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
@@ -105,6 +105,8 @@ function Directory({viewer}:{viewer?:string}) {
 
 export default function DiscoverPage(){
   const {session,isPending}=useSession();
+  const location=useLocation();
   if(isPending) return <main className="people-page"><p role="status">Loading People…</p></main>;
-  return <Directory key={session?.user.id??'guest'} viewer={session?.user.id}/>;
+  if (!session?.user.id) return <Navigate replace to={'/login?redirect=' + encodeURIComponent('/community/discover' + location.search)} />;
+  return <Directory key={session.user.id} viewer={session.user.id}/>;
 }
