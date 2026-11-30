@@ -1984,6 +1984,9 @@ export async function runStartupMigration(): Promise<void> {
       );
     }
     step = 'community-owl';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_used_intros (
+      intro_hash VARCHAR(64) CHARACTER SET ascii PRIMARY KEY
+    ) ENGINE=InnoDB`);
     await conn.execute(`CREATE TABLE IF NOT EXISTS owl_welcome_sequence (
       id INT PRIMARY KEY, issued INT UNSIGNED NOT NULL
     ) ENGINE=InnoDB`);
@@ -2011,13 +2014,23 @@ export async function runStartupMigration(): Promise<void> {
       FOREIGN KEY (reply_id) REFERENCES community_replies(id) ON DELETE SET NULL,
       FOREIGN KEY (report_id) REFERENCES community_reports(id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.beginTransaction();
+    const [introMigration] = await conn.execute<mysql.ResultSetHeader>(
+      "INSERT IGNORE INTO spellful_data_migrations (name) VALUES ('owl_reserve_earlier_intros')"
+    );
+    if (introMigration.affectedRows) await conn.execute(`INSERT IGNORE INTO owl_used_intros (intro_hash)
+      SELECT SHA2(LOWER(REGEXP_SUBSTR(answer,'^[^.!?]+[.!?]')),256) FROM owl_interactions
+      WHERE kind='welcome' OR answer LIKE 'Welcome to the Coven!%'`);
+    await conn.commit();
     // No sign-in credentials or staff privileges. A previous handle holder keeps their identity.
     await conn.execute(`INSERT INTO user
       (id,name,email,username,username_normalized,image,bio,profile_visibility,account_type,
        guestbook_enabled,invite_permission,message_permission,hide_online_status)
-      VALUES (?, 'Spellful Owl · Bot', 'community-owl@spellful.invalid','spellful','spellful',?,?,
+      VALUES (?, 'Hexley · Community Bot', 'community-owl@spellful.invalid','spellful','spellful',?,?,
        'public','official',FALSE,'nobody','nobody',TRUE) ON DUPLICATE KEY UPDATE id=id`,
       [OWL_ID, OWL_AVATAR, 'Your community owl. Tag @spellful for a hand finding things. To flag a post privately, reply “@spellful report this”. A human reviews reports.']);
+
+    await conn.execute("UPDATE user SET name='Hexley · Community Bot' WHERE id=? AND username_normalized='spellful' AND name='Spellful Owl · Bot'",[OWL_ID]);
 
   } catch (e) {
     // Non-fatal — log and continue; the server still starts

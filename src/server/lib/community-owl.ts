@@ -6,7 +6,8 @@ import { sparkBodyHtml } from '@/lib/sparks';
 import { readableReplies, visiblePostForMember } from './community-post-access.js';
 import { replyPermission } from './conversation-settings.js';
 import { notifyConversationReply } from './community-conversation-notification.js';
-import { owlWelcome } from './owl-welcomes.js';
+import { createHash } from 'node:crypto';
+import { owlWelcome, perchIntro } from './owl-welcomes.js';
 import { faqAnswer, guideAnswer, learningIntent, needsStaff, wantsStaff, type OwlAnswer } from './owl-guide.js';
 
 export type OwlTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -58,7 +59,18 @@ export async function owlConversation(tx: OwlTransaction, input: Conversation) {
       ON DUPLICATE KEY UPDATE issued=issued+1`);
     const [counter] = await tx.select({issued:owlWelcomeSequence.issued}).from(owlWelcomeSequence)
       .where(eq(owlWelcomeSequence.id,1)).for('update');
-    greeting = owlWelcome(counter.issued);
+    const [author]=await tx.select({name:user.name,handle:user.username}).from(user).where(eq(user.id,member));
+    // Use a public-facing name or handle. Never derive a salutation from an email address.
+    const familiar=author?.name?.trim().split(/\s+/)[0] ?? '';
+    const name=/^[\p{L}][\p{L}’'-]{0,23}$/u.test(familiar) ? familiar : (author?.handle ? '@'+author.handle : '');
+    for (let alternative=0;alternative<4;alternative++) {
+      const candidate=owlWelcome(counter.issued,name,alternative);
+      const key=createHash('sha256').update(candidate.opening.normalize('NFKC').toLowerCase()).digest('hex');
+      const [claimed]=await tx.execute(sql`INSERT IGNORE INTO owl_used_intros (intro_hash) VALUES (${key})`);
+      if (claimed.affectedRows===1) { greeting=candidate.body; break; }
+    }
+    // This separate family of intros maps each counter value to a distinct sentence.
+    if (!greeting) greeting=perchIntro(counter.issued)+' '+owlWelcome(counter.issued).ending;
   }
   answer ??= {text:''};
   const privateAnswer = !visible?.canReply || kind === 'handoff' || (input.depth ?? 0) >= 4;
@@ -69,6 +81,18 @@ export async function owlConversation(tx: OwlTransaction, input: Conversation) {
     const room = 278 - Array.from(greeting).length - Array.from(label).length;
     const characters = Array.from(detail);
     if (characters.length > room) detail = room < 24 ? '' : characters.slice(0,room-1).join('').replace(/\s+\S*$/, '') + '…';
+  }
+  // A welcome can appear inside its author's private audience without reading or
+  // quoting that post. Honor the member's reply setting and keep support details private.
+  if (greeting && privateAnswer) {
+    const [thread]=await tx.select({canReply:replyPermission(OWL_ID)}).from(communityPosts)
+      .where(and(eq(communityPosts.id,postId),eq(communityPosts.userId,member),eq(communityPosts.isHidden,false)));
+    if (thread?.canReply) {
+      await deliverThreadReply(tx,input,sparkBodyHtml(greeting));
+      await tx.insert(owlInteractions).values({memberId:member,kind:'welcome',status:'done',postId,answer:greeting});
+      if (!answer.text) return;
+      greeting='';
+    }
   }
   const message = [greeting,detail].filter(Boolean).join(' ');
   // Only retain someone's words when they addressed the bot or were talking in public.
@@ -83,6 +107,11 @@ export async function owlConversation(tx: OwlTransaction, input: Conversation) {
     return;
   }
   const body = sparkBodyHtml(message) + (answer.path ? ' <a href="'+answer.path+'">'+sparkBodyHtml(label)+'</a>' : '');
+  await deliverThreadReply(tx,input,body);
+}
+
+async function deliverThreadReply(tx: OwlTransaction, input: Conversation, body:string) {
+  const {member,postId,replyId}=input;
   const [reply] = await tx.insert(communityReplies).values({userId:OWL_ID,postId,body,parentId:replyId,
     depth:replyId ? (input.depth ?? 0)+1 : 0,suppressLinkPreview:true});
   await tx.update(communityPosts).set({replyCount:sql`coalesce(reply_count,0)+1`}).where(eq(communityPosts.id,postId));

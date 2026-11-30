@@ -188,15 +188,39 @@ const extraEndings = [
 
 export const owlWelcomeCount = catalog.length;
 
-export function owlWelcome(serial: number) {
-  if (!Number.isSafeInteger(serial) || serial < 1) throw new RangeError('Invalid welcome number');
-  const index = serial - 1;
-  const opening = (index % catalog.length) * 47 % catalog.length;
-  const round = Math.floor(index / catalog.length);
-  const [hello, originalEnding] = catalog[opening];
-  if (!round) return hello + ' ' + originalEnding;
-  const extra = extraEndings[(opening + round - 1) % extraEndings.length];
-  // The edition only appears after every unnumbered pairing has been delivered.
-  const edition = Math.floor((round - 1) / extraEndings.length);
-  return hello + ' ' + extra + (edition ? ' ✦ From volume ' + (edition + 1) + ' of my welcome book.' : '');
+// Use a natural, distinct introduction even when many members share a name or have
+// no public name. The seven word lists encode the 32 bits of the durable counter.
+// All combinations use the same grammar and contain no account IDs or serials.
+const fromThePerch = [
+  ['Hello', 'A warm hello', 'Welcome', 'A little wave', 'Good to meet you', 'Greetings', 'A friendly hoot', 'A wing wave', 'A little hello', 'A cozy welcome', 'A cheerful hello', 'A small salute', 'A soft hello', 'Warm wishes', 'A moonlit hello', 'A starry welcome'],
+  ['the owl', 'your neighborhood owl', 'the night owl', 'the welcome owl', 'the bookish owl', 'the bird on duty', 'the feathered librarian', 'your local owl', 'the little night bird', 'the bird on the late shift', 'the owl on the early shift', 'the owl at the desk', 'the library bird', 'the curious owl', 'the owl on tea duty', 'the Coven owl'],
+  ['gold', 'silver', 'plum', 'blue', 'green', 'amber', 'purple', 'copper', 'lilac', 'lavender', 'cream', 'scarlet', 'indigo', 'violet', 'coral', 'pink', 'bronze', 'crimson', 'turquoise', 'peach', 'mint', 'ivory', 'honey-colored', 'moss-green', 'rose-colored', 'ruby-red', 'pale yellow', 'powder-blue', 'midnight-blue', 'pearl-gray', 'sage-green', 'saffron'],
+  ['teapot', 'mug', 'bookmark', 'pencil', 'ribbon', 'scarf', 'notebook', 'pen', 'candle', 'teacup', 'tassel', 'pin', 'brooch', 'button', 'satchel', 'journal', 'quill', 'inkwell', 'pincushion', 'lantern', 'napkin', 'key ring', 'bell', 'paperweight', 'postcard', 'envelope', 'coin purse', 'hat', 'shawl', 'paintbrush', 'eraser', 'sticker'],
+  ['beside', 'near', 'across from', 'just beyond', 'in front of', 'to the left of', 'to the right of', 'a wing’s length from', 'a few steps from', 'just past', 'not far from', 'right by', 'opposite', 'down the hall from', 'around the corner from', 'within sight of'],
+  ['old', 'little', 'tall', 'wide', 'narrow', 'painted', 'wooden', 'carved', 'round', 'square', 'dark', 'pale', 'bright', 'colorful', 'familiar', 'new', 'much-loved', 'well-worn', 'sturdy', 'fancy', 'wonky', 'tiny', 'polished', 'upstairs', 'downstairs', 'flower-painted', 'star-painted', 'moonlit', 'sunlit', 'oak', 'pine', 'cedar'],
+  ['bookcase', 'window', 'reading table', 'writing desk', 'door', 'bench', 'cupboard', 'cabinet', 'shelf', 'chest', 'stool', 'side table', 'tea cart', 'magazine rack', 'plant stand', 'display case', 'map chest', 'window seat', 'armchair', 'lectern', 'footstool', 'coat rack', 'console table', 'book cart', 'screen', 'mirror frame', 'hat stand', 'hall table', 'counter', 'book nook', 'noticeboard', 'music stand'],
+] as const;
+
+export function perchIntro(serial: number) {
+  let bits = Math.imul(serial,0x9e3779b1) >>> 0;
+  const words = fromThePerch.map(options=>{
+    const next = bits % options.length;
+    bits = Math.floor(bits/options.length);
+    return options[next];
+  });
+  return words[0]+' from '+words[1]+' with the '+words[2]+' '+words[3]+' '+words[4]+' the '+words[5]+' '+words[6]+'.';
+}
+
+export function owlWelcome(serial: number, name = '', alternative = 0) {
+  if (!Number.isInteger(serial) || serial < 1 || serial > 0xffffffff) throw new RangeError('Invalid welcome number');
+  const index=serial-1;
+  const round=Math.floor(index/catalog.length);
+  const choice=((index%catalog.length)*47 + round*17 + alternative*31) % catalog.length;
+  const [hello,originalEnding]=catalog[choice];
+  const split=hello.search(/[.!?]/);
+  const end=split<0?hello.length:split;
+  const opening=hello.slice(0,end)+(name?', '+name:'')+(hello[end] || '.');
+  const rest=hello.slice(end+1).trim();
+  const ending=(round+alternative)%3===0 ? originalEnding : extraEndings[(choice+round+alternative)%extraEndings.length];
+  return {opening,body:[opening,rest,ending].filter(Boolean).join(' '),ending};
 }

@@ -1,20 +1,26 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
-import { owlWelcome, owlWelcomeCount } from './owl-welcomes';
+import { owlWelcome, owlWelcomeCount, perchIntro } from './owl-welcomes';
 
-it('delivers all 150 authored greetings with different openings before reusing one', () => {
+it('uses all 150 authored openings before the next rotation', () => {
   expect(owlWelcomeCount).toBe(150);
   const first=Array.from({length:150},(_,i)=>owlWelcome(i+1));
-  expect(new Set(first.map(message=>message.split(/[.!?]/)[0])).size).toBe(150);
-  expect(first.every(message=>message.length<=220 && !message.includes('volume '))).toBe(true);
+  expect(new Set(first.map(g=>g.opening)).size).toBe(150);
+  expect(first.every(g=>g.body.length<=220)).toBe(true);
 });
-
-it('keeps complete welcomes distinct after the first catalog, across editions and at the counter limit', () => {
-  const seen = new Set<string>();
-  for(let serial=1;serial<=30000;serial++) seen.add(owlWelcome(serial));
-  expect(seen.size).toBe(30000);
-  expect(owlWelcome(4650)).not.toMatch(/welcome book\.$/);
-  expect(owlWelcome(4651)).toMatch(/volume 2/);
-  expect(owlWelcome(4294967295)).not.toBe(owlWelcome(4294967294));
+it('personalizes the opening sentence and offers different natural intros on a name collision', () => {
+  expect(owlWelcome(1,'Brianna').opening).toBe('Welcome to the Coven, Brianna!');
+  expect(owlWelcome(151,'June').opening).not.toBe(owlWelcome(1,'June').opening);
+  expect(new Set([0,1,2,3].map(i=>owlWelcome(301,'June',i).opening)).size).toBe(4);
+});
+it('keeps openings distinct for later and unnamed members, without serial numbers in their greeting', () => {
+  const seen=new Set<string>();
+  for(let serial=1;serial<=30000;serial++) {
+    const candidates=[0,1,2,3].map(i=>owlWelcome(serial,'',i).opening);
+    const opening=candidates.find(text=>!seen.has(text))??perchIntro(serial);
+    expect(seen.has(opening)||/\d|welcome book/.test(opening)).toBe(false);
+    seen.add(opening);
+  }
+  expect(perchIntro(0xffffffff)).not.toBe(perchIntro(0xfffffffe));
   expect(()=>owlWelcome(0)).toThrow();
 });
