@@ -25,7 +25,7 @@ const pricing = plus.pricing ?? {
 };
 
 const meta = (plus as { meta?: { title: string; description: string } }).meta ?? {
-  title: 'Spellful Plus — Deepen Your Practice',
+  title: 'Spellful Plus — Make the Magic Yours',
   description: 'Personalize your profile with your own photo, curated banners and accent colors.',
 };
 
@@ -142,7 +142,7 @@ function ProfileStudioPreview() {
             {currentBanner.image && (
               <img
                 src={currentBanner.image}
-                alt="Custom profile banner"
+                alt="Spellful banner preview"
                 className="absolute inset-0 w-full h-full object-cover"
                 loading="lazy"
               />
@@ -247,7 +247,7 @@ function ProfileStudioPreview() {
                 color: activeTab === t ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))',
               }}
             >
-              {t === 'banner' ? 'Banner' : t === 'accent' ? 'Accent' : 'Frame'}
+              {t === 'banner' ? 'Banner' : 'Accent'}
             </button>
           ))}
         </div>
@@ -727,6 +727,22 @@ export default function PlusPage() {
             </p>
             <p className="text-xs text-muted-foreground leading-relaxed">{whyFree.body}</p>
           </motion.div>
+        </section>
+
+        <section aria-labelledby="plus-roadmap" className="px-4 pb-12 max-w-2xl mx-auto">
+          <div className="rounded-2xl border border-border bg-card p-6">
+            <p className="text-xs uppercase tracking-widest text-primary mb-2">Planned features · not yet available</p>
+            <h2 id="plus-roadmap" className="font-heading text-2xl mb-3">More ways to make it yours</h2>
+            <p className="text-sm text-muted-foreground mb-4">We are working toward additional optional membership benefits. These are not included in the current purchase promise until they launch.</p>
+            <ul className="grid gap-3 sm:grid-cols-2 text-sm text-foreground">
+              {['Alternate app icons', 'Seasonal cosmetic releases', 'Custom private Grimoire collections', 'Early access to selected features', 'Gift Plus to Coven members', 'Annual membership option'].map(label => <li key={label} className="flex gap-2"><span className="text-primary" aria-hidden="true">✦</span>{label}</li>)}
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-6 mt-4">
+            <h2 className="font-heading text-xl mb-2">Creators belong here, too.</h2>
+            <p className="text-sm text-muted-foreground mb-3">Creator applications are free and require manual approval, regardless of membership. Our planned marketplace will have zero Spellful commissions and zero listing fees.</p>
+            <Link to="/creators" className="text-sm text-primary underline underline-offset-4">Learn about the creator program</Link>
+          </div>
         </section>
 
         {/* ── Section 4: Pricing ── */}
