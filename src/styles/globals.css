@@ -1516,13 +1516,15 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
 .panel-reply-body { margin-top: 2px; }
 .panel-reply-body > .prose, .feed-reply-body > .prose { line-height: 1.4; }
 .panel-reply-actions { display: flex; align-items: center; font-size: .78rem; color: hsl(var(--muted-foreground)); }
+.panel-reply-actions > :is(button,a) { display: inline-flex; align-items: center; justify-content: center; }
 .panel-reply-actions > :first-child { position: absolute; top: .5rem; right: 0; display: flex; flex-direction: column; align-items: center; gap: .1rem; }
 .panel-reply-actions > :first-child svg { width: 17px; }
 .panel-reply-actions [aria-pressed=true] { color: hsl(var(--primary)); }
 .panel-reply-actions [aria-pressed=true] svg { fill: currentColor; }
 /* Inline @mentions are buttons on touch devices; only actions need these tall hit areas. */
 .panel-reply-actions > :is(button, a), .panel-reply > .panel-children { min-height: 44px; min-width: 44px; }
-.panel-reply > .reply-share-link { position: static; margin: -44px 0 0 92px; display: flex; align-items: center; }
+.panel-reply-actions .reply-share-link { margin: 0; }
+.panel-reply-actions [data-reshared=true], .spark-comment-actions [data-reshared=true] { color: hsl(var(--primary)); }
 .panel-reply .panel-reply { padding-right: 0; }
 .panel-reply > ul { margin: 0 -3rem 0 .8rem; border-left: 1px solid hsl(var(--border)); padding-left: .55rem; }
 .panel-reply[data-nested=true] ul { margin: 0; border: 0; padding: 0; }

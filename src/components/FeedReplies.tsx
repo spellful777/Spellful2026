@@ -12,7 +12,7 @@ import type { CommunityPost, FeedReply } from '@/hooks/useCommunity';
 
 export default function FeedReplies({post, viewer, target, setTarget, close, focusInput, onPosted}: {
   post: CommunityPost; viewer?: string; target: ReplyTarget | null;
-  setTarget: (target: ReplyTarget | null) => void; close: () => void; focusInput: boolean;
+  setTarget: (target: ReplyTarget | null) => void; close: (restoreFocus?: boolean) => void; focusInput: boolean;
   onPosted: (reply: FeedReply) => void;
 }) {
   const {replies, loading, error, reload, setReplies} = useReplies(post.id, 'chrono', viewer);
@@ -21,6 +21,7 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
   const panel = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const touch = useRef<number | null>(null);
+  const quoting = useRef(false);
   const closed = !!post.isLocked || post.replyPolicy === 'closed';
   const locked = closed || post.canReply === false;
   const groups = useMemo(() => {
@@ -56,6 +57,7 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
       </div>
       <SparkCommentActions compact reply={item} locked={locked} audience={post.audience ?? null}
         allowReshares={post.allowReshares} canInteract={!!viewer}
+        onQuote={() => { quoting.current = true; close(false); }}
         onReply={() => { setTarget(item); field.current?.focus({preventScroll:true}); }}
         onUpdate={update => setReplies(rows => rows.map(r => r.id === item.id ? {...r, ...update} : r))}/>
       {children.length > 0 && <><button className="panel-children" aria-expanded={expanded.has(item.id)} onClick={() => setExpanded(old => {
@@ -68,6 +70,7 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
   }
   return <Sheet open onOpenChange={open => { if (!open) close(); }}>
     <SheetContent ref={panel} side="bottom" className="feed-replies-sheet"
+      onCloseAutoFocus={event => { if (quoting.current) event.preventDefault(); }}
       onOpenAutoFocus={event => { event.preventDefault(); (focusInput ? field.current : title.current)?.focus({preventScroll:true}); }}>
       <header onTouchStart={e => {touch.current = e.touches[0].clientY;}} onTouchEnd={e => {
         if (touch.current != null && e.changedTouches[0].clientY - touch.current > 60) close();

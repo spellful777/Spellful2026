@@ -24,6 +24,7 @@ export interface OriginalSpark {
   id: number;
   title: string;
   authorName: string | null;
+  authorUsername?: string | null;
   authorOfficial?: boolean;
   sparkTopic?: string | null;
   sparkReading?: SparkReading | null;

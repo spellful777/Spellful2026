@@ -13,6 +13,8 @@ interface Invitation {
   title: string;
   author: string;
   canReply?: boolean;
+  audience?: string | null;
+  allowReshares?: boolean;
   preview?: { id: number; name: string; body: string } | null;
 }
 
@@ -86,7 +88,8 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
       {data.preview.body ? <div className="line-clamp-2"><CommunityPostBody html={data.preview.body} /></div> : <span>Shared a reply</span>}
     </div>}
     {expanded ? <section className="explore-replies" aria-label="Daily question replies">
-      <InlineReplyList thread={thread} onReply={canReply ? setTarget : undefined}/>
+      <InlineReplyList thread={thread} post={{ audience: data.audience ?? null, allowReshares: data.allowReshares ?? false, canReply: data.canReply }}
+        viewer={viewer} onReply={canReply ? setTarget : undefined} onQuote={() => { setEditing(null); setTarget(null); }}/>
       {canReply && data.id && <ReplyComposer postId={data.id} replyTo={target} fieldRef={field}
         onClear={() => setTarget(null)} onClose={() => { setEditing(null); setTarget(null); }}
         isLocked={false} canFollowUp={false} sparkAuthor={data.author}
