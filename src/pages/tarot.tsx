@@ -196,7 +196,7 @@ function FlipCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: prefersReduced ? 0 : delay, duration: prefersReduced ? 0.1 : 0.5, ease: 'easeOut' as const }}
       className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 rounded-xl"
-      style={{ perspective: '1000px', width: '100%', height: '100%' }}
+      style={{ perspective: '1000px', width: '100%', height: '100%', position: 'relative' }}
       onClick={onClick}
       onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       tabIndex={0}
@@ -204,6 +204,25 @@ function FlipCard({
       aria-label={flipped ? `${card.name}${reversed ? ' reversed' : ''}, position ${index + 1}` : `Card ${index + 1}, tap to reveal`}
       aria-pressed={flipped}
     >
+      {flipped && (
+        <motion.div aria-hidden="true" className="absolute pointer-events-none rounded-xl"
+          style={{ inset: 0, boxShadow: '0 0 22px hsl(var(--primary) / 0.55), 0 0 42px hsl(var(--primary) / 0.2)' }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: prefersReduced ? 0.55 : [0, 1, 0.45] }}
+          transition={{ duration: prefersReduced ? 0 : 1.35, delay: prefersReduced ? 0 : 0.25 }}
+        />
+      )}
+      {flipped && !prefersReduced && Array.from({ length: 8 }, (_, i) => {
+        const angle = i * Math.PI / 4;
+        return (
+          <motion.span key={i} aria-hidden="true" className="absolute pointer-events-none"
+            style={{ left: '50%', top: '50%', zIndex: 2, color: 'hsl(var(--primary))', fontSize: i % 2 ? 9 : 14, textShadow: '0 0 8px currentColor' }}
+            initial={{ x: 0, y: 0, opacity: 0, scale: 0.2 }}
+            animate={{ x: [0, Math.cos(angle) * 44, Math.cos(angle) * 62], y: [0, Math.sin(angle) * 64, Math.sin(angle) * 84], opacity: [0, 0.95, 0], scale: [0.2, 1, 0.35] }}
+            transition={{ duration: 0.95, delay: 0.32 + i * 0.035, ease: 'easeOut' }}
+          >✦</motion.span>
+        );
+      })}
       <motion.div
         animate={{ rotateY: flipped ? 180 : 0 }}
         transition={{ duration: prefersReduced ? 0.1 : 0.7, ease: 'easeInOut' as const }}
