@@ -3,7 +3,7 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { ZODIAC_SIGNS } from '@/lib/zodiac-data';
+import { signRulers, ZODIAC_SIGNS } from '@/lib/zodiac-data';
 import { ShareBar } from '@/components/ShareBar';
 import { zodiac_sign } from 'virtual:content';
 
@@ -94,7 +94,7 @@ export default function ZodiacSignPage() {
             </motion.div>
 
             <motion.p initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="text-xs tracking-widest uppercase mb-3" style={{ color: `hsl(var(${elementColor}))`, fontFamily: 'var(--font-sans)' }}>
-              {sign.element} · {sign.modality} · Ruled by {sign.ruler}
+              {sign.element} · {sign.modality} · Ruled by {signRulers(sign)}
             </motion.p>
 
             <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }} className="text-5xl md:text-7xl mb-3" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
@@ -120,6 +120,34 @@ export default function ZodiacSignPage() {
           <div className="max-w-3xl mx-auto">
             <div className="p-8 rounded-2xl" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
               <p className="text-lg leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{sign.description}</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-3xl space-y-8 px-6 pb-12 md:px-10">
+          <div>
+            <h2 className="mb-3 font-heading text-2xl">{sign.name} Sun, Moon &amp; Rising</h2>
+            <p className="mb-4 text-muted-foreground">In a birth chart, the same sign takes on a different meaning depending on where it appears.</p>
+            <dl className="divide-y divide-border rounded-2xl border border-border bg-card px-5">
+              {([
+                ['Sun', sign.placements.sun],
+                ['Moon', sign.placements.moon],
+                ['Rising', sign.placements.rising],
+              ] as const).map(([placement, reading]) => (
+                <div key={placement} className="py-3 sm:grid sm:grid-cols-[5rem_1fr] sm:gap-3">
+                  <dt className="font-semibold text-foreground">{placement}</dt>
+                  <dd className="leading-relaxed text-muted-foreground">{reading}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div>
+            <h2 className="mb-3 font-heading text-2xl">The story behind {sign.name}</h2>
+            <p className="leading-relaxed text-muted-foreground">{sign.history}</p>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-primary">
+              <a className="underline" href="https://assets.cambridge.org/97805217/16611/frontmatter/9780521716611_frontmatter.pdf#page=25">Babylonian sign names in <i>The Heavenly Writing</i></a>
+              <a className="underline" href={`https://topostext.org/work/207#2.${sign.mythChapter}.1`}>Hyginus, <i>Astronomica</i> 2.{sign.mythChapter}</a>
+              {sign.slug === 'virgo' && <a className="underline" href="https://humwp.ucsc.edu/jklynn/GeorgicsFall2013/AratusJustice.pdf">Aratus on the Maiden</a>}
             </div>
           </div>
         </section>
