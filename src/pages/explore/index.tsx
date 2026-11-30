@@ -226,6 +226,35 @@ export default function ExplorePage() {
   const [recent, setRecent] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Touch browsers can defer :active until release while distinguishing taps from scrolls.
+  useEffect(() => {
+    let pressed: HTMLElement | null = null;
+    function clearPress() {
+      pressed?.removeAttribute('data-explore-pressed');
+      pressed = null;
+    }
+    function onPointerDown(event: PointerEvent) {
+      if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+      clearPress();
+      const control = event.target.closest<HTMLElement>('a[href], button:enabled, summary, input[type="search"]:enabled');
+      if (!control || control.matches('[aria-disabled="true"]') ||
+          !control.closest('.explore-page, nav[aria-label="Mobile bottom navigation"]')) return;
+      pressed = control;
+      control.setAttribute('data-explore-pressed', '');
+    }
+
+    const listeners = new AbortController();
+    const options = { capture: true, passive: true, signal: listeners.signal };
+    document.addEventListener('pointerdown', onPointerDown, options);
+    document.addEventListener('pointerup', clearPress, options);
+    document.addEventListener('pointercancel', clearPress, options);
+    window.addEventListener('blur', clearPress, options);
+    return () => {
+      listeners.abort();
+      clearPress();
+    };
+  }, []);
+
   useEffect(() => {
     setRecent(getRecent(recentKey));
   }, [recentKey]);
