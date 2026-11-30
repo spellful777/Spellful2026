@@ -1,9 +1,9 @@
 import type { Request, Response } from 'express';
 import { sql } from 'drizzle-orm';
 import { db } from '../../../db/client.js';
-import { academySearchTopics, academySampleEvents } from '../../../../lib/academy-metric-keys.js';
+import { academySearchTopics, academySampleEvents, homepageEvents } from '../../../../lib/academy-metric-keys.js';
 
-const allowed = new Set<string>([...academySampleEvents, ...academySearchTopics.map(topic => 'miss-' + topic)]);
+const allowed = new Set<string>([...homepageEvents, ...academySampleEvents, ...academySearchTopics.map(topic => 'miss-' + topic)]);
 export default async function handler(req: Request, res: Response) {
   const metric = req.body?.metric;
   if (!allowed.has(metric)) return res.sendStatus(400);
