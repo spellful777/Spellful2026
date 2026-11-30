@@ -1,4 +1,4 @@
-import { OWL_AVATAR } from '@/lib/spellful-owl';
+import { OWL_AVATAR, OWL_NAME } from '@/lib/owl-identity';
 /**
  * ReportModal — reusable report dialog for posts, replies, and profiles.
  * Usage: <ReportModal targetType="post" targetId={post.id} onClose={() => setOpen(false)} />
@@ -98,7 +98,7 @@ export function ReportModal({ targetType, targetId, onClose, open }: Props) {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                @spellful sends this report privately to the moderation team. What happened?
+                {OWL_NAME} sends this report privately to the moderation team. What happened?
               </p>
 
               {error && <p className="text-xs text-destructive">{error}</p>}

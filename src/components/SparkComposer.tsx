@@ -1,3 +1,4 @@
+import { OWL_NAME, OWL_PROFILE, OWL_TAG } from '@/lib/owl-identity';
 import { isOwlReport } from '@/lib/spellful-owl';
 import { ConversationSettings } from './ConversationSettings';
 import { validReplyPolicy, type ReplyPolicy } from '@/lib/conversation-settings';
@@ -229,7 +230,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading ? "Add a caption (optional)…" : "What’s on your mind?"}
             aria-describedby={inline ? count ? 'inline-spark-count' : undefined : 'spark-count'} aria-invalid={overLimit} />
           {privateReport ? <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>
-            : !text && !readingId && !quotedPostId && <p className="text-xs text-muted-foreground">Tag @spellful for help or a lesson.</p>}
+            : !text && !readingId && !quotedPostId && <p className="text-xs text-muted-foreground">Need a hand? Tag <Link to={OWL_PROFILE} className="text-primary underline">{OWL_NAME} ({OWL_TAG})</Link>.</p>}
           {readingId ? reading ? <>
             <p className="text-xs text-muted-foreground">Feed preview · {audience === 'public' ? 'Public' : 'Coven only'}</p>
             {reading.type === 'tarot' && <label className="flex min-h-11 items-center gap-2 text-sm">

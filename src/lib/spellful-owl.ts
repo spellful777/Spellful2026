@@ -1,7 +1,6 @@
 import { communityMentionsInText } from './community-mentions';
 
-export const OWL_ID = 'spellful-community-owl';
-export const OWL_AVATAR = '/assets/media/spellful-owl.webp';
+export { OWL_ID, OWL_AVATAR } from './owl-identity';
 export const mentionsOwl = (text: string) => communityMentionsInText(text).some(match => match[1].toLowerCase() === 'spellful');
 
 // A question about the reporting process should get instructions, not open a case.

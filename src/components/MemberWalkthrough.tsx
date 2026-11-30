@@ -1,4 +1,4 @@
-import { OWL_AVATAR } from '@/lib/spellful-owl';
+import { OWL_AVATAR, OWL_NAME, OWL_TAG } from '@/lib/owl-identity';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -10,7 +10,7 @@ import { COMMUNITY_FEED } from '@/lib/community-navigation';
 const GUIDE: Record<MobileDestination, { title: string; text: string; tip: string }> = {
   Home: {
     title: 'Welcome to Spellful',
-    text: 'I’m Hexley, your resident owl. Let me show you around before I get distracted by something shiny.',
+    text: `I’m ${OWL_NAME}, your resident owl. Let me show you around before I get distracted by something shiny.`,
     tip: 'Start on Home for the moon phase, daily guidance and recent Coven activity. Open the moon to see what’s happening in the sky.',
   },
   Explore: {
@@ -21,7 +21,7 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
   Coven: {
     title: 'Join the conversation',
     text: 'For You helps you discover posts. Following brings together accounts you follow and your Coven friends. Friends shows your Coven, and Forums is where you can settle into a topic.',
-    tip: 'Tag me in a post or reply. Try “@spellful where can I learn tarot?” If I can reply in the thread, you’ll see me there. Otherwise, look in your Coven notifications.',
+    tip: `Tag me in a post or reply. Try “${OWL_TAG} where can I learn tarot?” If I can reply in the thread, you’ll see me there. Otherwise, look in your Coven notifications.`,
   },
   Grimoire: {
     title: 'Keep what speaks to you',
@@ -31,7 +31,7 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
   You: {
     title: 'Make yourself at home',
     text: 'Open You to edit your profile, set your privacy and notification preferences, or adjust accessibility. On desktop, choose Profile and then My Account.',
-    tip: 'You can always find me in Coven by tagging @spellful. To see these five stops again, choose “Take the Spellful tour” in your account.',
+    tip: `You can always find me in Coven by tagging ${OWL_TAG}. To see these five stops again, choose “Take the Spellful tour” in your account.`,
   },
 };
 
@@ -80,8 +80,8 @@ function TourDialog({ onExit, onCloseForNow }: TourDialogProps) {
         <div className="flex items-center gap-3">
           <img alt="" src={OWL_AVATAR} width={56} height={56} className="size-14 shrink-0 rounded-full border border-primary/45 object-cover" />
           <div className="flex-1">
-            <p className="font-heading text-lg text-primary">Hexley</p>
-            <p className="text-sm text-muted-foreground">@spellful · Your tour guide</p>
+            <p className="font-heading text-lg text-primary">{OWL_NAME}</p>
+            <p className="text-sm text-muted-foreground">{OWL_TAG} · Your tour guide</p>
           </div>
           <button type="button" disabled={saving} onClick={() => void leave()} className="min-h-11 rounded px-2 text-sm underline underline-offset-4">Skip tour</button>
         </div>
@@ -99,7 +99,7 @@ function TourDialog({ onExit, onCloseForNow }: TourDialogProps) {
         <p className="my-4 border-l-2 border-primary/55 pl-3 text-base leading-relaxed">{guide.tip}</p>
         {label === 'Coven' && <div className="space-y-2 text-sm leading-relaxed">
           <p>Use the post button to share, tap Reply to join a thread, or open Messages for a private conversation.</p>
-          <p><strong>Reporting a post or reply?</strong> Open its menu and choose Report. You can also reply directly to it with “@spellful report this” to send a private report to the moderation team.</p>
+          <p><strong>Reporting a post or reply?</strong> Open its menu and choose Report. You can also reply directly to it with “{OWL_TAG} report this” to send a private report to the moderation team.</p>
         </div>}
         {failed && <div className="mt-3 text-sm">
           <p role="alert">Your tour preference couldn’t be saved. Try again, or close it for this visit.</p>

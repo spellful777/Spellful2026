@@ -1,3 +1,4 @@
+import { OWL_NAME } from '@/lib/owl-identity';
 import { OwlInbox } from '@/components/admin/OwlInbox';
 /**
  * /admin/command-center — Owner Command Center
@@ -53,7 +54,7 @@ const TABS = [
   { id: 'dashboard',     label: 'Dashboard',       icon: LayoutDashboard },
   { id: 'members',       label: 'Members',          icon: Users },
   { id: 'community',     label: 'Community',        icon: MessageSquare },
-  { id: 'owl',           label: '@spellful support', icon: HelpCircle },
+  { id: 'owl',           label: `${OWL_NAME} support`, icon: HelpCircle },
   { id: 'messaging',     label: 'Messaging',        icon: Mail },
   { id: 'monetization',  label: 'Monetization',     icon: CreditCard },
   { id: 'email',         label: 'Email Marketing',  icon: TrendingUp },

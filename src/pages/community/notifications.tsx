@@ -69,7 +69,7 @@ function NotifRow({
   const isConversation = ['unavailable','direct_reply','reply','like'].includes(notif.type);
   const ago = formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true });
   const isMuted = notif.postId ? mutedPostIds.has(notif.postId) : false;
-  const typeLabel = notif.type === 'owl_staff' ? 'Staff follow-up' : notif.type === 'owl' ? 'Private owl message' : notif.type === 'unavailable' ? 'Unavailable' : notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
+  const typeLabel = notif.type === 'owl_staff' ? 'Staff follow-up' : notif.type === 'owl' ? 'sent you a private message' : notif.type === 'unavailable' ? 'Unavailable' : notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
     ? 'Follow-up'
     : community_notifications.types[notif.type] ?? community_notifications.types.system;
 

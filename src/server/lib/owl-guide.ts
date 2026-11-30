@@ -1,3 +1,4 @@
+import { OWL_NAME, OWL_TAG } from '@/lib/owl-identity';
 import { ACADEMY_TOPICS } from '@/lib/academy-data';
 
 export interface OwlAnswer { text: string; path?: string; label?: string }
@@ -6,7 +7,7 @@ export const learningIntent = /\b(?:want(?:ing)? to (?:learn|study)|like to lear
 export const wantsStaff = /\b(?:human|real person|talk to (?:staff|someone)|contact (?:support|staff)|need (?:a )?moderator|broken|not working|isn.t working|doesn.t work|can.t (?:log|sign) in|charged twice)\b/i;
 
 const routes: [RegExp, string, string, string][] = [
-  [/\b(?:report|flag|moderation)\b/i, '/community/help/safety', 'Community safety', 'Open the post or reply menu and choose Report. You can also reply “@spellful report this” to send the team a private report.'],
+  [/\b(?:report|flag|moderation)\b/i, '/community/help/safety', 'Community safety', `Open the post or reply menu and choose Report. You can also reply “${OWL_TAG} report this” to send the team a private report.`],
   [/\b(?:bookmarks?|saved posts?|grimoire)\b/i, '/grimoire', 'Open your Grimoire', 'Your Grimoire keeps your saved finds together. Even my best-organized nest could learn a thing.'],
   [/\b(?:shadow work|inner work)\b/i, '/shadow-work', 'Explore Shadow Work', 'Shadow Work has guided prompts for noticing patterns. Pick one that feels manageable today.'],
   [/\b(?:birth chart|natal chart)\b/i, '/birth-chart', 'Open Birth Chart', 'Start with your birth date, time and place to explore your chart.'],
@@ -25,6 +26,7 @@ const routes: [RegExp, string, string, string][] = [
 ];
 
 const stop = new Set('a an the is are do does how why where what i me to can could would my of on in it this please tell about spellful'.split(' '));
+stop.add(OWL_NAME.toLowerCase());
 function terms(value: string) {
   return [...new Set(value.toLowerCase().match(/[a-z0-9]+/g) ?? [])].filter(word => !stop.has(word));
 }

@@ -1,6 +1,8 @@
+import { OWL_NAME, OWL_TAG } from '@/lib/owl-identity';
+
 // Keep each original greeting and its punchline together for the first pass.
 const catalog = [
-  ['Welcome to the Coven!', 'I’m the resident owl. Tag @spellful when you need a wing.'],
+  ['Welcome to the Coven!', `I’m ${OWL_NAME}, your resident owl. Tag ${OWL_TAG} when you need a wing.`],
   ['There you are! I saved you a perch.', 'What’s the first thing you’d like to explore?'],
   ['Look who found the moonlit corner of the internet.', 'Pull up a cushion and make yourself at home.'],
   ['Your first post made it through, feather and all.', 'No special introduction required. This one counts.'],
@@ -31,7 +33,7 @@ const catalog = [
   ['A feather in the margin for your first post!', 'I like to mark the beginning of a good conversation.'],
   ['Welcome in from wherever your day has taken you.', 'You’re welcome to arrive exactly as you are.'],
   ['I see a new name at the table.', 'Introductions can be as small as a wave.'],
-  ['You’ve found the Coven’s bookish bird.', 'Ask @spellful where to find something and I’ll check my shelves.'],
+  ['You’ve found the Coven’s bookish bird.', `Ask ${OWL_TAG} where to find something and I’ll check my shelves.`],
   ['What a nice reason to look up from my almanac.', 'I’m glad you joined the conversation.'],
   ['The lantern’s on for you.', 'Come back to the feed whenever you fancy some company.'],
   ['First-post greetings from the owl on duty.', 'Duties include saying hello and pretending my desk is tidy.'],
@@ -82,7 +84,7 @@ const catalog = [
   ['An excellent landing in the social feed.', 'Now comes the nice part where people get to know you.'],
   ['I’ve set aside a patch of moonlight for you.', 'No need to rush from one discovery to the next.'],
   ['A neighborly hoot, delivered at a reasonable volume.', 'First posts deserve a hello that doesn’t wake the whole house.'],
-  ['Welcome from the owl behind the desk bell.', 'Ring it with @spellful if you could use directions.'],
+  ['Welcome from the owl behind the desk bell.', `Ring it with ${OWL_TAG} if you could use directions.`],
   ['Oh, a new conversation! I love those.', 'Especially when nobody has to know where it will end.'],
   ['Welcome to a place for comparing notes.', 'Different experiences make a much better discussion.'],
   ['First post received with one very enthusiastic blink.', 'It’s the owl equivalent of a standing ovation.'],
@@ -140,7 +142,7 @@ const catalog = [
   ['One friendly bird has noticed your first post.', 'Now I’ll leave some room for the humans to say hello.'],
   ['You’re here, the circle’s open, and the kettle’s behaving.', 'That’s a promising start by my standards.'],
   ['What a pleasure to meet a new voice on my rounds.', 'If you get turned around, the little owl is easy to find.'],
-  ['Welcome from the top shelf, where the good questions live.', 'I have a ladder for the humans. It’s called @spellful.'],
+  ['Welcome from the top shelf, where the good questions live.', `I have a ladder for the humans. It’s called ${OWL_TAG}.`],
   ['Your first post is here, and so is your owl greeting.', 'I hope you find exactly the sort of conversation you were looking for.'],
   ['Another seat claimed at the moonlit table.', 'There’s no dress code. My feathers are just very committed to the look.'],
   ['A warm hello from the nest next door.', 'If a section catches your eye, settle there for a bit.'],
@@ -157,7 +159,7 @@ const extraEndings = [
   'What’s been keeping you curious lately?',
   'If you get lost, ask for the owl. That’s my entire directions policy.',
   'I hope you find someone who lights up over the same things you do.',
-  'You can always tag @spellful if you need a wing.',
+  `You can always tag ${OWL_TAG} if you need a wing.`,
   'Have you found a favorite corner of the site yet?',
   'I’m always happy to fetch a lesson for a curious neighbor.',
   'Leave a little room in your day for a surprising conversation.',

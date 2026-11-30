@@ -2,6 +2,7 @@
  * /community/help/safety
  * Safety & Privacy center — reporting, blocking, privacy controls.
  */
+import { OWL_NAME, OWL_PROFILE, OWL_TAG } from '@/lib/owl-identity';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import {
@@ -12,8 +13,8 @@ const SECTIONS = [
   {
     icon: <Flag className="w-5 h-5" />,
     title: 'Reporting Content',
-    body: 'Every post, comment, and member profile has a report option in the three-dot menu. You can also reply “@spellful report this” on a post or comment. Your report goes privately to the moderation team, and the owl confirms it in community notifications. You can report harassment, hate speech, spam, scams, harmful misinformation, inappropriate content, and privacy violations.',
-    action: null,
+    body: `Every post, comment, and member profile has a report option in the three-dot menu. You can also reply “${OWL_TAG} report this” on a post or comment. Your report goes privately to the moderation team, and ${OWL_NAME} confirms it in community notifications. You can report harassment, hate speech, spam, scams, harmful misinformation, inappropriate content, and privacy violations.`,
+    action: { label: `Meet ${OWL_NAME} (${OWL_TAG})`, href: OWL_PROFILE },
   },
   {
     icon: <UserX className="w-5 h-5" />,

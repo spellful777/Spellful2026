@@ -2,8 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import { validateUsernameFormat } from '@/lib/username-rules';
 import { mentionsOwl, isOwlReport } from '@/lib/spellful-owl';
+import { OWL_BIO, OWL_NAME, OWL_TAG } from '@/lib/owl-identity';
 import { faqAnswer, guideAnswer, learningIntent } from './owl-guide';
 describe('community owl',()=>{
+  it('introduces Hexley and publishes a working private-report example within the profile limit', () => {
+    expect(OWL_NAME).toBe('Hexley');
+    expect(OWL_BIO).toContain(OWL_NAME);
+    expect(OWL_BIO.length).toBeLessThanOrEqual(160);
+    expect(OWL_BIO).toContain(`${OWL_TAG} report this`);
+    expect(isOwlReport(`${OWL_TAG} report this`)).toBe(true);
+  });
   it('allows the reserved account to be tagged, without allowing registration or matching lookalikes',()=>{
     expect(validateUsernameFormat('Spellful')).toBe('reserved');
     expect(mentionsOwl('Hi, @SpEllful!')).toBe(true);

@@ -1,4 +1,4 @@
-import { OWL_ID, OWL_AVATAR } from '@/lib/spellful-owl';
+import { OWL_ID, OWL_NAME, OWL_HANDLE, OWL_AVATAR, OWL_BIO } from '@/lib/owl-identity';
 /**
  * Startup migration — adds any missing user-table columns.
  *
@@ -2026,11 +2026,11 @@ export async function runStartupMigration(): Promise<void> {
     await conn.execute(`INSERT INTO user
       (id,name,email,username,username_normalized,image,bio,profile_visibility,account_type,
        guestbook_enabled,invite_permission,message_permission,hide_online_status)
-      VALUES (?, 'Hexley · Community Bot', 'community-owl@spellful.invalid','spellful','spellful',?,?,
+      VALUES (?, ?, 'community-owl@spellful.invalid',?,?,?,?,
        'public','official',FALSE,'nobody','nobody',TRUE) ON DUPLICATE KEY UPDATE id=id`,
-      [OWL_ID, OWL_AVATAR, 'Your community owl. Tag @spellful for a hand finding things. To flag a post privately, reply “@spellful report this”. A human reviews reports.']);
-
-    await conn.execute("UPDATE user SET name='Hexley · Community Bot' WHERE id=? AND username_normalized='spellful' AND name='Spellful Owl · Bot'",[OWL_ID]);
+      [OWL_ID, OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO]);
+    await conn.execute("UPDATE user SET name=?, bio=?, bio_visibility='public' WHERE id=?",
+      [OWL_NAME, OWL_BIO, OWL_ID]);
 
   } catch (e) {
     // Non-fatal — log and continue; the server still starts
