@@ -1,3 +1,4 @@
+import { recordHomepageMetric } from '@/lib/academy-metrics';
 import { DEFAULT_AVATARS, STARTER_AVATAR } from '@/lib/default-avatars';
 import { signup } from 'virtual:content';
 import { useState, useEffect } from 'react';
@@ -173,6 +174,7 @@ export default function SignupPage() {
       if (result.error) {
         setError(result.error.message ?? 'Invalid or expired code.');
       } else {
+        if (params.get('from') === 'homepage') recordHomepageMetric('home-signup-verified');
         // OTP verification can succeed without issuing a session.
         const signedIn = await authClient.getSession();
         if (!signedIn.data?.user) {
