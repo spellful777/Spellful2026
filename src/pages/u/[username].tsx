@@ -92,6 +92,7 @@ type Profile = {
 };
 
 type ProfileData = {
+  starterProfile?: boolean;
   latestPosts?: FeaturedPost[];
   profile: Profile;
   connectionStatus: string | null;
@@ -438,22 +439,32 @@ export default function UserProfilePage() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
-  // Fetch all profile data in parallel
+  // Resolve the member first; only customized profiles need section requests.
   useEffect(() => {
     if (!username) return;
     setLoading(true);
     setError(null);
+    setProfileData(null);
     setCovenError('');
     const controller = new AbortController();
     const { signal } = controller;
-    const u = encodeURIComponent(username);
     const pq = previewMode ? `?preview=${encodeURIComponent(previewMode)}` : '';
 
-    Promise.all([
-      fetch(`/api/profile/${u}${pq}`, { signal }).then(response => {
-        if (!response.ok && response.status !== 403 && response.status !== 404) throw Error('Profile service unavailable');
-        return response.json();
-      }),
+    fetch(`/api/profile/${encodeURIComponent(username)}${pq}`, { signal }).then(response => {
+      if (!response.ok && response.status !== 403 && response.status !== 404) throw Error('Profile service unavailable');
+      return response.json();
+    }).then(async pd => {
+      if (signal.aborted) return;
+      if (pd?.error) { setError(pd.error); setLoading(false); return; }
+      if (!pd?.profile) throw Error('Invalid profile response');
+      if (pd.starterProfile) {
+        setProfileData(pd);
+        setLoading(false);
+        return;
+      }
+      // Old links containing account IDs must use the resolved username for sections.
+      const u = encodeURIComponent(pd.profile.username || username);
+      const [id, gal, feat, col, mil, snd, gb] = await Promise.all([
       fetch(`/api/profile/${u}/identity${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/gallery${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/featured${pq}`, { signal }).then(r => r.ok ? r.json() : null),
@@ -461,9 +472,8 @@ export default function UserProfilePage() {
       fetch(`/api/profile/${u}/milestones${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/soundscapes${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/guestbook${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-    ]).then(([pd, id, gal, feat, col, mil, snd, gb]) => {
+      ]);
       if (signal.aborted) return;
-      if (pd?.error) { setError(pd.error); setLoading(false); return; }
       setProfileData(pd);
       const identityFields = Object.fromEntries((id?.fields ?? []).map((field: { fieldKey: string; value: string }) => [field.fieldKey, field.value]));
       setIdentity(id?.identity ?? {
@@ -488,6 +498,7 @@ export default function UserProfilePage() {
   }, [username, previewMode, viewerId, audienceVersion]);
 
   const acceptedConnection = profileData?.connectionStatus === 'accepted';
+  const starterProfile = !!profileData?.starterProfile;
 
   useEffect(() => {
     if (!profileUrl || loading || error || covenActionLoading || previewMode) return;
@@ -501,7 +512,7 @@ export default function UserProfilePage() {
         const updated = response.ok ? await response.json() as ProfileData : null;
         if (controller.signal.aborted) return;
         if (updated) {
-          if ((updated.connectionStatus === 'accepted') !== acceptedConnection) {
+          if (!!updated.starterProfile !== starterProfile || (updated.connectionStatus === 'accepted') !== acceptedConnection) {
             setLoading(true);
             setAudienceVersion(version => version + 1);
           } else {
@@ -524,7 +535,7 @@ export default function UserProfilePage() {
       clearInterval(timer);
       window.removeEventListener('focus', updateRelationships);
     };
-  }, [profileUrl, viewerId, loading, error, covenActionLoading, previewMode, acceptedConnection]);
+  }, [profileUrl, viewerId, loading, error, covenActionLoading, previewMode, acceptedConnection, starterProfile]);
 
   async function handleCovenAction() {
     if (!profileData || covenActionLoading) return;
@@ -576,7 +587,7 @@ export default function UserProfilePage() {
     if (!guestbookText.trim() || !username) return;
     setGuestbookSubmitting(true);
     try {
-      const r = await fetch(`/api/profile/${encodeURIComponent(username)}/guestbook`, {
+      const r = await fetch(`/api/profile/${encodeURIComponent(profileData?.profile.username || username)}/guestbook`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: guestbookText.trim() }),
@@ -619,6 +630,33 @@ export default function UserProfilePage() {
           {retryable && <Button className="mr-2" onClick={() => setAudienceVersion(version => version + 1)}>Retry</Button>}
           <Button variant="outline" onClick={() => navigate(-1)}>Go Back</Button>
         </div>
+      </main>
+    );
+  }
+
+  if (profileData.starterProfile) {
+    const basic = profileData.profile;
+    const name = basic.name || 'Spellful member';
+    return (
+      <main className="min-h-screen bg-background px-4 pt-12">
+        <Helmet>
+          <title>Member profile — Spellful</title>
+          <meta name="robots" content="noindex,nofollow" />
+        </Helmet>
+        <section className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+          <div className="mb-4 flex justify-center"><AvatarWithFrame src={basic.image} size={88} alt="" /></div>
+          <h1 className="break-words font-heading text-2xl text-foreground">{name}</h1>
+          {profileData.isOwn && <Button asChild className="mt-6"><Link to="/account/edit-profile">Edit profile</Link></Button>}
+          {!profileData.isOwn && viewerId && <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setShowReportModal(true)}>Report</Button>
+            <Button variant="ghost" size="sm" onClick={() => setShowBlockSheet(true)}>Block</Button>
+          </div>}
+          <div className="mt-4"><Button variant="outline" onClick={() => navigate(-1)}>Go Back</Button></div>
+        </section>
+        {showBlockSheet && <BlockUserSheet open={showBlockSheet} onOpenChange={setShowBlockSheet}
+          userId={basic.id} displayName={name} onBlocked={() => navigate('/')} />}
+        {showReportModal && <ReportModal open={showReportModal} onClose={() => setShowReportModal(false)}
+          targetType="profile" targetId={basic.id} />}
       </main>
     );
   }
