@@ -1,6 +1,8 @@
 import { authorOfficial } from '@/server/lib/official-author.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
-import { authorVisible, postAudienceAllows, postForumAllows, sharedSourceAllows } from '@/server/lib/community-post-access.js';
+import { STARTER_AVATAR } from '@/lib/default-avatars';
+import { canViewStarterProfile, profileLocator } from '@/server/lib/starter-profile.js';
+import { postAudienceAllows, postForumAllows, sharedSourceAllows } from '@/server/lib/community-post-access.js';
 import { profileActivity } from '@/server/lib/profile-activity.js';
 import { profileAudience } from '@/server/lib/profile-audience.js';
 import type { Request, Response } from 'express';
@@ -17,13 +19,19 @@ export default async function handler(req: Request<{ username: string }>, res: R
     const session = await getAuthSession(req);
     const viewerId = session?.user?.id ?? null;
 
-    // Resolve by normalized username — fall back to LOWER(username) for rows
-    // where username_normalized hasn't been backfilled yet.
-    const normalized = username.toLowerCase() === 'hexley' ? 'spellbot' : username.toLowerCase();
-    const memberId = username.startsWith('~') ? username.slice(1) : null;
+    // Prefer a real username; old member links may instead contain a raw account ID.
+    // The explicit ~ prefix always means ID, and IDs are matched case-sensitively.
+    const locator = profileLocator(username);
+    const usernameMatch = locator.username !== null ? or(
+      eq(user.usernameNormalized, locator.username),
+      sql`(username_normalized IS NULL AND LOWER(username) = ${locator.username})`,
+    ) : undefined;
+    const idMatch = sql`BINARY ${user.id} = BINARY ${locator.memberId}`;
     const [profile] = await db
       .select({
         id: user.id,
+        platformRole: user.platformRole,
+        deletionRequestedAt: user.deletionRequestedAt,
         name: user.name,
         authorOfficial,
         username: user.username,
@@ -61,19 +69,31 @@ export default async function handler(req: Request<{ username: string }>, res: R
         socialLinksVisibility: user.socialLinksVisibility,
       })
       .from(user)
-      .where(and(
-        req.query.summary === '1' ? authorVisible(user.id, viewerId ?? undefined) : undefined,
-        memberId ? eq(user.id, memberId) : or(
-          eq(user.usernameNormalized, normalized),
-          sql`(username_normalized IS NULL AND LOWER(username) = ${normalized})`,
-        )
-      ))
+      .where(usernameMatch ? or(usernameMatch, idMatch) : idMatch)
+      .orderBy(usernameMatch ? sql`CASE WHEN ${usernameMatch} THEN 0 ELSE 1 END` : user.id)
       .limit(1);
 
-    if (!profile) return res.status(404).json({ error: 'Profile not found' });
+    if (!profile || profile.deletionRequestedAt || profile.platformRole === 'banned')
+      return res.status(404).json({ error: 'Profile not found' });
 
     const access = await profileAudience(profile, viewerId, req.query.preview);
     if (!access) return res.status(404).json({ error: 'Profile unavailable' });
+
+    // Username selection is optional at registration. Render a basic identity
+    // without changing the member's visibility or exposing private profile data.
+    if (!profile.username?.trim()) {
+      if (!canViewStarterProfile(viewerId, access))
+        return res.status(viewerId ? 403 : 404).json({ error: viewerId ? 'This profile is private' : 'Profile unavailable' });
+      if (req.query.activity || req.query.following === '1' || req.query.followers === '1')
+        return res.status(403).json({ error: 'Profile not set up yet' });
+      const basic = { id: profile.id, name: profile.name?.trim() || 'Spellful member', username: null, image: STARTER_AVATAR.src };
+      if (req.query.summary === '1')
+        return res.json({ ...basic, starterProfile: true, isOwn: access.owner, avatarPreset: null, avatarFrame: null, bio: null,
+          covenCount: 0, followerCount: 0, followingCount: 0, inCoven: access.coven });
+      return res.json({ starterProfile: true, profile: basic, isOwn: access.owner, connectionStatus: null,
+        connectionId: null, covenCount: 0, followerCount: 0, followingCount: 0, isFollowing: false,
+        canViewFollowing: false, canRequestCoven: false });
+    }
     if (!access.allowed) return res.status(403).json({ error: profile.profileVisibility === 'coven' ? 'This profile is coven-only' : 'This profile is private' });
     async function socialCounts() {
       const [[covenRow], [followerRow], [followingRow]] = await Promise.all([
@@ -182,7 +202,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
         eq(communityPosts.type, 'spark'), eq(communityPosts.isHidden, false), visibleActivity)).limit(1);
       if (!spark || !access.allows(spark.audience)) featuredAbout = null;
     }
-    const { shareFollowing: _shareFollowing, invitePermission, messagePermission, ...publicProfile } = profile;
+    const { shareFollowing: _shareFollowing, platformRole: _platformRole, deletionRequestedAt: _deletionRequestedAt, invitePermission, messagePermission, ...publicProfile } = profile;
     const latestPosts = await db.select({
       id: communityPosts.id, title: communityPosts.title, createdAt: communityPosts.createdAt,
     }).from(communityPosts).where(and(
