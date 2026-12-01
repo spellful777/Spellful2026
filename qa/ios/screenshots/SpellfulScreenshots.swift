@@ -91,9 +91,13 @@ final class SpellfulScreenshots: XCTestCase {
     }
 
     private func navigate(_ label: String, heading: String) throws {
+        // The header can hide its controls when a previous screen has scrolled.
+        web.swipeDown()
         let open = web.buttons.matching(NSPredicate(format: "label ==[c] %@", "Open navigation"))
         if let button = visible(open) { button.tap() }
-        try tapVisible(web.buttons.matching(NSPredicate(format: "label ==[c] %@", "Explore")), label: "Explore")
+        let explore = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label ==[c] %@ OR label BEGINSWITH[c] %@", "Explore", "Explore,"))
+        try tapVisible(explore, label: "Explore")
         // Desktop links have role="menuitem"; mobile links retain link roles.
         // Match their visible label without assuming one XCUI element subtype.
         try tapVisible(web.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)), label: label, scroll: true)
