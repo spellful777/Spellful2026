@@ -201,15 +201,19 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
       <p className="mb-3 mt-2 text-sm text-muted-foreground">Make your practice personal. No subscription required for core member features.</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {[
-          {to:'/grimoire', label:'Grimoire', description:'Private saved readings', Icon:BookOpen},
-          {to:'/sanctuary', label:'Sanctuary', description:'Your personal space', Icon:House},
-          {to:'/dream-journal', label:'Dream journal', Icon:NotebookPen},
-          {to:'/shadow-work', label:'Shadow work', Icon:Eclipse},
-          {to:'/learn', label:'Academy', description:'Lessons and progress', Icon:GraduationCap},
-          {to:COMMUNITY_CONNECTIONS, label:'Coven & messages', description:'Friends and private messaging', Icon:Users}
-        ].map(({to,label,description,Icon}) => (
-          <HomeFeatureButton key={to} to={to} label={label} description={description}
-            icon={<Icon />} requiresAccount />
+          {to:'/grimoire', label:'Private Grimoire & saved readings'},
+          {to:'/sanctuary', label:'Personal sanctuary'},
+          {to:'/dream-journal', label:'Dream journaling'},
+          {to:'/shadow-work', label:'Shadow work'},
+          {to:'/learn', label:'Academy lessons & progress'},
+          {to:COMMUNITY_CONNECTIONS, label:'Coven & private messaging'}
+        ].map(({to,label}) => (
+          <Link key={to} to={`/signup?from=homepage&redirect=${encodeURIComponent(to)}`}
+            onClick={() => recordHomepageMetric('home-signup-click')}
+            className="home-social-surface coven-press flex min-h-16 min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
+            <Lock className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0">{label}<span className="sr-only"> — create a free account</span></span>
+          </Link>
         ))}
       </div>
       <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action+' mt-4'}>Unlock your free account <ArrowRight size={16} aria-hidden="true"/></Link>
