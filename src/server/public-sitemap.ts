@@ -1,3 +1,4 @@
+import { folkloreEntries, folklorePath } from '../lib/folklore-data';
 // The route registry mirrors the router, including account screens. Only these
 // static destinations have public content intended for search results.
 import { seoRoutes, type SeoRoute } from '../lib/seo-routes';
@@ -13,7 +14,7 @@ const publicPages = new Set([
   '/community', '/community/announcements', '/community/suggestions', '/compatibility',
   '/creators', '/explore', '/herbs', '/learn', '/moon-calendar', '/moon-ritual',
   '/moon/phases', '/numerology', '/organizations', '/plus', '/resources', '/runes',
-  '/shadow-work', '/spells', '/tarot', '/witchtok',
+  '/shadow-work', '/spells', '/tarot', '/witchtok', '/folklore',
 ]);
 
 const utilityPaths = new Set(seoRoutes.map(route => route.path)
@@ -28,6 +29,7 @@ export const publicSitemapRoutes: SeoRoute[] = [
   ...seoRoutes.filter(route => publicPages.has(route.path)),
   ...seoRoutes.filter(route => route.path.startsWith('/seo-guides/'))
     .map(route => ({ ...route, path: route.path.replace(/\/$/, '') + '/' })),
+  ...folkloreEntries.map(entry => ({ path: folklorePath(entry.slug) })),
   { path: '/dream-symbols' },
   ...dreamSymbols.map(symbol => ({ path: '/dream-symbols/' + symbol.slug })),
   ...ACADEMY_TOPICS.map(topic => ({ path: '/learn/' + topic.slug })),
