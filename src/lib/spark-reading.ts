@@ -47,6 +47,18 @@ const numerology = z.object({
 }).strict();
 export type SparkReading = z.infer<typeof synastry> | z.infer<typeof runes> | z.infer<typeof planetReading> | z.infer<typeof numerology> | z.infer<typeof natal> | z.infer<typeof sharedReadingSchema> | SharedHoroscope;
 
+export function readingTopic(reading: SparkReading) {
+  switch (reading.type) {
+    case 'tarot': return 'Tarot';
+    case 'runes': return 'Runes';
+    case 'numerology': return 'Numerology';
+    case 'horoscope':
+    case 'natal':
+    case 'synastry':
+    case 'planet': return 'Astrology';
+  }
+}
+
 export function parseSparkReading(value: unknown): SparkReading | null {
   const rune = runes.safeParse(value);
   if (rune.success) {

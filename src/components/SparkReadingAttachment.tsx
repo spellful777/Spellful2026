@@ -3,7 +3,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dial
 import { MEANINGS } from '@/lib/number-meanings';
 import { ALL_RUNES, SPREADS } from '@/lib/rune-data';
 import { PLANET_INTERPRETATIONS,SIGN_INTERPRETATIONS } from '@/lib/astro-interpretations';
-import { apiOrigin } from '@/lib/native-api';
 import { projectTarot } from '@/lib/shared-reading';
 import type { SparkReading } from '@/lib/spark-reading';
 
@@ -62,12 +61,13 @@ function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: 
     </figure>;
   }
   if (reading.type === 'natal') {
-    const imageUrl = apiOrigin + '/api/community/posts/' + postId + '/chart.svg';
     return <figure className="my-2 rounded-lg border border-border bg-background/60 p-2 text-center">
       <figcaption className="text-sm font-medium">Natal chart wheel</figcaption>
-      {postId ? <img src={imageUrl} alt="Natal chart wheel showing zodiac signs, houses, and planet placements" className="mx-auto max-h-56 w-auto max-w-full" loading="lazy" />
-        : <Suspense fallback={null}><NatalWheelPreview reading={reading} /></Suspense>}
-      {postId && expanded && <a href={imageUrl} download="spellful-natal-wheel.svg" className="inline-flex min-h-9 items-center text-xs text-primary">Download wheel</a>}
+      {/* The authorized post already supplies the validated placements. Render the
+          same wheel in the preview and feed without another cookie-dependent request. */}
+      <Suspense fallback={<p role="status" className="text-xs">Drawing chart…</p>}>
+        <NatalWheelPreview reading={reading} expanded={!!expanded} />
+      </Suspense>
     </figure>;
   }
   const cards = projectTarot(reading);

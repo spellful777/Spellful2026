@@ -12,7 +12,8 @@
 import { useState, useCallback } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X, Copy, Check, ExternalLink, Download, Share2 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { startSparkReadingDraft } from '@/lib/spark-reading-draft';
 import { useSession } from '@/lib/auth/auth-client';
 import type { SharedReading } from '@/lib/shared-reading';
 import { shareContent } from '@/lib/share-studio';
@@ -479,6 +480,7 @@ async function generateTarotStory(
 export default function ShareTarotModal({ payload, onClose }: Props) {
   const { session } = useSession();
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const thread = Number(params.get('followUp'));
   const followUpPostId = Number.isSafeInteger(thread) && thread > 0 ? thread : undefined;
   const reading: SharedReading = {
@@ -654,13 +656,21 @@ export default function ShareTarotModal({ payload, onClose }: Props) {
               )}
             </div>
 
-            {session && (
-              <Link
-                to={followUpPostId ? `/community/new?followUp=${followUpPostId}` : "/community/new"}
-                state={{ reading }}
-                className="block rounded-lg border border-primary px-4 py-2 text-center text-sm font-semibold text-primary focus-visible:outline focus-visible:outline-primary"
-              >
-                {followUpPostId ? "Attach to follow-up" : "Share to Coven feed"}
+            <button type="button"
+              className="block w-full rounded-lg border border-primary px-4 py-3 text-center text-sm font-semibold text-primary focus-visible:outline focus-visible:outline-primary"
+              onClick={() => {
+                try {
+                  const destination = startSparkReadingDraft(reading);
+                  onClose();
+                  navigate(destination);
+                } catch (failure) {
+                  setError(failure instanceof Error ? failure.message : 'Could not prepare this reading. Try again.');
+                }
+              }}>Share to feed</button>
+            {session && followUpPostId && (
+              <Link to={`/community/new?followUp=${followUpPostId}`} state={{ reading }}
+                className="block rounded-lg border border-primary px-4 py-2 text-center text-sm font-semibold text-primary">
+                Attach to follow-up
               </Link>
             )}
 
