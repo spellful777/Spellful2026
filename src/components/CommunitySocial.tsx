@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
+import PublicCommunityIntro from './PublicCommunityIntro';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { returningFollow } from './FollowMember';
 import HomeSocialMenu from './HomeSocialMenu';
@@ -223,7 +224,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
         <img className="feed-tab-wordmark feed-tab-wordmark--forums" src={forumsTab} alt="Forums" />
       </Link>
     </nav>
-    {!viewer && !forums && !personal && <section className="rounded-xl border border-primary/30 bg-card p-3"><h2 className="font-heading text-lg">Find your people on Spellful</h2><p className="my-2 text-sm text-muted-foreground">Read public conversations freely. Create an account to post, reply, follow members, build your Coven and personalize your profile.</p><div className="flex flex-wrap items-center gap-3"><Link className="social-primary" to="/signup?from=community">Create free account</Link><Link className="text-sm text-primary" to="/login?redirect=%2Fcommunity">Sign in</Link></div></section>}
+    {!viewer && !forums && !personal && <PublicCommunityIntro />}
     {!anchorPresent && editorCard}
     {published && published !== dismissedReceipt && <PostPublishedNotice postId={published} onDismiss={() => setDismissedReceipt(published)} />}
     {published && !following && receipt.post && !posts.some(post => post.id === published) &&

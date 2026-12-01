@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { CovenConversation } from '@/components/CovenConversation';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -123,6 +124,7 @@ export default function ResourcesPage() {
             </nav>
           </div>
         </header>
+        <FolkloreLink description="Browse free, sourced folklore, folk magic, mythology and historical traditions." />
         <div className="resource-width resource-body">
           <section
             hidden={selected !== 'tarot-suits'}

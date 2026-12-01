@@ -26,12 +26,12 @@ jobs:
       (github.event_name == 'push' && (github.ref == 'refs/heads/release/spellful-8' || github.ref == 'refs/heads/release/app-store-20261130') &&
         contains(github.event.head_commit.message, '[testflight]')) ||
       (github.event_name == 'push' && github.ref == 'refs/heads/qa/reviewer-verification-20261201' &&
-        contains(github.event.head_commit.message, '[testflight-14]'))
+        contains(github.event.head_commit.message, '[testflight-15]'))
     environment: testflight
     runs-on: macos-26-intel
     timeout-minutes: 90
     env:
-      BUILD_NUMBER: ${{ inputs.build_number || (github.ref == 'refs/heads/qa/reviewer-verification-20261201' && '14' || '13') }}
+      BUILD_NUMBER: ${{ inputs.build_number || (github.ref == 'refs/heads/qa/reviewer-verification-20261201' && '15' || '13') }}
       IOS_RELEASE_TARGET: ${{ inputs.backend || 'production' }}
       VITE_IOS_API_ORIGIN: ${{ inputs.backend == 'staging' && 'https://staging.spellful.com' || 'https://spellful.com' }}
     steps:

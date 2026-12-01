@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -72,6 +73,7 @@ export default function LearnPage() {
             </div>
           </div>
         </section>
+        <p className="mb-4 text-muted-foreground">Discovered witchcraft on TikTok? <Link className="text-primary underline" to="/witchtok">Start with the WitchTok beginner’s guide</Link>.</p>
         <div role="search" className="relative mb-5">
           <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-3.5 size-5 text-primary" />
           <input type="search" aria-label="Search Academy lessons, topics, and guides" placeholder="Search lessons, topics, and guides"
@@ -96,6 +98,7 @@ export default function LearnPage() {
             </Link>)}</div>
         </section>}
         {!isPending && !isSignedIn && <p className="mt-6 text-sm text-muted-foreground">A free account saves your progress and unlocks every lesson. <Link to="/login?redirect=%2Flearn" className="text-primary underline">Sign in</Link></p>}
+      <FolkloreLink query="" description="Explore the cultural history behind your Academy lessons, from folk magic to tarot." />
       </main>
     </>
   );

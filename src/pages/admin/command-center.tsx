@@ -2748,6 +2748,7 @@ interface EmailMarketingData {
   scheduler: EmailScheduler | null;
   kpis: EmailKpis;
   occasions: EmailOccasion[];
+  variants?: { occasion: string; variant: string; sent: number; failed: number; acceptanceRate: number | null }[];
   trend: EmailTrendDay[];
   consent: { categories: EmailConsentCat[]; totalWithAnyConsent: number; totalAllOptedIn: number; };
 }
@@ -2760,6 +2761,9 @@ const OCCASION_LABELS: Record<string, string> = {
   re_engagement: 'Re-engagement',
   community_check_in: 'Coven conversation invitation',
   discovery: 'Feature Discovery',
+  onboarding_practice: 'New Member — First Practice',
+  onboarding_coven: 'New Member — Find Your Coven',
+  anniversary: 'Membership Anniversary',
 };
 
 const CONSENT_LABELS: Record<string, string> = {
@@ -2940,7 +2944,7 @@ function EmailMarketingTab() {
               { label: 'Skipped', value: data.kpis.skipped.toLocaleString(), sub: 'Logged skips' },
               { label: 'Unique Recipients', value: data.kpis.uniqueRecipients.toLocaleString(), sub: 'deduplicated' },
               { label: 'Unconfirmed', value: (data.kpis.unconfirmed ?? 0).toLocaleString(), sub: 'Missing gateway acknowledgement', warn: data.kpis.unconfirmed > 0 },
-              { label: 'Acceptance rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ total', note: 'Based on gateway receipts' },
+              { label: 'Acceptance rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ (sent + failed)', note: 'Based on gateway receipts' },
             ].map(k => (
               <div key={k.label} style={cardStyle}>
                 <p style={labelStyle}>{k.label}</p>
@@ -3010,8 +3014,28 @@ function EmailMarketingTab() {
                 </table>
               </div>
               <p style={{ ...subStyle, marginTop: '0.75rem', fontStyle: 'italic' }}>
-                Acceptance rate is the percentage of campaign records with a gateway receipt.
+                Acceptance rate = sent ÷ (sent + failed). Skipped records are excluded. This is not inbox delivery or engagement.
               </p>
+              {(data.variants?.length ?? 0) > 0 && (
+                <div className="mt-5 overflow-x-auto">
+                  <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Creative variant outcomes</p>
+                  <table className="w-full text-sm" style={{ fontFamily: 'var(--font-sans)', borderCollapse: 'collapse' }}>
+                    <thead><tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                      {['Campaign', 'Variant', 'Accepted', 'Failed', 'Acceptance'].map(label => <th key={label} className="py-2 px-2 text-left" style={subStyle}>{label}</th>)}
+                    </tr></thead>
+                    <tbody>{data.variants?.map(v => (
+                      <tr key={v.occasion + ':' + v.variant} style={{ borderBottom: '1px solid hsl(var(--border)/0.5)' }}>
+                        <td className="py-2 px-2">{OCCASION_LABELS[v.occasion] ?? v.occasion}</td>
+                        <td className="py-2 px-2">{v.variant.toUpperCase()}</td>
+                        <td className="py-2 px-2">{v.sent.toLocaleString()}</td>
+                        <td className="py-2 px-2">{v.failed.toLocaleString()}</td>
+                        <td className="py-2 px-2">{v.acceptanceRate === null ? '—' : v.acceptanceRate + '%'}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                  <p style={{ ...subStyle, marginTop: '0.5rem' }}>Operational results only. Do not infer a winning creative from send counts; retention and opt-out outcomes require a separately designed experiment.</p>
+                </div>
+              )}
             </div>
           )}
 
