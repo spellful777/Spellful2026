@@ -1,4 +1,4 @@
-import { folkloreEntries, folklorePath } from '../../../../lib/folklore-data';
+import { folkloreEntries, folklorePath } from '../../../lib/folklore-data.js';
 import type { Request, Response } from 'express';
 import { db } from '../../db/client.js';
 import { and, eq, sql } from 'drizzle-orm';
