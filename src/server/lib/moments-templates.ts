@@ -529,6 +529,7 @@ export function buildDiscoveryEmail(opts: {
       bodyHtml: h1(`Your Grimoire is waiting`) +
         p(`${firstName}, did you know your Grimoire can hold spells, tarot readings, herbal notes, dream entries, and moon rituals — all in one private space?`) +
         p(`Try starting with a simple reflection: save a card meaning, a ritual idea, or a note for your future self.`) +
+        owlMailHtml('Hoot! Your Grimoire can start with just one little thought. There is no perfect way to keep one. — Hexley') +
         goldButton('Open Your Grimoire', `${BASE_URL}/grimoire`),
     },
     b: {
