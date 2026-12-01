@@ -1,6 +1,7 @@
 import { OWL_AVATAR } from '@/lib/spellful-owl';
 import BigThreeSummary from '@/components/BigThreeSummary';
 import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
+import { TwoFactorSetup, TwoFactorDisable } from '@/components/TwoFactorSettings';
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
 import AvatarUpload from '@/components/AvatarUpload';
 import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
@@ -17,10 +18,9 @@ import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import {
   User, Star, LogOut, Sparkles, Eye, EyeOff,
-  ShieldCheck, ShieldOff, Shield, Smartphone, Key, Check, X, QrCode,
+  ShieldCheck, ShieldOff, Shield, Key, Check,
   Globe, Lock, Users, Monitor, Trash2, Activity, Bell, MessageSquare as MessageSquareIcon,
   Download, AlertTriangle, Sliders, Type, Contrast, Wand2, CheckCircle2, Award, Crown, ChevronRight,
 } from 'lucide-react';
@@ -84,147 +84,6 @@ function CardHeading({ icon: Icon, children, className }: { icon: React.ElementT
   );
 }
 
-// ── 2FA Setup Modal ───────────────────────────────────────────────────────────
-function TwoFaSetup({ onClose, onEnabled }: { onClose: () => void; onEnabled: () => void }) {
-  const [step, setStep] = useState<'choice' | 'totp-qr' | 'totp-verify' | 'done'>('choice');
-  const [qrUri, setQrUri] = useState('');
-  const [totpCode, setTotpCode] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [backupCodes, setBackupCodes] = useState<string[]>([]);
-
-  async function startTotp() {
-    setLoading(true);
-    setError('');
-    try {
-      const twoFactor = (authClient as unknown as { twoFactor?: { getTotpUri: (opts: { password: string }) => Promise<{ data?: { totpURI?: string }; error?: { message?: string } }> } }).twoFactor;
-      const result = await twoFactor?.getTotpUri({ password: '' });
-      if (result?.data?.totpURI) {
-        setQrUri(result.data.totpURI);
-        setStep('totp-qr');
-      } else {
-        setError(result?.error?.message ?? 'Could not generate QR code.');
-      }
-    } catch {
-      setError('Something went wrong.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function verifyTotp() {
-    if (totpCode.length < 6) { setError('Enter the 6-digit code.'); return; }
-    setLoading(true);
-    setError('');
-    try {
-      const twoFactor = (authClient as unknown as { twoFactor?: { enableTwoFactor: (opts: { code: string }) => Promise<{ data?: { backupCodes?: string[] }; error?: { message?: string } }> } }).twoFactor;
-      const result = await twoFactor?.enableTwoFactor({ code: totpCode });
-      if (result?.data?.backupCodes) {
-        setBackupCodes(result.data.backupCodes);
-        setStep('done');
-        onEnabled();
-      } else {
-        setError(result?.error?.message ?? 'Invalid code. Please try again.');
-      }
-    } catch {
-      setError('Something went wrong.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'hsl(var(--background) / 0.85)', backdropFilter: 'blur(10px)' }}>
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md rounded-2xl p-6"
-        style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-serif" style={{ color: 'hsl(var(--foreground))' }}>{account.twoFaModal.title}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-lg hover:bg-muted" aria-label="Close">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {step === 'choice' && (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground mb-4">{account.twoFaModal.choiceIntro}</p>
-            <button onClick={startTotp} disabled={loading}
-              className="w-full flex items-center gap-3 p-4 rounded-xl text-left transition-all hover:opacity-90"
-              style={{ background: 'hsl(var(--primary) / 0.1)', border: '1px solid hsl(var(--primary) / 0.3)' }}>
-              <QrCode className="w-5 h-5 flex-shrink-0" style={{ color: 'hsl(var(--primary))' }} />
-              <div>
-                <p className="font-medium text-sm" style={{ color: 'hsl(var(--foreground))' }}>{account.twoFaModal.totpOptionTitle}</p>
-                <p className="text-xs text-muted-foreground">{account.twoFaModal.totpOptionDesc}</p>
-              </div>
-            </button>
-            <button className="w-full flex items-center gap-3 p-4 rounded-xl text-left opacity-50 cursor-not-allowed"
-              style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
-              title="SMS requires Twilio configuration" disabled>
-              <Smartphone className="w-5 h-5 flex-shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />
-              <div>
-                <p className="font-medium text-sm" style={{ color: 'hsl(var(--foreground))' }}>{account.twoFaModal.smsOptionTitle}</p>
-                <p className="text-xs text-muted-foreground">{account.twoFaModal.smsOptionDesc}</p>
-              </div>
-            </button>
-            {error && <p className="text-sm text-destructive text-center">{error}</p>}
-          </div>
-        )}
-
-        {step === 'totp-qr' && (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Scan this QR code with your authenticator app:</p>
-            <div className="flex justify-center p-4 rounded-xl" style={{ background: 'white' }}>
-              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrUri)}`}
-                alt="TOTP QR code" className="w-44 h-44" />
-            </div>
-            <p className="text-xs text-muted-foreground text-center break-all px-2"
-              style={{ fontFamily: 'monospace' }}>{qrUri}</p>
-            <Button onClick={() => setStep('totp-verify')} className="w-full bg-primary text-primary-foreground">
-              I've scanned it — enter code
-            </Button>
-          </div>
-        )}
-
-        {step === 'totp-verify' && (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Enter the 6-digit code from your authenticator app to confirm setup:</p>
-            <div className="flex justify-center">
-              <InputOTP maxLength={6} value={totpCode} onChange={setTotpCode}>
-                <InputOTPGroup>
-                  {[0,1,2,3,4,5].map(i => <InputOTPSlot key={i} index={i} />)}
-                </InputOTPGroup>
-              </InputOTP>
-            </div>
-            {error && <p className="text-sm text-destructive text-center">{error}</p>}
-            <Button onClick={verifyTotp} disabled={loading || totpCode.length < 6}
-              className="w-full bg-primary text-primary-foreground">
-              {loading ? 'Verifying…' : 'Enable 2FA'}
-            </Button>
-          </div>
-        )}
-
-        {step === 'done' && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-success mb-2">
-              <Check className="w-5 h-5" />
-              <p className="font-medium">Two-factor authentication enabled!</p>
-            </div>
-            <p className="text-sm text-muted-foreground">Save these backup codes in a safe place. Each can only be used once:</p>
-            <div className="grid grid-cols-2 gap-2 p-3 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
-              {backupCodes.map((code, i) => (
-                <span key={i} className="text-xs font-mono text-center py-1" style={{ color: 'hsl(var(--foreground))' }}>{code}</span>
-              ))}
-            </div>
-            <Button onClick={onClose} className="w-full bg-primary text-primary-foreground">Done</Button>
-          </div>
-        )}
-      </motion.div>
-    </div>
-  );
-}
-
 // ── Main Account Page ─────────────────────────────────────────────────────────
 // ── Badge definitions ─────────────────────────────────────────────────────────
 interface UserBadge { id: number; badgeKey: string; badgeType: string; isVisible: number; sortOrder: number }
@@ -273,7 +132,7 @@ export default function AccountPage() {
   // 2FA state
   const [twoFaEnabled, setTwoFaEnabled] = useState(false);
   const [showTwoFaSetup, setShowTwoFaSetup] = useState(false);
-  const [twoFaLoading, setTwoFaLoading] = useState(false);
+  const [showTwoFaDisable, setShowTwoFaDisable] = useState(false);
 
   // Sign out all sessions
   const [signOutAllLoading, setSignOutAllLoading] = useState(false);
@@ -701,19 +560,6 @@ export default function AccountPage() {
     localStorage.setItem('spellful-high-contrast', String(hc));
   }
 
-  async function handleDisable2Fa() {
-    setTwoFaLoading(true);
-    try {
-      const twoFactor = (authClient as unknown as { twoFactor?: { disableTwoFactor: () => Promise<{ error?: { message?: string } }> } }).twoFactor;
-      await twoFactor?.disableTwoFactor();
-      setTwoFaEnabled(false);
-    } catch {
-      // silent
-    } finally {
-      setTwoFaLoading(false);
-    }
-  }
-
   function handleSocialConnect(provider: 'google' | 'apple') {
     void authClient.linkSocial({ provider, callbackURL: '/account' });
   }
@@ -741,9 +587,16 @@ export default function AccountPage() {
       </Helmet>
 
       {showTwoFaSetup && (
-        <TwoFaSetup
+        <TwoFactorSetup
           onClose={() => setShowTwoFaSetup(false)}
-          onEnabled={() => setTwoFaEnabled(true)}
+          onEnabled={() => { setTwoFaEnabled(true); void refetch(); }}
+        />
+      )}
+
+      {showTwoFaDisable && (
+        <TwoFactorDisable
+          onClose={() => setShowTwoFaDisable(false)}
+          onDisabled={() => { setTwoFaEnabled(false); void refetch(); }}
         />
       )}
 
@@ -1511,9 +1364,9 @@ export default function AccountPage() {
                       </div>
                     </div>
                     {twoFaEnabled ? (
-                      <Button variant="outline" size="sm" onClick={handleDisable2Fa} disabled={twoFaLoading}
+                      <Button variant="outline" size="sm" onClick={() => setShowTwoFaDisable(true)}
                         className="text-destructive border-destructive/30 hover:bg-destructive/10 text-xs">
-                        {twoFaLoading ? 'Disabling…' : 'Disable'}
+                        Disable
                       </Button>
                     ) : (
                       <Button size="sm" onClick={() => setShowTwoFaSetup(true)}

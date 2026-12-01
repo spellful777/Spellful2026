@@ -11,6 +11,8 @@ import { user } from '@/server/db/schema.js';
 import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { getAuth } from '@/lib/auth/auth.js';
+import { toWebRequest } from '@/lib/auth/express-adapter.js';
+import { ACCOUNT_DELETION_GRACE_MS } from '@/server/lib/account-deletion.js';
 import { writeAuditEvent } from '@/server/lib/require-role.js';
 
 export default async function handler(req: Request, res: Response) {
@@ -18,11 +20,11 @@ export default async function handler(req: Request, res: Response) {
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
   const userId = session.user.id;
 
-  const { password } = req.body as { password?: string };
-  if (!password) return res.status(400).json({ error: 'Password required' });
+  const { password } = (req.body ?? {}) as { password?: unknown };
+  if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'Password required' });
 
-  // Fetch user email and deletion status
-  const [u] = await db.select({ id: user.id, email: user.email, deletionRequestedAt: user.deletionRequestedAt })
+  // Fetch the account's current deletion status.
+  const [u] = await db.select({ id: user.id, deletionRequestedAt: user.deletionRequestedAt })
     .from(user).where(eq(user.id, userId)).limit(1);
 
   if (!u) return res.status(404).json({ error: 'User not found' });
@@ -30,23 +32,24 @@ export default async function handler(req: Request, res: Response) {
     return res.status(409).json({ error: 'Deletion already requested', requestedAt: u.deletionRequestedAt });
   }
 
-  // Verify password by attempting a credential check via BetterAuth
+  // Reauthenticate the existing session without creating an extra sign-in
+  // session or treating an unfinished two-factor sign-in as verification.
   try {
     const auth = getAuth();
-    const verifyResult = await (auth.api as unknown as {
-      signInEmail: (opts: { body: { email: string; password: string } }) => Promise<{ error?: { message?: string } } | null>
-    }).signInEmail({ body: { email: u.email!, password } });
-    if (!verifyResult || (verifyResult as { error?: { message?: string } }).error) {
+    const verifyResult = await auth.api.verifyPassword({
+      body: { password }, headers: toWebRequest(req).headers,
+    });
+    if (verifyResult?.status !== true) {
       return res.status(403).json({ error: 'Incorrect password' });
     }
   } catch {
     return res.status(403).json({ error: 'Incorrect password' });
   }
 
-  const scheduledAt = new Date();
-  scheduledAt.setDate(scheduledAt.getDate() + 30);
+  const requestedAt = new Date();
+  const scheduledAt = new Date(requestedAt.getTime() + ACCOUNT_DELETION_GRACE_MS);
 
-  await db.update(user).set({ deletionRequestedAt: new Date() }).where(eq(user.id, userId));
+  await db.update(user).set({ deletionRequestedAt: requestedAt }).where(eq(user.id, userId));
 
   // Audit trail — no PII in the log
   await writeAuditEvent({

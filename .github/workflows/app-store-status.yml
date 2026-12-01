@@ -1,0 +1,32 @@
+name: Inspect Spellful App Store status
+# Read-only refresh after the verified build 13 upload; no listing mutations.
+on:
+  push:
+    branches: [release/app-store-20261130]
+    paths: ['.github/workflows/app-store-status.yml', 'scripts/app-store-status.mjs', 'scripts/app-store-metadata-status.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  status:
+    if: github.ref == 'refs/heads/release/app-store-20261130' || github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Read build and public submission state
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/app-store-status.mjs
+      - name: Read screenshots, age declarations and Plus product state
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/app-store-metadata-status.mjs

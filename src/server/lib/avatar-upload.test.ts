@@ -10,7 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ session: vi.fn(), entitlement: vi.fn(), set: vi.fn(), where: vi.fn() }));
 vi.mock('./auth-session.js', () => ({ getAuthSession: mocks.session }));
 vi.mock('./plus-entitlement.js', () => ({ getEntitlement: mocks.entitlement }));
-vi.mock('@/server/db/client.js', () => ({ db: { update: () => ({ set: mocks.set }) } }));
+vi.mock('@/server/db/client.js', () => ({ db: {
+  update: () => ({ set: mocks.set }),
+  execute: async () => [[{ referenced: 1 }]],
+} }));
 import uploadAvatar from '../api/account/avatar/POST';
 import { MAX_AVATAR_BYTES, readAvatar } from './avatar-upload';
 
@@ -66,7 +69,7 @@ describe('device avatar uploads', { timeout: 20_000 }, () => {
     expect(image.status).toBe(200);
     expect(image.headers['content-type']).toContain('image/png');
     expect(image.headers['x-content-type-options']).toBe('nosniff');
-    expect(image.headers['cache-control']).toContain('immutable');
+    expect(image.headers['cache-control']).toBe('private, no-store');
     expect(image.body.subarray(1, 4).toString()).toBe('PNG');
     expect(image.body.readUInt32BE(16)).toBe(512);
     expect(image.body.readUInt32BE(20)).toBe(512);

@@ -102,6 +102,7 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [twoFaCode, setTwoFaCode] = useState('');
+  const [twoFaMethod, setTwoFaMethod] = useState<'totp' | 'backup'>('totp');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
@@ -126,13 +127,19 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
       }
       if (result.error) {
         if (result.error.code === 'TWO_FACTOR_REQUIRED' || result.error.message?.includes('two factor')) {
+          setPassword('');
+          setTwoFaMethod('totp');
           setStep('twofa');
         } else {
           setError(result.error.message ?? 'Invalid email or password.');
         }
       } else if (result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
+        setPassword('');
+        setTwoFaMethod('totp');
         setStep('twofa');
       } else {
+        setPassword('');
+        setTwoFaCode('');
         await refetch();
         setCheckedSignIn(true);
       }
@@ -145,15 +152,24 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
 
   async function handleTwoFa(e: React.FormEvent) {
     e.preventDefault();
-    if (twoFaCode.length < 6) { setError('Please enter the full 6-digit code.'); return; }
+    const code = twoFaCode.trim();
+    if (twoFaMethod === 'totp' ? !/^\d{6}$/.test(code) : !code) {
+      setError(twoFaMethod === 'totp' ? 'Please enter the full 6-digit code.' : 'Please enter a backup code.');
+      return;
+    }
     setError('');
     setCheckedSignIn(false);
     setLoading(true);
     try {
-      const result = await authClient.twoFactor.verifyTotp({ code: twoFaCode });
-      if (result.error) {
-        setError(result.error.message ?? 'Invalid code. Please try again.');
+      const result = twoFaMethod === 'backup'
+        ? await authClient.twoFactor.verifyBackupCode({ code })
+        : await authClient.twoFactor.verifyTotp({ code });
+      const data = result.data;
+      if (result.error || !data || typeof data.token !== 'string' || !data.token || !data.user?.id || ('status' in data && data.status !== true)) {
+        setError(result.error?.message ?? 'Invalid code. Please try again.');
       } else {
+        setPassword('');
+        setTwoFaCode('');
         await refetch();
         setCheckedSignIn(true);
       }
@@ -432,16 +448,19 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                       {c.twoFaTitle}
                     </h1>
                     <p style={{ fontFamily: 'var(--font-sans)', fontSize: '0.85rem', color: 'hsl(var(--muted-foreground))' }}>
-                      {c.twoFaSubtitle}
+                      {twoFaMethod === 'backup' ? 'Enter one of the backup codes you saved when setting up your authenticator.' : c.twoFaSubtitle}
                     </p>
                   </div>
 
                   <form onSubmit={handleTwoFa} className="space-y-6">
                     <div className="flex flex-col items-center gap-3">
-                      <Label style={{ fontFamily: 'var(--font-sans)', fontSize: '0.75rem', letterSpacing: '0.08em', color: 'hsl(var(--muted-foreground))' }}>
-                        {c.twoFaCodeLabel}
+                      <Label htmlFor="login-twofa-code" style={{ fontFamily: 'var(--font-sans)', fontSize: '0.75rem', letterSpacing: '0.08em', color: 'hsl(var(--muted-foreground))' }}>
+                        {twoFaMethod === 'backup' ? 'Backup code' : c.twoFaCodeLabel}
                       </Label>
-                      <InputOTP maxLength={6} value={twoFaCode} onChange={setTwoFaCode}>
+                      {twoFaMethod === 'backup' ? (
+                        <Input id="login-twofa-code" value={twoFaCode} onChange={event => setTwoFaCode(event.target.value)}
+                          autoComplete="off" autoCapitalize="none" spellCheck={false} required disabled={loading} />
+                      ) : <InputOTP id="login-twofa-code" maxLength={6} value={twoFaCode} onChange={setTwoFaCode} disabled={loading}>
                         <InputOTPGroup>
                           <InputOTPSlot index={0} />
                           <InputOTPSlot index={1} />
@@ -450,7 +469,7 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                           <InputOTPSlot index={4} />
                           <InputOTPSlot index={5} />
                         </InputOTPGroup>
-                      </InputOTP>
+                      </InputOTP>}
                     </div>
 
                     <AnimatePresence>
@@ -463,7 +482,7 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                     </AnimatePresence>
 
                     <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}>
-                      <Button type="submit" disabled={loading || twoFaCode.length < 6} className="w-full"
+                      <Button type="submit" disabled={loading || (twoFaMethod === 'totp' ? !/^\d{6}$/.test(twoFaCode) : !twoFaCode.trim())} className="w-full"
                         style={{ background: `linear-gradient(135deg, hsl(var(--primary)), hsl(var(--login-btn-dark)))`, color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.06em', fontSize: '0.85rem', height: 46, border: 'none', boxShadow: '0 4px 20px hsl(var(--primary) / 0.35)' }}>
                         {loading ? (
                           <span className="flex items-center gap-2">
@@ -476,8 +495,14 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                     </motion.div>
                   </form>
 
+                  <div className="mt-5 flex flex-col items-center gap-2 text-sm">
+                    <button type="button" disabled={loading} onClick={() => { setTwoFaMethod(twoFaMethod === 'totp' ? 'backup' : 'totp'); setTwoFaCode(''); setError(''); setCheckedSignIn(false); }}
+                      className="min-h-11 text-primary disabled:opacity-50">
+                      {twoFaMethod === 'totp' ? 'Use a backup code' : 'Use my authenticator app'}
+                    </button>
+                  </div>
                   <p style={{ textAlign: 'center', marginTop: '1.25rem', fontFamily: 'var(--font-sans)', fontSize: '0.82rem' }}>
-                    <button type="button" onClick={() => { setStep('form'); setTwoFaCode(''); setError(''); }}
+                    <button type="button" disabled={loading} onClick={() => { setStep('form'); setTwoFaCode(''); setTwoFaMethod('totp'); setError(''); setCheckedSignIn(false); }}
                       style={{ color: 'hsl(var(--accent))', background: 'none', border: 'none', cursor: 'pointer' }}
                       className="hover:opacity-80 transition-opacity">
                       {c.twoFaBackButton}
