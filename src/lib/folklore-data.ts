@@ -82,8 +82,8 @@ export const folkloreEntries: FolkloreEntry[] = [
       "/moon-calendar",
       "/spells"
     ],
-    "sourceTitle": "Museum Wales: Halloween character cards",
-    "sourceUrl": "https://museum.wales/whatson/halloween-character-cards/"
+    "sourceTitle": "Museum Wales: Halloween Traditions",
+    "sourceUrl": "https://museum.wales/blog/1857/Halloween-Traditions/"
   },
   {
     "slug": "black-cat-folklore",
@@ -111,7 +111,7 @@ export const folkloreEntries: FolkloreEntry[] = [
     "title": "Rowan Trees and Household Charms",
     "category": "Nature & Animal Folklore",
     "culture": "British Isles",
-    "summary": "Museum collections preserve small charms made from rowan wood, including folded crosses and loops. Such objects were sometimes placed near entrances or fireplaces in the belief that they could protect a household. The records tell us about the meanings people gave to everyday materials; they do not establish supernatural efficacy.",
+    "summary": "Museum collections preserve small protective charms made from rowan wood, including loops. Such objects were sometimes placed near entrances or fireplaces in the belief that they could protect a household. The records tell us about the meanings people gave to everyday materials; they do not establish supernatural efficacy.",
     "reflection": "Explore the plants that grow near you and their documented cultural histories. Do not ingest or harvest plants based on magical associations.",
     "tags": [
       "herbs",
@@ -167,7 +167,7 @@ export const folkloreEntries: FolkloreEntry[] = [
       "/birth-chart"
     ],
     "sourceTitle": "The Metropolitan Museum of Art: Astronomy and astrology in the medieval Islamic world",
-    "sourceUrl": "https://www.metmuseum.org/ja/essays/astronomy-and-astrology-in-the-medieval-islamic-world"
+    "sourceUrl": "https://www.metmuseum.org/de/essays/astronomy-and-astrology-in-the-medieval-islamic-world"
   },
   {
     "slug": "maramataka",
