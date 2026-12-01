@@ -159,6 +159,22 @@ function divider(): string {
   return `<hr style="border:none;border-top:1px solid #3d2f6e;margin:20px 0;" />`;
 }
 
+// Convert our controlled, escaped template primitives into a full text version.
+// Preserve the action label and URL; decode entities only after removing markup.
+function bodyToPlainText(html: string): string {
+  const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
+  return html
+    .replace(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (_, href, label) => label.trim() + ': ' + href)
+    .replace(/<\/(?:h1|p|table)>/g, '\n\n')
+    .replace(/<hr\b[^>]*>/g, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .split(/\n\s*\n/)
+    .map(part => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n\n')
+    .replace(/&(amp|lt|gt|quot|#39);/g, (_, entity) => entities[entity] ?? entity);
+}
+
 // ─── Token URL helpers ────────────────────────────────────────────────────────
 
 export function unsubscribeUrl(token: string): string {
@@ -194,7 +210,7 @@ export function buildBirthdayEmail(opts: {
 
   const variants = {
     a: {
-      subject: `Happy birthday, ${firstName} — the stars celebrate you today`,
+      subject: `Happy birthday, ${firstName} ✨`,
       preheader: `Wishing you a magical birthday filled with wonder and light.`,
       bodyHtml: h1(`Happy Birthday, ${firstName}`) +
         p(`The wheel turns, and today the cosmos pauses to celebrate you. On this day, the universe marked your arrival — and we are so glad it did.`) +
@@ -202,27 +218,24 @@ export function buildBirthdayEmail(opts: {
         divider() +
         p(`Take a moment today to reflect on how far you have come. Light a candle, pull a card, or simply breathe in the magic of being alive.`) +
         goldButton('Open Your Grimoire', `${BASE_URL}/grimoire`),
-      text: `Happy Birthday, ${firstName}!\n\nThe wheel turns, and today the cosmos pauses to celebrate you. On this day, the universe marked your arrival — and we are so glad it did.\n\nMay this year bring you clarity in your craft, depth in your connections, and magic in the everyday moments.\n\nOpen your Grimoire: ${BASE_URL}/grimoire`,
     },
     b: {
-      subject: `${firstName}, your birthday magic awaits`,
+      subject: `Your birthday reflection, ${firstName}`,
       preheader: `A new solar return, a new chapter in your magical journey.`,
       bodyHtml: h1(`Your Birthday Reflection, ${firstName}`) +
-        p(`A solar return is one of the most powerful moments in a witch's year — a time to reflect on the sun returning to the place it held when you were born. Your birthday is a lovely opportunity to reflect.`) +
+        p(`Your birthday invites a moment of reflection. In astrology, the solar return marks the sun's return to its natal position; your birthday is a lovely opportunity to honor the year ahead.`) +
         p(`This is a time of intention-setting, of honoring the path you have walked, and of opening yourself to the year ahead.`) +
         divider() +
         p(`We created a space for your magic. Come home to Spellful and write the next chapter.`) +
         goldButton('Visit Your Coven', `${BASE_URL}/community`),
-      text: `Your Solar Return, ${firstName}!\n\nA solar return is one of the most powerful moments in a witch's year. Today is yours.\n\nThis is a time of intention-setting, of honoring the path you have walked, and of opening yourself to the year ahead.\n\nVisit your Coven: ${BASE_URL}/community`,
     },
     c: {
-      subject: `Blessed birthday, ${firstName} — a birthday reflection`,
+      subject: `Blessed birthday, ${firstName}`,
       preheader: `The coven sends you love and light on your special day.`,
       bodyHtml: h1(`Blessed Birthday, ${firstName}`) +
         p(`From everyone in the Spellful coven — happy birthday. Today we celebrate you: your journey, your wisdom, and the unique magic you bring to this community.`) +
         p(`For your birthday, take a moment to explore your daily horoscope and see what the stars have in store for your new year.`) +
         goldButton('Read Your Birthday Horoscope', `${BASE_URL}/horoscope`),
-      text: `Blessed Birthday, ${firstName}!\n\nFrom everyone in the Spellful coven — happy birthday. Today we celebrate you.\n\nRead your birthday horoscope: ${BASE_URL}/horoscope`,
     },
   };
 
@@ -233,7 +246,7 @@ export function buildBirthdayEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -258,21 +271,19 @@ export function buildNewMoonEmail(opts: {
       subject: `${moonName} — a portal for new beginnings`,
       preheader: `The new moon opens a window for intention and renewal.`,
       bodyHtml: h1(moonName) +
-        p(`The new moon rises tonight, ${firstName} — a sacred pause between cycles. In the darkness before the light returns, there is extraordinary power for planting seeds of intention.`) +
+        p(`The new moon invites reflection, ${firstName} — a sacred pause between cycles. In the darkness before the light returns, there is extraordinary power for planting seeds of intention.`) +
         p(`This is the moment to write your wishes, set your intentions, and call in what you want to grow over the coming lunar cycle.`) +
         divider() +
         p(`Light a black or white candle, find a quiet moment, and let the new moon hold your dreams.`) +
         goldButton('Explore Moon Rituals', `${BASE_URL}/moon-ritual`),
-      text: `${moonName}\n\nThe new moon rises tonight, ${firstName}. In the darkness before the light returns, there is extraordinary power for planting seeds of intention.\n\nExplore moon rituals: ${BASE_URL}/moon-ritual`,
     },
     b: {
-      subject: `New moon tonight — set your intentions, ${firstName}`,
+      subject: `New moon: set your intentions, ${firstName}`,
       preheader: `A fresh lunar cycle begins. What will you call in?`,
-      bodyHtml: h1(`New Moon Tonight`) +
+      bodyHtml: h1(`New Moon Intentions`) +
         p(`${firstName}, the new moon is here — the most potent time in the lunar cycle for manifestation and new beginnings.`) +
-        p(`Take a few minutes tonight to journal your intentions. What do you want to invite into your life? What are you ready to begin?`) +
+        p(`Take a few minutes to journal your intentions. What do you want to invite into your life? What are you ready to begin?`) +
         goldButton('Open Your Grimoire', `${BASE_URL}/grimoire`),
-      text: `New Moon Tonight\n\n${firstName}, the new moon is here — the most potent time for manifestation and new beginnings.\n\nOpen your Grimoire: ${BASE_URL}/grimoire`,
     },
   };
 
@@ -283,7 +294,7 @@ export function buildNewMoonEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -308,21 +319,19 @@ export function buildFullMoonEmail(opts: {
       subject: `${moonName} — release, illuminate, celebrate`,
       preheader: `The full moon is here. What are you ready to let go of?`,
       bodyHtml: h1(moonName) +
-        p(`The full moon illuminates the sky tonight, ${firstName}. This is the peak of the lunar cycle — a time of culmination, revelation, and release.`) +
+        p(`The full moon invites reflection, ${firstName}. This is the peak of the lunar cycle — a time of culmination, revelation, and release.`) +
         p(`What has been building since the new moon? What are you ready to release? The full moon holds space for both celebration and letting go.`) +
         divider() +
         p(`Try a simple release ritual: write what you wish to release on paper, then safely burn or bury it under the moonlight.`) +
         goldButton('Explore Full Moon Rituals', `${BASE_URL}/moon-ritual`),
-      text: `${moonName}\n\nThe full moon illuminates the sky tonight, ${firstName}. This is the peak of the lunar cycle — a time of culmination, revelation, and release.\n\nExplore full moon rituals: ${BASE_URL}/moon-ritual`,
     },
     b: {
       subject: `Full moon energy is here, ${firstName}`,
       preheader: `Charge your crystals, pull a card, and bask in the moonlight.`,
-      bodyHtml: h1(`Full Moon Tonight`) +
+      bodyHtml: h1(`Full Moon Reflections`) +
         p(`${firstName}, the full moon is at its peak. This is the most powerful time for divination, charging your tools, and releasing what no longer serves you.`) +
-        p(`Pull a tarot card tonight and ask: what is the full moon illuminating for me right now?`) +
+        p(`Pull a tarot card and ask: what is the full moon illuminating for me right now?`) +
         goldButton('Open Tarot', `${BASE_URL}/tarot`),
-      text: `Full Moon Tonight\n\n${firstName}, the full moon is at its peak. Pull a tarot card and ask: what is the full moon illuminating for me right now?\n\nOpen Tarot: ${BASE_URL}/tarot`,
     },
   };
 
@@ -333,7 +342,7 @@ export function buildFullMoonEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -381,7 +390,6 @@ export function buildSabbatEmail(opts: {
         divider() +
         p(copy.body2) +
         goldButton(copy.cta, copy.ctaUrl),
-      text: `${copy.greeting}, ${firstName}\n\n${copy.body1}\n\n${copy.body2}\n\n${copy.cta}: ${copy.ctaUrl}`,
     },
     b: {
       subject: `The Wheel turns — ${sabbatName} is here`,
@@ -390,7 +398,6 @@ export function buildSabbatEmail(opts: {
         p(`${firstName}, today the Wheel of the Year turns to ${sabbatName}. ${copy.body1}`) +
         p(copy.body2) +
         goldButton('Explore the Wheel of the Year', `${BASE_URL}/resources`),
-      text: `${sabbatName} Blessings\n\n${firstName}, today the Wheel of the Year turns to ${sabbatName}. ${copy.body1}\n\n${copy.body2}\n\nExplore the Wheel of the Year: ${BASE_URL}/resources`,
     },
   };
 
@@ -401,7 +408,7 @@ export function buildSabbatEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -430,7 +437,6 @@ export function buildAnniversaryEmail(opts: {
         p(`It has been ${yearLabel} since you joined Spellful. Thank you for being part of this community and for bringing your own magic to the coven.`) +
         p(`Your journey here is your own — the Grimoire entries, the moon rituals, the daily check-ins. We hope Spellful has been a meaningful part of your year.`) +
         goldButton('Visit Your Profile', `${BASE_URL}/account/profile`),
-      text: `We are glad you are here, ${firstName}\n\nIt has been ${yearLabel} since you joined Spellful. Thank you for being part of this community.\n\nVisit your profile: ${BASE_URL}/account/profile`,
     },
     b: {
       subject: `${yearLabel} of magic — thank you, ${firstName} \u2728`,
@@ -439,7 +445,6 @@ export function buildAnniversaryEmail(opts: {
         p(`${firstName}, we wanted to take a moment to say thank you. ${yearLabel.charAt(0).toUpperCase() + yearLabel.slice(1)} ago you joined our coven, and we are so glad you did.`) +
         p(`The community is richer for having you in it. May the year ahead bring you wonder, connection, and moments of magic that feel entirely your own.`) +
         goldButton('See Your Journey', `${BASE_URL}/dashboard`),
-      text: `${yearLabel.charAt(0).toUpperCase() + yearLabel.slice(1)} of Spellful\n\n${firstName}, thank you for being part of our coven for ${yearLabel}. The community is richer for having you in it.\n\nSee your journey: ${BASE_URL}/dashboard`,
     },
   };
 
@@ -450,7 +455,7 @@ export function buildAnniversaryEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -471,22 +476,20 @@ export function buildDiscoveryEmail(opts: {
 
   const variants = {
     a: {
-      subject: `Have you tried this yet, ${firstName}?`,
+      subject: `A little magic for your Grimoire, ${firstName}`,
       preheader: `A feature of Spellful you might love.`,
       bodyHtml: h1(`Your Grimoire is waiting`) +
         p(`${firstName}, did you know your Grimoire can hold spells, tarot readings, herbal notes, dream entries, and moon rituals — all in one private space?`) +
-        p(`Many members find it becomes one of their most-used parts of Spellful. It is completely private, searchable, and yours.`) +
+        p(`Try starting with a simple reflection: save a card meaning, a ritual idea, or a note for your future self.`) +
         goldButton('Open Your Grimoire', `${BASE_URL}/grimoire`),
-      text: `Your Grimoire is waiting, ${firstName}\n\nYour Grimoire can hold spells, tarot readings, herbal notes, dream entries, and moon rituals — all in one private space.\n\nOpen your Grimoire: ${BASE_URL}/grimoire`,
     },
     b: {
-      subject: `A little something you might have missed, ${firstName}`,
+      subject: `Plan your next moon ritual, ${firstName}`,
       preheader: `The moon calendar is one of our most-loved features.`,
       bodyHtml: h1(`The Moon Calendar`) +
         p(`${firstName}, each month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year — all in one place.`) +
         p(`You can use the moon calendar to plan rituals, set intentions, and stay connected to the seasonal rhythms that matter to you.`) +
         goldButton('Explore the Moon Calendar', `${BASE_URL}/moon-calendar`),
-      text: `The Moon Calendar, ${firstName}\n\nEach month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year.\n\nExplore the moon calendar: ${BASE_URL}/moon-calendar`,
     },
   };
 
@@ -497,7 +500,7 @@ export function buildDiscoveryEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -524,16 +527,14 @@ export function buildReEngagementEmail(opts: {
         p(`${firstName}, it has been a while since we have seen you in the coven. Life gets busy — we understand. But your magic does not disappear when you step away.`) +
         p(`Come back whenever you are ready. Your Grimoire is waiting, the community is here, and the moon keeps turning.`) +
         goldButton('Return to Spellful', `${BASE_URL}/dashboard`),
-      text: `We have been thinking of you, ${firstName}\n\nIt has been a while since we have seen you in the coven. Your Grimoire is waiting, the community is here, and the moon keeps turning.\n\nReturn to Spellful: ${BASE_URL}/dashboard`,
     },
     b: {
       subject: `A little magic awaits, ${firstName}`,
-      preheader: `New rituals, new community posts, and the moon has cycled several times.`,
+      preheader: `Make a little time for your craft whenever you are ready.`,
       bodyHtml: h1(`Welcome Back, ${firstName}`) +
-        p(`The coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.`) +
+        p(`Explore lunar rituals, community discussions, and daily reflection at your own pace.`) +
         p(`Your space is waiting whenever you feel ready to return.`) +
         goldButton('Explore the Coven', `${BASE_URL}/community`),
-      text: `Welcome Back, ${firstName}\n\nThe coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.\n\nExplore the Coven: ${BASE_URL}/community`,
     },
   };
 
@@ -544,6 +545,6 @@ export function buildReEngagementEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
