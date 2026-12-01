@@ -5,6 +5,7 @@ import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
 import { SPARK_TOPICS as INTEREST_SUGGESTIONS } from '@/lib/spark-topics';
 import { parseProfileFeature, type ProfileFeature } from '@/lib/profile-feature';
 import { ACCENTS, COVER_PRESETS } from '@/lib/profile-look';
+import { profileAppearance } from '@/lib/profile-appearance';
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -31,15 +32,6 @@ import AvatarWithFrame, { FRAME_DEFS, type FrameKey } from '@/components/AvatarW
 // ─── Accent swatches ──────────────────────────────────────────────────────────
 
 
-// ─── Theme overrides (mirrors /u/[username].tsx) ─────────────────────────────
-const THEME_OVERRIDES: Record<string, React.CSSProperties> = {
-  celestial: { '--profile-accent': 'hsl(var(--accent))',            '--profile-bg': 'hsl(259 39% 10%)' } as React.CSSProperties,
-  forest:    { '--profile-accent': 'hsl(var(--secondary))',         '--profile-bg': 'hsl(120 20% 8%)' } as React.CSSProperties,
-  lunar:     { '--profile-accent': 'hsl(var(--muted-foreground))',  '--profile-bg': 'hsl(248 30% 8%)' } as React.CSSProperties,
-  gothic:    { '--profile-accent': 'hsl(0 0% 80%)',                 '--profile-bg': 'hsl(0 0% 5%)' } as React.CSSProperties,
-  cottage:   { '--profile-accent': 'hsl(var(--secondary))',         '--profile-bg': 'hsl(80 15% 8%)' } as React.CSSProperties,
-  crystal:   { '--profile-accent': 'hsl(var(--primary))',           '--profile-bg': 'hsl(270 30% 9%)' } as React.CSSProperties,
-};
 
 // ─── Cover presets ────────────────────────────────────────────────────────────
 
@@ -175,9 +167,6 @@ const DEFAULT_FORM_REAL: FormState = {
   socialLinksVisibility: 'public',
 };
 
-function accentCss(key: string): string {
-  return ACCENTS.find(a => a.key === key)?.color ?? 'hsl(var(--primary))';
-}
 
 // ─── Small collapsible section wrapper ───────────────────────────────────────
 function Collapsible({ title, children, defaultOpen = false }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
@@ -743,7 +732,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   }
 
   // ── Derived ────────────────────────────────────────────────────────────────
-  const accent = accentCss(form.accentColor);
+  const appearance = profileAppearance(form.profileTheme, form.accentColor, form.profileLayout);
+  const accent = appearance.accent;
   const visibleCover = coverPreview || form.coverImage;
   const coverBg = visibleCover
     ? { backgroundImage: `url(${uploadedMediaUrl(visibleCover)})`, backgroundSize: 'cover', backgroundPosition: 'center' }
@@ -819,12 +809,12 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
             </div>
           </div>
 
-          <div className="studio-preview" style={THEME_OVERRIDES[form.profileTheme]}>
+          <div className="studio-preview" data-theme={appearance.theme} data-layout={appearance.layout} style={appearance.style}>
             {previewAllowed ? <>
-              <div className="studio-preview-cover" style={{ ...coverBg, height: form.profileLayout === 'compact' ? 40 : form.profileLayout === 'immersive' ? 64 : 52 }} />
+              <div className="studio-preview-cover" style={coverBg} />
               <div className="studio-preview-identity">
                 <AvatarWithFrame src={avatarSrc ?? undefined} frameKey={previewFrame ?? form.avatarFrame as FrameKey}
-                  size={52} isPlus={isPlus || !!previewFrame || !!form.avatarFrame} alt={displayName} />
+                  size={appearance.layout === 'compact' ? 44 : appearance.layout === 'immersive' ? 68 : 52} isPlus={isPlus || !!previewFrame || !!form.avatarFrame} alt={displayName} />
                 <div><strong>{displayName}</strong> <span>{previewUsername && '@' + previewUsername}</span>
                   {canSee(form.bioVisibility) && form.bio && <p>{form.bio}</p>}
                 </div>
@@ -835,7 +825,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
               </div>
               <details className="studio-preview-fields"><summary>Preview profile details</summary>
                             {/* Profile info */}
-            <div className="pb-3 px-4" style={{ background: (THEME_OVERRIDES[form.profileTheme] as Record<string, string> | undefined)?.['--profile-bg'] ?? 'hsl(var(--card))' }}>
+            <div className="studio-preview-detail-grid">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-serif font-semibold text-sm" style={{ color: 'hsl(var(--foreground))' }}>{displayName}</p>
@@ -1072,18 +1062,20 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {PROFILE_THEMES.map(t => (
                         <button
                           key={t.key}
+                          type="button"
+                          aria-pressed={form.profileTheme === t.key}
                           onClick={() => set('profileTheme', t.key)}
                           className="flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all"
                           style={{
-                            background: form.profileTheme === t.key ? `${accent}15` : 'hsl(var(--muted))',
-                            border: `1px solid ${form.profileTheme === t.key ? accent : 'hsl(var(--border))'}`,
+                            background: profileAppearance(t.key).palette.card,
+                            border: `1px solid ${form.profileTheme === t.key ? profileAppearance(t.key).accent : profileAppearance(t.key).palette.border}`,
                           }}
                         >
                           <div>
-                            <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>{t.label}</p>
-                            <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{t.desc}</p>
+                            <p className="text-sm font-medium" style={{ color: profileAppearance(t.key).palette.text }}>{t.label}</p>
+                            <p className="text-xs" style={{ color: profileAppearance(t.key).palette.subtle }}>{t.desc}</p>
                           </div>
-                          {form.profileTheme === t.key && <Check className="w-4 h-4 flex-shrink-0" style={{ color: accent }} />}
+                          <div className="flex items-center gap-2 shrink-0"><span className="size-4 rounded-full" aria-hidden="true" style={{ background: profileAppearance(t.key).accent }} />{form.profileTheme === t.key && <Check className="w-4 h-4 flex-shrink-0" style={{ color: profileAppearance(t.key).accent }} />}</div>
                         </button>
                       ))}
                     </div>
@@ -1095,11 +1087,13 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {ACCENTS.map(a => (
                         <button
                           key={a.key}
+                          type="button"
+                          aria-pressed={form.accentColor === a.key}
                           onClick={() => { if (!isPlus && a.key !== 'gold') { setOfferUpgrade(true); return; } set('accentColor', a.key); }}
                           className="w-9 h-9 rounded-full transition-all flex items-center justify-center"
-                          style={{ background: a.color, outline: form.accentColor === a.key ? `3px solid ${a.color}` : '3px solid transparent', outlineOffset: '2px' }}
-                          aria-label={a.label}
-                          title={a.label}
+                          style={{ background: profileAppearance(form.profileTheme, a.key).accent, outline: form.accentColor === a.key ? `3px solid ${profileAppearance(form.profileTheme, a.key).accent}` : '3px solid transparent', outlineOffset: '2px' }}
+                          aria-label={a.key === 'gold' ? 'Theme default' : a.label}
+                          title={a.key === 'gold' ? 'Theme default' : a.label}
                         >
                           {form.accentColor === a.key && <Check className="w-4 h-4 text-white drop-shadow" />}
                         </button>
@@ -1115,6 +1109,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {PROFILE_LAYOUTS.map(l => (
                         <button
                           key={l.key}
+                          type="button"
+                          aria-pressed={form.profileLayout === l.key}
                           onClick={() => set('profileLayout', l.key)}
                           className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all"
                           style={{
