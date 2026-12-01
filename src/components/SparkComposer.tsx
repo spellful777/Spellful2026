@@ -70,14 +70,17 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   useEffect(() => {
     if (!draftKey || isPending || !readingReady || restored.current === draftKey) return;
     restored.current = draftKey;
+    if (readingId) {
+      setAudience(defaultReadingAudience(sourceReading));
+      if (defaultReadingAudience(sourceReading) === 'coven' && session?.user.id) {
+        try { if (localStorage.getItem('spellful:reading-audience:' + session.user.id) === 'public') setAudience('public'); } catch { /* safe default */ }
+      }
+    }
     try {
       const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
-      if (!draft && readingId && session?.user.id) {
-        setAudience(defaultReadingAudience(sourceReading) === 'public' ? 'public' : localStorage.getItem('spellful:reading-audience:' + session.user.id) === 'public' ? 'public' : 'coven');
-      }
       if (draft) { if (validReplyPolicy(draft.policy)) setPolicy(draft.policy); setReshareChoice(typeof draft.reshareChoice === 'boolean' ? draft.reshareChoice : null); setIncludeMeanings(draft.includeMeanings === true); attachments.restoreReady(draft.media); setText(draft.text || '');
-        if (typeof draft.postLocation === 'string' && draft.postLocation) { setPostLocation(draft.postLocation); setAddingLocation(true); } setAudience(draft.audience === 'coven' ? 'coven' : 'public');
-        setDestination(params.get('forum') || draft.destination || ''); setTopic(draft.topic ?? null); }
+        if (typeof draft.postLocation === 'string' && draft.postLocation) { setPostLocation(draft.postLocation); setAddingLocation(true); } setAudience(draft.audience === 'public' ? 'public' : draft.audience === 'coven' ? 'coven' : readingId ? defaultReadingAudience(sourceReading) : 'public');
+        setDestination((readingDraft ? '' : params.get('forum')) || draft.destination || ''); setTopic(draft.topic ?? null); }
     } catch { /* Editing remains available if storage is disabled. */ }
   }, [draftKey, params, isPending, session?.user.id, readingId, readingReady, sourceReading]);
   function saveDraft() {

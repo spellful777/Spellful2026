@@ -34,7 +34,7 @@ export function ReadingFeedShare({ reading, label = 'Share to feed' }: { reading
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {published?.snapshot === snapshot && <span role="status" className="inline-flex flex-wrap items-center gap-2 text-sm">Posted {published.audience === 'coven' ? 'to your Coven' : 'to the feed'}. <Link className="inline-flex items-center min-h-11 underline" to={'/community/post/' + published.id}>View post</Link></span>}
     <Dialog open={!!draft} onOpenChange={open => { if (!open) closePreview(); }}>
-      <DialogContent className="reading-share-dialog">
+      <DialogContent className="reading-share-dialog !z-[102]" overlayClassName="!z-[101]">
         <DialogTitle className="sr-only">{signIn ? 'Sign in to post your reading' : 'Share to feed'}</DialogTitle>
         <DialogDescription className="sr-only">Review your reading, caption and audience.</DialogDescription>
         {draft && (signIn ? <>
