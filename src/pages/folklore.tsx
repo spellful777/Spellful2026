@@ -11,7 +11,8 @@ const action = 'inline-flex min-h-11 items-center gap-2 rounded-xl border border
 function EntryActions({ entry }: { entry: FolkloreEntry }) {
   const { session, isPending } = useSession();
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [savedOwner, setSavedOwner] = useState<string | null>(null);
+  const saved = !!session && savedOwner === session.user.id;
   const [status, setStatus] = useState('');
   const url = site + folklorePath(entry.slug);
   async function save() {
@@ -22,10 +23,10 @@ function EntryActions({ entry }: { entry: FolkloreEntry }) {
       const response = await fetch('/api/grimoire', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'journal', title: entry.title, content: entry.summary + '\n\nSource: ' + url, category: 'Folklore Library', tags: 'folklore, ' + entry.tags.join(', ') }),
+        body: JSON.stringify({ type: 'journal', title: entry.title, content: entry.summary + '\n\nSource: ' + url, metadata: { folkloreSlug: entry.slug }, category: 'Folklore Library', tags: 'folklore, ' + entry.tags.join(', ') }),
       });
       if (!response.ok) throw new Error('Save failed');
-      setSaved(true);
+      setSavedOwner(session.user.id);
       setStatus('Saved as a private Grimoire journal entry.');
     } catch { setStatus('Could not save this entry. Please try again.'); }
     finally { setBusy(false); }
