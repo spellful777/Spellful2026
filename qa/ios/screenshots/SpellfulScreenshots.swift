@@ -25,11 +25,14 @@ final class SpellfulScreenshots: XCTestCase {
                 NSPredicate(format: "label ==[c] %@ OR label ==[c] %@", "Spellful", "Spellful home"))
             if let logo = visible(logos) { logo.tap() }
         }
-        try ready(heading: homeHeading)
+        // Each capture performs its own complete readiness check. Avoid a
+        // second identical check here before the first capture.
     }
 
     override func tearDownWithError() throws {
-        if testRun?.hasSucceeded == false {
+        // hasSucceeded is false while tearDown is still in progress, even for
+        // a passing test. Read the recorded failures instead.
+        if (testRun?.failureCount ?? 0) > 0 {
             let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot(), quality: .original)
             image.name = "failure-native-screen"
             image.lifetime = .keepAlways
@@ -39,7 +42,9 @@ final class SpellfulScreenshots: XCTestCase {
             tree.lifetime = .keepAlways
             add(tree)
         }
-        app.terminate()
+        // Keep one app process for the public navigation journey. Explicit
+        // per-screen termination stalled CoreSimulator on both device types.
+        // capture.py shuts down and removes this fresh simulator afterwards.
     }
 
     private func visible(_ query: XCUIElementQuery) -> XCUIElement? {
@@ -50,24 +55,35 @@ final class SpellfulScreenshots: XCTestCase {
         web.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", value))
     }
 
+    private func staticTextSnapshots(in snapshot: any XCUIElementSnapshot) -> [ScreenshotText] {
+        var result: [ScreenshotText] = []
+        if snapshot.elementType == .staticText {
+            result.append(ScreenshotText(label: snapshot.label, frame: snapshot.frame))
+        }
+        for child in snapshot.children {
+            result.append(contentsOf: staticTextSnapshots(in: child))
+        }
+        return result
+    }
+
     private func ready(heading: String) throws {
         let title = text(heading).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 60), "Expected page heading: \(heading)")
-        let errors = [
-            "We couldn’t check your session", "Session check timed out",
-            "Something went wrong", "Application error", "Failed to load",
-            "Unable to load", "This page could not be found", "404 Not Found"
-        ]
-        // One accessibility query per observation: separate queries for each
-        // message can consume the entire readiness window on a slow simulator.
-        let errorQuery = web.staticTexts.matching(NSCompoundPredicate(orPredicateWithSubpredicates:
-            errors.map { NSPredicate(format: "label CONTAINS[c] %@", $0) }))
-        let loading = NSPredicate(format: "label BEGINSWITH[c] %@", "Loading")
         var readiness = ScreenshotReadinessWindow(startedAt: ProcessInfo.processInfo.systemUptime)
         repeat {
-            let error = visible(errorQuery)
-            XCTAssertNil(error, "Visible error state: \(error?.label ?? "unknown")")
-            let isReady = error == nil && title.isHittable && visible(web.staticTexts.matching(loading)) == nil
+            // One immutable hierarchy supplies both error and loading state.
+            // Separate queries repeatedly waited for accessibility IPC and
+            // exhausted the deadline even when the page had visibly settled.
+            let snapshot = try web.snapshot()
+            XCTAssertFalse(snapshot.frame.isNull || snapshot.frame.isEmpty || snapshot.frame.isInfinite,
+                           "The native web viewport is not visible")
+            let content = ScreenshotReadinessContent(
+                texts: staticTextSnapshots(in: snapshot), viewport: snapshot.frame)
+            XCTAssertNil(content.visibleError, "Visible error state: \(content.visibleError ?? "unknown")")
+            // Keep the real hit-point check for the heading. Text intersecting
+            // the viewport counts as an error/loading state conservatively,
+            // even if another element covers it.
+            let isReady = content.visibleError == nil && title.isHittable && !content.hasVisibleLoading
             if readiness.observe(isReady, at: ProcessInfo.processInfo.systemUptime) { return }
             // Allow the genuine page's entrance animations and assets to settle.
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
@@ -90,14 +106,14 @@ final class SpellfulScreenshots: XCTestCase {
         XCTFail("No visible navigation control: \(label)")
     }
 
-    private func navigate(_ label: String, heading: String) throws {
+    private func navigate(_ label: String) throws {
         let open = web.buttons.matching(NSPredicate(format: "label ==[c] %@", "Open navigation"))
         if let button = visible(open) { button.tap() }
         try tapVisible(web.buttons.matching(NSPredicate(format: "label ==[c] %@", "Explore")), label: "Explore")
         // Desktop links have role="menuitem"; mobile links retain link roles.
         // Match their visible label without assuming one XCUI element subtype.
         try tapVisible(web.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)), label: label, scroll: true)
-        try ready(heading: heading)
+        // capture() verifies the destination before producing any PNG.
     }
 
     private func capture(_ stem: String, route: String, heading: String) throws {
@@ -148,25 +164,16 @@ final class SpellfulScreenshots: XCTestCase {
         add(metadata)
     }
 
-    func test01Home() throws {
+    func testCapturePublicScreens() throws {
         try capture("01-home", route: "/", heading: homeHeading)
-    }
 
-    func test02Tarot() throws {
-        let heading = "The Cards Are Waiting."
-        try navigate("Tarot", heading: heading)
-        try capture("02-tarot", route: "/tarot", heading: heading)
-    }
+        try navigate("Tarot")
+        try capture("02-tarot", route: "/tarot", heading: "The Cards Are Waiting.")
 
-    func test03MoonCalendar() throws {
-        let heading = "Discover Your Moon"
-        try navigate("Moon Calendar", heading: heading)
-        try capture("03-moon-calendar", route: "/moon-calendar", heading: heading)
-    }
+        try navigate("Moon Calendar")
+        try capture("03-moon-calendar", route: "/moon-calendar", heading: "Discover Your Moon")
 
-    func test04SpellLibrary() throws {
-        let heading = "What Are You Calling Into Your Life?"
-        try navigate("Spell Library", heading: heading)
-        try capture("04-spell-library", route: "/spells", heading: heading)
+        try navigate("Spell Library")
+        try capture("04-spell-library", route: "/spells", heading: "What Are You Calling Into Your Life?")
     }
 }
