@@ -107,7 +107,7 @@ export function usePostDetail(postId: number | null, viewerId?: string | null) {
     setError(null);
     fetch(`/api/community/posts/${postId}`, { signal: request.signal })
       .then(response => {
-        if (!response.ok) throw new Error(response.status === 404 ? 'Not found' : 'Could not load the conversation');
+        if (!response.ok) throw new Error(response.status === 404 || response.status === 403 ? 'Not found' : 'Could not load the conversation');
         return response.json() as Promise<CommunityPostDetail>;
       })
       .then(data => { if (!request.signal.aborted) setPost(data); })

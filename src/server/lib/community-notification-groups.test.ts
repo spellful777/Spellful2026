@@ -14,8 +14,12 @@ vi.mock('@/server/db/client.js', async () => {
   const { drizzle } = await import('drizzle-orm/mysql-proxy');
   return { db: drizzle(async (sql, params, method) => {
     const statement = state.database!.prepare(sql);
-    if (method === 'all') return { rows: statement.all(...params).map(Object.values) };
-    const result = statement.run(...params);
+    // MySQL TIMESTAMP compares zero fractional seconds equally; SQLite stores
+    // these fixture dates as text, so normalize Drizzle's .000 suffix.
+    const bindings = params.map(value => typeof value === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.000$/.test(value)
+      ? value.slice(0, -4) : value);
+    if (method === 'all') return { rows: statement.all(...bindings).map(Object.values) };
+    const result = statement.run(...bindings);
     const afterWrite = state.afterWrite;
     state.afterWrite = null;
     afterWrite?.();
@@ -27,6 +31,7 @@ vi.mock('@/server/lib/auth-session.js', () => ({
 }));
 
 import notifications from '@/server/api/community/notifications/GET';
+import notificationDetails from '@/server/api/community/notifications/[id]/GET';
 import readNotifications from '@/server/api/community/notifications/read/POST';
 import summary from '@/server/api/notifications/summary/GET';
 
@@ -78,8 +83,10 @@ beforeEach(() => {
       post_id integer, reply_id integer, message text default 'activity', is_read integer default 0,
       created_at text default '2026-11-30 16:00:00');
     create table conversations(id integer primary key, participant1_id text, participant2_id text);
-    create table messages(id integer primary key, conversation_id integer, sender_id text, read_at text);
-    create table message_requests(id integer primary key, recipient_id text, status text);
+    create table messages(id integer primary key, conversation_id integer, sender_id text, read_at text,
+      status text default 'sent', system_message text, deleted_at text, created_at text default '2026-11-30 16:00:00');
+    create table conversation_user_state(conversation_id integer, user_id text, cleared_through_message_id integer);
+    create table message_requests(id integer primary key, recipient_id text, status text, conversation_id integer);
 
     insert into user values ('reader','Reader','reader',null,'public',null,'member'),
       ('writer','Writer','writer',null,'public',null,'member'),
@@ -93,8 +100,8 @@ beforeEach(() => {
       (3,'reader','direct_reply','writer',1,1),
       (4,'other','direct_reply','writer',1,1);
     insert into conversations values (1,'reader','writer');
-    insert into messages values (1,1,'writer',null);
-    insert into message_requests values (1,'reader','pending');
+    insert into messages(id,conversation_id,sender_id,read_at) values (1,1,'writer',null);
+    insert into message_requests(id,recipient_id,status) values (1,'reader','pending');
     insert into community_feed_cursors values ('reader','2026-01-01 00:00:00');
   `);
 });
@@ -146,7 +153,7 @@ describe('shared Activity unread counts', () => {
     expect(data.list.unread).toBe(3);
     expect(data.summary.community).toBe(3);
     expect(data.list.notifications.find((item: { id: number }) => item.id === 5)).toMatchObject({
-      type: 'unavailable', postId: null, replyId: null, actorName: null, actorUsername: null, actorImage: null,
+      type: 'unavailable', postId: null, replyId: null, actorName: null, actorUsername: null, actorImage: null, href: null,
     });
     expect(data.list.notifications.map((item: { id: number }) => item.id)).toEqual([5,3,2]);
     expect(await read({})).toEqual({ ok: true, unread: 0 });
@@ -175,5 +182,144 @@ describe('shared Activity unread counts', () => {
     await readNotifications({ body: {} } as Request, res as unknown as Response);
     expect(res.status).toHaveBeenCalledWith(401);
     expect(state.database!.prepare('select count(*) as unread from community_notifications where is_read = 0').get()?.unread).toBe(4);
+  });
+});
+
+
+describe('Activity direct destinations', () => {
+  function owlFixture() {
+    state.database!.exec(`
+      insert into user values ('spellful-community-owl','Hexley','hexley',null,'public',null,'member');
+      insert into conversations values (2,'reader','spellful-community-owl'),(3,'other','spellful-community-owl');
+      insert into messages(id,conversation_id,sender_id,system_message) values
+        (2,2,'spellful-community-owl','Your private answer'),
+        (3,3,'spellful-community-owl','Someone else’s private answer');
+    `);
+  }
+
+  function addOwlNotice(message: string) {
+    state.database!.prepare(`insert into community_notifications(id,user_id,type,actor_id,message)
+      values (5,'reader','owl','spellful-community-owl',?)`).run(message);
+  }
+
+  async function notice() {
+    const data = await getCounts();
+    return data.list.notifications.find((row: {id: number}) => row.id === 5);
+  }
+
+  it('opens the exact reply and post represented by each notification', async () => {
+    const data = await getCounts();
+    expect(data.list.notifications.find((row: {id: number}) => row.id === 3)).toMatchObject({
+      href: '/community/post/1#reply-1', destinationLabel: 'View reply',
+    });
+    expect(data.list.notifications.find((row: {id: number}) => row.id === 2)).toMatchObject({
+      href: '/community/post/1', destinationLabel: 'View post',
+    });
+  });
+
+  it('opens the saved Hexley message and removes routing metadata from the preview', async () => {
+    owlFixture();
+    addOwlNotice('You have a new message from Hexley.\n/messages?conversation=2&message=2');
+    expect(await notice()).toMatchObject({
+      type: 'owl', href: '/messages?conversation=2&message=2', message: 'You have a new message from Hexley.',
+      destinationLabel: 'View message',
+    });
+  });
+
+  it('does not expose another member’s message through a saved destination', async () => {
+    owlFixture();
+    addOwlNotice('Someone else’s private answer\n/messages?conversation=3&message=3');
+    expect(await notice()).toMatchObject({
+      type: 'unavailable', href: null, actorName: null, actorUsername: null, message: 'This activity is unavailable.',
+    });
+  });
+
+  it.each([
+    `insert into conversation_user_state values (2,'reader',2)`,
+    `update messages set status='trashed' where id=2`,
+    `update messages set deleted_at='2026-11-30 16:01:00' where id=2`,
+    `insert into message_requests values (2,'reader','declined',2)`,
+    `insert into community_blocks values ('reader','spellful-community-owl')`,
+  ])('suppresses a message after access is removed (%s)', async mutation => {
+    owlFixture();
+    addOwlNotice('Your private answer\n/messages?conversation=2&message=2');
+    state.database!.exec(mutation);
+    expect(await notice()).toMatchObject({type:'unavailable',href:null,actorName:null,message:'This activity is unavailable.'});
+  });
+
+  it('recovers a unique legacy delivered message without linking to newer unrelated mail', async () => {
+    owlFixture();
+    state.database!.exec(`insert into messages(id,conversation_id,sender_id,system_message,created_at)
+      values (4,2,'spellful-community-owl','A newer unrelated answer','2026-11-30 16:01:00')`);
+    addOwlNotice('You have a new message from Hexley. Open your Inbox.');
+    expect(await notice()).toMatchObject({href:'/messages?conversation=2&message=2'});
+  });
+
+  it('does not guess a message when a legacy notification has multiple candidate messages', async () => {
+    owlFixture();
+    state.database!.exec(`insert into messages(id,conversation_id,sender_id,system_message)
+      values (4,2,'spellful-community-owl','Another answer at the same time')`);
+    addOwlNotice('You have a new message from Hexley. Open your Inbox.');
+    expect(await notice()).toMatchObject({type:'owl',href:'/community/notifications/5'});
+  });
+
+  it('keeps old notification-only support updates readable without inventing a missing DM', async () => {
+    owlFixture();
+    addOwlNotice('Your question reached the team privately.');
+    expect(await notice()).toMatchObject({type:'owl',href:'/community/notifications/5',message:'Your question reached the team privately.'});
+  });
+
+  it('opens a valid Hexley resource and strips its routing suffix', async () => {
+    owlFixture();
+    addOwlNotice('Your lunar almanac is here.\n/moon-calendar');
+    expect(await notice()).toMatchObject({href:'/moon-calendar',message:'Your lunar almanac is here.',destinationLabel:'Open resource'});
+  });
+
+  it.each(['//example.com', '/\\example.com', '/api/account/delete'])('does not turn an unsafe resource suffix into a link (%s)', async path => {
+    owlFixture();
+    addOwlNotice('A resource\n'+path);
+    expect(await notice()).toMatchObject({href:'/community/notifications/5'});
+  });
+
+  it('routes application decisions to the signed-in member’s application history', async () => {
+    state.database!.exec(`insert into community_notifications(id,user_id,type,message)
+      values (5,'reader','mod_notice','Your application was approved.')`);
+    expect(await notice()).toMatchObject({href:'/account/applications',destinationLabel:'View application'});
+  });
+
+  it('loads the actual recipient-owned support update without marking it read or creating mail', async () => {
+    owlFixture();
+    addOwlNotice('That one’s beyond my bookshelf. I’ve passed your question to the Spellful team.');
+    const res = response();
+    await notificationDetails({params:{id:'5'}} as Request<{id:string}>, res as unknown as Response);
+    expect(res.json).toHaveBeenCalledWith({notification:expect.objectContaining({
+      id:5,type:'owl',message:'That one’s beyond my bookshelf. I’ve passed your question to the Spellful team.',
+      href:'/community/notifications/5',isRead:false,
+    })});
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control','private, no-store');
+    expect(state.database!.prepare('select is_read from community_notifications where id=5').get()?.is_read).toBe(0);
+    expect(state.database!.prepare('select count(*) as n from messages').get()?.n).toBe(3);
+  });
+
+  it.each(['4','999'])('hides a foreign or missing notification detail (%s)', async id => {
+    const res = response();
+    await notificationDetails({params:{id}} as Request<{id:string}>, res as unknown as Response);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({error:'This activity is unavailable.'});
+  });
+
+  it('rechecks access before showing an existing detail URL', async () => {
+    state.database!.exec(`update community_posts set is_hidden=1 where id=1`);
+    const res = response();
+    await notificationDetails({params:{id:'3'}} as Request<{id:string}>, res as unknown as Response);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({error:'This activity is unavailable.'});
+  });
+
+  it('requires a session for the private detail endpoint', async () => {
+    state.viewer = null;
+    const res = response();
+    await notificationDetails({params:{id:'3'}} as Request<{id:string}>, res as unknown as Response);
+    expect(res.status).toHaveBeenCalledWith(401);
   });
 });

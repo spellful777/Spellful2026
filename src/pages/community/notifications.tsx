@@ -5,12 +5,13 @@ import { useSocialSummary } from '@/hooks/useSocialSummary';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { markCommunityNotificationsRead } from '@/lib/notification-state';
+import { activityDestination, activityDestinationLabel, activityMessage } from '@/lib/activity-destination';
 import { Link, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeft, Bell, BellOff, CheckCheck, Heart,
-  MessageSquare, AtSign, CheckCircle2, UserPlus, Sparkles,
+  MessageSquare, AtSign, CheckCircle2, UserPlus, Sparkles, ChevronRight,
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
@@ -22,7 +23,8 @@ import { community_notifications } from 'virtual:content';
 
 interface CommunityNotification {
   id: number;
-  type: 'owl' | 'owl_staff' | 'unavailable' | 'conversation' | 'direct_reply' | 'reply' | 'like' | 'mention' | 'follow_up' | 'answer' | 'follow' | 'system';
+  type: 'owl' | 'owl_staff' | 'unavailable' | 'conversation' | 'direct_reply' | 'reply' | 'like' | 'mention' | 'follow_up' | 'answer' | 'follow' | 'system' | 'accepted' | 'mod_notice';
+  href?: string | null;
   postId: number | null;
   replyId: number | null;
   message: string | null;
@@ -69,18 +71,38 @@ function NotifRow({
   onRead: (notification: CommunityNotification) => void;
   onToggleMute: (postId: number) => void;
 }) {
-  const isConversation = ['unavailable','direct_reply','reply','like'].includes(notif.type);
+  const isConversation = ['unavailable', 'direct_reply', 'reply', 'like'].includes(notif.type);
   const ago = formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true });
   const isMuted = notif.postId ? mutedPostIds.has(notif.postId) : false;
-  const typeLabel = notif.type === 'owl_staff' ? 'Staff follow-up' : notif.type === 'owl' ? 'sent you an update' : notif.type === 'unavailable' ? 'Unavailable' : notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
-    ? 'Follow-up'
+  const destination = activityDestination(notif);
+  const message = activityMessage(notif);
+  const typeLabel = notif.type === 'owl_staff' ? 'sent a staff follow-up' : notif.type === 'owl'
+    ? destination?.startsWith('/messages') ? 'sent you a private message' : 'sent you an update'
+    : notif.type === 'unavailable' ? 'Unavailable'
+    : notif.type === 'conversation' ? 'New replies'
+    : notif.type === 'direct_reply' ? 'replied directly to you'
+    : notif.type === 'follow_up' ? 'Follow-up'
+    : notif.type === 'accepted' ? 'accepted your answer'
+    : notif.type === 'mod_notice' ? 'sent an account update'
     : community_notifications.types[notif.type] ?? community_notifications.types.system;
 
-  const destination = notif.postId ? `/community/post/${notif.postId}${notif.replyId ? `#reply-${notif.replyId}` : ''}` : null;
   const handleClick = () => {
-    window.history.replaceState({...window.history.state, activityY:window.scrollY, activityPages:Math.max(1,Math.ceil(document.querySelectorAll('[data-activity-row]').length/30))},'');
+    window.history.replaceState({
+      ...window.history.state,
+      activityY: window.scrollY,
+      activityPages: Math.max(1, Math.ceil(document.querySelectorAll('[data-activity-row]').length / 30)),
+    }, '');
     if (!notif.isRead) onRead(notif);
   };
+
+  const content = <>
+    {!isConversation && <span className="block text-sm text-foreground leading-snug">
+      {notif.actorName && <span className="font-semibold">{notif.actorName}</span>}{' '}
+      <span className="text-muted-foreground">{typeLabel}</span>
+    </span>}
+    {message && <span className={`mt-0.5 block text-sm leading-relaxed ${notif.type === 'unavailable' ? 'text-muted-foreground' : 'text-foreground'}`}>{message}</span>}
+    <span className="mt-1.5 block text-[10px] text-muted-foreground">{ago}</span>
+  </>;
 
   return (
     <motion.div
@@ -89,91 +111,51 @@ function NotifRow({
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: 'easeOut' as const }}
-      className={`rounded-xl border p-4 flex items-start gap-3 transition-colors ${
-        notif.isRead
-          ? 'border-border bg-card'
-          : 'border-primary/30 bg-primary/5'
-      }`}
+      className={`group relative rounded-xl border p-4 flex items-start gap-3 transition-colors ${
+        notif.isRead ? 'border-border bg-card' : 'border-primary/30 bg-primary/5'
+      } ${destination ? 'hover:border-primary/50 active:bg-primary/10' : ''}`}
     >
       {!notif.isRead && <span className="sr-only">Unread activity</span>}
-      {/* Unread dot */}
-      <div className="mt-1 shrink-0">
-        {notif.isRead
-          ? <div className="w-2 h-2 rounded-full bg-transparent" />
-          : <div className="w-2 h-2 rounded-full bg-primary" />}
+      <div className="mt-1 shrink-0" aria-hidden="true">
+        <div className={`w-2 h-2 rounded-full ${notif.isRead ? 'bg-transparent' : 'bg-primary'}`} />
       </div>
 
-      {/* Actor avatar */}
       {notif.actorImage ? (
-        <img
-          src={uploadedMediaUrl(notif.actorImage)}
-          alt={notif.actorName ?? ''}
-          className="w-8 h-8 rounded-full object-cover shrink-0"
-        />
+        <img src={uploadedMediaUrl(notif.actorImage)} alt="" className="w-8 h-8 rounded-full object-cover shrink-0" />
       ) : (
-        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
+        <div aria-hidden="true" className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
           <NotifIcon type={notif.type} />
         </div>
       )}
 
-      {/* Body */}
       <div className="flex-1 min-w-0">
-        {!isConversation && <p className="text-sm text-foreground leading-snug">
-          {notif.actorName && (
-            <Link
-              to={notif.actorUsername ? `/u/${notif.actorUsername}` : '#'}
-              className="font-semibold hover:text-primary transition-colors"
-              onClick={handleClick}
-            >
-              {notif.actorName}
-            </Link>
-          )}{' '}
-          <span className="text-muted-foreground">{typeLabel}</span>
-        </p>
+        {destination ? <Link
+          to={destination}
+          state={{ fromActivity: true }}
+          onClick={handleClick}
+          className="block after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
+        >
+          <span className="sr-only">{activityDestinationLabel(destination, notif.replyId)}: </span>
+          {content}
+        </Link> : <div>{content}</div>}
 
-        }
-        {notif.type==='owl' && notif.message?.includes('\n/') ? <p className="text-sm">{notif.message.split('\n/')[0]}{' '}
-          <Link className="text-primary underline" onClick={handleClick} to={'/'+notif.message.split('\n/')[1]}>Open resource</Link></p> : notif.message && (destination
-          ? <Link className="mt-0.5 block text-sm text-foreground hover:underline" to={destination} onClick={handleClick}>{notif.message}</Link>
-          : <p className="mt-0.5 text-xs text-muted-foreground">{notif.message}</p>
-        )}
-
-        <div className="flex items-center gap-3 mt-1.5">
-          <span className="text-[10px] text-muted-foreground">{ago}</span>
-
-          {!notif.isRead && (
-            <button
-              onClick={() => onRead(notif)}
-              className="text-[10px] text-primary hover:underline"
-            >
-              Mark read
-            </button>
-          )}
-
-          {notif.postId && (
-            <button
-              onClick={() => onToggleMute(notif.postId!)}
-              className="text-[10px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-0.5"
-            >
-              {isMuted
-                ? <><Bell className="w-2.5 h-2.5" /> {community_notifications.unmuteThreadLabel}</>
-                : <><BellOff className="w-2.5 h-2.5" /> {community_notifications.muteThreadLabel}</>}
-            </button>
-          )}
-        </div>
+        {(!notif.isRead || notif.postId) && <div className="mt-1 flex flex-wrap items-center gap-x-3">
+          {!notif.isRead && <button
+            onClick={() => onRead(notif)}
+            className="relative z-10 min-h-11 min-w-11 text-xs text-primary hover:underline focus-visible:outline-primary"
+          >Mark read</button>}
+          {notif.postId && <button
+            onClick={() => onToggleMute(notif.postId!)}
+            className="relative z-10 min-h-11 text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 focus-visible:outline-primary"
+          >
+            {isMuted
+              ? <><Bell className="w-3 h-3" /> {community_notifications.unmuteThreadLabel}</>
+              : <><BellOff className="w-3 h-3" /> {community_notifications.muteThreadLabel}</>}
+          </button>}
+        </div>}
       </div>
 
-      {/* Link to post */}
-      {notif.postId && (
-        <Link
-          to={`/community/post/${notif.postId}${notif.replyId ? `#reply-${notif.replyId}` : ''}`}
-          onClick={handleClick}
-          className="shrink-0 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          aria-label={notif.replyId ? 'View reply' : 'View post'}
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
-        </Link>
-      )}
+      {destination && <ChevronRight aria-hidden="true" className="mt-1 w-4 h-4 shrink-0 text-muted-foreground group-hover:text-primary" />}
     </motion.div>
   );
 }

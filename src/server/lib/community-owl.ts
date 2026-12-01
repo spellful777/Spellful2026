@@ -117,7 +117,7 @@ export async function owlConversation(tx: OwlTransaction, input: Conversation) {
       const body = message + (answer.path ? '\nhttps://spellful.com' + answer.path : '');
       const delivered = await deliverOwlMail(tx, member, body);
       await tx.insert(communityNotifications).values({userId:member,type:'owl',actorId:OWL_ID,
-        message: delivered ? 'You have a new message from Hexley. Open your Inbox.' : message+(answer.path?'\n'+answer.path:'')});
+        message: delivered ? `You have a new message from Hexley.\n/messages?conversation=${delivered.conversationId}&message=${delivered.messageId}` : message+(answer.path?'\n'+answer.path:'')});
     }
     return;
   }
@@ -134,19 +134,19 @@ async function deliverThreadReply(tx: OwlTransaction, input: Conversation, body:
 }
 
 /** Bot-generated messages use the existing explicitly unencrypted system-message format. */
-async function deliverOwlMail(tx: OwlTransaction, member: string, body: string): Promise<boolean> {
+async function deliverOwlMail(tx: OwlTransaction, member: string, body: string): Promise<{ conversationId: number; messageId: number } | null> {
   const [recipient] = await tx.select({id:user.id, permission:user.messagePermission}).from(user)
     .where(eq(user.id,member)).for('update');
-  if (!recipient || recipient.permission === 'nobody') return false;
+  if (!recipient || recipient.permission === 'nobody') return null;
   const [privacyResult] = await tx.execute(sql`SELECT who_can_message FROM messaging_privacy_settings WHERE user_id = ${member} LIMIT 1`);
   const privacy = (privacyResult as unknown as {who_can_message:string}[])[0]?.who_can_message ?? 'everyone';
-  if (privacy === 'nobody') return false;
+  if (privacy === 'nobody') return null;
   const [connection] = await tx.select({id:covenConnections.id}).from(covenConnections).where(and(
     eq(covenConnections.status,'accepted'), or(
       and(eq(covenConnections.requesterId,member),eq(covenConnections.receiverId,OWL_ID)),
       and(eq(covenConnections.requesterId,OWL_ID),eq(covenConnections.receiverId,member))
     ))).limit(1);
-  if (!connection && (privacy === 'connections' || recipient.permission === 'coven')) return false;
+  if (!connection && (privacy === 'connections' || recipient.permission === 'coven')) return null;
   const [p1,p2] = member < OWL_ID ? [member,OWL_ID] : [OWL_ID,member];
   const [existing] = await tx.select({id:conversations.id}).from(conversations).where(or(
     and(eq(conversations.participant1Id,p1),eq(conversations.participant2Id,p2)),
@@ -158,12 +158,12 @@ async function deliverOwlMail(tx: OwlTransaction, member: string, body: string):
     id = created.insertId;
   }
   const [request] = await tx.select().from(messageRequests).where(eq(messageRequests.conversationId,id)).limit(1);
-  if (request?.status === 'declined' || (request?.status === 'pending' && request.recipientId === OWL_ID)) return false;
+  if (request?.status === 'declined' || (request?.status === 'pending' && request.recipientId === OWL_ID)) return null;
   if (!request && !connection && privacy === 'requests') {
     const [previous] = await tx.select({id:messages.id}).from(messages).where(and(eq(messages.conversationId,id),eq(messages.status,'sent'))).limit(1);
     if (!previous) await tx.insert(messageRequests).values({conversationId:id,requesterId:OWL_ID,recipientId:member});
   }
   const [sent] = await tx.insert(messages).values({conversationId:id,senderId:OWL_ID,ciphertext:'',iv:'',status:'sent',systemMessage:body});
   await tx.execute(sql`UPDATE conversations c LEFT JOIN conversation_user_state s ON s.conversation_id=c.id AND s.user_id=${member} AND s.cleared_through_message_id < ${sent.insertId} SET c.updated_at=NOW(), s.is_hidden=0 WHERE c.id=${id}`);
-  return true;
+  return { conversationId: id, messageId: sent.insertId };
 }

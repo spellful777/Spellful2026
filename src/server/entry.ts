@@ -149,6 +149,7 @@ import community__help__rules__id__put from "./api/community/help/rules/[id]/PUT
 import getCosmicPulse from "./api/cosmic-pulse/GET";
 import community__mute__post from "./api/community/mute/POST";
 import community__notifications__get from "./api/community/notifications/GET";
+import community__notifications__id__get from "./api/community/notifications/[id]/GET";
 import community__notifications__read__post from "./api/community/notifications/read/POST";
 import community__posts__get from "./api/community/posts/GET";
 import community__posts__post from "./api/community/posts/POST";
@@ -844,6 +845,7 @@ app.put("/api/community/help/rules/:id", community__help__rules__id__put);
 app.get("/api/cosmic-pulse", getCosmicPulse);
 app.post("/api/community/mute", community__mute__post);
 app.get("/api/community/notifications", community__notifications__get);
+app.get("/api/community/notifications/:id", community__notifications__id__get);
 app.post("/api/community/notifications/read", community__notifications__read__post);
 app.get("/api/community/spark-media/config", sparkMediaConfig);
 app.put("/api/community/spark-media/:id", uploadLimiter, uploadSparkMedia);

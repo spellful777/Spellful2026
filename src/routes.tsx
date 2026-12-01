@@ -69,6 +69,7 @@ const DiscussionPage = lazy(() => import('./components/CovenConversation'));
 const CommunityDiscoverPage = lazy(() => import('./pages/community/discover'));
 const CommunityNewPage = lazy(() => import('./pages/community/new'));
 const CommunityNotificationsPage = lazy(() => import('./pages/community/notifications'));
+const CommunityActivityUpdatePage = lazy(() => import('./pages/community/notifications/[id]'));
 const CommunityHelpGettingStartedPage = lazy(() => import('./pages/community/help/getting-started'));
 const CommunityHelpFaqPage = lazy(() => import('./pages/community/help/faq'));
 const CommunityHelpGlossaryPage = lazy(() => import('./pages/community/help/glossary'));
@@ -347,6 +348,7 @@ export const routes: RouteObject[] = [
   { path: '/community/new', element: <Lazy><CommunityNewPage /></Lazy> },
   { path: '/community/bookmarks', element: <Navigate replace to="/grimoire?saved=posts"/> },
   { path: '/community/notifications', element: <Lazy><CommunityNotificationsPage /></Lazy> },
+  { path: '/community/notifications/:id', element: <Lazy><CommunityActivityUpdatePage /></Lazy> },
   { path: '/community/discuss/:source', element: <Lazy><DiscussionPage /></Lazy> },
   { path: '/community/discover', element: <Lazy><CommunityDiscoverPage /></Lazy> },
   { path: '/community/search', element: <Lazy><CommunitySearchPage /></Lazy> },

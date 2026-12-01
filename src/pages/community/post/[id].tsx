@@ -429,31 +429,51 @@ export default function PostThreadPage() {
   const { post, loading: postLoading, error, reload: reloadPost, setPost } = usePostDetail(postId, session?.user.id);
   const [sort, setSort] = useState<'chrono' | 'liked'>('chrono');
   const { replies, loading: repliesLoading, error: repliesError, reload: reloadReplies, setReplies } = useReplies(postId, sort, session?.user.id);
-  const { hash, pathname } = useLocation();
+  const location = useLocation();
+  const { hash, pathname } = location;
+  const fromActivity = location.state?.fromActivity === true;
   const [editingSettings,setEditingSettings] = useState(false);
   const [pinStatus,setPinStatus] = useState('');
   const [missingReply, setMissingReply] = useState(false);
   const postedReply = useRef<number | null>(null);
+  const focusedDestination = useRef<string | null>(null);
   useEffect(() => {
-    if (postLoading || repliesLoading || repliesError) return;
+    const replyTarget = /^#reply-[1-9]\d*$/.test(hash) ? hash.slice(1) : null;
+    if (isPending || postLoading || !post || (replyTarget && (repliesLoading || repliesError))) return;
+    const destination = `${location.key}:${post.id}:${session?.user.id ?? ''}:${hash}`;
     if (postedReply.current !== null) {
+      if (repliesLoading || repliesError) return;
       const created = document.getElementById('reply-' + postedReply.current);
       if (created) {
         postedReply.current = null;
+        focusedDestination.current = destination;
         setMissingReply(false);
         created.focus({ preventScroll: true });
         created.scrollIntoView({ block: 'nearest' });
         return;
       }
     }
-    if (!/^#reply-\d+$/.test(hash)) { setMissingReply(false); return; }
-    const target = document.getElementById(hash.slice(1));
-    setMissingReply(!target);
-    if (!target) return;
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'center' });
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) target.animate([{outline:'2px solid #c9a74a'}, {outline:'2px solid transparent'}],{duration:1600});
-  }, [hash, postLoading, repliesLoading, repliesError]);
+    const targetId = replyTarget ?? (fromActivity ? `post-${post.id}` : null);
+    const target = targetId ? document.getElementById(targetId) : null;
+    setMissingReply(Boolean(replyTarget && !target));
+    if (!target || focusedDestination.current === destination) return;
+    // Wait until the thread layout has settled. Reloading replies after a like
+    // must not pull the reader back to the notification they already opened.
+    const frame = requestAnimationFrame(() => {
+      if (!target.isConnected) return;
+      focusedDestination.current = destination;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: replyTarget ? 'center' : 'start' });
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && typeof target.animate === 'function') {
+        target.animate([{ outline: '2px solid #c9a74a' }, { outline: '2px solid transparent' }], { duration: 1600 });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, location.key, fromActivity, post, isPending, session?.user.id, postLoading, repliesLoading, repliesError, replies]);
+  const returnToActivity = () => {
+    if (window.history.state?.idx > 0) navigate(-1);
+    else navigate('/community/notifications', { replace: true });
+  };
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -676,7 +696,7 @@ export default function PostThreadPage() {
 
   if (post?.originalSpark && (post.reshareOf || post.replyReshare)) {
     const source = post.originalSpark;
-    return <Navigate replace to={source.replyId ? sparkReplyPath(source.id, source.replyId) : '/community/post/' + source.id}/>;
+    return <Navigate replace state={location.state} to={source.replyId ? sparkReplyPath(source.id, source.replyId) : '/community/post/' + source.id}/>;
   }
   return (
     <>
@@ -696,20 +716,24 @@ export default function PostThreadPage() {
       <main ref={threadRef} className="spark-comments">
         {/* Top bar */}
         {spark ? <div className="spark-comments-header">
-          <button type="button" aria-label="Back to feed" onClick={() => {
-            if (window.history.state?.idx > 0) navigate(-1);
+          <button type="button" aria-label={fromActivity ? 'Back to Activity' : 'Back to feed'} onClick={() => {
+            if (fromActivity) returnToActivity();
+            else if (window.history.state?.idx > 0) navigate(-1);
             else navigate('/community');
           }}><ChevronLeft aria-hidden="true" /></button>
           <h1>Comments</h1>
         </div> : <div className="border-b border-border bg-[hsl(var(--card-deep))]">
           <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between gap-4">
-            <Link
+            {fromActivity ? <button type="button" onClick={returnToActivity}
+              className="inline-flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Activity
+            </button> : <Link
               to={post?.categorySlug ? `/community/${post.categorySlug}` : '/community'}
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               {post?.categoryName ?? community_post.backLabel}
-            </Link>
+            </Link>}
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
@@ -730,11 +754,14 @@ export default function PostThreadPage() {
             </div>
           ) : error ? (
             <div className="rounded-xl border border-border bg-card p-10 text-center">
-              <p className="text-sm text-muted-foreground">{community_post.notFoundText}</p>
-              <Link to="/community"><Button variant="outline" size="sm" className="mt-4">{community_post.backToCommunityLabel}</Button></Link>
+              <p role="status" className="text-sm text-muted-foreground">{error === 'Not found' ? community_post.notFoundText : error}</p>
+              {error !== 'Not found' && <Button variant="outline" size="sm" className="mt-4 mr-2" onClick={reloadPost}>Try again</Button>}
+              {fromActivity
+                ? <Button variant="outline" size="sm" className="mt-4" onClick={returnToActivity}>Return to Activity</Button>
+                : <Link to="/community"><Button variant="outline" size="sm" className="mt-4">{community_post.backToCommunityLabel}</Button></Link>}
             </div>
           ) : post ? (
-            <article className={spark ? "spark-original" : "relative rounded-xl border border-border bg-card p-5 md:p-6"}>
+            <article id={`post-${post.id}`} tabIndex={-1} className={`${spark ? "spark-original" : "relative rounded-xl border border-border bg-card p-5 md:p-6"} focus:outline focus:outline-2 focus:outline-primary`}>
               {spark && <SparkThreadAuthor author={post} edited={post.updatedAt !== post.createdAt} />}
               {/* Badges row */}
               <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -1019,7 +1046,10 @@ export default function PostThreadPage() {
           )}
 
           {appealOpen && post && <AppealModal targetType="post" targetId={post.id} onClose={() => setAppealOpen(false)} />}
-          {post && missingReply && <p role="status" className="py-2 text-sm text-muted-foreground">That reply is unavailable. You can still read the conversation.</p>}
+          {post && missingReply && <p role="status" className="py-2 text-sm text-muted-foreground">
+            That reply is unavailable. You can still read the conversation.
+            {fromActivity && <button type="button" onClick={returnToActivity} className="ml-2 min-h-11 text-primary underline">Return to Activity</button>}
+          </p>}
           {/* ── Replies ── */}
           {post && (
             <section>
