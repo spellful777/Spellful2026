@@ -370,6 +370,11 @@ export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellPro
 
         <main id="main-content">
           {children}
+          {['witchcraft-for-beginners', 'how-to-read-tarot-for-beginners', 'new-moon-vs-full-moon-rituals', 'how-to-create-a-grimoire'].includes(slug) && (
+            <p className="mx-auto mb-6 max-w-3xl px-5 text-muted-foreground">
+              Exploring something you saw on TikTok? <a href="/witchtok" className="text-primary underline">Find tarot, moon rituals and community in our WitchTok guide</a>.
+            </p>
+          )}
           {guideConversations[slug] && <div className="mx-auto max-w-3xl px-4"><CovenConversation source={guideConversations[slug]} label="Guide discussion" /></div>}
           <SeoGuideClosingPanel slug={slug} />
         </main>

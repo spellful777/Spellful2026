@@ -7,6 +7,7 @@ import { Navigate, RouteObject } from 'react-router';
 // on 404 routes and aborts to client rendering.
 import ProdNotFoundPage from './pages/_404';
 
+const WitchTokPage = lazy(() => import('./pages/witchtok'));
 const HomePage = lazy(() => import('./pages/index'));
 const ResourcesPage = lazy(() => import('./pages/resources'));
 const MoonCalendarPage = lazy(() => import('./pages/moon-calendar'));
@@ -393,6 +394,7 @@ export const routes: RouteObject[] = [
   { path: '/app-store-screenshots', element: <Lazy><AppStoreScreenshotsPage /></Lazy> },
   { path: '/app-launch-kit', element: <Lazy><AppLaunchKitPage /></Lazy> },
   { path: '/horoscope', element: <Lazy><HoroscopePage /></Lazy> },
+  { path: '/witchtok', element: <Lazy><WitchTokPage /></Lazy> },
   { path: '/learn', element: <Lazy><LearnPage /></Lazy> },
   { path: '/learn/tarot/first-reading', element: <Lazy><FirstReading /></Lazy> },
   { path: '/learn/:topicSlug', element: <Lazy><AcademyTopicPage /></Lazy> },

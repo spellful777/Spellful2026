@@ -176,7 +176,7 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
     </Link>
     <section aria-labelledby="guest-community" className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[10rem_1fr] sm:items-center">
       <img src="/airo-assets/images/pages/home/community-banner" alt="" loading="lazy" width={240} height={150} className="h-24 w-full rounded-xl object-cover sm:h-full" />
-      <div><p className="text-xs uppercase tracking-widest text-primary">Spellful Social · Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Find your people. Build your Coven.</h2><p className="my-2 text-sm text-muted-foreground">Discover a spiritual social network of your own. Share readings, follow your interests, join conversations, build friendships and express yourself with a personalized profile.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}>Join Spellful Social for free</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse public feed →</Link></div></div>
+      <div><p className="text-xs uppercase tracking-widest text-primary">Spellful Social · Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Find your people. Build your Coven.</h2><p className="my-2 text-sm text-muted-foreground">Discover a spiritual social network of your own. Share readings, follow your interests, join conversations, build friendships and express yourself with a personalized profile.</p><p className="mb-2 text-sm text-muted-foreground">Coming from WitchTok? <Link className="text-primary underline" to="/witchtok">Explore the WitchTok beginner’s guide</Link>.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}>Join Spellful Social for free</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse public feed →</Link></div></div>
     </section>
     <section id="explore" aria-labelledby="guest-free">
       <p className="text-xs uppercase tracking-widest text-primary">No account required to explore</p>
@@ -234,6 +234,9 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
   </main>;
 }
 
+const homeTitle = 'Spellful | Witchcraft Community, Tarot & Birth Charts';
+const homeDescription = 'Explore free tarot, birth charts, and moon rituals. Browse Spellful’s witchcraft community and beginner guides, or join free to share readings and build your Coven.';
+
 function SpellfulHome() {
   const { session } = useSession();
   const heroRef = useRef<HTMLDivElement>(null);
@@ -252,19 +255,19 @@ function SpellfulHome() {
   return (
     <>
       <Helmet>
-        <title>Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals</title>
-        <meta name="description" content="Free witchcraft tools, tarot readings, birth chart calculator, spell library, moon ritual planner, dream journal, and the Spellful Academy — 25 free guided lessons in astrology, tarot, numerology, witchcraft, and more. Free core features; some require a free account. No ads." />
-        <link rel="canonical" href={siteUrl} />
-        <meta property="og:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
-        <meta property="og:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. Explore free resources; create a free account for member features. No ads." />
+        <title>{homeTitle}</title>
+        <meta name="description" content={homeDescription} />
+        <link rel="canonical" href={siteUrl + '/'} />
+        <meta property="og:title" content={homeTitle} />
+        <meta property="og:description" content={homeDescription} />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={siteUrl} />
 
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
-        <meta name="twitter:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. Explore free resources; create a free account for member features. No ads." />
+        <meta name="twitter:title" content={homeTitle} />
+        <meta name="twitter:description" content={homeDescription} />
         <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/og-image" />
-        <meta name="twitter:image:alt" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
+        <meta name="twitter:image:alt" content={homeTitle} />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',
           '@graph': [
@@ -273,7 +276,7 @@ function SpellfulHome() {
               '@id': `${siteUrl}/#website`,
               url: siteUrl,
               name: 'Spellful',
-              description: 'Free witchcraft tools — tarot readings, birth charts, spell library, moon rituals, dream journal, and daily cosmic dashboard.',
+              description: homeDescription,
             },
             {
               '@type': 'Organization',
