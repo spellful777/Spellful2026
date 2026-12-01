@@ -28,6 +28,10 @@ The description matches `src/content/pages/plus.json` and `src/lib/storekit.ts`:
 
 Apple's current `SubscriptionPlanType.MONTHLY` means monthly installments of a **12-month commitment**. That is a different offering. This plan uses `ONE_MONTH` duration with `UPFRONT` pricing. [Apple pricing workflow](https://developer.apple.com/documentation/appstoreconnectapi/configuring-subscription-prices-across-territories).
 
+## Authenticated execution result
+
+The [draft preparation run 46551816748](https://github.com/spellful777/Spellful2026/actions/runs/46551816748) stopped before any write: the app-availability read returned HTTP 403, and the preflight guard refused incomplete inspection. No group, product, metadata version, localization or price was created. The final safe read-back still showed zero groups. This is an access blocker, not the hypothetical price/territory gate described below. The exact credential role or cause of Apple's denial is unverified. Resume with an authorized App Store Connect account/key that has the necessary access; do not remove the guard or blindly retry mutations.
+
 ## Observed state and what remains unknown
 
 The successful [read-only metadata run 46548826456](https://github.com/spellful777/Spellful2026/actions/runs/46548826456) reported **zero subscription groups**. Consequently no subscription resource ID or canonical US$4.99 price-point ID has been verified. The same run found no App Store screenshots and unset inspected age-rating answers; subscription setup does not resolve those separate submission gates.

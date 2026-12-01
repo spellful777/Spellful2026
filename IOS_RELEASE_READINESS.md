@@ -18,7 +18,9 @@ The read-only [Apple status workflow](https://github.com/spellful777/Spellful202
 | en-US listing | Description, keywords and support URL present; content accuracy and remaining metadata require review |
 | Native screenshots | Zero in both legacy sets and Asset Library, verified in [the metadata run](https://github.com/spellful777/Spellful2026/actions/runs/46548826456) |
 | Age declarations | Inspected social-media, messaging, UGC and related fields unset |
-| Plus subscription | Zero groups at the metadata check; draft configuration is being prepared |
+| Plus subscription | Zero groups; draft setup stopped before writes because Apple denied availability inspection with HTTP 403 |
+| App Review details | Entire review-details record absent |
+| App information | en-US privacy-policy URL and subtitle missing; primary and secondary categories absent |
 
 The latest verified signed upload before this work is [build 11](https://github.com/spellful777/Spellful2026/actions/runs/45905818787), from source `12b3eb5999a499597198be0ec0212e902ba4189b`. Archive, export and upload succeeded. This is distinct from a public App Store submission.
 
@@ -26,7 +28,7 @@ The latest verified signed upload before this work is [build 11](https://github.
 
 [Build 12 workflow](https://github.com/spellful777/Spellful2026/actions/runs/46548826513), source `67a8fba8c04b49fba7d903b6600a00ee14dc4703`, has passed full TypeScript checking, targeted purchase/deletion/native-request tests, web compilation, Capacitor sync and bundled release-identity checks. Archive, export and upload all succeeded. Apple confirmed `VALID`, en-US What to Test was read back, and membership in the existing `Spellful Internal QA` group was verified on November 30 at 6:13 p.m. Phoenix time. The pre-assignment state was `READY_FOR_BETA_TESTING` internally and `READY_FOR_BETA_SUBMISSION` externally. The native web-asset SHA-256 is `eb36baefe9737cb7210a87c848b83f96b11094b8bb8fb2639af04d454e60a94e`.
 
-Branch: `release/app-store-20261130`. Candidate build: **12**, version **1.0**. Source incorporates staging revision `a4fc258383487e76d4adefa9303e82a8cc4ec566`, whose feature source is `7130e16cf2c2cddcb1dd53168df79914e89650a5`, including the latest media-caption and Activity navigation work, plus the release fixes below. The staging revision only refreshes the hosted archive; a new hosted package containing the release server fixes is still required before web deployment. The signed pipeline records its final commit, native web-asset hash, build number and backend in `ios-release.json` inside the app.
+Branch: `release/app-store-20261130`. Candidate build: **12**, version **1.0**. Source incorporates staging revision `a4fc258383487e76d4adefa9303e82a8cc4ec566`, whose feature source is `7130e16cf2c2cddcb1dd53168df79914e89650a5`, including the latest media-caption and Activity navigation work, plus the release fixes below. The matching hosted backend package is now compiled and verified from `d5508ad5ef4f6b49ba4998e4390a16af6a819ba5`, persisted in package commit `0ed3ec4857aac2647f2ff6589f77cc8e50645286`. Deployment and live-backend verification remain outstanding. The signed pipeline records its final commit, native web-asset hash, build number and backend in `ios-release.json` inside the app.
 
 The app bundles `dist/client` through Capacitor. Website changes require a new native build. The candidate explicitly targets `https://spellful.com`; the workflow also provides an explicit staging choice. A signed upload is a test candidate until the matching hosted backend and device flows are verified.
 
@@ -49,8 +51,23 @@ The app bundles `dist/client` through Capacitor. Website changes require a new n
 - Eight subscription-plan/draft guard tests and six screenshot-export validation tests passed.
 - Ten release/status metadata tests passed. Tests cover API projection/privacy, origin-restricted pagination, duplicate build prevention and native backend/plugin identity.
 - Workflow YAML, JavaScript syntax, plist parsing and whitespace checks passed.
-- The signed build-12 cloud workflow passed the full TypeScript check. A previous local run was killed by resource limits and is not counted as evidence. Later backend cleanup additions require the new screenshot/package cloud checks to pass before deployment.
+- The signed build-12 cloud workflow passed the full TypeScript check. A previous local run was killed by resource limits and is not counted as evidence. The subsequent backend packaging run also passed full TypeScript with the cleanup additions. Native screenshot capture is separately verified by its workflow.
 - Xcode archive, export, upload, Apple processing, TestFlight notes and internal QA assignment for build 12 passed in the signed workflow. Actual device purchase/restore and the matched live backend still require verification.
+
+## Verified backend package
+
+[Packaging run 46551816722](https://github.com/spellful777/Spellful2026/actions/runs/46551816722) passed full TypeScript checking, 82 tests across 12 files, Linux media-tool execution, client/server compilation, verification of 618 compiled files, and clean/warm archive restoration. The package-only commit preserves the two archive parts and manifest on the release branch. It did not deploy hosting or access member data.
+
+- Compiled source: `d5508ad5ef4f6b49ba4998e4390a16af6a819ba5`.
+- Package commit: `0ed3ec4857aac2647f2ff6589f77cc8e50645286`.
+- Archive SHA-256: `5d4ff6eb18050727f8bd017d5e513b0a821e97242b9830ad6281a57af590f305`.
+- [Verified package artifact](https://github.com/spellful777/Spellful2026/actions/runs/46551816722/artifacts/15441282711).
+
+## Concrete Apple access blocker
+
+[Build selection run 46551816821](https://github.com/spellful777/Spellful2026/actions/runs/46551816821) verified build 12 and the existing iOS 1.0 draft, then Apple denied the relationship PATCH with HTTP 403. The build remains unselected. [Subscription draft run 46551816748](https://github.com/spellful777/Spellful2026/actions/runs/46551816748) stopped before any write because app-availability inspection returned HTTP 403. No group or product was created.
+
+The existing credentials can upload and manage the verified internal TestFlight build, but these App Store preparation operations are denied. The exact API role/cause is not established by the sanitized errors. An authorized App Store Connect account/key with the required access is needed before those operations can continue. No permission guard was removed and no rejected mutation was retried through another endpoint.
 
 ## Backend and submission gates
 

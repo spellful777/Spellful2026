@@ -27,12 +27,14 @@ jobs:
       VITE_IOS_API_ORIGIN: https://spellful.com
       IOS_RELEASE_TARGET: production
       BUILD_NUMBER: '12'
-      SCREENSHOT_OUTPUT: ${{ runner.temp }}/Spellful-App-Store-Screenshots
-      SCREENSHOT_RESULTS: ${{ runner.temp }}/Spellful-Screenshot-Results
     steps:
       - uses: actions/checkout@v4
       - name: Initialize capture evidence
         run: |
+          SCREENSHOT_OUTPUT="$RUNNER_TEMP/Spellful-App-Store-Screenshots"
+          SCREENSHOT_RESULTS="$RUNNER_TEMP/Spellful-Screenshot-Results"
+          echo "SCREENSHOT_OUTPUT=$SCREENSHOT_OUTPUT" >> "$GITHUB_ENV"
+          echo "SCREENSHOT_RESULTS=$SCREENSHOT_RESULTS" >> "$GITHUB_ENV"
           mkdir -p "$SCREENSHOT_OUTPUT/logs" "$SCREENSHOT_RESULTS"
           git rev-parse HEAD > "$SCREENSHOT_OUTPUT/source-sha.txt"
           xcodebuild -version | tee "$SCREENSHOT_OUTPUT/logs/xcode-version.txt"
