@@ -2,7 +2,9 @@ import { uploadedMediaUrl } from '@/lib/native-api';
 import MyCoven from '@/components/MyCoven';
 import { COMMUNITY_REQUESTS } from '@/lib/community-navigation';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { markCommunityNotificationsRead } from '@/lib/notification-state';
 import { Link, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
@@ -180,6 +182,7 @@ function NotifRow({
 
 export default function NotificationsPage() {
   const { session, isPending } = useSession();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const pendingRequests = useSocialSummary()?.pendingRequests ?? 0;
   const [notifications, setNotifications] = useState<CommunityNotification[]>([]);
@@ -189,18 +192,29 @@ export default function NotificationsPage() {
   const [hasMore, setHasMore] = useState(false);
   const [mutedPostIds, setMutedPostIds] = useState<Set<number>>(new Set());
   const [markingAll, setMarkingAll] = useState(false);
+  const readingRef = useRef(false);
+  const loadVersion = useRef(0);
+  const [readFeedback, setReadFeedback] = useState<{ error: boolean; message: string } | null>(null);
 
   const load = useCallback(async (p: number, append = false) => {
+    const version = loadVersion.current;
     setLoading(true);
-    const res = await fetch(`/api/community/notifications?page=${p}`).catch(() => null);
-    if (res?.ok) {
+    try {
+      const res = await fetch(`/api/community/notifications?page=${p}`, { cache: 'no-store' });
+      if (!res.ok) return false;
       const data = await res.json() as NotifResponse;
+      if (version !== loadVersion.current) return false;
       setNotifications((prev) => append ? [...prev, ...data.notifications] : data.notifications);
       setUnread(data.unread);
       setMutedPostIds(previous => new Set([...(append ? previous : []), ...data.notifications.flatMap(row => row.muted && row.postId ? [row.postId] : [])]));
       setHasMore(data.notifications.length === 30);
+      setPage(p);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (version === loadVersion.current) setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -210,36 +224,53 @@ export default function NotificationsPage() {
     const initial=window.history.state;
     async function restore() {
       const pages=initial?.activityPages ?? 1;
-      for(let p=1;mounted && p<=pages;p++) await load(p,p>1);
-      if(mounted) { setPage(pages); if(initial?.activityY) requestAnimationFrame(()=>window.scrollTo(0,initial.activityY)); }
+      for(let p=1;mounted && p<=pages;p++) {
+        if (!await load(p,p>1)) break;
+      }
+      if(mounted && initial?.activityY) requestAnimationFrame(()=>window.scrollTo(0,initial.activityY));
     }
     void restore();
     return ()=>{mounted=false;};
   }, [isPending, session, navigate, load]);
 
   const markRead = async (notif: CommunityNotification) => {
-    const response = await fetch('/api/community/notifications/read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(notif.type === 'conversation' ? { conversationPostId: notif.postId, throughId: notif.id } : { ids: [notif.id] }),
-    });
-    if (!response.ok) return;
-    setNotifications((prev) =>
-      prev.map((n) => n.id === notif.id ? { ...n, isRead: true } : n)
-    );
-    setUnread((u) => Math.max(0, u - 1));
+    if (!session?.user?.id || readingRef.current || notif.isRead) return;
+    readingRef.current = true;
+    setReadFeedback(null);
+    try {
+      const remaining = await markCommunityNotificationsRead(queryClient, session.user.id,
+        notif.type === 'conversation' ? { conversationPostId: notif.postId, throughId: notif.id } : { ids: [notif.id] });
+      loadVersion.current += 1;
+      setLoading(false);
+      setNotifications((prev) => prev.map((n) => n.id === notif.id ? { ...n, isRead: true } : n));
+      setUnread(remaining);
+    } catch {
+      setReadFeedback({ error: true, message: 'Your notifications could not be marked as read. Please try again.' });
+    } finally {
+      readingRef.current = false;
+    }
   };
 
   const markAllRead = async () => {
+    if (!session?.user?.id || readingRef.current) return;
+    readingRef.current = true;
     setMarkingAll(true);
-    await fetch('/api/community/notifications/read', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    setUnread(0);
-    setMarkingAll(false);
+    setReadFeedback(null);
+    try {
+      const remaining = await markCommunityNotificationsRead(queryClient, session.user.id);
+      loadVersion.current += 1;
+      setLoading(false);
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnread(remaining);
+      setReadFeedback({ error: false, message: remaining === 0
+        ? 'All notifications marked as read.'
+        : 'Notifications marked as read. New activity has arrived.' });
+    } catch {
+      setReadFeedback({ error: true, message: 'Your notifications could not be marked as read. Please try again.' });
+    } finally {
+      readingRef.current = false;
+      setMarkingAll(false);
+    }
   };
 
   const toggleMute = async (postId: number) => {
@@ -259,9 +290,7 @@ export default function NotificationsPage() {
   };
 
   const loadMore = () => {
-    const next = page + 1;
-    setPage(next);
-    load(next, true);
+    if (!loading) void load(page + 1, true);
   };
 
   return (
@@ -320,6 +349,14 @@ export default function NotificationsPage() {
         </div>
 
         <div className="max-w-2xl mx-auto px-4 py-8">
+          {readFeedback && (
+            <p role={readFeedback.error ? 'alert' : 'status'}
+              className={`mb-4 rounded-lg border px-3 py-2 text-sm ${readFeedback.error
+                ? 'border-destructive/30 bg-destructive/5 text-destructive'
+                : 'border-primary/30 bg-primary/5 text-foreground'}`}>
+              {readFeedback.message}
+            </p>
+          )}
           {session?.user?.id && <MyCoven key={session.user.id} currentUserId={session.user.id} requestsOnly />}
           {loading && notifications.length === 0 ? (
             <div className="space-y-3">

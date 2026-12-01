@@ -5,6 +5,7 @@ import type { SparkMedia, OriginalSpark } from '@/lib/spark-media';
  * Fetches categories, posts (with filter/page), and notification count.
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNotificationCounts } from '@/hooks/useNotificationCounts';
 
 export interface CommunityCategory {
   id: number;
@@ -157,14 +158,5 @@ export function useCommunityPosts(filter: PostFilter, category?: string, page = 
 }
 
 export function useCommunityNotifications() {
-  const [unread, setUnread] = useState(0);
-
-  useEffect(() => {
-    fetch('/api/community/notifications?limit=1')
-      .then((r) => r.ok ? r.json() : null)
-      .then((data: { unread?: number } | null) => { if (data?.unread) setUnread(data.unread); })
-      .catch(() => {});
-  }, []);
-
-  return unread;
+  return useNotificationCounts().counts.community;
 }

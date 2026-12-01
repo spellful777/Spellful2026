@@ -1,5 +1,8 @@
 import AstroEventDetail from '@/components/AstroEventDetail';
 import React, { useState, useEffect, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSession } from '@/lib/auth/auth-client';
+import { markCommunityNotificationsRead, notificationReplySummaryKey } from '@/lib/notification-state';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import { Bell, Mail, Stars, Moon, BookOpen, Orbit, PenLine, CircleDot, ChevronRight, Sparkles } from 'lucide-react';
@@ -310,6 +313,8 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
 
 // ─── Inner Universe grid ──────────────────────────────────────────────────────
 function HomeActivity() {
+  const userId = useSession().session?.user?.id;
+  const queryClient = useQueryClient();
   const summary = useSocialSummary();
   const [unreadMessages, setUnreadMessages] = useState(0);
   useEffect(() => {
@@ -342,32 +347,23 @@ function HomeActivity() {
     };
   }, []);
   type RecentReply = { id: number; postId: number; replyId: number; title: string; author: string; body: string };
-  const [activity, setActivity] = useState<{ unreadReplies: number; latestReply?: RecentReply | null } | null>(null);
-  useEffect(() => {
-    const abort = new AbortController();
-    let pending = false;
-    async function refresh() {
-      if (document.hidden || pending) return;
-      pending = true;
-      try {
-        const result = await fetch('/api/community/notifications?summary=1', { signal: abort.signal, cache: 'no-store' });
-        if (!result.ok) { if (!abort.signal.aborted) setActivity(null); return; }
-        const data = await result.json();
-        if (!abort.signal.aborted) setActivity(data);
-      } catch { /* Keep the last confirmed count. */ }
-      finally { pending = false; }
-    }
-    void refresh();
-    const timer = window.setInterval(refresh, 15000);
-    window.addEventListener('focus', refresh);
-    return () => { abort.abort(); window.clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, []);
+  const { data: activity } = useQuery({
+    queryKey: notificationReplySummaryKey(userId),
+    queryFn: async ({ signal }): Promise<{ unreadReplies: number; latestReply?: RecentReply | null }> => {
+      const result = await fetch('/api/community/notifications?summary=1', { signal, cache: 'no-store', credentials: 'include' });
+      if (!result.ok) throw new Error('Activity could not be loaded.');
+      return result.json();
+    },
+    enabled: !!userId,
+    staleTime: 15_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: 'always',
+  });
   const requests = summary?.pendingRequests ?? 0;
   const replies = activity?.unreadReplies ?? 0;
   const latest = activity?.latestReply;
   function read(id: number) {
-    void fetch('/api/community/notifications/read', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: [id] }), keepalive: true }).catch(() => {});
+    if (userId) void markCommunityNotificationsRead(queryClient, userId, { ids: [id] }).catch(() => undefined);
   }
   return <><section aria-label="Updates and messages" className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2">
     <Link to="/community/notifications" className="coven-press flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>

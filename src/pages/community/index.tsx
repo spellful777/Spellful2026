@@ -2,6 +2,8 @@ import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { getTrendingTopics } from '@/lib/community-trending-topics';
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { notificationCountsKey } from '@/lib/notification-state';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { community } from 'virtual:content';
@@ -393,6 +395,7 @@ export default function CommunityPage() {
 }
 
 function MemberCommunity({ session }: { session: NonNullable<ReturnType<typeof useSession>['session']> }) {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const [filter, setFilter] = useState<PostFilter>('latest');
@@ -437,10 +440,13 @@ function MemberCommunity({ session }: { session: NonNullable<ReturnType<typeof u
     return () => { controller.abort(); clearInterval(timer); };
   }, [isFeed, session?.user?.id, feedPage, newestId, postsLoading, postsError]);
 
-  // Advance community feed cursor — marks all current posts as seen, clearing the badge.
+  // Advance community feed cursor — marks current posts as seen in the feed banner.
   // Called on mount AND when the user dismisses the since-you-were-away banner.
   const advanceCursor = () => {
-    void fetch('/api/notifications/community-cursor', { method: 'POST', credentials: 'include' });
+    void fetch('/api/notifications/community-cursor', { method: 'POST', credentials: 'include' })
+      .then(response => {
+        if (response.ok) return queryClient.invalidateQueries({ queryKey: notificationCountsKey(session.user.id), exact: true });
+      }).catch(() => undefined);
   };
 
   useEffect(() => {

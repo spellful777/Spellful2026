@@ -6,6 +6,7 @@ import { Menu, X, User, BookOpen, ChevronDown, Users, Bookmark, Bell, Sparkles, 
 import { motion, AnimatePresence } from 'motion/react';
 import { useSession } from '@/lib/auth/auth-client';
 import MessagingBell from '@/components/MessagingBell';
+import { useCommunityNotifications } from '@/hooks/useCommunity';
 
 // ─── Nav structure ────────────────────────────────────────────────────────────
 // Desktop: Home | Discover | Connections | Explore | My Sanctuary
@@ -113,20 +114,6 @@ const NAV: NavItem[] = [
     guestOnly: true,
   },
 ];
-
-// ─── Notification count ───────────────────────────────────────────────────────
-
-function useCommunityUnread(loggedIn: boolean) {
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (!loggedIn) return;
-    fetch('/api/community/notifications?page=1')
-      .then((r) => r.ok ? r.json() : null)
-      .then((d: { unread?: number } | null) => { if (d?.unread) setUnread(d.unread); })
-      .catch(() => {});
-  }, [loggedIn]);
-  return unread;
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -386,7 +373,7 @@ export default function Header({ hideOnMobile = false }: { hideOnMobile?: boolea
   const navigationPath = location.pathname === COMMUNITY_FEED ? location.pathname + location.search : location.pathname;
   const lastScrollY = useRef(0);
   const { session, isPending } = useSession();
-  const unread = useCommunityUnread(!!session);
+  const unread = useCommunityNotifications();
 
   useEffect(() => {
     const onScroll = () => {
