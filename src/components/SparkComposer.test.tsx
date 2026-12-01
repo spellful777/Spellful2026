@@ -12,6 +12,10 @@ vi.mock('@/lib/auth/auth-client', () => ({
 vi.mock('@dr.pogodin/react-helmet', () => ({
   Helmet: ({ children }: { children: ReactNode }) => children,
 }));
+vi.mock('./CommentGifPicker', () => ({
+  CommentGifPicker: ({ onPick }: { onPick: (url: string) => void }) => <button type="button"
+    onClick={() => onPick('https://media.giphy.com/media/moon/giphy.gif')}>Select moon GIF</button>,
+}));
 
 import SparkComposer from './SparkComposer';
 
@@ -19,11 +23,13 @@ const draftKey = 'community:draft:member:post';
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   vi.stubGlobal('CSS', { supports: () => false });
 });
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -35,14 +41,17 @@ function PostDestination() {
 function mount(
   createPost = vi.fn(async (_request: RequestInit) => Response.json({ id: 42 })),
   props: ComponentProps<typeof SparkComposer> = {},
+  uploadsEnabled = false,
 ) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, request?: RequestInit) => {
-    const url = String(input);
+    const url = new URL(String(input), window.location.href).pathname;
     if (url === '/api/community/posts' && request?.method === 'POST') return createPost(request);
     if (url === '/api/community/categories') return Response.json([]);
+    if (url === '/api/account/privacy-settings') return Response.json({ settings: { commentGifsEnabled: true } });
     if (url === '/api/community/spark-media/config') {
-      return Response.json({ enabled: false, photos: 4, photoBytes: 10485760, videoBytes: 52428800 });
+      return Response.json({ enabled: uploadsEnabled, photos: 4, photoBytes: 10485760, videoBytes: 52428800, videoSeconds: 30 });
     }
+    if (url.includes('/api/community/spark-media/') && request?.method === 'DELETE') return Response.json({});
     throw new Error('Unexpected composer request: ' + url);
   }));
   render(<MemoryRouter initialEntries={['/community?compose=1']}>
@@ -141,4 +150,92 @@ it('preserves standalone navigation to the confirmed post', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
   expect(await screen.findByRole('heading', { name: 'Published post: /community/post/42' })).toBeInTheDocument();
   expect(createPost).toHaveBeenCalledTimes(1);
+});
+
+it('keeps GIPHY available without upload storage and lets the member edit a caption after selecting a GIF', async () => {
+  const createPost = mount(undefined, { onPublished: vi.fn() });
+  const field = screen.getByRole('textbox', { name: 'Your Post' });
+  fireEvent.change(field, { target: { value: 'Before choosing.' } });
+  const choose = screen.getByRole('button', { name: 'Choose a GIF' });
+  expect(choose).toBeEnabled();
+  fireEvent.click(choose);
+  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
+  expect(createPost).not.toHaveBeenCalled();
+  expect(field).toHaveValue('Before choosing.');
+  expect(field).not.toHaveAttribute('readonly');
+  expect(field).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Photos' })).toBeDisabled();
+  fireEvent.change(field, { target: { value: 'My message with the moon GIF.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(createPost.mock.calls[0][0].body as string)).toMatchObject({
+    body: 'My message with the moon GIF.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif', mediaIds: [],
+  });
+});
+
+it('keeps text when removing a GIF and restores GIF and text when reopening the draft', async () => {
+  const onClose = vi.fn();
+  const onPublished = vi.fn();
+  mount(undefined, { onClose, onPublished });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'Keep my message.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close composer' }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(JSON.parse(sessionStorage.getItem(draftKey)!)).toMatchObject({ text: 'Keep my message.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' });
+  cleanup();
+  mount(undefined, { onPublished });
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
+  expect(screen.getByRole('img', { name: 'Member-selected animated GIF' })).toHaveAttribute('src', 'https://media.giphy.com/media/moon/giphy.gif');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove GIF' }));
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
+  expect(screen.queryByRole('img', { name: 'Member-selected animated GIF' })).not.toBeInTheDocument();
+});
+
+it('allows a GIF-only post but waits for an explicit Post action', async () => {
+  const createPost = mount(undefined, { onPublished: vi.fn() });
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
+  expect(createPost).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(createPost.mock.calls[0][0].body as string)).toMatchObject({ body: '', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' });
+});
+
+class UploadedRequest {
+  upload: { onload?: () => void } = {};
+  onload?: () => void;
+  status = 201;
+  response = {};
+  open() {}
+  setRequestHeader() {}
+  abort() {}
+  send() { queueMicrotask(() => { this.upload.onload?.(); this.onload?.(); }); }
+}
+
+it.each([
+  { kind: 'photo', name: 'moon.png', type: 'image/png', input: 'image/' },
+  { kind: 'video', name: 'moon.mp4', type: 'video/mp4', input: 'video/' },
+])('keeps an editable message with a newly selected $kind and sends both together', async ({ kind, name, type, input }) => {
+  vi.stubGlobal('XMLHttpRequest', UploadedRequest);
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:photo-preview');
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+  const createPost = mount(undefined, { onPublished: vi.fn() }, true);
+  const field = screen.getByRole('textbox', { name: 'Your Post' });
+  fireEvent.change(field, { target: { value: 'Words before attaching.' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Photos' })).toBeEnabled());
+  const uploadInput = document.querySelector<HTMLInputElement>('input[type="file"][accept^="' + input + '"]')!;
+  fireEvent.change(uploadInput, { target: { files: [new File(['media bytes'], name, { type })] } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Remove ' + name })).toBeEnabled());
+  expect(createPost).not.toHaveBeenCalled();
+  expect(field).toHaveValue('Words before attaching.');
+  expect(screen.getByRole('button', { name: 'Choose a GIF' })).toBeDisabled();
+  fireEvent.change(field, { target: { value: 'Words with my ' + kind + '.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+  const payload = JSON.parse(createPost.mock.calls[0][0].body as string);
+  expect(payload.body).toBe('Words with my ' + kind + '.');
+  expect(payload.mediaIds).toHaveLength(1);
+  expect(payload.gifUrl).toBeUndefined();
 });

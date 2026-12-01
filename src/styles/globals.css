@@ -1329,7 +1329,9 @@ body:has(.community-social) { background:hsl(var(--background)); }
 .reply-compose-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; font-size:.75rem; }
 .reply-compose-meta a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; }
 .reply-gif { position:relative; display:block; width:min(100%,160px); min-height:90px; overflow:hidden; border-radius:8px; margin:4px 0; }
-.reply-gif img { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; }
+.reply-gif img { display:block; width:100%; height:auto; object-fit:contain; }
+.reply-gif.post-gif { width:min(100%,30rem); max-width:100%; }
+.reply-gif.post-gif img { max-height:28rem; }
 .reply-gif button { position:absolute; right:0; bottom:0; min-height:44px; min-width:44px; background:#161323df; color:hsl(var(--foreground)); font-size:.7rem; border-radius:5px; padding:3px 5px; }
 
 .reading-share-dialog { max-height: min(90dvh,800px); padding:0; overflow-y:auto; }
