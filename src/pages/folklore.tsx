@@ -22,7 +22,7 @@ function EntryActions({ entry }: { entry: FolkloreEntry }) {
       const response = await fetch('/api/grimoire', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'journal', title: entry.title, content: entry.summary + '\n\nSource: ' + url, tags: 'folklore, ' + entry.tags.join(', ') }),
+        body: JSON.stringify({ type: 'journal', title: entry.title, content: entry.summary + '\n\nSource: ' + url, category: 'Folklore Library', tags: 'folklore, ' + entry.tags.join(', ') }),
       });
       if (!response.ok) throw new Error('Save failed');
       setSaved(true);
@@ -45,7 +45,7 @@ function EntryActions({ entry }: { entry: FolkloreEntry }) {
         <button type="button" className={action} disabled={busy || saved} onClick={save}><Bookmark size={16} />{saved ? 'Saved to Grimoire' : busy ? 'Saving…' : 'Save to Grimoire'}</button> :
         <Link className={action} to={'/login?redirect=' + encodeURIComponent(folklorePath(entry.slug))}><Bookmark size={16} />Sign in to save</Link>}
       <button type="button" className={action} onClick={share}><Share2 size={16} />Share entry</button>
-      <Link className={action} to={'/community/new?kind=spark&folklore=' + encodeURIComponent(entry.slug)}>Discuss in Community</Link>
+      <Link className={action} to={'/community/new?folklore=' + encodeURIComponent(entry.slug)}>Discuss in Community</Link>
     </div>
     <p role="status" className="text-sm text-muted-foreground">{status}</p>
     <p className="break-all text-xs text-muted-foreground">{url}</p>
