@@ -1,0 +1,41 @@
+name: Explore layout checks
+on:
+  pull_request:
+    paths:
+      - 'src/pages/explore/**'
+      - 'src/components/ExploreSocial.tsx'
+      - 'src/styles/explore-social.css'
+      - '.github/workflows/explore-layout-checks.yml'
+  push:
+    branches: [design/explore-discovery-grid-20261201]
+    paths:
+      - 'src/pages/explore/**'
+      - 'src/components/ExploreSocial.tsx'
+      - 'src/styles/explore-social.css'
+      - '.github/workflows/explore-layout-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  explore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run type-check
+      - name: Check Explore, people discovery and folklore regressions
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/pages/explore/explore-layout.test.tsx
+          src/components/PeopleDiscovery.test.tsx
+          src/server/lib/people-suggestions.test.ts
+          src/lib/folklore-data.test.ts
+      - name: Build fresh web and SSR assets
+        run: npm run pack:hosted
