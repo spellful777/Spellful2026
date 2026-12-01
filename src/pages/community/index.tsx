@@ -1,3 +1,4 @@
+import { isGifAttachment } from '@/lib/spark-comments';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { getTrendingTopics } from '@/lib/community-trending-topics';
@@ -238,7 +239,7 @@ export function PostCard({ post }: { post: ReturnType<typeof useCommunityPosts>[
         </div>
       </div>
 
-      {post.imageUrl && /^https:\/\//i.test(post.imageUrl) && (
+      {post.imageUrl && !isGifAttachment(post.imageUrl) && /^https:\/\//i.test(post.imageUrl) && (
         <img
           src={post.imageUrl}
           alt="Image attached to the post"

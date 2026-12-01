@@ -1,8 +1,8 @@
-This candidate includes the recent Coven feed, replies, GIF and media composer, profile customization, Hexley and notification updates.
+This candidate includes the recent Coven feed, replies, photo and video composer, profile customization, Hexley and notification updates.
 
 Build 13 adds local authenticator QR generation and corrected password-confirmed two-factor enrollment and disabling. On a designated synthetic account, enable an authenticator, save the recovery codes, sign out and verify both authenticator and backup-code sign-in. Invalid codes must keep the account on the verification screen. Do not record or share setup keys, QR images or recovery codes in public test reports.
 
-Please verify sign-in and session recovery; create a post with text and a photo, video or GIF; reply, quote and reshare replies; open Activity destinations; send and receive a direct message; and confirm profile photos, frames and saved items display consistently.
+Please verify sign-in and session recovery; create a post with text and a photo or video; reply, quote and reshare replies; open Activity destinations; send and receive a direct message; and confirm profile photos, frames and saved items display consistently.
 
 Verify the native Plus price, purchase and Restore Purchases using a designated review/test member account. Apple Sandbox access must be enabled for that account on the selected backend. Confirm reporting, blocking and account-deletion scheduling.
 

@@ -39,7 +39,7 @@ final class SpellfulScreenshots: XCTestCase {
             tree.lifetime = .keepAlways
             add(tree)
         }
-        app.terminate()
+        // XCTest owns process teardown. Explicit termination can time out on a busy simulator.
     }
 
     private func visible(_ query: XCUIElementQuery) -> XCUIElement? {
@@ -115,7 +115,7 @@ final class SpellfulScreenshots: XCTestCase {
         let cgImage = try XCTUnwrap(screenshot.image.cgImage)
         let width = cgImage.width
         let height = cgImage.height
-        XCTAssertTrue([(1206, 2622), (1179, 2556), (2064, 2752), (2048, 2732)].contains { $0.0 == width && $0.1 == height },
+        XCTAssertTrue([(1320, 2868), (1206, 2622), (1179, 2556), (2064, 2752), (2048, 2732)].contains { $0.0 == width && $0.1 == height },
                       "Unexpected native portrait dimensions: \(width)x\(height)")
 
         // Serialize the captured pixels as an opaque PNG at their ORIGINAL pixel
@@ -148,23 +148,16 @@ final class SpellfulScreenshots: XCTestCase {
         add(metadata)
     }
 
-    func test01Home() throws {
+    func testCaptureStoreScreens() throws {
         try capture("01-home", route: "/", heading: homeHeading)
-    }
 
-    func test02Tarot() throws {
-        let heading = "The Cards Are Waiting."
-        try navigate("Tarot", heading: heading)
-        try capture("02-tarot", route: "/tarot", heading: heading)
-    }
+        try navigate("Tarot", heading: "The Cards Are Waiting.")
+        try capture("02-tarot", route: "/tarot", heading: "The Cards Are Waiting.")
 
-    func test03MoonCalendar() throws {
-        let heading = "Discover Your Moon"
-        try navigate("Moon Calendar", heading: heading)
-        try capture("03-moon-calendar", route: "/moon-calendar", heading: heading)
-    }
+        try navigate("Moon Calendar", heading: "Discover Your Moon")
+        try capture("03-moon-calendar", route: "/moon-calendar", heading: "Discover Your Moon")
 
-    func test04SpellLibrary() throws {
+
         let heading = "What Are You Calling Into Your Life?"
         try navigate("Spell Library", heading: heading)
         try capture("04-spell-library", route: "/spells", heading: heading)

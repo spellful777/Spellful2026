@@ -581,7 +581,7 @@ function buildNarrative(drawn: DrawnCard[]): string {
 
   const reversedCount = drawn.filter(d => d.reversed).length;
   const reversedNote = reversedCount > 0
-    ? ` With ${reversedCount === drawn.length ? 'all' : reversedCount} card${reversedCount > 1 ? 's' : ''} reversed, there is an invitation to look inward — to examine what may be blocked, resisted, or ready to shift.`
+    ? ` With ${reversedCount > 1 && reversedCount === drawn.length ? 'all' : reversedCount} card${reversedCount > 1 ? 's' : ''} reversed, there is an invitation to look inward — to examine what may be blocked, resisted, or ready to shift.`
     : '';
 
   const arcanaCount = drawn.filter(d => d.card.arcana === 'major').length;

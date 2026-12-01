@@ -9,7 +9,7 @@ import { createMediaCleanupScheduler } from './media-cleanup.js';
 
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 const LEGACY_DIRECTORY = '/shared-storage/public/assets/uploads/avatars';
-const IMAGE_HELP = 'Choose a JPG, PNG, WebP, or GIF image.';
+const IMAGE_HELP = 'Choose a JPG, PNG, or WebP image.';
 const run = promisify(execFile);
 export const AVATAR_ORPHAN_GRACE_MS = 24 * 60 * 60 * 1000;
 
@@ -33,8 +33,7 @@ export function avatarStorageRoots(): string[] {
 function isSupportedImage(bytes: Buffer): boolean {
   return (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
     || bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-    || (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP')
-    || /^GIF8[79]a$/.test(bytes.toString('ascii', 0, 6));
+    || (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP');
 }
 
 /** Finish parsing before writing anything, including malformed/multiple-file requests. */
@@ -103,7 +102,7 @@ export async function normalizeAvatar(input: string, output: string, signal: Abo
   catch { throw new AvatarUploadError('Profile photo uploads are temporarily unavailable. Please try again.', 503); }
 
   const options = { signal, timeout: 30_000, maxBuffer: 512 * 1024 };
-  const formats = ['-protocol_whitelist', 'file', '-format_whitelist', 'jpeg_pipe,png_pipe,webp_pipe,gif,gif_pipe,apng'];
+  const formats = ['-protocol_whitelist', 'file', '-format_whitelist', 'jpeg_pipe,png_pipe,webp_pipe,apng'];
   try {
     const { stdout } = await run(probeTool, ['-v', 'error', ...formats, '-show_entries',
       'stream=codec_type,width,height', '-of', 'json', input], options);
