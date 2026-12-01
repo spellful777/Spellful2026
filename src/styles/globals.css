@@ -1434,8 +1434,8 @@ body:has([role='dialog'][data-state='open']) .feed-compose-button { visibility: 
 .draft-byline img { width: 36px; height: 36px; object-fit: cover; border-radius: 50%; }
 .draft-identity { display: flex; align-items: baseline; gap: .4rem; }
 .draft-identity > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.draft-identity strong { flex-shrink: 0; max-width: 60%; font: 650 1.13rem/1.22 var(--font-heading), Georgia, serif; }
-.draft-identity span, .draft-byline h2 { color: hsl(var(--muted-foreground)); font: 500 .78rem/1.45 var(--font-body), sans-serif; }
+.draft-identity strong { flex-shrink: 0; max-width: 60%; font: 700 1rem/1.22 var(--font-sans); }
+.draft-identity span, .draft-byline h2 { color: hsl(var(--muted-foreground)); font: 500 .78rem/1.45 var(--font-sans); }
 .draft-byline button { width: 44px; height: 44px; color: hsl(var(--muted-foreground)); }
 .draft-byline button svg { width: 18px; }
 .feed-draft textarea { min-height: 29px; padding: 2px 0; line-height: 25px; border: 0; }
