@@ -10,6 +10,7 @@ import ProdNotFoundPage from './pages/_404';
 const WitchTokPage = lazy(() => import('./pages/witchtok'));
 const HomePage = lazy(() => import('./pages/index'));
 const ResourcesPage = lazy(() => import('./pages/resources'));
+const FolklorePage = lazy(() => import('./pages/folklore'));
 const MoonCalendarPage = lazy(() => import('./pages/moon-calendar'));
 const BirthChartPage = lazy(() => import('./pages/birth-chart'));
 const AboutPage = lazy(() => import('./pages/about'));
@@ -131,6 +132,12 @@ function Lazy({ children }: { children: React.ReactNode }) {
 }
 
 export const routes: RouteObject[] = [
+  { path: '/folklore', element: <Lazy><FolklorePage /></Lazy> },
+  { path: '/folklore/:slug', loader: async ({ params }) => {
+    const { folkloreEntries } = await import('./lib/folklore-data');
+    if (!folkloreEntries.some(entry => entry.slug === params.slug)) throw new Response('Unknown folklore entry', { status: 404 });
+    return null;
+  }, element: <Lazy><FolklorePage /></Lazy>, errorElement: <ProdNotFoundPage /> },
   { path: '/explore/people', element: <Lazy><CommunityDiscoverPage /></Lazy> },
   { path: '/explore/topics/:topic', element: <Lazy><ExploreTopic /></Lazy> },
   {
