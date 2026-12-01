@@ -1,42 +1,60 @@
 # Spellful iOS release readiness
 
-Updated November 26, 2026. Build 5 has been signed and uploaded. Internal testing is awaiting export compliance, live backend verification, and device tests. The app uses bundle ID `com.spellful.app`, version 1.0 and the monthly product `com.spellful.plus.monthly`.
+Updated November 30, 2026 (America/Phoenix).
 
-## Build and test evidence
+## Verified Apple state
 
-| Check | Evidence |
+The read-only [Apple status workflow](https://github.com/spellful777/Spellful2026/actions/runs/46546539686) queried App Store Connect on November 30 at 5:36 p.m. Phoenix time. It resolved the existing Spellful app by `com.spellful.app`, app ID `6839234489`.
+
+| Item | Observed state |
 | --- | --- |
-| Source | Integrated the Spellful 8 ZIP from Drive, SHA-256 `188b80bb1f5a9f364fc78150fd78a6ca04a23538b185a7cb9ebeb54ef2f9b6bd`. Compared to Spellful 7, 196 files were new or changed. [Full release diff](https://github.com/spellful777/Spellful2026/pull/2/files). |
-| Production build | Vite built the client and server. Capacitor copied the bundled app and synced Share and Native Purchases. TypeScript passed. ESLint reported zero errors and 217 warnings. npm reported zero known production dependency vulnerabilities. |
-| Brand and media | All 49 changed images decoded and matched the files copied into the iOS bundle byte for byte. The iOS icon is 1024 × 1024 RGB. The installed web manifest resolves to 192 × 192 and 512 × 512 icons of those dimensions. See the [artwork and listing review](app-store-launch/REVIEW.md) for the metadata lengths and artwork restrictions. |
-| Messaging | Two dedicated, verified test accounts used independent Chromium contexts with the rebuilt client and the deployed API. Both entered, sent and decrypted a private message. The synthetic conversation was deleted afterward. The composer, 16 px input and Send button fit at 320 × 568, 390 × 844 and 667 × 375, including a long unbroken message. Physical keyboard and safe-area checks require an iPhone. |
-| Navigation and flows | The mobile browser rendered headings on 20 routes without an uncaught page exception, including Plus, messaging, security, discovery, community help and bookmarks. Tarot draw/reveal, rune cast/reveal and the support contact link passed. These tests used the deployed API. Its source revision is unverified. |
-| Automated tests | Vitest reported 345 passed, two failed and eight skipped, with one suite failing during collection. The missing original files are `export-plugins/utils/media-slot-preview`, `export-plugins/utils/text-size` and `scripts/seed.ts`. |
-| Native simulator | Both November 25 retries compiled, installed and launched the Release build. The [signed-in run](https://github.com/spellful777/Spellful2026/actions/runs/45757646201) ended during account provisioning. The [StoreKit run](https://github.com/spellful777/Spellful2026/actions/runs/45757637299) was cancelled during XCTest setup. The [Apple silicon retry](https://github.com/spellful777/Spellful2026/actions/runs/45765497660) compiled and launched the app. Account provisioning and the StoreKit test step failed. Native sign-in and messaging, StoreKit purchase and restoration still need passing results. |
+| Public app version | 1.0, `PREPARE_FOR_SUBMISSION` |
+| Selected build | None |
+| Public release setting | `AFTER_APPROVAL` |
+| Latest uploaded build | 11, `VALID`, `APP_STORE_ELIGIBLE` |
+| Builds 10 and 11 | Missing export-compliance response |
+| Build 9 | Internal TestFlight available; no nonexempt encryption declared |
+| en-US listing | Description, keywords and support URL present; content accuracy and remaining metadata require review |
 
-## App Store review preparation
+The latest verified signed upload before this work is [build 11](https://github.com/spellful777/Spellful2026/actions/runs/45905818787), from source `12b3eb5999a499597198be0ec0212e902ba4189b`. Archive, export and upload succeeded. This is distinct from a public App Store submission.
 
-- The paywall retrieves the local StoreKit price, exposes restoration, and links to terms and privacy. Confirm the subscription group, product, price, localization, review screenshot and availability in App Store Connect.
-- The release settings include an in-use location purpose for the optional sky chart. Review the signed archive's complete privacy report, including Capacitor and third-party SDK declarations. Verify actual location and image-picker behavior on a device.
-- The app handles account details, optional birth and location details, journals, community content, messages and purchases. Confirm actual retention, server analytics, advertising settings and third-party sharing before filing the App Privacy answers. The repository includes optional advertising support. The app's use of ECDH and AES-GCM requires an export-compliance determination from the account holder.
-- Account settings expose password-confirmed deletion with a 30-day cancellation period, and the server includes a scheduled purge. Verify an aged fixture against a nonproduction deployment before attesting to full deletion. Community reporting, blocking and moderation require a staffed response process and review credentials.
-- The listing draft includes the optional subscription and support contact. Verify the deployed support URL, privacy URL and public support mailbox. Complete the age questionnaire for social and user-generated content, supply real device screenshots at the required dimensions, and provide App Review with a durable working account privately.
-- Apple guidance: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) and [App privacy details](https://developer.apple.com/app-store/app-privacy-details/).
+## Current candidate
 
-## Signing and distribution
+Branch: `release/app-store-20261130`. Candidate build: **12**, version **1.0**. Source incorporates staging revision `a4fc258383487e76d4adefa9303e82a8cc4ec566`, whose feature source is `7130e16cf2c2cddcb1dd53168df79914e89650a5`, including the latest media-caption and Activity navigation work, plus the release fixes below. The staging revision only refreshes the hosted archive; a new hosted package containing the release server fixes is still required before web deployment. The signed pipeline records its final commit, native web-asset hash, build number and backend in `ios-release.json` inside the app.
 
-The [TestFlight workflow](.github/workflows/testflight.yml) uses an Apple Distribution certificate and matching App Store Connect provisioning profile. The [build 1 run](https://github.com/spellful777/Spellful2026/actions/runs/45766625211/attempts/2) signed and exported version 1.0 and uploaded it successfully. Apple reported that the package was processing on November 25, 2026 Phoenix time.
+The app bundles `dist/client` through Capacitor. Website changes require a new native build. The candidate explicitly targets `https://spellful.com`; the workflow also provides an explicit staging choice. A signed upload is a test candidate until the matching hosted backend and device flows are verified.
 
-Deploy the signed-transaction verifier with the correct numeric APPLE_APP_ID. For TestFlight testing, point VITE_IOS_API_ORIGIN to an authorized HTTPS backend with APPLE_STORE_ENVIRONMENT=Sandbox and isolated subscription data. Verify purchase, restore, renewal, cancellation, expiration, refunds and server notifications against that deployment. Code in GitHub does not establish what is running on the published backend.
+### Release changes
 
-App Store Connect recognizes Spellful and `com.spellful.app`. Version 1.0 is in Prepare for Submission. Use the existing app record. Confirm the signing team and secure workflow configuration in the [GitHub environment settings](https://github.com/spellful777/Spellful2026/settings/environments).
+- Add the current release and staging branches to the upload workflow, require an unused build number, check Xcode/iOS SDK 26+, run TypeScript and focused native/purchase tests, and record the native source/backend identity.
+- Export an App Store-eligible build, verify archive identity/privacy manifest/export-compliance value, confirm Apple's processing state, update What to Test, and assign the processed build only to the existing internal QA group.
+- Add camera, microphone and photo-library purpose descriptions for member-selected media capture and uploads.
+- Explicitly retain `ITSAppUsesNonExemptEncryption=false` based on the unchanged OS WebCrypto implementation and the [encryption inventory](app-store-launch/encryption-inventory.md). The workflow verifies the signed archive; it does not remove encryption.
+- Repair account deletion: run the scheduler in hosted Vite as well as standalone serving; use an atomic, locked purge; remove the invalid nonexistent audit actor; preserve the 30-day cancellation period; verify the existing session's password without creating another session.
+- Add a restricted Apple Sandbox purchase-review path. Ordinary production members cannot gain Plus from Sandbox purchases. Only server-configured dedicated reviewer accounts may do so, after full signature/bundle/account checks. Production entitlements take priority and notifications cannot change an unrelated account/environment.
+- Prepare current [listing and reviewer notes](app-store-launch/submission-review-20261130.md) and read-only screenshot/age/subscription inspection.
 
-Build 1 cleared export compliance, was added to the Spellful Internal QA group, and was installed by the account holder. The tester reported email sign-in and sign-up failures, sharing issues and status-bar overlap. [Build 2](https://github.com/spellful777/Spellful2026/actions/runs/45795789130) routes iOS email auth through the native HTTP bridge, corrects affected public share URLs and uses a viewport contained within the iOS safe area. The production client and server builds, Capacitor sync, TypeScript and two targeted regression tests passed. Verify all four reported behaviors using the signed TestFlight build before expanding testing. Public App Store release requires the owner's separate approval.
+## Validation recorded before cloud build
 
-## Build 5 status
+- 29 focused purchase-policy, entitlement and notification tests passed.
+- Eight deletion tests passed, including a disposable loopback MariaDB fixture, rollback on failure, cancellation and overlapping workers.
+- Eight release/status metadata tests passed. Tests cover API projection/privacy, origin-restricted pagination, duplicate build prevention and native backend/plugin identity.
+- Workflow YAML, JavaScript syntax, plist parsing and whitespace checks passed.
+- Local TypeScript found two pre-existing query-option errors and unused imports; these are resolved in the integrated source. A later local run was killed by resource limits, so it is not counted as a passing check. The signed workflow requires a successful fresh TypeScript check before archiving.
+- Xcode compilation, signed upload and actual device behavior for build 12 are pending until their workflow results are recorded.
 
-The [signed upload](https://github.com/spellful777/Spellful2026/actions/runs/45878432558) succeeded. App Store Connect confirmed version 1.0 build 5 is valid and reported Missing Export Compliance for internal and external testing. After the account holder completes that step, confirm availability for Spellful Internal QA.
+## Backend and submission gates
 
-The production client and server builds and Capacitor iOS sync passed on the build 5 commit. The subsequent branch cleanup passed TypeScript. Vitest recorded 347 passes, eight skips and three failing suites caused by the missing repository files listed above. The [build 5 simulator run](https://github.com/spellful777/Spellful2026/actions/runs/45878440889) was cancelled without a native pass.
+1. Deploy the matching backend source through the established GoDaddy release process, preserve member data, verify its revision, and confirm real sign-in, media posts/replies, notification destinations and two-account messaging.
+2. Configure the verified numeric `APPLE_APP_ID=6839234489`, `APPLE_STORE_ENVIRONMENT=Production`, and server-only `APPLE_SANDBOX_REVIEW_USER_IDS` for dedicated ordinary-member review/test accounts. Configure Apple's Sandbox notification URL to `/api/plus/apple-notify`. Verify a real signed purchase, restore, renewal and expiration. Xcode's local StoreKit fixture is separate evidence.
+3. Verify deletion across the complete hosted schema, associated uploaded files and any enabled passwordless/provider sign-in. Current fixes cover the credential-account scheduler/database path; they do not prove provider revocation or physical-media cleanup.
+4. Demonstrate objectionable-content filtering and a staffed report/moderation response. Report/block routes exist; their presence alone does not establish the entire social-content requirement. Resolve database TLS verification from the earlier audit before production launch.
+5. Reconcile the privacy policy's legacy advertising/provider language with actual deployed services and Apple privacy labels. Confirm social-media, messaging and UGC age declarations, current native iPhone/iPad screenshots, subscription readiness and durable reviewer access.
+6. Select the verified current build in the existing App Store version and submit it for public App Review once these gates pass. TestFlight assignment does not perform that submission.
 
-Verify the deployed API revision before testing the server-side inbox change. On two signed-in iPhones, send and receive a new direct message, return to All, relaunch and reopen its history. Verify accepted friend bubbles, the uploaded avatar on Sanctuary and Account, and creating, joining and messaging in a group. Verify StoreKit purchase and restoration independently. Older encrypted messages require their original keys. Public release remains subject to owner approval.
+## Durable evidence and commands
+
+- Read current Apple builds/version state: `node scripts/app-store-status.mjs` in the existing secure `testflight` environment.
+- Read screenshot counts, age declarations and product states: `node scripts/app-store-metadata-status.mjs`.
+- Post-upload processing/notes/internal group: `node scripts/testflight-notes.mjs BUILD_NUMBER app-store-launch/testflight-what-to-test.txt`.
+- All Apple credentials remain in the existing secure environment. Reports omit keys, tokens, tester identities and reviewer credentials.

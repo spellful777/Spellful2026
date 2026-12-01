@@ -5,6 +5,7 @@ import { communityNotifications as event, communityReplies, communityPosts, comm
 import { visibleCommunityNotification } from '@/server/lib/community-notification-access.js';
 import { communityNotificationGroups, countUnreadCommunityNotifications } from '@/server/lib/community-notification-groups.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+import { presentCommunityNotification } from '@/server/lib/community-notification-destination.js';
 
 export default async function handler(req:Request,res:Response) {
   const viewer = (await getAuthSession(req))?.user.id;
@@ -27,7 +28,7 @@ export default async function handler(req:Request,res:Response) {
   const groups = communityNotificationGroups(viewer);
   const [rows, unread] = await Promise.all([
     db.with(groups).select({id:event.id,type:event.type,postId:event.postId,replyId:event.replyId,message:event.message,
-      createdAt:event.createdAt,actorName:user.name,actorImage:user.image,actorUsername:user.username,
+      createdAt:event.createdAt,actorId:event.actorId,actorName:user.name,actorImage:user.image,actorUsername:user.username,
       reading:sql<string|null>`json_unquote(json_extract(${communityPosts.sparkReading}, '$.type'))`,
       muted:sql<number>`exists(select 1 from ${communityMutes} where ${communityMutes.userId}=${viewer} and ${communityMutes.postId}=${event.postId})`,
       visible:sql<number>`(${visible})`,actors:groups.size,unread:groups.unread,
@@ -35,15 +36,6 @@ export default async function handler(req:Request,res:Response) {
       .leftJoin(communityPosts,eq(event.postId,communityPosts.id)).orderBy(desc(groups.id)).limit(30).offset(30*(page-1)),
     countUnreadCommunityNotifications(viewer, groups),
   ]);
-  return res.json({unread,notifications:rows.map(({visible,reading,actors,unread,...row})=>{
-    const base={id:row.id,isRead:!Number(unread),createdAt:row.createdAt};
-    if (!Number(visible)) return {...base,type:'unavailable',postId:null,replyId:null,actorName:null,actorUsername:null,actorImage:null,message:'This activity is unavailable.'};
-    const grouped = row.type.startsWith('conversation_') && row.type.endsWith('_like');
-    const who = row.actorName || 'A member';
-    const other = Number(actors)-1;
-    const message = grouped ? who+(other ? ' and '+other+(other===1 ? ' other' : ' others') : '')+' liked your '+(row.replyId ? 'comment.' : 'post.')
-      : row.type==='direct_reply' ? who+' replied to your comment.'
-      : row.type==='reply' ? who+' replied to your '+(reading==='tarot' ? 'tarot reading.' : reading==='natal' ? 'astrology reading.' : 'post.') : row.message;
-    return {...row,...base,muted:!!Number(row.muted),message,type:grouped ? 'like' : row.type};
-  })});
+  const notifications = await Promise.all(rows.map(row => presentCommunityNotification(viewer, row)));
+  return res.json({unread,notifications});
 }

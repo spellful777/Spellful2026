@@ -42,13 +42,20 @@ function apiDevPlugin(): Plugin {
       if (startupMigration) {
         let closed = false;
         let stop: (() => void) | undefined;
-        server.httpServer?.once('close', () => { closed = true; stop?.(); });
+        let stopDeletion: (() => void) | undefined;
+        server.httpServer?.once('close', () => { closed = true; stop?.(); stopDeletion?.(); });
         void startupMigration.then(() => server.ssrLoadModule('/src/server/lib/moments-scheduler.ts'))
           .then(mod => {
             if (closed) return;
             stop = mod.stopMomentsScheduler;
             mod.startMomentsScheduler();
           }).catch(() => console.error('moments.scheduler.start_failed'));
+        void startupMigration.then(() => server.ssrLoadModule('/src/server/lib/account-deletion.ts'))
+          .then(mod => {
+            if (closed) return;
+            stopDeletion = mod.stopAccountDeletionScheduler;
+            mod.startAccountDeletionScheduler();
+          }).catch(() => console.error('account.deletion.scheduler_start_failed'));
       }
 
       server.middlewares.use(async (req, res, next) => {

@@ -9,6 +9,7 @@ import { parseSparkReading } from '@/lib/spark-reading';
 import { isSparkMediaId } from '@/lib/spark-media';
 import { fitsSparkMedia, maxSparkPhotos } from '@/server/lib/spark-media.js';
 import { SPARK_LIMIT, countSparkCharacters, sparkBodyHtml } from '@/lib/sparks';
+import { commentGifUrl } from '@/lib/spark-comments';
 import { renderSharedReading, sharedReadingSchema } from '@/lib/shared-reading';
 import { notifyCommunityMentions } from '@/server/lib/community-mention-notifications.js';
 /**
@@ -28,13 +29,14 @@ export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.status(401).json({ error: 'Sign in to post' });
 
-  const { categoryId, type = 'discussion', title, body = '', tags = '', imageUrl, poll, audience = 'public', quotedPostId, quotedReplyId, sharedReading, postLocation, sparkTopic, sparkReading, mediaIds = [] } = req.body as {
+  const { categoryId, type = 'discussion', title, body = '', tags = '', imageUrl, gifUrl: rawGif, poll, audience = 'public', quotedPostId, quotedReplyId, sharedReading, postLocation, sparkTopic, sparkReading, mediaIds = [] } = req.body as {
     categoryId?: number;
     type?: string;
     title?: string;
     body?: string;
     tags?: string;
     imageUrl?: string;
+    gifUrl?: unknown;
     audience?: string;
     quotedPostId?: number;
     quotedReplyId?: number;
@@ -53,13 +55,19 @@ export default async function handler(req: Request, res: Response) {
   const questionText = typeof body !== 'string' ? '' : type==='spark' ? body : communityQuestionText(body);
   const reportText = isOwlReport(questionText) ? questionText : (type !== 'spark' && typeof title==='string' && isOwlReport(title) ? title+' '+questionText : '');
   if (reportText) {
-    if (countSparkCharacters(reportText) > (type==='spark' ? SPARK_LIMIT : 500) || (Array.isArray(mediaIds) && mediaIds.length) || sparkReading || sharedReading || imageUrl)
+    if (countSparkCharacters(reportText) > (type==='spark' ? SPARK_LIMIT : 500) || (Array.isArray(mediaIds) && mediaIds.length) || sparkReading || sharedReading || imageUrl || rawGif != null)
       return res.status(400).json({error:'Please send a short text-only report.'});
     const link = reportText.match(/(?:^|\s)(?:https:\/\/spellful\.com)?\/community\/post\/(\d+)\b(?:#reply-(\d+))?/i);
     return receiveOwlReport(res,{member:session.user.id,postId:quotedPostId ?? (link ? Number(link[1]) : undefined),
       replyId:quotedReplyId ?? (link?.[2] ? Number(link[2]) : undefined),details:reportText,token:req.body.draftToken});
   }
   if (type === 'spark') {
+    const gifUrl = commentGifUrl(rawGif);
+    if (rawGif != null && !gifUrl) return res.status(400).json({ error: 'Invalid GIF link' });
+    if (gifUrl && imageUrl !== undefined) return res.status(400).json({ error: 'Choose one GIF or image attachment.' });
+    // Existing image storage and feed projections also carry animated GIFs.
+    // Keep the member's message separate so choosing a GIF never replaces it.
+    const postImageUrl = gifUrl ?? imageUrl;
     if (postLocation != null && (typeof postLocation !== 'string' || postLocation.length > 80 || /[\u0000-\u001f\u007f]/u.test(postLocation))) {
       return res.status(400).json({ error: 'Enter a city or place of up to 80 characters.' });
     }
@@ -74,17 +82,17 @@ export default async function handler(req: Request, res: Response) {
         return res.status(400).json({ error: 'This forecast has changed. Reopen the share from Home.' });
     }
     if (!Array.isArray(mediaIds) || mediaIds.length > maxSparkPhotos || !mediaIds.every(isSparkMediaId) ||
-        new Set(mediaIds).size !== mediaIds.length || (mediaIds.length && imageUrl !== undefined)) {
-      return res.status(400).json({ error: `Choose up to ${maxSparkPhotos} photos or one video.` });
+        new Set(mediaIds).size !== mediaIds.length || (mediaIds.length && postImageUrl !== undefined)) {
+      return res.status(400).json({ error: `Choose one GIF, up to ${maxSparkPhotos} photos, or one video.` });
     }
     if (typeof body !== 'string' || countSparkCharacters(body) > SPARK_LIMIT ||
-        (!body.trim() && !mediaIds.length && !reading)) {
+        (!body.trim() && !mediaIds.length && !reading && !gifUrl)) {
       return res.status(400).json({ error: `Add text up to ${SPARK_LIMIT} characters or attach media.` });
     }
     if (title !== undefined || tags || poll || sharedReading !== undefined) {
       return res.status(400).json({ error: 'Use a discussion for titles, polls, or readings.' });
     }
-    if (reading && (mediaIds.length || imageUrl !== undefined || quotedPostId !== undefined))
+    if (reading && (mediaIds.length || postImageUrl !== undefined || quotedPostId !== undefined))
       return res.status(400).json({ error: 'A reading Spark can contain one reading attachment.' });
     if (quotedReplyId !== undefined && (!Number.isSafeInteger(quotedReplyId) || quotedReplyId < 1 || !quotedPostId)) return res.sendStatus(400);
     let originalSparkId: number | null = null;
@@ -103,7 +111,7 @@ export default async function handler(req: Request, res: Response) {
             sql`${communityReplies.id} in (${readableReplies(session.user.id)})`)).limit(1);
         if (!reply) return res.status(404).json({error: 'Original reply unavailable.'});
       }
-      if (mediaIds.length || imageUrl !== undefined) {
+      if (mediaIds.length || postImageUrl !== undefined) {
         return res.status(400).json({ error: 'Quotes and reshares use the original Spark’s attachments.' });
       }
     }
@@ -144,14 +152,14 @@ export default async function handler(req: Request, res: Response) {
       }
       const uploads = mediaIds.length ? await tx.select({ id: sparkMediaUploads.id, kind: sparkMediaUploads.kind })
         .from(sparkMediaUploads).where(and(inArray(sparkMediaUploads.id, mediaIds),
-          eq(sparkMediaUploads.userId, session.user.id), isNull(sparkMediaUploads.postId)))
+          eq(sparkMediaUploads.userId, session.user.id), isNull(sparkMediaUploads.postId), isNull(sparkMediaUploads.replyId)))
         .orderBy(asc(sparkMediaUploads.id)).for('update') : [];
       if (uploads.length !== mediaIds.length || !fitsSparkMedia(uploads.map(upload => upload.kind))) return null;
       const byId = new Map(uploads.map(upload => [upload.id, upload]));
       const first = await claimFirstPost(tx,session.user.id);
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, forumPost: categoryId !== undefined, type, title: text, body: sparkBodyHtml(text),
-        replyPolicy, allowReshares, audience, imageUrl: imageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, postLocation: location, sparkTopic: topic, sparkReading: reading,
+        replyPolicy, allowReshares, audience, imageUrl: postImageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, postLocation: location, sparkTopic: topic, sparkReading: reading,
         sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
       }).$returningId();
       if (uploads.length) await tx.update(sparkMediaUploads).set({ postId: created.id })
@@ -165,7 +173,7 @@ export default async function handler(req: Request, res: Response) {
     return res.status(201).json({ id: spark.id });
   }
 
-  if (!Array.isArray(mediaIds) || mediaIds.length) return res.status(400).json({ error: 'Attachments are available for Sparks.' });
+  if (!Array.isArray(mediaIds) || mediaIds.length || rawGif != null) return res.status(400).json({ error: 'Attachments are available for feed posts.' });
   if (!categoryId || typeof title !== 'string' || !title.trim() || typeof body !== 'string' ||
       (!body.trim() && sharedReading === undefined)) {
     return res.status(400).json({ error: 'Category, title, and a body or reading are required' });

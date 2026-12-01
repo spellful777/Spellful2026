@@ -1,7 +1,7 @@
 name: Upload Spellful to TestFlight
 on:
   push:
-    branches: [release/spellful-8]
+    branches: [release/spellful-8, release/app-store-20261130]
     paths: ['.github/workflows/testflight.yml']
   workflow_dispatch:
     inputs:
@@ -9,6 +9,12 @@ on:
         description: Unused App Store Connect build number for version 1.0
         required: true
         type: string
+      backend:
+        description: Backend used by the bundled iOS client (production for App Store review)
+        required: true
+        type: choice
+        default: production
+        options: [production, staging]
 permissions:
   contents: read
 concurrency: spellful-testflight
@@ -16,12 +22,16 @@ jobs:
   upload:
     if: >-
       (github.event_name == 'workflow_dispatch' &&
-        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/spellful-8')) ||
-      (github.event_name == 'push' && github.ref == 'refs/heads/release/spellful-8' &&
+        (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/spellful-8' || github.ref == 'refs/heads/codex/godaddy-production-start' || github.ref == 'refs/heads/release/app-store-20261130')) ||
+      (github.event_name == 'push' && (github.ref == 'refs/heads/release/spellful-8' || github.ref == 'refs/heads/release/app-store-20261130') &&
         contains(github.event.head_commit.message, '[testflight]'))
     environment: testflight
     runs-on: macos-26-intel
     timeout-minutes: 90
+    env:
+      BUILD_NUMBER: ${{ inputs.build_number || '12' }}
+      IOS_RELEASE_TARGET: ${{ inputs.backend || 'production' }}
+      VITE_IOS_API_ORIGIN: ${{ inputs.backend == 'staging' && 'https://avh0nx8j7l.c39.airoapp.ai' || 'https://spellful.com' }}
     steps:
       - name: Check distribution signing inputs
         env:
@@ -37,13 +47,38 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
-      - run: npm run cap:sync:ios
+      - name: Verify the selected build number is unused
         env:
-          VITE_IOS_API_ORIGIN: ${{ vars.VITE_IOS_API_ORIGIN }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/app-store-status.mjs --assert-unused-build "$BUILD_NUMBER"
+      - name: Verify supported Apple build tools
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 - <<'PY'
+          import subprocess
+          xcode = subprocess.check_output(['xcodebuild', '-version'], text=True).splitlines()[0].split()[1]
+          sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-version'], text=True).strip()
+          assert int(xcode.split('.')[0]) >= 26, 'Xcode 26 or later is required'
+          assert int(sdk.split('.')[0]) >= 26, 'iOS 26 SDK or later is required'
+          PY
+      - run: npm ci
+      - run: npm run type-check
+      - run: node --test scripts/app-store-status.test.mjs scripts/ios-release-manifest.test.mjs
+      - name: Check purchase policy, deletion scheduling and native request handling
+        run: >-
+          npx vitest run src/server/lib/apple-verification.test.ts
+          src/server/lib/plus-entitlement-environment.test.ts
+          src/server/api/plus/apple-notify/POST.test.ts
+          src/server/lib/account-deletion.test.ts
+          src/lib/__tests__/native-api.test.ts
+      - run: npm run cap:sync:ios
+      - name: Record the bundled source and backend
+        run: node scripts/ios-release-manifest.mjs
       - name: Sign archive and upload to App Store Connect
         env:
-          BUILD_NUMBER: ${{ inputs.build_number || '11' }}
           ASC_TEAM: ${{ secrets.ASC_TEAM_ID }}
           ASC_KEY: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
@@ -110,11 +145,23 @@ jobs:
           app="$archive/Products/Applications/App.app"
           /usr/bin/codesign --verify --deep --strict "$app"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$BUILD_NUMBER"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = 'com.spellful.app'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = '1.0'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$app/Info.plist")" = 'false'
+          cmp ios/App/App/public/ios-release.json "$app/public/ios-release.json"
+          test -f "$app/PrivacyInfo.xcprivacy"
           python3 - <<'PY'
           import os, plistlib
           for destination in ('export', 'upload'):
               with open(os.path.join(os.environ['RUNNER_TEMP'], destination + '.plist'), 'wb') as f:
-                  plistlib.dump(dict(method='app-store-connect',destination=destination,teamID=os.environ['ASC_TEAM'],signingStyle='manual',signingCertificate='Apple Distribution',provisioningProfiles={'com.spellful.app':os.environ['PROFILE_UUID']},manageAppVersionAndBuildNumber=False),f)
+                  plistlib.dump(dict(method='app-store-connect',destination=destination,teamID=os.environ['ASC_TEAM'],signingStyle='manual',signingCertificate='Apple Distribution',provisioningProfiles={'com.spellful.app':os.environ['PROFILE_UUID']},manageAppVersionAndBuildNumber=False,testFlightInternalTestingOnly=False),f)
           PY
           xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/ipa" "${auth[@]}"
           xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$RUNNER_TEMP/upload.plist" -exportPath "$RUNNER_TEMP/upload" "${auth[@]}"
+      - name: Verify Apple processing and update What to Test
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_INTERNAL_BETA_GROUP: Spellful Internal QA
+        run: node scripts/testflight-notes.mjs "$BUILD_NUMBER" app-store-launch/testflight-what-to-test.txt

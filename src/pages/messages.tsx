@@ -3,7 +3,7 @@ import { parseInboxGroups, type GroupSummary } from '@/lib/inbox-groups';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { uploadedMediaUrl } from '@/lib/native-api';
-import { Link, useSearchParams, useNavigate } from 'react-router';
+import { Link, useSearchParams, useNavigate, useLocation } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSession } from '@/lib/auth/auth-client';
@@ -116,6 +116,12 @@ interface Message {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+function positiveMessageId(value: string | null): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
+}
 
 function richCardPreview(systemMessage: string): string {
   try {
@@ -506,6 +512,8 @@ function DesktopThread({
                   )}
                   <motion.div
                     id={`msg-${msg.id}`}
+                    data-message-id={msg.id}
+                    tabIndex={-1}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95 }}
@@ -904,7 +912,24 @@ function DesktopThread({
 export default function MessagesPage() {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const directConversationId = positiveMessageId(searchParams.get('conversation'));
+  const directMessageId = positiveMessageId(searchParams.get('message'));
+  const invalidMessageLink = (searchParams.has('conversation') && !directConversationId)
+    || (searchParams.has('message') && (!directMessageId || !directConversationId));
+  const fromActivity = (location.state as { fromActivity?: boolean } | null)?.fromActivity === true;
+  function returnToActivity() {
+    if (fromActivity && Number(window.history.state?.idx) > 0) navigate(-1);
+    else navigate('/community/notifications');
+  }
+  const [messageLinkError, setMessageLinkError] = useState<string | null>(null);
+  const [viewingMessageId, setViewingMessageId] = useState<number | null>(null);
+  const messageTargetRef = useRef<number | null>(null);
+  const openedDirectLink = useRef('');
+  const focusedTarget = useRef<number | null>(null);
+  const threadOpenGeneration = useRef(0);
+  const folderLoadGeneration = useRef(0);
   const sharePost = searchParams.get('sharePost');
   const sharingPost = !!sharePost && /^[1-9]\d{0,9}$/.test(sharePost);
   function clearShare() {
@@ -1273,10 +1298,13 @@ export default function MessagesPage() {
     const controller = new AbortController();
     void (async () => {
       const [thread, keys] = await Promise.all([
-        fetch(`/api/conversations/${request.conversationId}/messages`, { credentials: 'include', signal: controller.signal }),
+        fetch(`/api/conversations/${request.conversationId}/messages${directConversationId === request.conversationId && directMessageId ? `?target=${directMessageId}` : ''}`, { credentials: 'include', signal: controller.signal }),
         fetch(`/api/keys?userId=${encodeURIComponent(request.requesterId)}`, { credentials: 'include', signal: controller.signal }),
       ]);
-      if (!thread.ok) throw new Error('Could not read request');
+      if (!thread.ok) {
+        if ([403, 404].includes(thread.status)) setMessageLinkError('This message is no longer available.');
+        throw new Error('Could not read request');
+      }
       const data = await thread.json() as Message[] | { messages: Message[] };
       const key = keys.ok ? (await keys.json()).publicKey as string | undefined : undefined;
       const rows = await decryptAll(Array.isArray(data) ? data : data.messages, key ?? null);
@@ -1285,7 +1313,7 @@ export default function MessagesPage() {
     return () => controller.abort();
     // A background refresh should not reopen the same request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openedRequest, keyReady]);
+  }, [openedRequest, keyReady, directConversationId, directMessageId]);
 
   // ── Accept / decline a message request (mobile + desktop shared handler) ──
   async function handleMsgRequest(reqId: number, action: 'accept' | 'decline') {
@@ -1554,7 +1582,7 @@ export default function MessagesPage() {
 
   useEffect(() => {
     const withUsername = searchParams.get('with');
-    if (!withUsername || !myId || !keyReady) return;
+    if (!withUsername || directConversationId || !myId || !keyReady) return;
 
     async function openOrCreate() {
       const profileRes = await fetch(`/api/profile/${withUsername}`, { credentials: 'include' });
@@ -1578,6 +1606,62 @@ export default function MessagesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, myId, keyReady]);
 
+  // Activity opens an existing conversation, never creates a different one.
+  useEffect(() => {
+    if (!myId) return;
+    if (invalidMessageLink) {
+      activeConvIdRef.current = null;
+      setActiveConvId(null);
+      setMessages([]);
+      setMessageLinkError('This message link is invalid.');
+      return;
+    }
+    if (!directConversationId || !keyReady || loadingConvs || convLoadError) return;
+    const key = `${myId}:${directConversationId}:${directMessageId ?? ''}`;
+    if (openedDirectLink.current === key) return;
+    const conversation = conversations.find(item => item.id === directConversationId);
+    const request = msgRequests.find(item => item.conversationId === directConversationId);
+    if (!conversation && !request && !msgRequestsLoaded) return;
+    openedDirectLink.current = key;
+    setMessageLinkError(null);
+    setShowCompose(false);
+    setActiveGroupId(null);
+    focusedTarget.current = null;
+    if (request) {
+      activeConvIdRef.current = null;
+      setActiveConvId(null);
+      setMessages([]);
+      setFolder('requests');
+      setInboxFilter('requests');
+      setMobileView('list');
+      setOpenedRequest(request.id);
+      setViewingMessageId(directMessageId);
+      messageTargetRef.current = directMessageId;
+    } else if (conversation?.otherUser) {
+      setInboxFilter('all');
+      void openConversation(conversation.id, conversation.otherUser, '', directMessageId);
+    } else {
+      activeConvIdRef.current = null;
+      setActiveConvId(null);
+      setActiveOtherUser(null);
+      setMessages([]);
+      setMobileView('list');
+      setMessageLinkError('This conversation is no longer available.');
+    }
+    // Opening is keyed to the URL; polling must not reset the reading position.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myId, directConversationId, directMessageId, invalidMessageLink, keyReady, loadingConvs, convLoadError, conversations, msgRequests, msgRequestsLoaded]);
+
+  useEffect(() => {
+    const target = viewingMessageId;
+    if (!target || loadingMsgs || focusedTarget.current === target) return;
+    const loaded = messages.some(message => message.id === target) || requestMessages?.some(message => message.id === target);
+    if (!loaded) return;
+    focusedTarget.current = target;
+    scrollToMessage(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, requestMessages, loadingMsgs, viewingMessageId]);
+
   // ── Decrypt helper ────────────────────────────────────────────────────────
 
   async function decryptAll(raw: Message[], theirKey: string | null): Promise<Message[]> {
@@ -1600,8 +1684,14 @@ export default function MessagesPage() {
 
   // ── Open a conversation ───────────────────────────────────────────────────
 
-  async function openConversation(convId: number, other: OtherUser, initialDraft = '') {
+  async function openConversation(convId: number, other: OtherUser, initialDraft = '', targetId: number | null = null) {
+    const generation = ++threadOpenGeneration.current;
+    ++folderLoadGeneration.current;
     activeConvIdRef.current = convId;
+    messageTargetRef.current = targetId;
+    setViewingMessageId(targetId);
+    focusedTarget.current = null;
+    setMessageLinkError(null);
     setOtherUserPublicKey(null);
     setActiveConvId(convId);
     setActiveOtherUser(other);
@@ -1637,9 +1727,9 @@ export default function MessagesPage() {
       fetch(`/api/conversations/${convId}/wallpaper`, { credentials: 'include' }).catch(() => null),
       fetch(`/api/coven/status/${other.id}`, { credentials: 'include' }).catch(() => null),
     ]);
-    if (activeConvIdRef.current !== convId) return;
+    if (activeConvIdRef.current !== convId || generation !== threadOpenGeneration.current) return;
     const theirKey = keyRes?.ok ? ((await keyRes.json() as { publicKey?: string }).publicKey ?? null) : null;
-    if (activeConvIdRef.current !== convId) return;
+    if (activeConvIdRef.current !== convId || generation !== threadOpenGeneration.current) return;
     setOtherUserPublicKey(theirKey);
     if (wallpaperRes?.ok) {
       const wp = await wallpaperRes.json() as WallpaperPrefs;
@@ -1658,8 +1748,8 @@ export default function MessagesPage() {
       setIsCoven(false);
     }
 
-    if (activeConvIdRef.current !== convId) return;
-    await loadFolder('inbox', convId, theirKey);
+    if (activeConvIdRef.current !== convId || generation !== threadOpenGeneration.current) return;
+    await loadFolder('inbox', convId, theirKey, targetId);
     setConversations(prev => prev.map(c => c.id === convId ? { ...c, unreadCount: 0 } : c));
 
   }
@@ -1727,9 +1817,12 @@ export default function MessagesPage() {
     setShowSearch(false);
     // Give the panel time to close, then scroll the element into view
     setTimeout(() => {
-      const el = document.getElementById(`msg-${messageId}`);
+      // Mobile and desktop threads coexist; choose the visible element.
+      const candidates = Array.from(document.querySelectorAll<HTMLElement>(`[data-message-id="${messageId}"]`));
+      const el = candidates.find(node => node.getClientRects().length > 0) ?? candidates[0];
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+        el.focus({ preventScroll: true });
         el.classList.add('msg-highlight');
         setTimeout(() => el.classList.remove('msg-highlight'), 1800);
       }
@@ -1738,21 +1831,41 @@ export default function MessagesPage() {
 
   // ── Load folder messages ──────────────────────────────────────────────────
 
-  async function loadFolder(f: Folder, convId: number, theirKey: string | null) {
+  async function loadFolder(f: Folder, convId: number, theirKey: string | null, targetId: number | null = null) {
+    const generation = ++folderLoadGeneration.current;
+    const isCurrent = () => activeConvIdRef.current === convId
+      && generation === folderLoadGeneration.current && messageTargetRef.current === targetId;
+    setMessageLinkError(null);
     setLoadingMsgs(true);
     setThreadLoadError(false);
     try {
       const statusParam = f === 'drafts' ? 'draft' : f === 'trash' ? 'trashed' : '';
-      const url = `/api/conversations/${convId}/messages${statusParam ? `?status=${statusParam}` : ''}`;
+      const query = new URLSearchParams();
+      if (statusParam) query.set('status', statusParam);
+      if (targetId) query.set('target', String(targetId));
+      const url = `/api/conversations/${convId}/messages${query.size ? `?${query}` : ''}`;
       const res = await fetch(url, { credentials: 'include' });
-      if (!res.ok) throw new Error('Conversation request failed');
+      if (!res.ok) {
+        if (isCurrent() && [403, 404].includes(res.status)) {
+          setMessages([]);
+          setMessageLinkError(targetId ? 'This message is no longer available.' : 'This conversation is no longer available.');
+        }
+        throw new Error('Conversation request failed');
+      }
       const responseData = await res.json() as { messages?: Message[]; hasMore?: boolean; oldestId?: number | null } | Message[];
       // Handle both old array format and new { messages, hasMore, oldestId } format
       const raw = Array.isArray(responseData) ? responseData : (responseData.messages ?? []);
       const hasMore = !Array.isArray(responseData) ? (responseData.hasMore ?? false) : false;
       const oldestId = !Array.isArray(responseData) ? (responseData.oldestId ?? null) : null;
+      if (targetId && !raw.some(message => message.id === targetId && !message.deletedAt)) {
+        if (isCurrent()) {
+          setMessages([]);
+          setMessageLinkError('This message is no longer available.');
+        }
+        return;
+      }
       const decrypted = await decryptAll(raw, theirKey);
-      if (activeConvIdRef.current !== convId) return;
+      if (!isCurrent()) return;
       setMessages(decrypted);
       setHasMoreMessages(hasMore);
       setOldestMsgId(oldestId ?? (decrypted[0]?.id ?? null));
@@ -1762,9 +1875,9 @@ export default function MessagesPage() {
         lastMsgTimestampRef.current = latest.createdAt;
       }
     } catch {
-      if (activeConvIdRef.current === convId) setThreadLoadError(true);
+      if (isCurrent()) setThreadLoadError(true);
     } finally {
-      if (activeConvIdRef.current === convId) setLoadingMsgs(false);
+      if (isCurrent()) setLoadingMsgs(false);
     }
   }
 
@@ -1792,6 +1905,8 @@ export default function MessagesPage() {
   // ── Switch folder ─────────────────────────────────────────────────────────
 
   async function switchFolder(f: Folder) {
+    messageTargetRef.current = null;
+    setViewingMessageId(null);
     setFolder(f);
     if (activeConvId !== null) {
       await loadFolder(f, activeConvId, otherUserPublicKey);
@@ -1841,7 +1956,7 @@ export default function MessagesPage() {
       setIsOffline(false);
       // Reconnected — refresh inbox and active thread to catch up on missed events
       void loadConversations(false);
-      if (activeConvIdRef.current && folder === 'inbox') {
+      if (activeConvIdRef.current && folder === 'inbox' && !messageTargetRef.current) {
         void (async () => {
           const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
           const res = await fetch(
@@ -1874,7 +1989,7 @@ export default function MessagesPage() {
           // Refresh inbox list so unread counts + last-message preview update
           void loadConversations(false);
           // If the event is for the active DM thread, fetch new messages
-          if (p.conversationId === activeConvIdRef.current && folder === 'inbox') {
+          if (p.conversationId === activeConvIdRef.current && folder === 'inbox' && !messageTargetRef.current) {
             void (async () => {
               const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
               const res = await fetch(
@@ -1968,6 +2083,7 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!activeConvId || folder !== 'inbox') return;
     const poll = async () => {
+      if (messageTargetRef.current) return;
       const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
       const res = await fetch(`/api/conversations/${activeConvId}/messages/since?after=${encodeURIComponent(after)}`, { credentials: 'include' });
       if (!res.ok) return;
@@ -2022,6 +2138,7 @@ export default function MessagesPage() {
   // ── Scroll to bottom on new messages ─────────────────────────────────────
 
   useEffect(() => {
+    if (messageTargetRef.current) return;
     const list = mobileMessageList.current;
     if (list) {
       list.scrollTop = list.scrollHeight;
@@ -2243,7 +2360,7 @@ export default function MessagesPage() {
         <div className="text-center space-y-4">
           <MessageCircle className="w-12 h-12 mx-auto" style={{ color: 'hsl(var(--muted-foreground))' }} />
           <p style={{ color: 'hsl(var(--muted-foreground))' }}>{pageContent.signInPrompt}</p>
-          <Button onClick={() => navigate('/login')} className="bg-primary text-primary-foreground">
+          <Button onClick={() => navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`)} className="bg-primary text-primary-foreground">
             {pageContent.signInButton}
           </Button>
         </div>
@@ -2340,6 +2457,19 @@ export default function MessagesPage() {
                   </motion.button>
   );
 
+  const messageLinkNotice = (fromActivity || messageLinkError || viewingMessageId) ? (
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3 text-sm" aria-live="polite">
+          {fromActivity && <button className="inline-flex min-h-11 items-center gap-2 text-primary" onClick={returnToActivity}><ArrowLeft className="h-4 w-4" />Back to Activity</button>}
+          {messageLinkError && <p role="status" className="text-muted-foreground">{messageLinkError}</p>}
+          {!messageLinkError && viewingMessageId && activeConvId && activeOtherUser && (
+            <button className="min-h-11 text-primary underline underline-offset-4" onClick={() => {
+              setSearchParams(params => { const next = new URLSearchParams(params); next.delete('message'); return next; }, { replace: true, state: location.state });
+            }}>Latest messages</button>
+          )}
+          {messageLinkError && <Link to="/community/notifications" className="min-h-11 inline-flex items-center text-primary">Return to Activity</Link>}
+        </div>
+      ) : null;
+
   return (
     <>
       <Helmet>
@@ -2347,6 +2477,8 @@ export default function MessagesPage() {
         <meta name="description" content="Private encrypted messages between Spellful members." />
         <meta name="robots" content="noindex" />
       </Helmet>
+
+      <div className={mobileView === 'thread' ? 'hidden md:block' : ''}>{messageLinkNotice}</div>
 
       {/* Horoscope popup removed — now shown as inline strip in sidebar */}
 
@@ -2488,8 +2620,8 @@ export default function MessagesPage() {
                     </button>
                     {openedRequest === req.id && (
                       <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg bg-background p-3 text-sm">
-                        {!requestMessages ? 'Loading message…' : requestMessages.map(message => (
-                          <p key={message.id} className="break-words">{message.plaintext ?? 'Encrypted message'}</p>
+                        {!requestMessages ? (messageLinkError ?? (requestError ? 'Could not load this request.' : 'Loading message…')) : requestMessages.map(message => (
+                          <p key={message.id} data-message-id={message.id} tabIndex={-1} className="break-words">{message.plaintext ?? 'Encrypted message'}</p>
                         ))}
                       </div>
                     )}
@@ -3002,7 +3134,7 @@ export default function MessagesPage() {
                   background: 'hsl(var(--card))',
                 }}>
                 <button
-                  onClick={() => setMobileView('list')}
+                  onClick={() => fromActivity ? returnToActivity() : setMobileView('list')}
                   className="flex items-center gap-0.5 -ml-1 py-1 pr-2 rounded-lg active:opacity-60 transition-opacity"
                   aria-label="Back">
                   <ArrowLeft className="w-5 h-5" style={{ color: 'hsl(var(--primary))' }} />
@@ -3076,6 +3208,8 @@ export default function MessagesPage() {
                   </button>
                 </div>
               </div>
+
+              {messageLinkNotice}
 
               {/* ── Phase 5: Mobile search panel ── */}
               <AnimatePresence>
@@ -3194,7 +3328,7 @@ export default function MessagesPage() {
                   <div className="py-12 text-center">
                     <p className="mb-3 text-sm text-muted-foreground">Couldn’t load this conversation.</p>
                     <Button variant="outline" onClick={() => {
-                      if (activeConvId) void loadFolder(folder, activeConvId, otherUserPublicKey);
+                      if (activeConvId) void loadFolder(folder, activeConvId, otherUserPublicKey, messageTargetRef.current);
                     }}>Try again</Button>
                   </div>
                 ) : loadingMsgs ? (
@@ -3235,6 +3369,8 @@ export default function MessagesPage() {
                             exit={{ opacity: 0, scale: 0.9 }}
                             transition={{ duration: 0.18 }}
                             id={`msg-${msg.id}`}
+                    data-message-id={msg.id}
+                    tabIndex={-1}
                             className={'flex ' + (isMine ? 'justify-end' : 'justify-start')}>
                             <div className={isSystem ? 'w-full' : 'min-w-0 max-w-[78%] [overflow-wrap:anywhere]'} style={{ marginLeft: isSystem ? 'auto' : undefined, marginRight: isSystem ? 'auto' : undefined }}>
                             <div className="relative group">
@@ -3810,6 +3946,13 @@ export default function MessagesPage() {
                             <p className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>@{req.requesterUsername}</p>
                           )}
                         </div>
+                        {openedRequest === req.id && (
+                          <div className="max-h-48 min-w-0 space-y-2 overflow-y-auto rounded-lg bg-background p-3 text-sm">
+                            {!requestMessages ? (messageLinkError ?? (requestError ? 'Could not load this request.' : 'Loading message…')) : requestMessages.map(message => (
+                              <p key={message.id} data-message-id={message.id} tabIndex={-1} className="break-words">{message.plaintext ?? 'Encrypted message'}</p>
+                            ))}
+                          </div>
+                        )}
                         <div className="flex gap-1.5 flex-shrink-0">
                           <Button size="sm" disabled={requestActionId === req.id}
                             className="h-7 text-xs"

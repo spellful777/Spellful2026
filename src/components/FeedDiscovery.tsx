@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import FeedProfilePreview from './FeedProfilePreview';
 import FollowMember from './FollowMember';
+import { OfficialAccountBadge } from './OfficialAccountBadge';
 import type { Person } from '@/lib/people-discovery';
 import { guestDismissed } from './PeopleDiscovery';
 import { uploadedMediaUrl } from '@/lib/native-api';
@@ -38,10 +39,10 @@ export default function FeedDiscovery({ viewer }: { viewer?: string }) {
     {showPeople && <section aria-labelledby="suggested-heading">
       <div className="discovery-title"><h2 id="suggested-heading">Suggested people</h2><Link to={viewer ? "/community/discover" : "/login?redirect=%2Fcommunity%2Fdiscover"}>See all</Link></div>
       {suggestions.map(person => <div className="discovery-person" key={person.id}>
-        <FeedProfilePreview className="discovery-identity" slug={person.username || '~' + person.id} name={viewer ? person.name || person.username || 'Member' : '@' + person.username}>
+        <FeedProfilePreview className="discovery-identity" slug={person.username || '~' + person.id} name={viewer ? person.name || person.username || 'Member' : '@' + person.username} official={person.authorOfficial}>
           <img alt="" width="36" height="36" src={uploadedMediaUrl(profileAvatar(person.image))} loading="lazy"
             onError={event => { if (event.currentTarget.getAttribute('src') !== STARTER_AVATAR.src) event.currentTarget.src = STARTER_AVATAR.src; }} />
-          <span><strong>{viewer ? person.name || person.username || 'Member' : '@' + person.username}</strong>
+          <span><strong>{viewer ? person.name || person.username || 'Member' : '@' + person.username}<OfficialAccountBadge official={person.authorOfficial} /></strong>
             <small>{person.reason}</small></span>
         </FeedProfilePreview>
         <FollowMember author={person.id} name={viewer ? person.name || person.username || 'member' : '@' + person.username} initial={person.following} />

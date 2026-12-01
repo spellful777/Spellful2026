@@ -3,7 +3,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { isSparkMediaId, sparkMediaPath, sparkMediaConfigPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
 
 type Upload = {
@@ -234,10 +234,12 @@ function AttachmentThumbnail({ upload, disabled, onRemove, onRetry }: {
   );
 }
 
-export function SparkAttachments({ attachments, disabled, photosOnly = false }: {
+export function SparkAttachments({ attachments, disabled, photosOnly = false, actions, ariaLabel }: {
   attachments: ReturnType<typeof useSparkAttachments>;
   photosOnly?: boolean;
   disabled: boolean;
+  actions?: ReactNode;
+  ariaLabel?: string;
 }) {
   const { limits, uploads, error, select, discard, retry, busy, checking, refreshAvailability,
     replacement, confirmReplacement, cancelReplacement } = attachments;
@@ -247,7 +249,7 @@ export function SparkAttachments({ attachments, disabled, photosOnly = false }: 
   const kind = uploads[0]?.kind;
   const unavailable = disabled || busy || !limits?.enabled;
   const mb = 1024 * 1024;
-  return <section className="spark-draft-media" aria-label={photosOnly ? 'Reply photos' : 'Post attachments'}>
+  return <section className="spark-draft-media" aria-label={ariaLabel ?? (photosOnly ? 'Reply photos' : 'Post attachments')}>
     {uploads.length > 0 && <div className="spark-draft-preview">
       <div className="spark-draft-thumbnails" data-single={uploads.length === 1}>
         {uploads.map(upload => <AttachmentThumbnail key={upload.id} upload={upload} disabled={disabled || busy}
@@ -264,6 +266,7 @@ export function SparkAttachments({ attachments, disabled, photosOnly = false }: 
         aria-describedby={labelId + '-limits ' + labelId + '-video'} onClick={() => video.current?.click()}>
         <Video className="size-5" aria-hidden="true" /> Video
       </button>}
+      {actions}
       <input type="file" hidden ref={photos} multiple accept={[...photoTypes, 'image/heic', 'image/heif', ...photoExtensions].join(',')}
         onChange={event => { select(event.currentTarget.files, 'photo'); event.currentTarget.value = ''; }} />
       {!photosOnly && <input type="file" hidden ref={video} accept={[...videoTypes, ...videoExtensions].join(',')}

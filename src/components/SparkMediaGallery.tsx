@@ -1,7 +1,7 @@
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { CommunityPostBody } from './CommunityPostBody';
 import { ReplyGif } from './ReplyGif';
-import { sparkReplyPath } from '@/lib/spark-comments';
+import { commentGifUrl, sparkReplyPath } from '@/lib/spark-comments';
 import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -51,6 +51,7 @@ export function OriginalSparkCard({ spark }: { spark?: OriginalSpark | null }) {
     <SparkMediaGallery media={spark.sparkMedia} />
     {spark.sparkReading && <SparkReadingAttachment reading={spark.sparkReading} postId={spark.id} />}
     {spark.imageUrl && !spark.sparkMedia?.length && /^https:\/\//i.test(spark.imageUrl) &&
-      <img src={spark.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="mt-2 aspect-video w-full rounded-lg object-cover" />}
+      (commentGifUrl(spark.imageUrl) ? <ReplyGif url={spark.imageUrl} className="post-gif" />
+        : <img src={spark.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="mt-2 aspect-video w-full rounded-lg object-cover" />)}
   </div>;
 }

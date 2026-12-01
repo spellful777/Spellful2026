@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { upsertSubscription, getEntitlement } from '@/server/lib/plus-entitlement.js';
-import { appleVerifier, appleVerificationStatus } from '@/server/lib/apple-verification';
+import { verifyApplePurchase, appleVerificationStatus } from '@/server/lib/apple-verification';
+import { assertAppleEnvironmentAllowed, normalizeAppleEnvironment } from '@/server/lib/apple-store-policy';
 import { db } from '@/server/db/client.js';
 import { plusSubscriptions } from '@/server/db/schema.js';
 import { eq } from 'drizzle-orm';
@@ -21,7 +22,7 @@ export default async function handler(req: Request, res: Response): Promise<void
   }
 
   try {
-    const txn = await appleVerifier().verifyAndDecodeTransaction(signedTransaction);
+    const txn = await verifyApplePurchase(signedTransaction, session.user.id);
     if (!txn?.originalTransactionId || !txn?.productId || !txn.expiresDate || !txn.signedDate) {
       res.status(400).json({ error: 'INVALID_TRANSACTION' });
       return;
@@ -29,13 +30,18 @@ export default async function handler(req: Request, res: Response): Promise<void
 
     // Legacy StoreKit transactions can omit the account token. Restore those
     // only for the Spellful account already bound to the original transaction.
-    const [known] = await db.select({ owner: plusSubscriptions.userId }).from(plusSubscriptions)
+    const environment = assertAppleEnvironmentAllowed(session.user.id, txn.environment);
+    const [known] = await db.select({ owner: plusSubscriptions.userId, environment: plusSubscriptions.environment }).from(plusSubscriptions)
       .where(eq(plusSubscriptions.appleOriginalTransactionId, txn.originalTransactionId)).limit(1);
     const matches = txn.appAccountToken
       ? txn.appAccountToken.toLowerCase() === await purchaseAccountToken(session.user.id)
       : known?.owner === session.user.id;
     if (!matches || (known && known.owner !== session.user.id)) {
       res.status(403).json({ error: 'ACCOUNT_MISMATCH' });
+      return;
+    }
+    if (known && normalizeAppleEnvironment(known.environment) !== environment) {
+      res.status(403).json({ error: 'TRANSACTION_ENVIRONMENT_MISMATCH' });
       return;
     }
 
@@ -45,7 +51,6 @@ export default async function handler(req: Request, res: Response): Promise<void
       return;
     }
 
-    const environment = txn.environment ?? 'production';
     const expiresAt = txn.expiresDate ? new Date(txn.expiresDate) : null;
     const cancelledAt = txn.revocationDate ? new Date(txn.revocationDate) : null;
     const status = cancelledAt ? 'refunded' : 'active';

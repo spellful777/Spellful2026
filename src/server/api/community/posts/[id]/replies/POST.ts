@@ -3,7 +3,7 @@ import { OWL_ID, isOwlReport } from '@/lib/spellful-owl';
 import { owlConversation } from '@/server/lib/community-owl.js';
 import { receiveOwlReport } from '@/server/lib/owl-report.js';
 import { isSparkMediaId } from '@/lib/spark-media';
-import { maxSparkPhotos } from '@/server/lib/spark-media.js';
+import { fitsSparkMedia, maxSparkPhotos } from '@/server/lib/spark-media.js';
 import { replyPreviewFields } from '@/server/lib/reply-preview.js';
 import { replyPermission } from '@/server/lib/conversation-settings.js';
 import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
@@ -48,10 +48,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const spark = post.type === 'spark';
   if (!Array.isArray(mediaIds) || mediaIds.length > maxSparkPhotos ||
       !mediaIds.every(isSparkMediaId) || new Set(mediaIds).size !== mediaIds.length) {
-    return res.status(400).json({ error: 'Invalid reply photos.' });
+    return res.status(400).json({ error: 'Invalid reply attachments.' });
   }
   const gifUrl = commentGifUrl(rawGif);
   if (rawGif != null && !gifUrl) return res.status(400).json({ error: 'Invalid GIF link' });
+  if (gifUrl && mediaIds.length) return res.status(400).json({ error: 'Choose one GIF, photos, or one video.' });
   if (typeof body !== 'string' || (!body.trim() && !gifUrl && !mediaIds.length && sharedReading === undefined)) {
     return res.status(400).json({ error: 'body is required' });
   }
@@ -94,25 +95,27 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   }
 
   if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
-  let invalidPhotos = false;
+  let invalidMedia = false;
   const {item, replay, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['reply', postId, req.body], async tx => {
     const [allowed] = await tx.select({ canReply: replyPermission(session.user.id) }).from(communityPosts)
       .where(visiblePostForMember(postId, session.user.id)).limit(1).for('update');
     if (!allowed?.canReply) return null;
-    if (mediaIds.length) {
-      const owned = await tx.select({ id: sparkMediaUploads.id }).from(sparkMediaUploads)
-        .where(and(inArray(sparkMediaUploads.id, mediaIds), eq(sparkMediaUploads.userId, session.user.id),
-          eq(sparkMediaUploads.kind, 'photo'), isNull(sparkMediaUploads.postId), isNull(sparkMediaUploads.replyId)))
-        .orderBy(asc(sparkMediaUploads.id)).for('update');
-      if (owned.length !== mediaIds.length) { invalidPhotos = true; return null; }
+    const uploads = mediaIds.length ? await tx.select({ id: sparkMediaUploads.id, kind: sparkMediaUploads.kind }).from(sparkMediaUploads)
+      .where(and(inArray(sparkMediaUploads.id, mediaIds), eq(sparkMediaUploads.userId, session.user.id),
+        isNull(sparkMediaUploads.postId), isNull(sparkMediaUploads.replyId)))
+      .orderBy(asc(sparkMediaUploads.id)).for('update') : [];
+    if (uploads.length !== mediaIds.length || !fitsSparkMedia(uploads.map(upload => upload.kind))) {
+      invalidMedia = true;
+      return null;
     }
+    const byId = new Map(uploads.map(upload => [upload.id, upload]));
     const [result] = await tx.insert(communityReplies).values({
       postId,
       userId: session.user.id,
       parentId: parentId ?? null,
       body: followUp ? `<p><strong>Author follow-up</strong></p>${replyBody}${readingHtml}` : replyBody,
       gifUrl,
-      sparkMedia: mediaIds.length ? mediaIds.map(id => ({ id, kind: 'photo' as const })) : null,
+      sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
       suppressLinkPreview: suppressLinkPreview === true,
       depth,
     });
@@ -125,7 +128,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     await owlConversation(tx,{member:session.user.id,postId,replyId:result.insertId,depth,text:questionText,toOwl:parentAuthor===OWL_ID});
     return {id: result.insertId};
   });
-  if (invalidPhotos) return res.status(409).json({error:'A photo is no longer available. Remove it and attach it again.'});
+  if (invalidMedia) return res.status(409).json({error:'An attachment is unavailable or exceeds the limits. Remove it and attach it again.'});
   if (!item && !conflict) return res.status(403).json({error:'Replies are restricted by the author.'});
   if (conflict || !item) return res.status(409).json({error:'This submission belongs to a different draft.'});
   const replyId = item.id;

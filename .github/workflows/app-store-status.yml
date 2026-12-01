@@ -2,7 +2,7 @@ name: Inspect Spellful App Store status
 on:
   push:
     branches: [release/app-store-20261130]
-    paths: ['.github/workflows/app-store-status.yml', 'scripts/app-store-status.mjs']
+    paths: ['.github/workflows/app-store-status.yml', 'scripts/app-store-status.mjs', 'scripts/app-store-metadata-status.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,3 +23,9 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
         run: node scripts/app-store-status.mjs
+      - name: Read screenshots, age declarations and Plus product state
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/app-store-metadata-status.mjs

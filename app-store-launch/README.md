@@ -1,5 +1,9 @@
 # Spellful — App Store launch handoff
 
+## Current submission preparation
+
+See [the November 30 submission package](submission-review-20261130.md) for updated listing copy, reviewer navigation, Plus scope, required declarations and open release gates. The historical details below describe the original November 25 asset handoff and are not current App Store status.
+
 Prepared 2026-11-25. Latest centered purple/gold icon supersedes earlier icons. This is an asset and metadata package, not an app build.
 
 ## Use with ChatGPT Work

@@ -7,7 +7,6 @@ import { sparkCollections } from './lib/spark-collections';
 import replyReshare from './api/community/replies/[id]/reshare/POST';
 import sparkReshare from './api/community/posts/[id]/reshare/POST';
 import { sparkMediaConfig, uploadSparkMedia, deleteSparkMedia, readSparkMedia, startSparkMediaCleanup } from "./lib/spark-media";
-import { selectRows } from '@/server/db/select-rows';
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -149,6 +148,7 @@ import community__help__rules__id__put from "./api/community/help/rules/[id]/PUT
 import getCosmicPulse from "./api/cosmic-pulse/GET";
 import community__mute__post from "./api/community/mute/POST";
 import community__notifications__get from "./api/community/notifications/GET";
+import community__notifications__id__get from "./api/community/notifications/[id]/GET";
 import community__notifications__read__post from "./api/community/notifications/read/POST";
 import community__posts__get from "./api/community/posts/GET";
 import community__posts__post from "./api/community/posts/POST";
@@ -350,6 +350,7 @@ import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
+import { startAccountDeletionScheduler, stopAccountDeletionScheduler } from "./lib/account-deletion";
 import { seoRoutes } from "../lib/seo-routes";
 import {
 	loadAdSenseRuntimeConfig,
@@ -844,6 +845,7 @@ app.put("/api/community/help/rules/:id", community__help__rules__id__put);
 app.get("/api/cosmic-pulse", getCosmicPulse);
 app.post("/api/community/mute", community__mute__post);
 app.get("/api/community/notifications", community__notifications__get);
+app.get("/api/community/notifications/:id", community__notifications__id__get);
 app.post("/api/community/notifications/read", community__notifications__read__post);
 app.get("/api/community/spark-media/config", sparkMediaConfig);
 app.put("/api/community/spark-media/:id", uploadLimiter, uploadSparkMedia);
@@ -1387,6 +1389,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 
 	const shutdown = async (signal: string) => {
 		console.log(`Got ${signal}, shutting down gracefully...`);
+		stopAccountDeletionScheduler();
 		// Scope the ERR_MODULE_NOT_FOUND suppression to the import() only.
 		// A closeConnection() failure that happens to carry the same code
 		// (unlikely but possible for wrapped errors) must not be silently
@@ -1445,57 +1448,8 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 
 	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
 
-	// ── Account deletion purge job ────────────────────────────────────────────
-	// Runs every 6 hours. Permanently deletes accounts where deletion was
-	// requested more than 30 days ago. Removes: sessions, push subscriptions,
-	// marketing consent, moments sends, and the user row (cascades to all
-	// foreign-key-linked tables). Writes an audit event before deletion.
-	// SECURITY: This is the only path that performs hard deletion. The POST
-	// /api/account/delete endpoint only schedules it; this job executes it.
-	async function runDeletionPurge(): Promise<void> {
-		try {
-			const { db: purgeDb } = await import('./db/client.js');
-			if (!purgeDb) return;
-			const { sql: purgeSQL } = await import('drizzle-orm');
-			const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-			const [rows] = await purgeDb.execute<{ id: string; email: string }>(
-				purgeSQL`SELECT id, email FROM \`user\` WHERE deletion_requested_at IS NOT NULL AND deletion_requested_at <= ${cutoff}`
-			);
-			const users = selectRows<{ id: string; email: string }>(rows);
-			if (users.length === 0) return;
-			for (const u of users) {
-				try {
-					// Revoke sessions
-					await purgeDb.execute(purgeSQL`DELETE FROM session WHERE user_id = ${u.id}`);
-					// Remove push subscriptions
-					await purgeDb.execute(purgeSQL`DELETE FROM push_subscriptions WHERE user_id = ${u.id}`);
-					// Remove marketing consent
-					await purgeDb.execute(purgeSQL`DELETE FROM marketing_consent WHERE user_id = ${u.id}`);
-					// Remove moments email sends
-					await purgeDb.execute(purgeSQL`DELETE FROM moments_email_sends WHERE user_id = ${u.id}`);
-					// Write audit event before deletion (anonymized — no PII in log)
-					await purgeDb.execute(purgeSQL`
-						INSERT INTO audit_events (actor_id, target_id, action, old_value, new_value, reason, ip_address, created_at)
-						VALUES ('system', ${u.id}, 'account.purged', 'active', 'deleted', 'grace_period_expired', '', NOW())
-					`);
-					// Hard delete the user row — FK cascades handle related tables
-					await purgeDb.execute(purgeSQL`DELETE FROM \`user\` WHERE id = ${u.id}`);
-					console.log(JSON.stringify({ event: 'deletion.purge.completed', userId: u.id }));
-				} catch (e) {
-					const msg = e instanceof Error ? e.message : String(e);
-					console.error(JSON.stringify({ event: 'deletion.purge.error', userId: u.id, msg: msg.slice(0, 200) }));
-				}
-			}
-		} catch (e) {
-			const msg = e instanceof Error ? e.message : String(e);
-			console.error(JSON.stringify({ event: 'deletion.purge.uncaught', msg: msg.slice(0, 200) }));
-		}
-	}
-	// Run 60s after boot, then every 6 hours
-	setTimeout(() => {
-		void runDeletionPurge();
-		setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
-	}, 60_000);
+	void databaseReady.then(startAccountDeletionScheduler)
+		.catch(() => console.error('account.deletion.scheduler_start_failed'));
 
 	const server = app.listen(port, host, () => {
 		console.log(`Server listening on http://${host}:${port}`);

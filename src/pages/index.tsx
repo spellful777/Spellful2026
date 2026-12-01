@@ -7,7 +7,7 @@ import { recordHomepageMetric } from '@/lib/academy-metrics';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
-import { Sparkles, BookOpen, Moon, Star, Leaf, Users, ArrowRight, Lock, CloudMoon, House, NotebookPen, Eclipse, GraduationCap } from 'lucide-react';
+import { Sparkles, BookOpen, Moon, Star, Leaf, Users, ArrowRight, Lock, CloudMoon } from 'lucide-react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import { home } from 'virtual:content';
