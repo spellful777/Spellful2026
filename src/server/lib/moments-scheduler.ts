@@ -30,6 +30,7 @@ import {
 } from '@/server/lib/moments-calendar.js';
 import {
   buildBirthdayEmail,
+  buildOnboardingEmail,
   buildNewMoonEmail,
   buildFullMoonEmail,
   buildSabbatEmail,
@@ -108,6 +109,19 @@ async function loadRecentMomentsRecipients(userIds: string[], today: string): Pr
     sql`SELECT DISTINCT user_id FROM moments_email_sends
         WHERE user_id IN (${ids})
           AND scheduled_for BETWEEN DATE_SUB(${today}, INTERVAL 6 DAY) AND ${today}
+          AND status IN ('queued', 'sent')`,
+  );
+  return new Set(selectRows<{ user_id: string }>(rows).map(row => row.user_id));
+}
+
+// Prevent back-to-back reactivation campaigns around a quarter boundary.
+async function loadRecentReEngagementRecipients(userIds: string[], today: string): Promise<Set<string>> {
+  if (!db || userIds.length === 0) return new Set();
+  const ids = sql.join(userIds.map(id => sql`${id}`), sql`, `);
+  const [rows] = await db.execute<{ user_id: string }>(
+    sql`SELECT DISTINCT user_id FROM moments_email_sends
+        WHERE user_id IN (${ids}) AND occasion = 're_engagement'
+          AND scheduled_for BETWEEN DATE_SUB(${today}, INTERVAL 89 DAY) AND ${today}
           AND status IN ('queued', 'sent')`,
   );
   return new Set(selectRows<{ user_id: string }>(rows).map(row => row.user_id));
@@ -218,7 +232,11 @@ export async function runMomentsScheduler(): Promise<{
     const reEngageDedupK = reEngagementDedupKey(year, quarter);
     const anniversaryDedupK = anniversaryDedupKey(year);
     const discoveryDedupK = discoveryDedupKey(year, quarter);
+    const onboardingFirstKey = 'onboarding:first_practice';
+    const onboardingCommunityKey = 'onboarding:find_your_people';
     const allDedupKeys = [
+      onboardingFirstKey,
+      onboardingCommunityKey,
       birthdayDedupK,
       reEngageDedupK,
       anniversaryDedupK,
@@ -228,10 +246,11 @@ export async function runMomentsScheduler(): Promise<{
     ];
 
     // ── Load consent + dedup in parallel ────────────────────────────────────
-    const [consentMap, sentDedup, recentMoments] = await Promise.all([
+    const [consentMap, sentDedup, recentMoments, recentReEngagement] = await Promise.all([
       loadConsent(userIds),
       loadSentDedup(userIds, allDedupKeys),
       loadRecentMomentsRecipients(userIds, today),
+      loadRecentReEngagementRecipients(userIds, today),
     ]);
 
     // ── Process each user ────────────────────────────────────────────────────
@@ -255,7 +274,8 @@ export async function runMomentsScheduler(): Promise<{
         const ent = await getEntitlement(userId);
         isPlus = ent.isPlus;
       } catch {
-        // Non-fatal — treat as free member
+        // Fail closed on optional promotions if membership cannot be verified.
+        isPlus = true;
       }
 
       // Keep personal and seasonal greetings free of sales pitches.
@@ -374,16 +394,45 @@ export async function runMomentsScheduler(): Promise<{
         : null;
       const daysSinceJoin = joined ? Math.floor((Date.now() - joined.getTime()) / 86_400_000) : 0;
 
-      // ── Feature Discovery (quarterly, for users joined > 7 days ago) ─────
+      // New-member feature tips: two time-bounded, opt-in touches. Never
+      // replay missed onboarding campaigns for longstanding members.
+      const onboardingStage = daysSinceJoin >= 8 && daysSinceJoin <= 20
+        ? 'first_practice' as const
+        : daysSinceJoin >= 22 && daysSinceJoin <= 35
+          ? 'find_your_people' as const : null;
+      if (onboardingStage && !recentMoments.has(userId) &&
+          hasConsent(consentMap, userId, 'discovery') &&
+          (onboardingStage !== 'find_your_people' || hasConsent(consentMap, userId, 'community'))) {
+        const dedupK = onboardingStage === 'first_practice' ? onboardingFirstKey : onboardingCommunityKey;
+        if (!sentDedup.has(`${userId}:${dedupK}`)) {
+          const occasion = onboardingStage === 'first_practice' ? 'onboarding_practice' : 'onboarding_coven';
+          const tpl = buildOnboardingEmail({ name, token, stage: onboardingStage });
+          try {
+            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
+            await recordSend({ userId, occasion, dedupKey: dedupK, variant: 'a', status: 'sent', messageId: result.messageId, includedPlusCta: false, scheduledFor: today });
+            sent++;
+            recentMoments.add(userId);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            await recordSend({ userId, occasion, dedupKey: dedupK, variant: 'a', status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
+            errors++;
+            errorDetail = msg.slice(0, 200);
+          }
+        }
+      }
+
+      // ── Feature Discovery (quarterly, after the onboarding window) ─────
       if (
         joined &&
-        daysSinceJoin > 7 &&
-        (daysSinceLogin !== null ? daysSinceLogin <= 30 : daysSinceJoin <= 30) &&
+        daysSinceJoin > 35 &&
+        daysSinceLogin !== null && daysSinceLogin <= 30 &&
         !recentMoments.has(userId) &&
         hasConsent(consentMap, userId, 'discovery') &&
         !sentDedup.has(`${userId}:${discoveryDedupK}`)
       ) {
-        const variant = pickVariant(userId, ['a', 'b'] as const);
+        const topics = ['a', 'b', 'c', 'd'] as const;
+        const start = topics.indexOf(pickVariant(userId, [...topics]));
+        const variant = topics[(start + quarter - 1) % topics.length]!;
         const tpl = buildDiscoveryEmail({ name, variant, token, isPlus, plusCtaConsented: discoveryPlusConsented });
         try {
           const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
@@ -401,7 +450,8 @@ export async function runMomentsScheduler(): Promise<{
       // ── Re-engagement (quarterly, for users inactive > 30 days) ─────────
       if (
         daysSinceLogin !== null && daysSinceLogin > 30 &&
-        daysSinceJoin > 30 &&
+        daysSinceJoin > 35 &&
+        !recentReEngagement.has(userId) &&
         !recentMoments.has(userId) &&
         hasConsent(consentMap, userId, 'community') &&
         !sentDedup.has(`${userId}:${reEngageDedupK}`)
