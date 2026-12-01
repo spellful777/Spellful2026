@@ -14,6 +14,10 @@ vi.mock('@dr.pogodin/react-helmet', () => ({
 }));
 
 import SparkComposer from './SparkComposer';
+import { startSparkReadingDraft, loadSparkReadingDraft } from '@/lib/spark-reading-draft';
+import { horoscopeSnapshot, type SparkReading } from '@/lib/spark-reading';
+import { generateDailyHoroscope } from '@/lib/horoscope-engine';
+import { SparkReadingAttachment } from './SparkReadingAttachment';
 
 const draftKey = 'community:draft:member:post';
 
@@ -195,4 +199,60 @@ it.each([
   expect(payload.body).toBe('Words with my ' + kind + '.');
   expect(payload.mediaIds).toHaveLength(1);
   expect(payload.gifUrl).toBeUndefined();
+});
+
+const natalFixture: SparkReading = {
+  type: 'natal', ascendant: 22,
+  houses: Array.from({ length: 12 }, (_, index) => index * 30),
+  planets: Array.from({ length: 10 }, (_, index) => index * 32),
+};
+const readingCases: { reading: SparkReading; topic: string; audience: 'public' | 'coven'; caption: string }[] = [
+  { reading: horoscopeSnapshot(generateDailyHoroscope('Aries', '2026-12-01', 'Leo', 'Virgo')), topic: 'Astrology', audience: 'public', caption: 'Today’s reading resonated with me.' },
+  { reading: { type: 'tarot', spreadType: 'one-card', cards: [{ cardId: 'the-fool', reversed: true, displayOrder: 0 }], includePositions: true, includeInterpretations: false }, topic: 'Tarot', audience: 'coven', caption: '' },
+  { reading: natalFixture, topic: 'Astrology', audience: 'coven', caption: 'My natal chart.' },
+];
+
+it.each(readingCases)('publishes a $reading.type result with its topic and chosen audience', async ({ reading, topic, audience, caption }) => {
+  const path = startSparkReadingDraft(reading);
+  const id = new URL(path, 'https://spellful.com').searchParams.get('reading')!;
+  const onPublished = vi.fn();
+  const createPost = mount(undefined, { inline: false, readingDraft: id, onPublished });
+  const field = await screen.findByRole('textbox', { name: 'Your Post' });
+  fireEvent.change(field, { target: { value: caption } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Audience' }), { target: { value: audience } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await waitFor(() => expect(onPublished).toHaveBeenCalledExactlyOnceWith(42, audience));
+  const payload = JSON.parse(createPost.mock.calls[0][0].body as string);
+  expect(payload).toMatchObject({ type: 'spark', body: caption, audience, sparkTopic: topic, sparkReading: reading, mediaIds: [] });
+  expect(payload.sparkReading).not.toHaveProperty('birthDate');
+  expect(payload.sparkReading).not.toHaveProperty('birthTime');
+  expect(payload.sparkReading).not.toHaveProperty('moonContext');
+  expect(payload.sparkReading).not.toHaveProperty('question');
+  expect(createPost).toHaveBeenCalledOnce();
+  expect(loadSparkReadingDraft(id)).toBeNull();
+});
+
+it('still confirms a successful reading post when browser storage cleanup fails', async () => {
+  const path = startSparkReadingDraft(readingCases[0].reading);
+  const id = new URL(path, 'https://spellful.com').searchParams.get('reading')!;
+  const onPublished = vi.fn();
+  const createPost = mount(undefined, { inline: false, readingDraft: id, onPublished });
+  await screen.findByRole('textbox', { name: 'Your Post' });
+  const blocked = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('Storage disabled'); });
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(onPublished).toHaveBeenCalledExactlyOnceWith(42, 'coven'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(createPost).toHaveBeenCalledOnce();
+  } finally { blocked.mockRestore(); }
+});
+
+it('renders the natal wheel from the received post without requesting a separate protected image', async () => {
+  render(<SparkReadingAttachment reading={natalFixture} postId={42} />);
+  const img = await screen.findByAltText('Natal chart wheel showing zodiac signs, houses, and planet placements');
+  expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+  const svg = decodeURIComponent(img.getAttribute('src')!.split(',')[1]);
+  expect(svg).toContain('<title>Aries</title>');
+  expect(svg.replace(/href="[^"]*"/g, '')).not.toMatch(/birthDate|birthTime|birthplace|latitude|longitude/);
 });

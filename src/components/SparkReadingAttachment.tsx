@@ -4,7 +4,7 @@ import { MEANINGS } from '@/lib/number-meanings';
 import { ALL_RUNES, SPREADS } from '@/lib/rune-data';
 import { PLANET_INTERPRETATIONS,SIGN_INTERPRETATIONS } from '@/lib/astro-interpretations';
 import { projectTarot } from '@/lib/shared-reading';
-import type { SparkReading } from '@/lib/spark-reading';
+import { parseSparkReading, type SparkReading } from '@/lib/spark-reading';
 
 import { comparisonWheelSvg } from '@/lib/comparison-wheel';
 
@@ -14,22 +14,24 @@ type ReadingProps = { reading: SparkReading; postId?: number };
 
 export function SparkReadingAttachment({ reading, postId }: ReadingProps) {
   const [open, setOpen] = useState(false);
-  if (!postId) return <ReadingCard reading={reading} />;
+  const approved = parseSparkReading(reading);
+  if (!approved) return <p className="text-sm text-muted-foreground">Shared result unavailable.</p>;
+  if (!postId) return <ReadingCard reading={approved} />;
   return <>
     <div className="relative">
-      <ReadingCard reading={reading} postId={postId} />
+      <ReadingCard reading={approved} postId={postId} />
       <button type="button" aria-label="Open shared reading preview" onClick={() => setOpen(true)}
         className="absolute inset-0 min-h-11 w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
     </div>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[85dvh] overflow-auto">
       <DialogTitle>Shared reading</DialogTitle>
       <DialogDescription className="sr-only">The result shared with this post.</DialogDescription>
-      <ReadingCard reading={reading} postId={postId} expanded />
+      <ReadingCard reading={approved} postId={postId} expanded />
     </DialogContent></Dialog>
   </>;
 }
 
-function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: boolean }) {
+function ReadingCard({ reading, expanded }: ReadingProps & { expanded?: boolean }) {
   if (reading.type === 'runes') {
     const spread = SPREADS.find(s => s.id === reading.spread);
     return <figure className="number-reading"><figcaption>Rune pull · {spread?.name}</figcaption><ol>

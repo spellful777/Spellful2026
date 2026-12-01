@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { sql, type SQL } from 'drizzle-orm';
 import { MySqlDialect } from 'drizzle-orm/mysql-core';
-import { followingFeedAuthor, postAudienceAllows, visibleReplyCount, readableReplies } from './community-post-access';
+import { followingFeedAuthor, followingFeedIncludesOwn, postAudienceAllows, visibleReplyCount, readableReplies } from './community-post-access';
 
 describe('community post and reply audiences', () => {
   let db: DatabaseSync;
@@ -64,6 +64,18 @@ describe('community post and reply audiences', () => {
     expect(posts('reader', true)).toEqual([1,3]);
     db.exec("delete from user_follows where follower_id = 'reader' and following_id = 'friend'");
     expect(posts('reader', true)).toEqual([1,3]);
+  });
+
+  it('includes the author’s newly shared Coven result in Following while retaining peer access restrictions', () => {
+    db.exec("insert into community_posts (id,user_id,audience,category_id) values (17,'reader','coven',1)");
+    const following = (viewer: string) => values(sql`select id as value from community_posts where is_hidden=0 and ${postAudienceAllows(viewer)} and ${followingFeedIncludesOwn(viewer)} order by id`);
+    expect(following('reader')).toEqual([1,3,12,17]);
+    expect(following('friend')).not.toContain(17);
+    expect(posts()).not.toContain(17);
+    db.exec("update user set profile_visibility='coven' where id='reader'");
+    expect(following('friend')).toContain(17);
+    expect(following('pending')).not.toContain(17);
+    expect(posts()).not.toContain(17);
   });
 
   it('removes an embedded reply when the source, its parent, or its author becomes inaccessible', () => {
