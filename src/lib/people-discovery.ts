@@ -15,5 +15,5 @@ export const isArea = (value: unknown): value is Area => typeof value === 'strin
 export interface DiscoverySettings { topics: string[]; personalized: boolean; listedArea: Area | null }
 export const defaults: DiscoverySettings = {topics: [], personalized: true, listedArea: null};
 export interface Person { id: string; name: string; username: string | null; image: string; authorOfficial: boolean; following: boolean; reason: string; detail: string }
-export interface PeopleResult { people: Person[]; settings: DiscoverySettings; hasMore: boolean; relatedTopic?: string }
+export interface PeopleResult { people: Person[]; settings: DiscoverySettings; hasMore: boolean; relatedTopic?: string; showingExisting?: boolean }
 export const peoplePath = (topic: string) => '/explore/people?' + new URLSearchParams({tab:'interests',topic});
