@@ -459,11 +459,45 @@ export function buildAnniversaryEmail(opts: {
   };
 }
 
+// ─── Early member journey (optional feature tips) ──────────────────────
+
+export function buildOnboardingEmail(opts: {
+  name: string;
+  token: string;
+  stage: 'first_practice' | 'find_your_people';
+}): MomentsEmailResult {
+  const firstName = memberFirstName(opts.name);
+  const unsub = unsubscribeUrl(opts.token);
+  const prefs = preferencesUrl(opts.token);
+  const v = opts.stage === 'first_practice'
+    ? {
+        subject: `A five-minute tarot ritual, ${firstName}`,
+        preheader: 'Begin with one card and one question. No experience needed.',
+        bodyHtml: h1('Make a little time for yourself') +
+          p(`${firstName}, your practice does not have to be elaborate. Choose a quiet moment, take a breath, and draw one card with the question: what deserves my attention today?`) +
+          p('Notice what comes to mind without judging it. You can explore the card meaning or save a reflection in your Grimoire whenever you wish. Your practice is yours.') +
+          goldButton('Draw a Tarot Card', `${BASE_URL}/tarot`),
+      }
+    : {
+        subject: `Find your place in the Coven, ${firstName}`,
+        preheader: 'Discover fellow practitioners, share ideas, or simply explore.',
+        bodyHtml: h1('Magic is yours to share, or keep') +
+          p(`${firstName}, Spellful is a space for curious beginners and experienced practitioners alike. You can explore the community without feeling pressured to introduce yourself.`) +
+          p('When you are ready, discover conversations, connect with people who inspire you, or share a question about your craft. Your private practices stay yours.') +
+          goldButton('Explore the Coven', `${BASE_URL}/community`),
+      };
+  return {
+    subject: v.subject,
+    html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: '', unsubscribeUrl: unsub, preferencesUrl: prefs }),
+    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+  };
+}
+
 // ─── Feature Discovery Templates ─────────────────────────────────────────────
 
 export function buildDiscoveryEmail(opts: {
   name: string;
-  variant: 'a' | 'b';
+  variant: 'a' | 'b' | 'c' | 'd';
   token: string;
   isPlus: boolean;
   plusCtaConsented: boolean;
@@ -485,11 +519,27 @@ export function buildDiscoveryEmail(opts: {
     },
     b: {
       subject: `Plan your next moon ritual, ${firstName}`,
-      preheader: `The moon calendar is one of our most-loved features.`,
+      preheader: `Find your next new or full moon and choose a moment for your craft.`,
       bodyHtml: h1(`The Moon Calendar`) +
         p(`${firstName}, each month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year — all in one place.`) +
         p(`You can use the moon calendar to plan rituals, set intentions, and stay connected to the seasonal rhythms that matter to you.`) +
         goldButton('Explore the Moon Calendar', `${BASE_URL}/moon-calendar`),
+    },
+    c: {
+      subject: `Learn something magical today, ${firstName}`,
+      preheader: 'Explore free lessons at your own pace.',
+      bodyHtml: h1('There is always something to discover') +
+        p(`${firstName}, if you have ever wondered where to begin with herbs, astrology, or tarot, Spellful Academy offers a place to explore.`) +
+        p('Pick one topic that interests you. Give yourself permission to learn slowly, ask questions, and make your practice your own.') +
+        goldButton('Explore the Academy', `${BASE_URL}/learn`),
+    },
+    d: {
+      subject: `Explore your birth chart, ${firstName}`,
+      preheader: 'Get to know your sun, moon and rising signs.',
+      bodyHtml: h1('Your inner universe') +
+        p(`${firstName}, a birth chart can offer a framework for reflection. Start with your sun, moon and rising signs and consider what each symbolizes for you.`) +
+        p('Explore the free chart at your own pace. There is no right or wrong way to connect with astrology.') +
+        goldButton('Explore Your Birth Chart', `${BASE_URL}/birth-chart`),
     },
   };
 
@@ -521,10 +571,10 @@ export function buildReEngagementEmail(opts: {
 
   const variants = {
     a: {
-      subject: `${firstName}, your coven misses you`,
+      subject: `A moment for yourself, ${firstName}`,
       preheader: `The magic is still here whenever you are ready to return.`,
       bodyHtml: h1(`We have been thinking of you`) +
-        p(`${firstName}, it has been a while since we have seen you in the coven. Life gets busy — we understand. But your magic does not disappear when you step away.`) +
+        p(`${firstName}, life gets busy, and your practice can take whatever shape feels right for you. There is always room for a fresh start.`) +
         p(`Come back whenever you are ready. Your Grimoire is waiting, the community is here, and the moon keeps turning.`) +
         goldButton('Return to Spellful', `${BASE_URL}/dashboard`),
     },
