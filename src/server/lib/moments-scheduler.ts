@@ -14,6 +14,7 @@ import { selectRows } from '@/server/db/select-rows';
 import { db } from '@/server/db/client.js';
 import { sql } from 'drizzle-orm';
 import { sendEmail } from '@/server/email.js';
+import { chooseOnboardingStage, maySendOnboarding } from './moments-campaign-policy.js';
 import { getEntitlement } from '@/server/lib/plus-entitlement.js';
 import { createMomentsToken } from '@/server/lib/moments-tokens.js';
 import {
@@ -30,6 +31,7 @@ import {
 } from '@/server/lib/moments-calendar.js';
 import {
   buildBirthdayEmail,
+  buildOnboardingEmail,
   buildNewMoonEmail,
   buildFullMoonEmail,
   buildSabbatEmail,
@@ -97,6 +99,33 @@ async function loadSentDedup(userIds: string[], dedupKeys: string[]): Promise<Se
     set.add(`${row.user_id}:${row.dedup_key}`);
   }
   return set;
+}
+
+// A seven-calendar-day quiet window for optional nudges. Personal and lunar
+// occasions retain their own dates; transactional mail is not counted.
+async function loadRecentMomentsRecipients(userIds: string[], today: string): Promise<Set<string>> {
+  if (!db || userIds.length === 0) return new Set();
+  const ids = sql.join(userIds.map(id => sql`${id}`), sql`, `);
+  const [rows] = await db.execute<{ user_id: string }>(
+    sql`SELECT DISTINCT user_id FROM moments_email_sends
+        WHERE user_id IN (${ids})
+          AND scheduled_for BETWEEN DATE_SUB(${today}, INTERVAL 6 DAY) AND ${today}
+          AND status IN ('queued', 'sent')`,
+  );
+  return new Set(selectRows<{ user_id: string }>(rows).map(row => row.user_id));
+}
+
+// Prevent back-to-back reactivation campaigns around a quarter boundary.
+async function loadRecentReEngagementRecipients(userIds: string[], today: string): Promise<Set<string>> {
+  if (!db || userIds.length === 0) return new Set();
+  const ids = sql.join(userIds.map(id => sql`${id}`), sql`, `);
+  const [rows] = await db.execute<{ user_id: string }>(
+    sql`SELECT DISTINCT user_id FROM moments_email_sends
+        WHERE user_id IN (${ids}) AND occasion = 're_engagement'
+          AND scheduled_for BETWEEN DATE_SUB(${today}, INTERVAL 89 DAY) AND ${today}
+          AND status IN ('queued', 'sent')`,
+  );
+  return new Set(selectRows<{ user_id: string }>(rows).map(row => row.user_id));
 }
 
 // ─── Record send outcome ──────────────────────────────────────────────────────
@@ -204,7 +233,11 @@ export async function runMomentsScheduler(): Promise<{
     const reEngageDedupK = reEngagementDedupKey(year, quarter);
     const anniversaryDedupK = anniversaryDedupKey(year);
     const discoveryDedupK = discoveryDedupKey(year, quarter);
+    const onboardingFirstKey = 'onboarding:first_practice';
+    const onboardingCommunityKey = 'onboarding:find_your_people';
     const allDedupKeys = [
+      onboardingFirstKey,
+      onboardingCommunityKey,
       birthdayDedupK,
       reEngageDedupK,
       anniversaryDedupK,
@@ -214,15 +247,17 @@ export async function runMomentsScheduler(): Promise<{
     ];
 
     // ── Load consent + dedup in parallel ────────────────────────────────────
-    const [consentMap, sentDedup] = await Promise.all([
+    const [consentMap, sentDedup, recentMoments, recentReEngagement] = await Promise.all([
       loadConsent(userIds),
       loadSentDedup(userIds, allDedupKeys),
+      loadRecentMomentsRecipients(userIds, today),
+      loadRecentReEngagementRecipients(userIds, today),
     ]);
 
     // ── Process each user ────────────────────────────────────────────────────
     for (const user of users) {
       const userId = user.id;
-      const name = user.name ?? user.email.split('@')[0] ?? 'friend';
+      const name = user.name?.trim() || 'friend';
       const email = user.email;
 
       // Generate unsubscribe token once per user (reused across all sends today)
@@ -240,10 +275,13 @@ export async function runMomentsScheduler(): Promise<{
         const ent = await getEntitlement(userId);
         isPlus = ent.isPlus;
       } catch {
-        // Non-fatal — treat as free member
+        // Fail closed on optional promotions if membership cannot be verified.
+        isPlus = true;
       }
 
-      const plusCtaConsented = hasConsent(consentMap, userId, 'plus_offers');
+      // Keep personal and seasonal greetings free of sales pitches.
+      const plusCtaConsented = false;
+      const discoveryPlusConsented = hasConsent(consentMap, userId, 'plus_offers');
 
       // ── Birthday ────────────────────────────────────────────────────────
       if (
@@ -255,9 +293,10 @@ export async function runMomentsScheduler(): Promise<{
         const variant = pickVariant(userId, ['a', 'b', 'c'] as const);
         const tpl = buildBirthdayEmail({ name, variant, token, isPlus, plusCtaConsented });
         try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
           await recordSend({ userId, occasion: 'birthday', dedupKey: birthdayDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
           sent++;
+          recentMoments.add(userId);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           await recordSend({ userId, occasion: 'birthday', dedupKey: birthdayDedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
@@ -278,9 +317,10 @@ export async function runMomentsScheduler(): Promise<{
             ? buildNewMoonEmail({ name, moonName: moonEvent.name, variant, token, isPlus, plusCtaConsented })
             : buildFullMoonEmail({ name, moonName: moonEvent.name, variant, token, isPlus, plusCtaConsented });
           try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
             await recordSend({ userId, occasion: moonEvent.type, dedupKey: dedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
             sent++;
+            recentMoments.add(userId);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             await recordSend({ userId, occasion: moonEvent.type, dedupKey: dedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
@@ -302,9 +342,10 @@ export async function runMomentsScheduler(): Promise<{
           const variant = pickVariant(userId, ['a', 'b'] as const);
           const tpl = buildSabbatEmail({ name, sabbatName: sabbat.name, sabbatDescription: sabbat.description, variant, token, isPlus, plusCtaConsented });
           try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
             await recordSend({ userId, occasion: 'sabbat', dedupKey: dedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
             sent++;
+            recentMoments.add(userId);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             await recordSend({ userId, occasion: 'sabbat', dedupKey: dedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
@@ -333,9 +374,10 @@ export async function runMomentsScheduler(): Promise<{
           const variant = pickVariant(userId, ['a', 'b'] as const);
           const tpl = buildAnniversaryEmail({ name, years: yearsAsMember, variant, token, isPlus, plusCtaConsented });
           try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
             await recordSend({ userId, occasion: 'anniversary', dedupKey: anniversaryDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
             sent++;
+            recentMoments.add(userId);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             await recordSend({ userId, occasion: 'anniversary', dedupKey: anniversaryDedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
@@ -345,19 +387,59 @@ export async function runMomentsScheduler(): Promise<{
         }
       }
 
-      // ── Feature Discovery (quarterly, for users joined > 7 days ago) ─────
+      // Login history is an imperfect signal (expired sessions may be absent).
+      // Never label a recent signup as inactive just because no session exists.
+      const lastLogin = user.lastLoginAt ? new Date(user.lastLoginAt) : null;
+      const daysSinceLogin = lastLogin
+        ? Math.floor((Date.now() - lastLogin.getTime()) / 86_400_000)
+        : null;
+      const daysSinceJoin = joined ? Math.floor((Date.now() - joined.getTime()) / 86_400_000) : 0;
+
+      // New-member feature tips: two time-bounded, opt-in touches. Never
+      // replay missed onboarding campaigns for longstanding members.
+      const onboardingStage = chooseOnboardingStage(daysSinceJoin);
+      if (onboardingStage && maySendOnboarding({
+        stage: onboardingStage,
+        recentlyMailed: recentMoments.has(userId),
+        discoveryConsent: hasConsent(consentMap, userId, 'discovery'),
+        communityConsent: hasConsent(consentMap, userId, 'community'),
+      })) {
+        const dedupK = onboardingStage === 'first_practice' ? onboardingFirstKey : onboardingCommunityKey;
+        if (!sentDedup.has(`${userId}:${dedupK}`)) {
+          const occasion = onboardingStage === 'first_practice' ? 'onboarding_practice' : 'onboarding_coven';
+          const tpl = buildOnboardingEmail({ name, token, stage: onboardingStage });
+          try {
+            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
+            await recordSend({ userId, occasion, dedupKey: dedupK, variant: 'a', status: 'sent', messageId: result.messageId, includedPlusCta: false, scheduledFor: today });
+            sent++;
+            recentMoments.add(userId);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            await recordSend({ userId, occasion, dedupKey: dedupK, variant: 'a', status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
+            errors++;
+            errorDetail = msg.slice(0, 200);
+          }
+        }
+      }
+
+      // ── Feature Discovery (quarterly, after the onboarding window) ─────
       if (
         joined &&
-        Math.floor((Date.now() - joined.getTime()) / 86_400_000) > 7 &&
+        daysSinceJoin > 35 &&
+        daysSinceLogin !== null && daysSinceLogin <= 30 &&
+        !recentMoments.has(userId) &&
         hasConsent(consentMap, userId, 'discovery') &&
         !sentDedup.has(`${userId}:${discoveryDedupK}`)
       ) {
-        const variant = pickVariant(userId, ['a', 'b'] as const);
-        const tpl = buildDiscoveryEmail({ name, variant, token, isPlus, plusCtaConsented });
+        const topics = ['a', 'b', 'c', 'd'] as const;
+        const start = topics.indexOf(pickVariant(userId, [...topics]));
+        const variant = topics[(start + quarter - 1) % topics.length]!;
+        const tpl = buildDiscoveryEmail({ name, variant, token, isPlus, plusCtaConsented: discoveryPlusConsented });
         try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
-          await recordSend({ userId, occasion: 'discovery', dedupKey: discoveryDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
+          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
+          await recordSend({ userId, occasion: 'discovery', dedupKey: discoveryDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && discoveryPlusConsented, scheduledFor: today });
           sent++;
+          recentMoments.add(userId);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           await recordSend({ userId, occasion: 'discovery', dedupKey: discoveryDedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
@@ -367,21 +449,21 @@ export async function runMomentsScheduler(): Promise<{
       }
 
       // ── Re-engagement (quarterly, for users inactive > 30 days) ─────────
-      const lastLogin = user.lastLoginAt ? new Date(user.lastLoginAt) : null;
-      const daysSinceLogin = lastLogin
-        ? Math.floor((Date.now() - lastLogin.getTime()) / 86_400_000)
-        : 999;
       if (
-        daysSinceLogin > 30 &&
+        daysSinceLogin !== null && daysSinceLogin > 30 &&
+        daysSinceJoin > 35 &&
+        !recentReEngagement.has(userId) &&
+        !recentMoments.has(userId) &&
         hasConsent(consentMap, userId, 'community') &&
         !sentDedup.has(`${userId}:${reEngageDedupK}`)
       ) {
         const variant = pickVariant(userId, ['a', 'b'] as const);
         const tpl = buildReEngagementEmail({ name, variant, token, isPlus, plusCtaConsented });
         try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
           await recordSend({ userId, occasion: 're_engagement', dedupKey: reEngageDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
           sent++;
+          recentMoments.add(userId);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           await recordSend({ userId, occasion: 're_engagement', dedupKey: reEngageDedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
