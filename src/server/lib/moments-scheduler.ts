@@ -14,6 +14,7 @@ import { selectRows } from '@/server/db/select-rows';
 import { db } from '@/server/db/client.js';
 import { sql } from 'drizzle-orm';
 import { sendEmail } from '@/server/email.js';
+import { chooseOnboardingStage, maySendOnboarding } from './moments-campaign-policy.js';
 import { getEntitlement } from '@/server/lib/plus-entitlement.js';
 import { createMomentsToken } from '@/server/lib/moments-tokens.js';
 import {
@@ -396,13 +397,13 @@ export async function runMomentsScheduler(): Promise<{
 
       // New-member feature tips: two time-bounded, opt-in touches. Never
       // replay missed onboarding campaigns for longstanding members.
-      const onboardingStage = daysSinceJoin >= 8 && daysSinceJoin <= 20
-        ? 'first_practice' as const
-        : daysSinceJoin >= 22 && daysSinceJoin <= 35
-          ? 'find_your_people' as const : null;
-      if (onboardingStage && !recentMoments.has(userId) &&
-          hasConsent(consentMap, userId, 'discovery') &&
-          (onboardingStage !== 'find_your_people' || hasConsent(consentMap, userId, 'community'))) {
+      const onboardingStage = chooseOnboardingStage(daysSinceJoin);
+      if (onboardingStage && maySendOnboarding({
+        stage: onboardingStage,
+        recentlyMailed: recentMoments.has(userId),
+        discoveryConsent: hasConsent(consentMap, userId, 'discovery'),
+        communityConsent: hasConsent(consentMap, userId, 'community'),
+      })) {
         const dedupK = onboardingStage === 'first_practice' ? onboardingFirstKey : onboardingCommunityKey;
         if (!sentDedup.has(`${userId}:${dedupK}`)) {
           const occasion = onboardingStage === 'first_practice' ? 'onboarding_practice' : 'onboarding_coven';
