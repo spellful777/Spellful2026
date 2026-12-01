@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { buildEmailHtml, buildEmailText } from './email-template';
 import {
-  buildBirthdayEmail, buildNewMoonEmail, buildFullMoonEmail, buildSabbatEmail,
+  buildOnboardingEmail, buildBirthdayEmail, buildNewMoonEmail, buildFullMoonEmail, buildSabbatEmail,
   buildAnniversaryEmail, buildDiscoveryEmail, buildReEngagementEmail,
 } from './moments-templates';
 
 const base = { name: 'Luna Example', token: 'sample+token/=', isPlus: false, plusCtaConsented: false };
 const binary = ['a', 'b'] as const;
 const cases = [
+  ...(['first_practice', 'find_your_people'] as const).map(stage => ({ name: 'onboarding ' + stage, make: () => buildOnboardingEmail({ ...base, stage }) })),
+  ...(['c', 'd'] as const).map(variant => ({ name: 'discovery ' + variant, make: () => buildDiscoveryEmail({ ...base, variant }) })),
   ...(['a', 'b', 'c'] as const).map(variant => ({ name: 'birthday ' + variant, make: () => buildBirthdayEmail({ ...base, variant }) })),
   ...binary.flatMap(variant => [
     { name: 'new moon ' + variant, make: () => buildNewMoonEmail({ ...base, variant, moonName: 'New Moon in Aries' }) },
@@ -49,6 +51,18 @@ describe('scheduled email rendering', () => {
       expect(mail.html.includes('href="https://spellful.com/plus"')).toBe(!isPlus && plusCtaConsented);
       expect(mail.text.includes('https://spellful.com/plus')).toBe(!isPlus && plusCtaConsented);
     }
+  });
+  it('keeps early-member messages free of Plus offers and uses verified routes', () => {
+    const practice = buildOnboardingEmail({ ...base, stage: 'first_practice' });
+    const coven = buildOnboardingEmail({ ...base, stage: 'find_your_people' });
+    expect(practice.html).toContain('href="https://spellful.com/tarot"');
+    expect(coven.html).toContain('href="https://spellful.com/community"');
+    for (const mail of [practice, coven]) {
+      expect(mail.html).not.toContain('https://spellful.com/plus');
+      expect(mail.text).not.toContain('https://spellful.com/plus');
+    }
+    expect(buildDiscoveryEmail({ ...base, variant: 'c' }).text).toContain('https://spellful.com/learn');
+    expect(buildDiscoveryEmail({ ...base, variant: 'd' }).text).toContain('https://spellful.com/birth-chart');
   });
   it('escapes markup in names and uses a friendly fallback', () => {
     const mail = buildBirthdayEmail({ ...base, variant: 'a', name: '<img>' });
