@@ -40,7 +40,7 @@ function buildWelcomeHtml(firstName: string): string {
   return buildEmailHtml({
     heading: `Welcome to Spellful, ${name}! ✨`,
     paragraphs: [
-      `We're so glad you're here! From all of us on the Spellful Team, thank you for joining our community. Whether you're exploring astrology, expanding your spiritual practice, or simply discovering a little magic in your everyday life, we're excited to have you with us.`,
+      `We're so glad you're here! From all of us in The High Coven, thank you for joining our community. Whether you're exploring astrology, expanding your spiritual practice, or simply discovering a little magic in your everyday life, we're excited to have you with us.`,
       `Here are some wonderful places to start:`,
       `<a href="${FEATURE_LINKS.horoscope}" style="color:#222;text-decoration:none;">🔮 <strong>Daily Horoscopes</strong></a> — Discover insights for your zodiac sign.<br>
 <a href="${FEATURE_LINKS.moon}" style="color:#222;text-decoration:none;">🌙 <strong>Moon Calendar</strong></a> — Explore moon phases and lunar events.<br>
@@ -48,7 +48,7 @@ function buildWelcomeHtml(firstName: string): string {
 <a href="${FEATURE_LINKS.grimoire}" style="color:#222;text-decoration:none;">📖 <strong>Your Grimoire</strong></a> — Keep your notes, discoveries, and personal magical knowledge together.<br>
 <a href="${FEATURE_LINKS.community}" style="color:#222;text-decoration:none;">🌿 <strong>Community</strong></a> — Meet fellow members, share ideas, and explore discussions.`,
       `Complete your profile, explore your favorite features, and make Spellful your own. There's no rush — your journey is yours to enjoy.`,
-      `With love, light &amp; a little magic,<br><strong>The Spellful Team 💜</strong>`,
+      `With love, light &amp; a little magic,<br><strong>The High Coven 💜</strong>`,
     ],
     cta: { label: 'Explore Spellful', url: BASE_URL },
   });
@@ -59,7 +59,7 @@ function buildWelcomePlainText(firstName: string): string {
   return buildEmailText({
     heading: `Welcome to Spellful, ${name}! ✨`,
     paragraphs: [
-      `We're so glad you're here! From all of us on the Spellful Team, thank you for joining our community.`,
+      `We're so glad you're here! From all of us in The High Coven, thank you for joining our community.`,
       `Here are some wonderful places to start:`,
       `🔮 Daily Horoscopes — ${FEATURE_LINKS.horoscope}`,
       `🌙 Moon Calendar — ${FEATURE_LINKS.moon}`,
@@ -67,7 +67,7 @@ function buildWelcomePlainText(firstName: string): string {
       `📖 Your Grimoire — ${FEATURE_LINKS.grimoire}`,
       `🌿 Community — ${FEATURE_LINKS.community}`,
       `Complete your profile and make Spellful your own.`,
-      `With love, light & a little magic,\nThe Spellful Team 💜`,
+      `With love, light & a little magic,\nThe High Coven 💜`,
     ],
     cta: { label: 'Explore Spellful', url: BASE_URL },
   });
@@ -137,7 +137,7 @@ export async function sendWelcomeEmail(userId: string): Promise<void> {
     try {
       const result = await sendEmail({
         to: u.email,
-        fromName: 'Spellful Team',
+        fromName: 'The High Coven',
         subject: "Welcome to Spellful ✨ We're so glad you're here!",
         html: buildWelcomeHtml(firstName),
         text: buildWelcomePlainText(firstName),
