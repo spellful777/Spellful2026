@@ -1,4 +1,4 @@
-import { folkloreEntries, folklorePath } from '@/lib/folklore-data';
+import { dailyFolklore, folkloreEntries, folklorePath } from '@/lib/folklore-data';
 import ExploreSocial from '@/components/ExploreSocial';
 import { useSession } from '@/lib/auth/auth-client';
 /**
@@ -364,6 +364,13 @@ export default function ExplorePage() {
                 </div>
               </section>
 
+              <section aria-label="Folklore of the day">
+                <Link to={folklorePath(dailyFolklore().slug)} className="block rounded-xl border border-primary/30 bg-card p-4" onClick={() => handleNavigate(folklorePath(dailyFolklore().slug))}>
+                  <span className="text-xs uppercase tracking-widest text-primary">Folklore of the day</span>
+                  <h2 className="mt-1 font-heading text-xl">{dailyFolklore().title}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{dailyFolklore().culture}</p>
+                </Link>
+              </section>
               {/* All categories */}
               {CATEGORIES.map((cat) => (
                 <CategorySection key={cat.id} category={cat} onNavigate={handleNavigate} />
