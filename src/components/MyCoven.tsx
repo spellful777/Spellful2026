@@ -206,13 +206,13 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export default function MyCoven({ currentUserId }: { currentUserId: string }) {
+export default function MyCoven({ currentUserId, requestsOnly = false }: { currentUserId: string; requestsOnly?: boolean }) {
   const [connections, setConnections] = useState<CovenMember[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const activeRequest = useRef<AbortController | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab');
-  const filter: Filter = tab === 'requests' ? 'pending' : tab === 'online' || tab === 'sent' ? tab : 'all';
+  const filter: Filter = requestsOnly ? 'pending' : tab === 'requests' ? 'pending' : tab === 'online' || tab === 'sent' ? tab : 'all';
 
   function setFilter(next: Filter) {
     setSearchParams(previous => {
@@ -271,13 +271,13 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
 
   // Load suggestions once
   useEffect(() => {
-    if (suggestionsLoaded) return;
+    if (requestsOnly || suggestionsLoaded) return;
     setSuggestionsLoaded(true);
     fetch('/api/coven/suggestions', { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
       .then((d: { suggestions?: Suggestion[] } | null) => { if (d?.suggestions) setSuggestions(d.suggestions); })
       .catch(() => undefined);
-  }, [suggestionsLoaded]);
+  }, [suggestionsLoaded, requestsOnly]);
 
   async function handleInvite(userId: string) {
     setInvitingId(userId);
@@ -298,7 +298,7 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
   // Poll online status for accepted members
   useEffect(() => {
     const accepted = (connections ?? []).filter(c => c.status === 'accepted');
-    if (!accepted.length) return;
+    if (requestsOnly || !accepted.length) return;
 
     async function checkOnline() {
       const results = await Promise.allSettled(
@@ -320,7 +320,7 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
     void checkOnline();
     const interval = setInterval(() => { void checkOnline(); }, 30_000);
     return () => clearInterval(interval);
-  }, [connections, currentUserId]);
+  }, [connections, currentUserId, requestsOnly]);
 
   async function handleAction(connectionId: number, action: ConnectionAction) {
     setActionLoading(connectionId);
@@ -342,6 +342,8 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
         setActionMessage('This invitation is no longer pending.');
       } else if (!response.ok) {
         throw new Error('Coven update failed');
+      } else {
+        window.dispatchEvent(new Event('spellful:coven-changed'));
       }
     } catch {
       setActionMessage('Couldn’t update your Coven. Try again.');
@@ -393,6 +395,7 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
 
   return (
     <div className="py-4 space-y-4">
+      {requestsOnly ? <h2 className="text-lg font-heading">Pending Coven requests ({pendingCount})</h2> : <>
       {/* Header row */}
       <div className="flex items-center justify-between">
         <div>
@@ -410,8 +413,6 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
         </Button>
       </div>
 
-      {actionMessage && <p role="status" className="text-sm">{actionMessage}</p>}
-      {loadNotice}
 
       {/* Filter pills */}
       <div className="flex flex-wrap gap-2">
@@ -440,6 +441,9 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
         </FilterPill>
       </div>
 
+      </>}
+      {actionMessage && <p role="status" className="text-sm">{actionMessage}</p>}
+      {loadNotice}
       {/* Suggested Members */}
       {suggestions.length > 0 && filter === 'all' && (
         <div className="space-y-2">
