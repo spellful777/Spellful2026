@@ -164,7 +164,7 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
       <div className="relative">
         <p className="mb-3 text-xs uppercase tracking-[0.2em] text-primary">Your magic. Your community.</p>
         <h1 id="guest-hero" className="font-heading text-4xl leading-tight text-foreground sm:text-5xl">Find your magic. Find your people.</h1>
-        <p className="mx-auto my-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Explore astrology, tarot and witchcraft, build your spiritual practice, and connect with a community that grows with you.</p>
+        <p className="mx-auto my-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Spellful is a free witchcraft app where you can draw tarot cards, explore your birth chart, and find people to practice with.</p>
         <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}><Sparkles size={16} aria-hidden="true" /> Create your free account</Link>
         <p className="mt-3 text-xs text-muted-foreground">No ads · No credit card required</p>
         <a href="#explore" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">Explore without an account</a>
@@ -176,16 +176,19 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
     </Link>
     <section aria-labelledby="guest-community" className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[10rem_1fr] sm:items-center">
       <img src="/airo-assets/images/pages/home/community-banner" alt="" loading="lazy" width={240} height={150} className="h-24 w-full rounded-xl object-cover sm:h-full" />
-      <div><p className="text-xs uppercase tracking-widest text-primary">Spellful Social · Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Find your people. Build your Coven.</h2><p className="my-2 text-sm text-muted-foreground">Discover a spiritual social network of your own. Share readings, follow your interests, join conversations, build friendships and express yourself with a personalized profile.</p><p className="mb-2 text-sm text-muted-foreground">Coming from WitchTok? <Link className="text-primary underline" to="/witchtok">Explore the WitchTok beginner’s guide</Link>.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}>Join Spellful Social for free</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse public feed →</Link></div></div>
+      <div><p className="text-xs uppercase tracking-widest text-primary">Spellful Social · Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Find your people. Build your Coven.</h2><p className="my-2 text-sm text-muted-foreground">Share a reading, compare notes on a moon ritual, or ask how someone got started. Follow the people you want to hear from again.</p><p className="mb-2 text-sm text-muted-foreground">Coming from WitchTok? <Link className="text-primary underline" to="/witchtok">Explore the WitchTok beginner’s guide</Link>.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}>Join Spellful Social for free</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse the witch community</Link></div></div>
     </section>
     <section id="explore" aria-labelledby="guest-free">
       <p className="text-xs uppercase tracking-widest text-primary">No account required to explore</p>
       <h2 id="guest-free" className="mb-3 mt-1 font-heading text-2xl">Discover your magic</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {[
-          {to:'/astrology', label:'Astrology guides', Icon:Star},
+          {to:'/tarot', label:'Free tarot reading', Icon:Sparkles},
+          {to:'/birth-chart', label:'Birth chart calculator', Icon:Star},
+          {to:'/seo-guides/witchcraft-for-beginners/', label:'Witchcraft for beginners', Icon:BookOpen},
+          {to:'/astrology', label:'Astrology guide', Icon:Star},
           {to:'/moon-calendar', label:'Moon calendar', Icon:Moon},
-          {to:'/tarot', label:'Explore tarot', Icon:Sparkles},
+          {to:'/moon-ritual', label:'Moon rituals', Icon:Moon},
           {to:'/resources', label:'Spiritual resources', Icon:BookOpen},
           {to:'/herbs', label:'Herbs & crystals', Icon:Leaf},
           {to:'/dream-symbols', label:'Dream symbols', Icon:CloudMoon}
@@ -234,8 +237,8 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
   </main>;
 }
 
-const homeTitle = 'Spellful | Witchcraft Community, Tarot & Birth Charts';
-const homeDescription = 'Explore free tarot, birth charts, and moon rituals. Browse Spellful’s witchcraft community and beginner guides, or join free to share readings and build your Coven.';
+const homeTitle = 'Spellful | Free Witchcraft App for Tarot & Astrology';
+const homeDescription = 'Try a free tarot reading, explore your birth chart, and learn witchcraft with Spellful. Join a spiritual community where you can share readings and build your Coven.';
 
 function SpellfulHome() {
   const { session } = useSession();

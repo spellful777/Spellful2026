@@ -2,7 +2,7 @@
   "hero": {
     "eyebrow": "Work With the Moon",
     "title": "Moon Ritual Planner",
-    "subtitle": "Align your magic with the lunar cycle. Receive personalized ritual guidance based on tonight's moon phase and your deepest intentions."
+    "subtitle": "Explore moon rituals for tonight’s lunar phase. Choose an intention to see a practice for the evening, including what to prepare and a reflection to take with you."
   },
   "phaseSection": {
     "heading": "Tonight's Moon",
@@ -35,7 +35,7 @@
     "deleteButton": "Delete"
   },
   "seo": {
-    "title": "Free Moon Ritual Planner — 48 Rituals for Every Lunar Phase | Spellful",
-    "description": "Free moon ritual planner with 48 unique rituals across 8 lunar phases. Get personalized herb, crystal, and step-by-step guidance for love, protection, prosperity, and healing. No signup needed."
+    "title": "Moon Rituals for Every Lunar Phase | Spellful",
+    "description": "Find moon rituals for the new moon, full moon, and the phases in between. Choose an intention and use the free planner to see what to prepare and what to do."
   }
 }

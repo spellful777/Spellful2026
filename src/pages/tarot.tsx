@@ -1474,13 +1474,13 @@ export default function TarotPage() {
                 className="text-5xl md:text-6xl mb-4"
                 style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}
               >
-                The Cards Are Waiting.
+                {tarot.hero.title}
               </h1>
               <p
                 className="text-lg mb-8 max-w-xl mx-auto"
                 style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}
               >
-                Shuffle the deck, draw your cards, and receive the wisdom the universe has for you in this moment.
+                {tarot.hero.subtitle}
               </p>
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
