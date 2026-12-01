@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from 'react-router';
 import { SITE_URL } from '@/lib/og-meta';
@@ -60,6 +61,7 @@ export default function WitchTokPage() {
           <p className="mt-3"><Link className={link} to="/community">Browse Spellful’s public conversations</Link>. A <Link className={link} to="/signup">free Spellful account</Link> lets you reply, build your Coven, and save your own readings in a private Grimoire.</p>
         </section>
       </article>
+    <FolkloreLink description="Research the origins of witchcraft stories, symbols and folk magic you discover on WitchTok." />
     </main>
   );
 }
