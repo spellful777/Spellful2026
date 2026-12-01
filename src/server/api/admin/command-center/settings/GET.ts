@@ -104,6 +104,7 @@ const EMAIL_PREVIEWS: Record<string, Parameters<typeof buildEmailHtml>[0]> = {
     paragraphs: [
       "We are so glad you are here! From all of us in The High Coven, thank you for joining our community.",
       "Explore your daily horoscope, moon calendar, tarot readings, and more.",
+      "With love, light &amp; a little magic,<br><strong>The High Coven 💜</strong>",
     ],
     cta: { label: "Explore Spellful", url: "https://spellful.com" },
     footerNote: "You received this because you created a Spellful account.",
@@ -111,18 +112,19 @@ const EMAIL_PREVIEWS: Record<string, Parameters<typeof buildEmailHtml>[0]> = {
   verification: {
     heading: "Verify your email address",
     paragraphs: [
-      "Thanks for signing up for Spellful. Please verify your email address to complete your account setup.",
+      "Welcome to Spellful. Enter the code below to verify your email address and activate your account.",
+      '<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#F4D37D;background:#2B2140;border:1px solid #6D5893;border-radius:8px;padding:16px 8px;margin:8px 0 4px;">123456</strong>',
+      "This code expires in 10 minutes.",
     ],
-    cta: { label: "Verify Email", url: "https://spellful.com/verify?token=PREVIEW" },
     footerNote: "If you did not create an account, you can safely ignore this email.",
   },
   "password-reset": {
     heading: "Reset your password",
     paragraphs: [
       "We received a request to reset the password for your Spellful account.",
-      "Click the button below to choose a new password. This link expires in 1 hour.",
+      '<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#F4D37D;background:#2B2140;border:1px solid #6D5893;border-radius:8px;padding:16px 8px;margin:8px 0 4px;">123456</strong>',
+      "This code expires in 10 minutes.",
     ],
-    cta: { label: "Reset Password", url: "https://spellful.com/reset?token=PREVIEW" },
     footerNote: "If you did not request a password reset, you can safely ignore this email.",
   },
 };
