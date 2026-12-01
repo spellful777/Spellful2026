@@ -1,6 +1,6 @@
 # Spellful privacy and age declarations: source review
 
-Prepared November 30, 2026. This is a review worksheet, not an assertion that Apple has accepted the declarations.
+Prepared November 30, 2026 and updated for the build-13 source candidate. This is a review worksheet, not an assertion that Apple has accepted the declarations. Build 12 remains the last Apple-verified upload until the new signed workflow completes. Candidate fixes, signed-binary verification and deployed web/backend behavior are separate evidence; record final revisions in `IOS_RELEASE_READINESS.md`.
 
 ## Observed App Store Connect state
 
@@ -24,10 +24,15 @@ Review the actual tarot artwork, articles, spells, wellness language, user-contr
 
 ## Privacy evidence and unresolved claims
 
+The canonical listing files now match the current submission package. A [detailed data map](privacy-data-map-20261130.md) and [unpublished replacement privacy notice](privacy-notice-draft-20261130.md) add source-backed corrections. These do not file declarations or change the live policy.
+
 - Accounts and profiles store identifying information; account/session identifiers, community content and subscription verification are tied to a member. App Privacy cannot be declared as simply “Data Not Collected.”
-- Direct-message and dream-journal content uses client-side WebCrypto. The source does not justify claiming that all account, profile, purchase or usage metadata is encrypted end to end or never collected.
+- One-to-one member direct messages and protected dream-vault fields use client-side WebCrypto. Group messages are stored as readable `content`, and official/system messages have a plaintext `systemMessage` field. Account, message-delivery, profile, purchase and journal metadata are not covered by a blanket end-to-end encryption claim. See the message POST routes, `dm-crypto.ts`, `dream-crypto.ts` and database schema.
 - The native Plus implementation uses StoreKit, with the price supplied by Apple. The application server verifies subscription transactions and retains entitlement records. Do not claim that Spellful collects payment-card details merely because Apple processes payment.
-- The current routed `src/App.tsx` does not mount the legacy CookieBanner component. No active Google/Meta/LinkedIn/Microsoft advertising tracker was identified in the inspected client imports. This is source evidence, not a full runtime network audit or a claim about the hosting provider's independent services.
+- The build-12-era server could inject AdSense from `airo-adsense.json`. The prepared build-13 candidate disables that repository-controlled manifest/script path and blocks stale publisher-declaration files in its serving modes. Confirm the candidate is actually deployed, then inspect hosting/edge configuration, rendered HTML, native/web network traffic and provider practices. Neither this fix nor the unmounted legacy CookieBanner establishes an analytics-free or tracker-free service; consented Academy metrics can still run when stored consent exists.
+- Explicit spiritual-path/practice fields may contain religious or philosophical beliefs, which Apple's data taxonomy includes under Sensitive Info. The stored Coven/follow network is an in-app social graph, included under Contacts. Review these categories instead of treating all profile and relationship information as generic content.
+- GIPHY searches, Nominatim birth-city lookup and remote Google Fonts make third-party network requests. Assess the actual data each provider collects and retains. An absent GPS permission does not remove stored profile/birth-location data from the inventory.
+- The build-12-era source's external TOTP QR-image request could disclose an enrollment URI if reached. The prepared build-13 candidate replaces it with local QR generation in `TwoFactorSettings.tsx` and password-confirmed enrollment. Focused UI tests support the candidate change; verify the final signed app and deployed client before recording the issue as resolved live.
 - `src/pages/privacy.tsx` still contains broad template language about advertising partners, demographic data, employment applications and payment-card collection. Those statements need reconciliation with the actual service before making matching App Privacy answers. The app's privacy URL and support contact should also be checked on the deployed backend.
 - Profile photos and Spark media need the current backend cleanup changes. New responses can stop serving deleted/unreferenced files, but existing browser/CDN copies created under the former long cache policy cannot be retroactively removed by a code change alone.
 - Passwordless account deletion and any enabled external-provider token revocation remain unverified. The normal routed login/signup flow is email/password, but the backend email-OTP plugin can support passwordless sign-in.

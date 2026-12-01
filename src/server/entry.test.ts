@@ -45,7 +45,7 @@ async function withServer<T>(
 }
 
 describe("entry AdSense text routes", () => {
-	it("serves enabled ads.txt as text/plain with no-cache", async () => {
+	it("rejects ads.txt even when a legacy caller supplies enabled ad content", async () => {
 		const app = express();
 		registerAdSenseTextRoutes(app, {
 			publisherId: null,
@@ -57,14 +57,14 @@ describe("entry AdSense text routes", () => {
 		await withServer(app, async (baseUrl) => {
 			const response = await fetch(`${baseUrl}/ads.txt`);
 
-			expect(response.status).toBe(200);
+			expect(response.status).toBe(404);
 			expect(response.headers.get("content-type")).toContain("text/plain");
 			expect(response.headers.get("cache-control")).toBe("no-cache");
-			expect(await response.text()).toBe("google.com, pub-123, DIRECT, f08c47fec0942fa0");
+			expect(await response.text()).toBe("Not found\n");
 		});
 	});
 
-	it("serves enabled app-ads.txt as text/plain with no-cache", async () => {
+	it("rejects app-ads.txt even when a legacy caller supplies enabled ad content", async () => {
 		const app = express();
 		registerAdSenseTextRoutes(app, {
 			publisherId: null,
@@ -76,10 +76,10 @@ describe("entry AdSense text routes", () => {
 		await withServer(app, async (baseUrl) => {
 			const response = await fetch(`${baseUrl}/app-ads.txt`);
 
-			expect(response.status).toBe(200);
+			expect(response.status).toBe(404);
 			expect(response.headers.get("content-type")).toContain("text/plain");
 			expect(response.headers.get("cache-control")).toBe("no-cache");
-			expect(await response.text()).toBe("google.com, pub-456, DIRECT, f08c47fec0942fa0");
+			expect(await response.text()).toBe("Not found\n");
 		});
 	});
 
@@ -107,7 +107,7 @@ describe("entry AdSense text routes", () => {
 });
 
 describe("entry SSR rendering", () => {
-	it("appends the canonical AdSense script to existing head output", () => {
+	it("keeps actual SSR metadata and ignores a legacy AdSense script", () => {
 		const html = renderSsrDocument(
 			"<html><head><!--app-head--></head><body><!--app-html--></body></html>",
 			{
@@ -119,7 +119,8 @@ describe("entry SSR rendering", () => {
 			},
 		);
 
-		expect(html).toContain(`<title>Generated Site</title>\n${canonicalScript}`);
+		expect(html).toContain('<title>Generated Site</title>');
+		expect(html).not.toContain(canonicalScript);
 		expect(html).toContain("<main>Rendered app</main>");
 		expect(html).not.toContain("<!--app-head-->");
 		expect(html).not.toContain("<!--app-html-->");

@@ -29,7 +29,7 @@ jobs:
     runs-on: macos-26-intel
     timeout-minutes: 90
     env:
-      BUILD_NUMBER: ${{ inputs.build_number || '12' }}
+      BUILD_NUMBER: ${{ inputs.build_number || '13' }}
       IOS_RELEASE_TARGET: ${{ inputs.backend || 'production' }}
       VITE_IOS_API_ORIGIN: ${{ inputs.backend == 'staging' && 'https://avh0nx8j7l.c39.airoapp.ai' || 'https://spellful.com' }}
     steps:
@@ -67,13 +67,15 @@ jobs:
       - run: npm ci
       - run: npm run type-check
       - run: node --test scripts/app-store-status.test.mjs scripts/ios-release-manifest.test.mjs
-      - name: Check purchase policy, deletion scheduling and native request handling
+      - name: Check purchases, deletion, native requests and authenticator safety
         run: >-
           npx vitest run src/server/lib/apple-verification.test.ts
           src/server/lib/plus-entitlement-environment.test.ts
           src/server/api/plus/apple-notify/POST.test.ts
           src/server/lib/account-deletion.test.ts
           src/lib/__tests__/native-api.test.ts
+          src/components/TwoFactorSettings.test.tsx
+          src/pages/login.two-factor.test.tsx
       - run: npm run cap:sync:ios
       - name: Record the bundled source and backend
         run: node scripts/ios-release-manifest.mjs

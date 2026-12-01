@@ -2,6 +2,46 @@
 
 Updated November 30, 2026 (America/Phoenix).
 
+## Continuation candidate — build 13
+
+Build 12 remains the last Apple-verified upload until the new signed workflow
+completes. Build 13 is being prepared from the same release branch to include:
+
+- Authenticator setup that generates its QR image locally, confirms the current
+  password, verifies the enrollment code and preserves recovery codes. Disabling
+  requires successful password verification; login supports a backup code.
+- Forum-scoped moderator access, checked before report pagination and inside
+  moderation transactions, with global controls reserved for admin/owner roles.
+- Disabled repository-controlled AdSense injection, including stale hosting
+  manifests, and rejected stale advertising declaration files in all serving
+  modes. Live hosting/edge injection and analytics remain separate checks.
+- Synchronized canonical App Store copy and a source-backed privacy inventory
+  and replacement-notice draft. These documents have not been saved to Apple or
+  published as the live policy.
+- A read-only database TLS preflight and an exact unapplied rollout patch for
+  17 connection files. The generated database client is marked immutable;
+  provider-host verification and an authorized generated-file exception remain
+  necessary. See [database TLS rollout](app-store-launch/database-tls-rollout.md).
+
+The live `/spellful-build.json` returned revision
+`ad1a7a109c75eed1ddc93083f4af5717da151c08` during this continuation, with the public
+health route returning HTTP 200. This does not establish that the matching
+review backend is deployed. The support, privacy and terms routes return HTTP
+200; their content and operational promises still require the release checks.
+
+The existing screenshot workflow targets the build-12-era source and is still
+a separate evidence item. New authentication screens must be tested with build
+13. No public App Review submission or live hosting publication is authorized
+by these preparation results.
+
+Local continuation verification passed 60 tests across the authenticator,
+moderation-scope, SSR and advertising-serving suites, plus six strict MySQL TLS
+preflight tests. The TLS fixtures verify trusted, untrusted and wrong-host
+certificates before authentication. Workflow YAML and canonical metadata JSON
+parse successfully. Full TypeScript, signed archive/upload and the new matching
+backend package remain pending their cloud workflows; these local checks do
+not establish a successful connection to the hosting database.
+
 ## Verified Apple state
 
 The read-only [Apple status workflow](https://github.com/spellful777/Spellful2026/actions/runs/46546539686) queried App Store Connect on November 30 at 5:36 p.m. Phoenix time. It resolved the existing Spellful app by `com.spellful.app`, app ID `6839234489`.
@@ -22,9 +62,9 @@ The read-only [Apple status workflow](https://github.com/spellful777/Spellful202
 | App Review details | Entire review-details record absent |
 | App information | en-US privacy-policy URL and subtitle missing; primary and secondary categories absent |
 
-The latest verified signed upload before this work is [build 11](https://github.com/spellful777/Spellful2026/actions/runs/45905818787), from source `12b3eb5999a499597198be0ec0212e902ba4189b`. Archive, export and upload succeeded. This is distinct from a public App Store submission.
+The earlier [build 11](https://github.com/spellful777/Spellful2026/actions/runs/45905818787), from source `12b3eb5999a499597198be0ec0212e902ba4189b`, also archived and uploaded successfully. Build 12 is the latest verified upload described below. Neither is a public App Store submission.
 
-## Current candidate
+## Verified build 12 baseline
 
 [Build 12 workflow](https://github.com/spellful777/Spellful2026/actions/runs/46548826513), source `67a8fba8c04b49fba7d903b6600a00ee14dc4703`, has passed full TypeScript checking, targeted purchase/deletion/native-request tests, web compilation, Capacitor sync and bundled release-identity checks. Archive, export and upload all succeeded. Apple confirmed `VALID`, en-US What to Test was read back, and membership in the existing `Spellful Internal QA` group was verified on November 30 at 6:13 p.m. Phoenix time. The pre-assignment state was `READY_FOR_BETA_TESTING` internally and `READY_FOR_BETA_SUBMISSION` externally. The native web-asset SHA-256 is `eb36baefe9737cb7210a87c848b83f96b11094b8bb8fb2639af04d454e60a94e`.
 

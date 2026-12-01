@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - run: npm ci --include=optional
       - run: npm run type-check
+      - name: Verify strict database TLS preflight
+        run: node --test scripts/database-tls-preflight.test.mjs
       - name: Verify the locked Linux media tools
         run: |
           node --input-type=module <<'JS'
@@ -51,7 +53,7 @@ jobs:
             console.log(`Verified locked Linux ${command} package ${version}.`);
           }
           JS
-      - name: Check purchases, deletion, media cleanup and package restoration
+      - name: Check purchases, deletion, media cleanup, authorization, advertising removal and restoration
         run: >-
           npx vitest run --maxWorkers=2
           src/server/lib/apple-verification.test.ts
@@ -64,6 +66,12 @@ jobs:
           src/server/lib/spark-media-cleanup.test.ts
           src/server/lib/avatar-upload.test.ts
           src/server/lib/spark-media-upload.test.ts
+          src/server/lib/moderation-scope.test.ts
+          src/components/TwoFactorSettings.test.tsx
+          src/pages/login.two-factor.test.tsx
+          src/server/entry.test.ts
+          src/server/adsense-manifest.test.ts
+          export-plugins/no-advertising-plugin.test.ts
           scripts/hosted-build.test.mjs
           scripts/media-runtime.test.mjs
       - name: Build and package the checked-out source

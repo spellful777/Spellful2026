@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { URL } from "node:url";
 import { prepareMediaRuntime } from './scripts/media-runtime.mjs';
+import { noAdvertisingPlugin } from './export-plugins/no-advertising-plugin';
 
 
 
@@ -415,6 +416,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   envPrefix: ["VITE_", "SITE_"],
 
   plugins: [
+  noAdvertisingPlugin(),
   react({
     babel: {
       plugins: []

@@ -1,4 +1,5 @@
 import { createMediaAssetsMiddleware } from "../../export-plugins/media-assets-plugin";
+import { rejectAdvertisingFiles } from "../../export-plugins/no-advertising-plugin";
 import { sparkShareMeta, postLinkPreview, postLinkImage } from './lib/spark-share-meta';
 import { topicMembers } from './lib/topic-members';
 import sparkChartImage from './api/community/posts/[id]/chart/GET';
@@ -352,11 +353,7 @@ import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
 import { startAccountDeletionScheduler, stopAccountDeletionScheduler } from "./lib/account-deletion";
 import { seoRoutes } from "../lib/seo-routes";
-import {
-	loadAdSenseRuntimeConfig,
-	resolveAdSenseTextFile,
-	type AdSenseRuntimeConfig,
-} from "./adsense-manifest";
+import type { AdSenseRuntimeConfig } from "./adsense-manifest";
 import { loadIndexNowKey } from "./indexnow-key";
 import { isSystemHost } from "./seo-host";
 import { llmsTxtHandler } from "./llms-txt";
@@ -539,42 +536,17 @@ export const finalErrorHandler = (
 	res.status(status).type("text/plain").send("Internal Server Error");
 };
 
-export function registerAdSenseTextRoutes(app: Express, config: AdSenseRuntimeConfig): void {
-	app.get("/ads.txt", (_req, res) => {
-		const content = resolveAdSenseTextFile(config, "adsTxt");
-		if (content === null) {
-			res
-				.status(404)
-				.type("text/plain")
-				.set("Cache-Control", "no-cache")
-				.send("Not found\n");
-			return;
-		}
-		res.type("text/plain").set("Cache-Control", "no-cache").send(content);
-	});
-
-	app.get("/app-ads.txt", (_req, res) => {
-		const content = resolveAdSenseTextFile(config, "appAdsTxt");
-		if (content === null) {
-			res
-				.status(404)
-				.type("text/plain")
-				.set("Cache-Control", "no-cache")
-				.send("Not found\n");
-			return;
-		}
-		res.type("text/plain").set("Cache-Control", "no-cache").send(content);
-	});
+export function registerAdSenseTextRoutes(app: Express, _legacyConfig?: AdSenseRuntimeConfig): void {
+	app.use(rejectAdvertisingFiles);
 }
 
 export function renderSsrDocument(
 	template: string,
 	result: Pick<SsrRenderResult, "head" | "html">,
-	adSenseConfig: Pick<AdSenseRuntimeConfig, "scriptHtml">,
+	_legacyAdSenseConfig?: Pick<AdSenseRuntimeConfig, "scriptHtml">,
 ): string {
-	const head = [result.head, adSenseConfig.scriptHtml].filter(Boolean).join("\n");
 	return template
-		.replace("<!--app-head-->", () => head)
+		.replace("<!--app-head-->", () => result.head)
 		.replace("<!--app-html-->", () => result.html);
 }
 
@@ -613,7 +585,6 @@ app.use(
           "'unsafe-inline'", // required for SSR-injected inline scripts
           "https://img1.wsimg.com",
           "https://img1.test-wsimg.com",
-          "https://pagead2.googlesyndication.com",
         ],
         styleSrc: [
           "'self'",
@@ -645,6 +616,9 @@ app.use(
 );
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
+// Reserve these paths before static serving in every Express serving mode.
+registerAdSenseTextRoutes(app);
+
 // Strict limit on auth routes to prevent brute-force attacks
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -1208,10 +1182,7 @@ const _isBuiltBundle = import.meta.url.includes("/dist/");
 if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const __dirname = dirname(fileURLToPath(import.meta.url));
 	const clientDir = join(__dirname, "client");
-	const adSenseRuntimeConfig = loadAdSenseRuntimeConfig(__dirname);
 	const indexNowKey = loadIndexNowKey(__dirname);
-
-	registerAdSenseTextRoutes(app, adSenseRuntimeConfig);
 
 	// Resolve approved artwork before the HTML fallback handles a public image URL.
 	app.get(/^\/airo-assets\/images\//, createMediaAssetsMiddleware(() => dirname(__dirname)));
@@ -1360,7 +1331,6 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			const out = renderSsrDocument(
 				template,
 				{ ...result, head: seoHead + result.head },
-				adSenseRuntimeConfig,
 			);
 			res
 				.status(result.status)
