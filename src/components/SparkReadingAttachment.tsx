@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { resourceTopic } from '@/lib/feed-resource';
 import { lazy, Suspense, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { MEANINGS } from '@/lib/number-meanings';
@@ -15,7 +17,7 @@ type ReadingProps = { reading: SparkReading; postId?: number };
 
 export function SparkReadingAttachment({ reading, postId }: ReadingProps) {
   const [open, setOpen] = useState(false);
-  if (!postId) return <ReadingCard reading={reading} />;
+  if (!postId || reading.type === 'resource') return <ReadingCard reading={reading} postId={postId} />;
   return <>
     <div className="relative">
       <ReadingCard reading={reading} postId={postId} />
@@ -31,6 +33,16 @@ export function SparkReadingAttachment({ reading, postId }: ReadingProps) {
 }
 
 function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: boolean }) {
+  if (reading.type === 'resource') {
+    const topic = resourceTopic(reading.path);
+    if (!topic) return null;
+    return <figure className="my-2 min-w-0 rounded-lg border border-border bg-background/60 p-3">
+      <figcaption className="text-xs text-muted-foreground">Spellful library · {topic}</figcaption>
+      <p className="my-1 break-words font-heading text-lg">{reading.title}</p>
+      {postId ? <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to={reading.path}>Explore this resource →</Link>
+        : <p className="text-xs text-muted-foreground">Links to {reading.path}</p>}
+    </figure>;
+  }
   if (reading.type === 'runes') {
     const spread = SPREADS.find(s => s.id === reading.spread);
     return <figure className="number-reading"><figcaption>Rune pull · {spread?.name}</figcaption><ol>
