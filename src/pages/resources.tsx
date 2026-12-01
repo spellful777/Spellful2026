@@ -1,3 +1,4 @@
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { CovenConversation } from '@/components/CovenConversation';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -291,6 +292,7 @@ export default function ResourcesPage() {
             </Link>
           </footer>
         </div>
+      <RelatedSeoGuides />
       </main>
     </>
   );

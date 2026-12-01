@@ -1,3 +1,4 @@
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { discussionPath } from '@/components/CovenConversation';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { tarot } from 'virtual:content';
@@ -1793,6 +1794,7 @@ export default function TarotPage() {
             </AnimatePresence>
           </section>
         )}
+      <RelatedSeoGuides category="Tarot" />
       </main>
 
       {/* ── Lightbox ── */}

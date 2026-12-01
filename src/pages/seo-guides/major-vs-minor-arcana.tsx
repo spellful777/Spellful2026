@@ -4,11 +4,11 @@ import { seo_guide_arcana } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'major-vs-minor-arcana';
-const CANONICAL = 'https://spellful.com/seo-guides/major-vs-minor-arcana/';
+const CANONICAL = 'https://spellful.com/seo-guides/major-vs-minor-arcana';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "Major Arcana vs. Minor Arcana Explained | Spellful";
 const ARTICLE_DESCRIPTION = "Learn the difference between tarot's 22 Major Arcana cards and 56 Minor Arcana cards, including suits and court cards.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/major-vs-minor-arcana/#article","headline":"Major Arcana vs. Minor Arcana Explained","description":"Learn the difference between tarot's 22 Major Arcana cards and 56 Minor Arcana cards, including suits and court cards.","url":"https://spellful.com/seo-guides/major-vs-minor-arcana/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/major-vs-minor-arcana#article","headline":"Major Arcana vs. Minor Arcana Explained","description":"Learn the difference between tarot's 22 Major Arcana cards and 56 Minor Arcana cards, including suits and court cards.","url":"https://spellful.com/seo-guides/major-vs-minor-arcana","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function MajorVsMinorArcanaPage() {
   return (

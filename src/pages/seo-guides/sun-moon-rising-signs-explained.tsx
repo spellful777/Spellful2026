@@ -4,11 +4,11 @@ import { seo_guide_sun_moon_rising } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'sun-moon-rising-signs-explained';
-const CANONICAL = 'https://spellful.com/seo-guides/sun-moon-rising-signs-explained/';
+const CANONICAL = 'https://spellful.com/seo-guides/sun-moon-rising-signs-explained';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "Sun, Moon, and Rising Signs Explained | Spellful";
 const ARTICLE_DESCRIPTION = "Understand what the big three mean in astrology, how they differ, and why an accurate birth time matters.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/sun-moon-rising-signs-explained/#article","headline":"Sun, Moon, and Rising Signs Explained","description":"Understand what the big three mean in astrology, how they differ, and why an accurate birth time matters.","url":"https://spellful.com/seo-guides/sun-moon-rising-signs-explained/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/sun-moon-rising-signs-explained#article","headline":"Sun, Moon, and Rising Signs Explained","description":"Understand what the big three mean in astrology, how they differ, and why an accurate birth time matters.","url":"https://spellful.com/seo-guides/sun-moon-rising-signs-explained","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function SunMoonRisingSignsPage() {
   return (

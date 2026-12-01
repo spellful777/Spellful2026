@@ -52,9 +52,11 @@ function apiDevPlugin(): Plugin {
       }
 
       server.middlewares.use(async (req, res, next) => {
-        if (!req.url?.startsWith("/api") && !req.url?.startsWith('/airo-assets/uploads/avatars/')) return next();
+        const requestPath = req.url?.split("?")[0] ?? "";
+        const seoRequest = ["/robots.txt", "/sitemap.xml", "/llms.txt"].includes(requestPath);
+        if (!seoRequest && !req.url?.startsWith("/api") && !req.url?.startsWith('/airo-assets/uploads/avatars/')) return next();
         try {
-          await startupMigration;
+          if (!seoRequest) await startupMigration;
           const mod = await server.ssrLoadModule("/src/server/entry.ts");
           const handler = mod.default;
           handler(req, res, next);

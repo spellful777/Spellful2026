@@ -4,11 +4,11 @@ import { seo_guide_moon_rituals } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'new-moon-vs-full-moon-rituals';
-const CANONICAL = 'https://spellful.com/seo-guides/new-moon-vs-full-moon-rituals/';
+const CANONICAL = 'https://spellful.com/seo-guides/new-moon-vs-full-moon-rituals';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "New Moon vs. Full Moon Rituals | Spellful";
 const ARTICLE_DESCRIPTION = "Compare common new-moon and full-moon ritual traditions and try safe, accessible reflection practices.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/new-moon-vs-full-moon-rituals/#article","headline":"New Moon vs. Full Moon Rituals","description":"Compare common new-moon and full-moon ritual traditions and try safe, accessible reflection practices.","url":"https://spellful.com/seo-guides/new-moon-vs-full-moon-rituals/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/new-moon-vs-full-moon-rituals#article","headline":"New Moon vs. Full Moon Rituals","description":"Compare common new-moon and full-moon ritual traditions and try safe, accessible reflection practices.","url":"https://spellful.com/seo-guides/new-moon-vs-full-moon-rituals","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function NewMoonVsFullMoonPage() {
   return (

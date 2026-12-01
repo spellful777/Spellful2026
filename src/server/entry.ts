@@ -351,7 +351,7 @@ import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
-import { seoRoutes } from "../lib/seo-routes";
+import { CANONICAL_ORIGIN, getStaticPublicRoutes, isCanonicalHost, isSpellfulAlias, isPublicContentPath, isUnknownReference, normalizePath, normalizeSeoHead } from "./seo-policy";
 import {
 	loadAdSenseRuntimeConfig,
 	resolveAdSenseTextFile,
@@ -1123,58 +1123,42 @@ function escapeXml(s: string): string {
 	);
 }
 
+app.use((req, res, next) => {
+	if ((req.method === "GET" || req.method === "HEAD") && isSpellfulAlias(req.hostname) && !req.path.startsWith("/api/")) {
+		return res.redirect(301, CANONICAL_ORIGIN + req.originalUrl);
+	}
+	if (!isCanonicalHost(req.hostname)) res.set("X-Robots-Tag", "noindex, nofollow");
+	next();
+});
+
 app.get("/robots.txt", (req, res) => {
-	if (isSystemHost(req)) {
+	if (!isCanonicalHost(req.hostname)) {
 		res
 			.type("text/plain")
 			.set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host")
 			.send("User-agent: *\nDisallow: /\n");
 		return;
 	}
-	const base = baseUrl(req);
-	const body = [
-		"User-agent: *",
-		"Allow: /",
-		"",
-		"# Auth-only and private pages",
-		"Disallow: /account",
-		"Disallow: /sanctuary",
-		"Disallow: /dashboard",
-		"Disallow: /grimoire",
-		"Disallow: /messages",
-		"Disallow: /dream-journal",
-		"Disallow: /timeline",
-		"Disallow: /reminders",
-		"Disallow: /community/new",
-		"Disallow: /community/bookmarks",
-		"Disallow: /community/notifications",
-		"Disallow: /admin/",
-		"Disallow: /spells/submit",
-		"Disallow: /app-store-submission",
-		"Disallow: /app-store-screenshots",
-		"Disallow: /app-launch-kit",
-		"",
-		`Sitemap: ${base}/sitemap.xml`,
-		"",
-	].join("\n");
+	const body = "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /__ssr/\n\nSitemap: " + CANONICAL_ORIGIN + "/sitemap.xml\n";
 	res.type("text/plain").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(body);
 });
 
 app.get("/sitemap.xml", async (req, res) => {
-	if (isSystemHost(req)) {
+	if (!isCanonicalHost(req.hostname)) {
 		const empty = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>\n`;
 		res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(empty);
 		return;
 	}
-	const base = baseUrl(req);
+	const base = CANONICAL_ORIGIN;
 	const { dreamSymbols } = await import("../lib/dream-symbols");
-	const symbolRoutes = dreamSymbols.map(symbol => ({ path: "/dream-symbols/" + symbol.slug }));
-	const libraryRoutes = seoRoutes.some(route => route.path === "/dream-symbols") ? symbolRoutes : [{ path: "/dream-symbols" }, ...symbolRoutes];
 	const { ACADEMY_TOPICS } = await import("../lib/academy-data");
-	const academyRoutes = [...ACADEMY_TOPICS.map(topic => "/learn/" + topic.slug), "/learn/tarot/first-reading"]
-		.filter(path => !seoRoutes.some(route => route.path === path)).map(path => ({ path }));
-	const urls = seoRoutes.concat(libraryRoutes, academyRoutes)
-		.filter((r) => typeof r.path === "string" && r.path.startsWith("/"))
+	const staticRoutes = getStaticPublicRoutes();
+	const extraRoutes: import("../lib/seo-routes").SeoRoute[] = [
+		...dreamSymbols.map(symbol => ({ path: "/dream-symbols/" + symbol.slug })),
+		...ACADEMY_TOPICS.map(topic => ({ path: "/learn/" + topic.slug })),
+	];
+	const urls = [...new Map([...staticRoutes, ...extraRoutes].map(route => [route.path, route] as const)).values()]
+		.filter(route => isPublicContentPath(route.path))
 		.map((r) => {
 			const loc = `${base}${r.path}`;
 			const parts = [`    <loc>${escapeXml(loc)}</loc>`];
@@ -1300,6 +1284,9 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 		if (req.method !== "GET") return next();
 		if (req.path.startsWith("/api")) return next();
 		if (extname(req.path)) return next();
+		if (isCanonicalHost(req.hostname) && isPublicContentPath(req.path) && req.path !== normalizePath(req.path)) {
+			return res.redirect(301, CANONICAL_ORIGIN + normalizePath(req.path) + req.url.slice(req.path.length));
+		}
 		const sendFallback = () =>
 			res
 				.status(503)
@@ -1346,24 +1333,21 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 					.send(fallbackShell);
 				return;
 			}
-			preferredOrigin(req);
-			// Per-host SEO injection. System URLs get a noindex meta so
-			// crawlers drop them from the index over time; customer-attached
-			// hosts get a self-canonical link so search engines treat them
-			// as authoritative for the rendered content.
-			const seoHead = /^\/community\/post\/\d+\/?$/.test(req.path) ? '' : isSystemHost(req)
-				? `<meta name="robots" content="noindex,nofollow">`
-				: `<link rel="canonical" href="${escapeXml(`${req.protocol}://${req.hostname}${req.path}`)}">`;
+			const status = isUnknownReference(req.path) ? 404 : result.status;
+			const personalFeed = req.path === "/community" && ["following", "friends", "personal"].includes(String(req.query.view ?? ""));
+			const noindex = !isCanonicalHost(req.hostname) || !isPublicContentPath(req.path) || personalFeed || status >= 400;
+			if (noindex) res.set("X-Robots-Tag", "noindex, nofollow");
+			const head = normalizeSeoHead(result.head, req.path, noindex);
 			// Function replacements disable String.replace's $-special sequences
 			// ($&, $', $`, $$) so user-authored titles / JSON-LD like
 			// "Save $& today" insert literally instead of being interpolated.
 			const out = renderSsrDocument(
 				template,
-				{ ...result, head: seoHead + result.head },
+				{ ...result, head },
 				adSenseRuntimeConfig,
 			);
 			res
-				.status(result.status)
+				.status(status)
 				.set("Content-Type", "text/html; charset=utf-8")
 				.set("Cache-Control", /^\/community\/post\//.test(req.path) ? "private, no-store" : "no-cache")
 				.send(out);

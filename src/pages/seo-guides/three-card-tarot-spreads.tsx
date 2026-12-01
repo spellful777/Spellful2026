@@ -4,11 +4,11 @@ import { seo_guide_three_card } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'three-card-tarot-spreads';
-const CANONICAL = 'https://spellful.com/seo-guides/three-card-tarot-spreads/';
+const CANONICAL = 'https://spellful.com/seo-guides/three-card-tarot-spreads';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "Three-Card Tarot Spreads and Their Meanings | Spellful";
 const ARTICLE_DESCRIPTION = "Discover beginner-friendly three-card tarot layouts and how to interpret the cards as a connected story.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/three-card-tarot-spreads/#article","headline":"Three-Card Tarot Spreads and Their Meanings","description":"Discover beginner-friendly three-card tarot layouts and how to interpret the cards as a connected story.","url":"https://spellful.com/seo-guides/three-card-tarot-spreads/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/three-card-tarot-spreads#article","headline":"Three-Card Tarot Spreads and Their Meanings","description":"Discover beginner-friendly three-card tarot layouts and how to interpret the cards as a connected story.","url":"https://spellful.com/seo-guides/three-card-tarot-spreads","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function ThreeCardTarotSpreadsPage() {
   return (

@@ -382,9 +382,19 @@ export default function CommunityPage() {
   const view = new URLSearchParams(location.search).get('view');
   if (!view || ['feed', 'forums', 'groups', 'following', 'friends'].includes(view)) {
     if (!session && sessionCheckFailed && ([view, new URLSearchParams(location.search).get('filter')].some(value => value === 'following' || value === 'friends'))) return <SessionCheckRetry />;
-    return <CommunitySocial key={(session?.user.id ?? 'guest') + location.key}
+    return <><Helmet>
+      <title>Free Spiritual Community for Tarot, Astrology &amp; Witchcraft | Spellful</title>
+      <meta name="description" content="Connect with fellow witches and spiritual seekers on Spellful. Explore tarot, astrology and moon magic, join discussions and create a free account to participate." />
+      <link rel="canonical" href="https://spellful.com/community" />
+      <meta property="og:title" content="Spellful | Free Spiritual Community" />
+      <meta property="og:description" content="Find your Coven, explore tarot and astrology, and join a welcoming spiritual community." />
+      <meta property="og:url" content="https://spellful.com/community" />
+      <meta property="og:type" content="website" />
+      <meta name="twitter:title" content="Spellful | Free Spiritual Community" />
+      <meta name="twitter:description" content="Find your Coven, explore tarot and astrology, and join a welcoming spiritual community." />
+    </Helmet><CommunitySocial key={(session?.user.id ?? 'guest') + location.key}
       viewer={session?.user.id} image={session?.user.image} username={(session?.user as {username?: string})?.username}
-      forums={view === 'groups' || view === 'forums'} />;
+      forums={view === 'groups' || view === 'forums'} /></>;
   }
   if (!session) {
     if (sessionCheckFailed) return <SessionCheckRetry />;
