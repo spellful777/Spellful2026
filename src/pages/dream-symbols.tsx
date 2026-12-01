@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link, useParams } from 'react-router';
 import DreamSymbolLibrary, { SymbolReading } from '@/components/DreamSymbolLibrary';
@@ -28,6 +29,7 @@ export default function DreamSymbolsPage() {
           <SymbolReading symbol={symbol} />
         </article>
       ) : <DreamSymbolLibrary />}
-    </main>
+    <FolkloreLink query="dreams" description="Explore cultural stories behind animals, mythical creatures and dream imagery." />
+      </main>
   );
 }
