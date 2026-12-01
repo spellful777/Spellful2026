@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: spellful-app-store-screenshots
-  cancel-in-progress: false
+  group: spellful-app-store-screenshots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   screenshots:
