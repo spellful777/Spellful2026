@@ -1,8 +1,8 @@
 name: Package Spellful App Store backend
 on:
   push:
-    branches: [release/app-store-20261130]
-    paths: ['.github/workflows/app-store-backend-package.yml']
+    branches: [release/app-store-20261130, qa/reviewer-verification-20261201]
+    paths: ['.github/workflows/app-store-backend-package.yml', '.github/workflows/testflight.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,9 +12,12 @@ concurrency:
 jobs:
   package:
     if: >-
-      github.ref == 'refs/heads/release/app-store-20261130' &&
-      (github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'push' && contains(github.event.head_commit.message, '[backend-package]')))
+      (github.ref == 'refs/heads/release/app-store-20261130' &&
+        (github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && contains(github.event.head_commit.message, '[backend-package]')))) ||
+      (github.ref == 'refs/heads/qa/reviewer-verification-20261201' &&
+        (github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && contains(github.event.head_commit.message, '[testflight-17]'))))
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -74,6 +77,18 @@ jobs:
           export-plugins/no-advertising-plugin.test.ts
           scripts/hosted-build.test.mjs
           scripts/media-runtime.test.mjs
+      - name: Check latest profile, onboarding and email regressions
+        if: github.ref == 'refs/heads/qa/reviewer-verification-20261201'
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/lib/profile-appearance.test.ts
+          src/server/lib/starter-profile.test.ts
+          src/components/MemberWalkthrough.test.tsx
+          src/server/lib/community-invitation.test.ts
+          src/server/lib/email-rendering.test.ts
+          src/components/PeopleDiscovery.test.tsx
+          src/server/lib/people-suggestions.test.ts
+          src/lib/folklore-data.test.ts
       - name: Build and package the checked-out source
         run: |
           node --input-type=module -e "import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });"
@@ -163,8 +178,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          release_ref='refs/heads/release/app-store-20261130'
-          test "$GITHUB_REF" = "$release_ref"
+          release_ref="$GITHUB_REF"
+          case "$release_ref" in
+            refs/heads/release/app-store-20261130|refs/heads/qa/reviewer-verification-20261201) ;;
+            *) echo 'Unexpected package branch'; exit 1 ;;
+          esac
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           remote_head=$(git ls-remote --exit-code origin "$release_ref" | cut -f1)
           if [ "$remote_head" != "$GITHUB_SHA" ]; then
