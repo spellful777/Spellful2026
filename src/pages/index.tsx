@@ -190,6 +190,7 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
           {to:'/moon-calendar', label:'Moon calendar', Icon:Moon},
           {to:'/moon-ritual', label:'Moon rituals', Icon:Moon},
           {to:'/resources', label:'Spiritual resources', Icon:BookOpen},
+          {to:'/folklore', label:'Folklore Library', Icon:BookOpen},
           {to:'/herbs', label:'Herbs & crystals', Icon:Leaf},
           {to:'/dream-symbols', label:'Dream symbols', Icon:CloudMoon}
         ].map(({to,label,Icon}) => (
