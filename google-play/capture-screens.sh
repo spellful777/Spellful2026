@@ -14,14 +14,14 @@ if ! grep -Fq 'OK (1 test)' <<< "$report"; then
   exit 1
 fi
 mkdir -p play-screens
-for screen in 01-welcome 02-academy; do
+for screen in 01-welcome 02-academy 03-tarot; do
   adb exec-out run-as com.spellful.app cat "files/play-screens/$screen.png" > "play-screens/$screen.png"
 done
 python3 - <<'PY'
 from pathlib import Path
 from PIL import Image
 
-for name in ("01-welcome", "02-academy"):
+for name in ("01-welcome", "02-academy", "03-tarot"):
     with Image.open(Path("play-screens") / (name + ".png")) as image:
         assert image.format == "PNG" and image.size == (1080, 1920), name
         image.verify()

@@ -14,6 +14,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -29,26 +30,42 @@ public class StoreScreensTest {
             WebView view = activity.getBridge().getWebView();
             capture(view, "/", "Find your magic", "01-welcome");
             capture(view, "/learn", "Spellful Academy", "02-academy");
+            capture(view, "/tarot", "The Cards Are Waiting", "03-tarot");
         } finally {
             instrumentation.runOnMainSync(activity::finish);
         }
     }
 
     private void capture(WebView view, String route, String heading, String name) throws Exception {
-        instrumentation.runOnMainSync(() -> view.loadUrl("https://localhost" + route));
+        // The launcher already navigates to the welcome screen. Reloading it here
+        // can satisfy the DOM check on the outgoing page while Android paints a spinner.
+        if (!route.equals("/")) instrumentation.runOnMainSync(() -> view.loadUrl("https://localhost" + route));
         long deadline = SystemClock.elapsedRealtime() + 60000;
         String ready = "false";
+        long stableSince = 0;
         while (SystemClock.elapsedRealtime() < deadline) {
             ArrayBlockingQueue<String> result = new ArrayBlockingQueue<>(1);
             String check = "location.pathname === '" + route + "' && document.readyState === 'complete' && "
                 + "Array.from(document.querySelectorAll('h1')).some(h=>h.textContent.includes('" + heading + "'))"
-                + " && document.fonts.status === 'loaded'";
+                + " && document.fonts.status === 'loaded' && !document.querySelector('main .animate-spin')";
             instrumentation.runOnMainSync(() -> view.evaluateJavascript(check, result::offer));
             ready = result.poll(3, TimeUnit.SECONDS);
-            if ("true".equals(ready)) break;
+            if ("true".equals(ready)) {
+                if (stableSince == 0) stableSince = SystemClock.elapsedRealtime();
+                if (SystemClock.elapsedRealtime() - stableSince >= 1500) break;
+            } else {
+                stableSince = 0;
+            }
             SystemClock.sleep(200);
         }
         assertTrue("Expected content on " + route, "true".equals(ready));
+        CountDownLatch painted = new CountDownLatch(1);
+        instrumentation.runOnMainSync(() -> view.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long requestId) {
+                view.postOnAnimation(() -> view.postOnAnimation(painted::countDown));
+            }
+        }));
+        assertTrue("Expected a painted frame on " + route, painted.await(10, TimeUnit.SECONDS));
         instrumentation.waitForIdleSync();
         Bitmap screen = instrumentation.getUiAutomation().takeScreenshot();
         assertNotNull(screen);
