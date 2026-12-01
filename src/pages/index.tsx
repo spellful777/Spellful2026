@@ -252,19 +252,19 @@ function SpellfulHome() {
   return (
     <>
       <Helmet>
-        <title>Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals</title>
-        <meta name="description" content="Free witchcraft tools, tarot readings, birth chart calculator, spell library, moon ritual planner, dream journal, and the Spellful Academy — 25 free guided lessons in astrology, tarot, numerology, witchcraft, and more. Free core features; some require a free account. No ads." />
+        <title>Spellful | Free Tarot, Astrology &amp; Spiritual Community</title>
+        <meta name="description" content="Explore free tarot readings, birth charts, moon phases and witchcraft resources. Join Spellful’s spiritual community and unlock member tools with a free account." />
         <link rel="canonical" href={siteUrl} />
-        <meta property="og:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
-        <meta property="og:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. Explore free resources; create a free account for member features. No ads." />
+        <meta property="og:title" content="Spellful | Free Tarot, Astrology &amp; Spiritual Community" />
+        <meta property="og:description" content="Explore tarot, astrology, moon magic and witchcraft. Join a welcoming spiritual community for free, with no ads." />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={siteUrl} />
 
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
-        <meta name="twitter:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. Explore free resources; create a free account for member features. No ads." />
+        <meta name="twitter:title" content="Spellful | Free Tarot, Astrology &amp; Spiritual Community" />
+        <meta name="twitter:description" content="Explore tarot, astrology, moon magic and witchcraft. Join a welcoming spiritual community for free, with no ads." />
         <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/og-image" />
-        <meta name="twitter:image:alt" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
+        <meta name="twitter:image:alt" content="Spellful | Free Tarot, Astrology &amp; Spiritual Community" />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',
           '@graph': [
@@ -407,7 +407,7 @@ function SpellfulHome() {
                 className="text-base md:text-lg mb-10 leading-relaxed mx-auto"
                 style={{ color: 'hsl(var(--foreground) / 0.55)', fontFamily: 'var(--font-sans)', fontWeight: 300, maxWidth: '36rem' }}
               >
-                Discover the moon, explore your intuition, learn the craft, and find your place in a world of magic.
+                Explore free tarot readings, astrology, birth charts and moon magic. Find your place in a welcoming spiritual community.
               </motion.p>
 
               {/* Two primary CTAs */}

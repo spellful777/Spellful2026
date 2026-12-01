@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import type { SeoRoute } from "../lib/seo-routes";
-import { seoRoutes } from "../lib/seo-routes";
+import { getStaticPublicRoutes, isPublicContentPath } from "./seo-policy";
 import { siteMeta } from "../lib/site-meta";
 import { isSystemHost } from "./seo-host";
 
@@ -86,7 +86,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Divination & Readings",
 		"",
-		`- **Interactive Tarot** (${base}/tarot): Full 78-card Rider-Waite-inspired deck with custom artwork. Supports five spreads: One Card, Three Card (past/present/future), Celtic Cross, New Moon, and Shadow Work. Cards shuffle and draw interactively. No account required for a reading.`,
+		`- **Interactive Tarot** (${base}/tarot): Full 78-card Rider-Waite-inspired deck with custom artwork. Supports five core spreads: daily card, three-card past/present/future, love and relationships, career and purpose, and spiritual guidance. Cards shuffle and draw interactively. No account required for a reading.`,
 		`- **Daily Horoscope** (${base}/horoscope): Personalized daily horoscope for all 12 zodiac signs. Signed-in users with a birth date set receive their own sun-sign reading. Includes an Instagram Story share feature with branded templates.`,
 		`- **Rune Reading** (${base}/runes): Interactive Elder Futhark rune oracle. Draw runes and receive interpretations for guidance.`,
 		`- **Numerology Calculator** (${base}/numerology): Calculate life path number, expression number, soul urge number, and personality number from a name and birth date.`,
@@ -175,7 +175,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 	]);
 
 	const pageLinks = opts.routes
-		.filter((r) => typeof r.path === "string" && r.path.startsWith("/") && !skipPaths.has(r.path))
+		.filter((r) => typeof r.path === "string" && r.path.startsWith("/") && !skipPaths.has(r.path) && isPublicContentPath(r.path))
 		.map((r) => `- [${sanitizeMarkdown(humanizeLabel(r.path))}](${base}${r.path})`);
 
 	if (pageLinks.length > 0) {
@@ -206,7 +206,7 @@ export function llmsTxtHandler(req: Request, res: Response): void {
 		hostname: req.hostname,
 		name: siteMeta.name,
 		summary: siteMeta.summary,
-		routes: seoRoutes,
+		routes: getStaticPublicRoutes(),
 	});
 	res
 		.type("text/plain")

@@ -332,7 +332,7 @@ export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellPro
       <Helmet>
         <body className="spellful-seo-guide-page" />
         <style>{GUIDE_STYLES}</style>
-        <link rel="canonical" href={canonicalUrl} />
+        <link rel="canonical" href={canonicalUrl.replace(/\/+$/, '')} />
         <meta name="robots" content="index,follow" />
       </Helmet>
 
