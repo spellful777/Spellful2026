@@ -2743,6 +2743,7 @@ interface EmailMarketingData {
   scheduler: EmailScheduler | null;
   kpis: EmailKpis;
   occasions: EmailOccasion[];
+  variants?: { occasion: string; variant: string; sent: number; failed: number; acceptanceRate: number | null }[];
   trend: EmailTrendDay[];
   consent: { categories: EmailConsentCat[]; totalWithAnyConsent: number; totalAllOptedIn: number; };
 }
@@ -2754,6 +2755,9 @@ const OCCASION_LABELS: Record<string, string> = {
   sabbat: 'Sabbat / Seasonal',
   re_engagement: 'Re-engagement',
   discovery: 'Feature Discovery',
+  onboarding_practice: 'New Member — First Practice',
+  onboarding_coven: 'New Member — Find Your Coven',
+  anniversary: 'Membership Anniversary',
 };
 
 const CONSENT_LABELS: Record<string, string> = {
@@ -2932,11 +2936,11 @@ function EmailMarketingTab() {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
               { label: 'Total Sends', value: data.kpis.total.toLocaleString(), sub: `last ${days} days` },
-              { label: 'Delivered', value: data.kpis.sent.toLocaleString(), sub: 'status = sent' },
+              { label: 'Accepted by Gateway', value: data.kpis.sent.toLocaleString(), sub: 'status = sent' },
               { label: 'Failed', value: data.kpis.failed.toLocaleString(), sub: 'status = failed', warn: data.kpis.failed > 0 },
               { label: 'Skipped', value: data.kpis.skipped.toLocaleString(), sub: 'dedup / no consent' },
               { label: 'Unique Recipients', value: data.kpis.uniqueRecipients.toLocaleString(), sub: 'deduplicated' },
-              { label: 'Delivery Rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ total', note: 'Provider-accepted; not confirmed inbox delivery' },
+              { label: 'Acceptance Rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ (sent + failed)', note: 'Not confirmed inbox delivery or engagement' },
             ].map(k => (
               <div key={k.label} style={cardStyle}>
                 <p style={labelStyle}>{k.label}</p>
@@ -3006,8 +3010,28 @@ function EmailMarketingTab() {
                 </table>
               </div>
               <p style={{ ...subStyle, marginTop: '0.75rem', fontStyle: 'italic' }}>
-                Delivery rate = sent ÷ total attempts. Does not confirm inbox delivery or open tracking.
+                Acceptance rate = sent ÷ (sent + failed). Skipped records are excluded. This is not inbox delivery or engagement.
               </p>
+              {(data.variants?.length ?? 0) > 0 && (
+                <div className="mt-5 overflow-x-auto">
+                  <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Creative variant outcomes</p>
+                  <table className="w-full text-sm" style={{ fontFamily: 'var(--font-sans)', borderCollapse: 'collapse' }}>
+                    <thead><tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                      {['Campaign', 'Variant', 'Accepted', 'Failed', 'Acceptance'].map(label => <th key={label} className="py-2 px-2 text-left" style={subStyle}>{label}</th>)}
+                    </tr></thead>
+                    <tbody>{data.variants?.map(v => (
+                      <tr key={v.occasion + ':' + v.variant} style={{ borderBottom: '1px solid hsl(var(--border)/0.5)' }}>
+                        <td className="py-2 px-2">{OCCASION_LABELS[v.occasion] ?? v.occasion}</td>
+                        <td className="py-2 px-2">{v.variant.toUpperCase()}</td>
+                        <td className="py-2 px-2">{v.sent.toLocaleString()}</td>
+                        <td className="py-2 px-2">{v.failed.toLocaleString()}</td>
+                        <td className="py-2 px-2">{v.acceptanceRate === null ? '—' : v.acceptanceRate + '%'}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                  <p style={{ ...subStyle, marginTop: '0.5rem' }}>Operational results only. Do not infer a winning creative from send counts; retention and opt-out outcomes require a separately designed experiment.</p>
+                </div>
+              )}
             </div>
           )}
 
