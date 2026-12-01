@@ -66,6 +66,7 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/calendar", changefreq: "weekly", priority: 0.7 },
   { path: "/shadow-work", changefreq: "monthly", priority: 0.8 },
   { path: "/dream-journal", changefreq: "monthly", priority: 0.8 },
+  { path: "/folklore", changefreq: "weekly", priority: 0.8 },
   { path: "/resources", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },
   { path: "/moon-calendar", changefreq: "weekly", priority: 0.8, lastmod: "2026-11-19" },
   { path: "/birth-chart", changefreq: "monthly", priority: 0.9, lastmod: "2026-12-01" },

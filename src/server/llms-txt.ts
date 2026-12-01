@@ -114,6 +114,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		`- **Spell Library** (${base}/spells): Curated library of 18+ spells organized by intention (love, protection, abundance, clarity, etc.). Each spell includes ingredients, steps, and moon phase recommendations. Users can submit their own spells for review.`,
 		`- **Moon Ritual Planner** (${base}/moon-ritual): 48 moon rituals aligned to lunar phases and zodiac signs. Filter by moon phase or intention. Signed-in users can save rituals to their Grimoire.`,
 		`- **Grimoire** (${base}/grimoire): Personal digital Book of Shadows. Save spells, rituals, tarot readings, and notes. Organized with a 5-step welcome flow for new users.`,
+		`- **Folklore Library** (${base}/folklore): Free historical and cultural stories about folk magic, mythology, seasonal traditions and symbols, with source links.`,
 		`- **Herb Guide** (${base}/herbs): Magical herbalism reference covering correspondences, uses, and folklore for dozens of herbs.`,
 	);
 

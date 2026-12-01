@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { discussionPath } from '@/components/CovenConversation';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { tarot } from 'virtual:content';
@@ -1793,6 +1794,7 @@ export default function TarotPage() {
             </AnimatePresence>
           </section>
         )}
+      <FolkloreLink query="tarot" description="Explore the history of tarot and the origins of its imagery." />
       </main>
 
       {/* ── Lightbox ── */}
