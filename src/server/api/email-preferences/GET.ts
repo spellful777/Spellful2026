@@ -12,7 +12,7 @@ import { verifyMomentsToken } from '@/server/lib/moments-tokens.js';
 export const MARKETING_CATEGORIES = [
   { id: 'birthday',      label: 'Birthday Wishes',       desc: 'A personal greeting on your birthday each year.' },
   { id: 'moon_seasonal', label: 'Moon & Seasonal',        desc: 'New moon, full moon, and Wheel of the Year sabbat emails.' },
-  { id: 'community',     label: 'Community & Events',     desc: 'Coven updates, community highlights, and re-engagement.' },
+  { id: 'community',     label: 'Community & Events',     desc: 'An occasional Coven conversation starter, up to four a year. Some include a sun-sign horoscope line if you have saved your birthday.' },
   { id: 'discovery',     label: 'Feature Tips',           desc: 'Discover new Spellful features and resources.' },
   { id: 'plus_offers',   label: 'Spellful Plus Offers',   desc: 'Occasional invitations to explore Spellful Plus (free members only).' },
 ] as const;

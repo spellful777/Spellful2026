@@ -1,14 +1,17 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * MyCoven — Coven dashboard tab
  * Shows: All Coven Members, Online Members, Pending Invitations, Sent Invitations
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { motion } from 'motion/react';
 import { Users, Clock, UserCheck, UserX, UserMinus, RefreshCw, Moon, ShieldOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { OnlineDot } from '@/components/OnlineDot';
 import { BlockUserSheet } from '@/components/BlockUserSheet';
+import FollowMember from './FollowMember';
+import { OWL_ID } from '@/lib/spellful-owl';
 import { Skeleton } from '@/components/ui/skeleton';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -23,6 +26,8 @@ interface CovenMember {
   otherImage: string | null;
 }
 
+type ConnectionAction = 'accept' | 'decline' | 'cancel' | 'remove';
+
 type Filter = 'all' | 'online' | 'pending' | 'sent';
 
 // ─── Avatar ───────────────────────────────────────────────────────────────────
@@ -32,7 +37,7 @@ function MemberAvatar({ name, image, userId }: { name: string | null; image: str
     <div className="relative flex-shrink-0">
       {image ? (
         <img
-          src={image}
+          src={uploadedMediaUrl(image)}
           alt={name ?? 'Member'}
           className="w-11 h-11 rounded-full object-cover"
           style={{ border: '2px solid hsl(var(--border))' }}
@@ -59,7 +64,7 @@ function MemberRow({
 }: {
   member: CovenMember;
   currentUserId: string;
-  onAction: (connectionId: number, action: 'accept' | 'decline' | 'remove') => void;
+  onAction: (connectionId: number, action: ConnectionAction) => void;
   actionLoading: number | null;
 }) {
   const otherId = member.requesterId === currentUserId ? member.receiverId : member.requesterId;
@@ -98,6 +103,11 @@ function MemberRow({
             <p className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
               @{member.otherUsername}
             </p>
+          )}
+          {member.status === 'pending' && member.requesterId === OWL_ID && (
+            <div className="mt-1">
+              <FollowMember author={OWL_ID} name={displayName} />
+            </div>
           )}
         </div>
 
@@ -163,7 +173,7 @@ function MemberRow({
               size="sm"
               variant="ghost"
               disabled={isLoading}
-              onClick={() => onAction(member.id, 'remove')}
+              onClick={() => onAction(member.id, 'cancel')}
               className="h-7 text-xs gap-1"
               style={{ color: 'hsl(var(--muted-foreground))' }}
             >
@@ -196,12 +206,13 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export default function MyCoven({ currentUserId }: { currentUserId: string }) {
-  const [connections, setConnections] = useState<CovenMember[]>([]);
-  const [loading, setLoading] = useState(true);
+export default function MyCoven({ currentUserId, requestsOnly = false }: { currentUserId: string; requestsOnly?: boolean }) {
+  const [connections, setConnections] = useState<CovenMember[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get('tab');
-  const filter: Filter = tab === 'requests' ? 'pending' : tab === 'online' || tab === 'sent' ? tab : 'all';
+  const filter: Filter = requestsOnly ? 'pending' : tab === 'requests' ? 'pending' : tab === 'online' || tab === 'sent' ? tab : 'all';
 
   function setFilter(next: Filter) {
     setSearchParams(previous => {
@@ -211,6 +222,7 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
       return params;
     }, { replace: true, preventScrollReset: true });
   }
+  const [actionMessage, setActionMessage] = useState('');
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
   type Suggestion = { id: string; name: string | null; username: string | null; image: string | null; witchPath: string | null; sharedTags: number };
@@ -219,42 +231,53 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
   const [invitingId, setInvitingId] = useState<string | null>(null);
   const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const changingConnections = actionLoading !== null || invitingId !== null;
+  const load = useCallback(async () => {
+    if (activeRequest.current) return;
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const { signal } = controller;
     try {
-      const r = await fetch('/api/coven', { credentials: 'include', signal, cache: 'no-store' });
-      if (!r.ok) return;
-      const data = await r.json() as { connections: CovenMember[] };
-      if (!signal?.aborted) {
-        const next = data.connections ?? [];
-        setConnections(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
-      }
-    } catch { /* silent */ }
-    finally { if (!signal?.aborted) setLoading(false); }
+      const response = await fetch('/api/coven', { credentials: 'include', signal, cache: 'no-store' });
+      if (signal.aborted) return;
+      if (response.status === 401 || response.status === 403) setConnections(null);
+      if (!response.ok) throw new Error('Coven request failed');
+      const data = await response.json() as { connections?: CovenMember[] };
+      const next = data.connections;
+      if (!Array.isArray(next)) throw new Error('Missing Coven connections');
+      if (signal.aborted) return;
+      setConnections(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+      setLoadFailed(false);
+    } catch {
+      if (!signal.aborted) setLoadFailed(true);
+    } finally {
+      if (activeRequest.current === controller) activeRequest.current = null;
+    }
   }, []);
 
   useEffect(() => {
-    if (actionLoading !== null || invitingId !== null) return;
-    const controller = new AbortController();
-    const refresh = () => { if (!document.hidden) void load(controller.signal); };
-    void load(controller.signal);
+    if (changingConnections) return;
+    const refresh = () => { if (!document.hidden) void load(); };
+    void load();
     const timer = setInterval(refresh, 15_000);
     window.addEventListener('focus', refresh);
     return () => {
-      controller.abort();
+      activeRequest.current?.abort();
+      activeRequest.current = null;
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
     };
-  }, [actionLoading, invitingId, load]);
+  }, [changingConnections, load]);
 
   // Load suggestions once
   useEffect(() => {
-    if (suggestionsLoaded) return;
+    if (requestsOnly || suggestionsLoaded) return;
     setSuggestionsLoaded(true);
     fetch('/api/coven/suggestions', { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
       .then((d: { suggestions?: Suggestion[] } | null) => { if (d?.suggestions) setSuggestions(d.suggestions); })
       .catch(() => undefined);
-  }, [suggestionsLoaded]);
+  }, [suggestionsLoaded, requestsOnly]);
 
   async function handleInvite(userId: string) {
     setInvitingId(userId);
@@ -274,8 +297,8 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
 
   // Poll online status for accepted members
   useEffect(() => {
-    const accepted = connections.filter(c => c.status === 'accepted');
-    if (!accepted.length) return;
+    const accepted = (connections ?? []).filter(c => c.status === 'accepted');
+    if (requestsOnly || !accepted.length) return;
 
     async function checkOnline() {
       const results = await Promise.allSettled(
@@ -297,24 +320,60 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
     void checkOnline();
     const interval = setInterval(() => { void checkOnline(); }, 30_000);
     return () => clearInterval(interval);
-  }, [connections, currentUserId]);
+  }, [connections, currentUserId, requestsOnly]);
 
-  async function handleAction(connectionId: number, action: 'accept' | 'decline' | 'remove') {
+  async function handleAction(connectionId: number, action: ConnectionAction) {
     setActionLoading(connectionId);
+    setActionMessage('');
     try {
-      if (action === 'remove') {
-        await fetch(`/api/coven/${connectionId}`, { method: 'DELETE', credentials: 'include' });
+      let response: Response;
+      if (action === 'cancel' || action === 'remove') {
+        const path = `/api/coven/${connectionId}${action === 'cancel' ? '?pending=1' : ''}`;
+        response = await fetch(path, { method: 'DELETE', credentials: 'include' });
       } else {
-        await fetch('/api/coven/respond', {
+        response = await fetch('/api/coven/respond', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
           body: JSON.stringify({ connectionId, action }),
         });
       }
+      if (response.status === 409) {
+        setActionMessage('This invitation is no longer pending.');
+      } else if (!response.ok) {
+        throw new Error('Coven update failed');
+      } else {
+        window.dispatchEvent(new Event('spellful:coven-changed'));
+      }
+    } catch {
+      setActionMessage('Couldn’t update your Coven. Try again.');
     } finally {
       setActionLoading(null);
     }
+  }
+
+  const loadNotice = loadFailed && (
+    <div role="status" className="flex flex-wrap items-center gap-3 py-4">
+      <p>{connections ? 'Couldn’t refresh your Coven. Showing the last loaded list.' : 'Couldn’t load your Coven members.'}</p>
+      <Button size="sm" variant="outline" disabled={changingConnections} onClick={() => void load()}>Retry</Button>
+    </div>
+  );
+  if (!connections && loadFailed) return loadNotice;
+
+  if (!connections) {
+    return (
+      <div className="space-y-3 py-4">
+        {[1, 2, 3].map(i => (
+          <div key={i} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
+            <Skeleton className="w-11 h-11 rounded-full" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-3.5 w-32 rounded" />
+              <Skeleton className="h-3 w-20 rounded" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
   }
 
   const accepted = connections.filter(c => c.status === 'accepted');
@@ -334,24 +393,9 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
 
   const pendingCount = pendingIn.length;
 
-  if (loading) {
-    return (
-      <div className="space-y-3 py-4">
-        {[1, 2, 3].map(i => (
-          <div key={i} className="flex items-center gap-3 p-3 rounded-xl" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-            <Skeleton className="w-11 h-11 rounded-full" />
-            <div className="flex-1 space-y-1.5">
-              <Skeleton className="h-3.5 w-32 rounded" />
-              <Skeleton className="h-3 w-20 rounded" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
     <div className="py-4 space-y-4">
+      {requestsOnly ? <h2 className="text-lg font-heading">Pending Coven requests ({pendingCount})</h2> : <>
       {/* Header row */}
       <div className="flex items-center justify-between">
         <div>
@@ -364,10 +408,11 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
             {pendingCount > 0 && <span className="ml-2" style={{ color: 'hsl(var(--primary))' }}>· {pendingCount} pending {pendingCount === 1 ? 'invitation' : 'invitations'}</span>}
           </p>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => { setLoading(true); void load(); }} className="h-8 w-8 p-0 rounded-full">
+        <Button size="sm" variant="ghost" aria-label="Refresh Coven members" disabled={changingConnections} onClick={() => void load()} className="h-8 w-8 p-0 rounded-full">
           <RefreshCw className="w-3.5 h-3.5" style={{ color: 'hsl(var(--muted-foreground))' }} />
         </Button>
       </div>
+
 
       {/* Filter pills */}
       <div className="flex flex-wrap gap-2">
@@ -396,6 +441,9 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
         </FilterPill>
       </div>
 
+      </>}
+      {actionMessage && <p role="status" className="text-sm">{actionMessage}</p>}
+      {loadNotice}
       {/* Suggested Members */}
       {suggestions.length > 0 && filter === 'all' && (
         <div className="space-y-2">
@@ -413,7 +461,7 @@ export default function MyCoven({ currentUserId }: { currentUserId: string }) {
               <Link to={s.username ? `/profile/${s.username}` : '#'} className="flex-shrink-0">
                 <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center" style={{ background: 'hsl(var(--muted))' }}>
                   {s.image ? (
-                    <img src={s.image} alt={s.name ?? ''} className="w-full h-full object-cover" />
+                    <img src={uploadedMediaUrl(s.image)} alt={s.name ?? ''} className="w-full h-full object-cover" />
                   ) : (
                     <span className="text-sm font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       {(s.name ?? s.username ?? '?')[0].toUpperCase()}

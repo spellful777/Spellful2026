@@ -38,3 +38,23 @@ it('uses the same native transport for email sign-in and session lookup', async 
   expect(uploadedMediaUrl('/assets/media/bundled.png')).toBe('/assets/media/bundled.png');
   expect(originalFetch).not.toHaveBeenCalled();
 });
+
+it('uses the signed-in native transport only for GIPHY configuration GET requests', async () => {
+  const originalFetch = vi.fn().mockResolvedValue(new Response('{}'));
+  vi.stubGlobal('fetch', originalFetch);
+  nativeRequest.mockResolvedValue({
+    status: 200, headers: { 'content-type': 'application/json' }, data: { browserKey: 'fixture-key' },
+  });
+  await import('../native-api');
+  const config = await fetch('https://spellful.com/api/community/gif-gallery', { credentials: 'include' });
+  expect(await config.json()).toEqual({ browserKey: 'fixture-key' });
+  expect(nativeRequest).toHaveBeenCalledWith(expect.objectContaining({
+    url: 'https://spellful.com/api/community/gif-gallery', method: 'GET',
+    headers: expect.objectContaining({ origin: 'https://spellful.com' }),
+  }));
+  await fetch('/api/community/gif-gallery', { method: 'POST' });
+  await fetch('/api/community/spark-media/config');
+  await fetch('https://api.giphy.com/v1/gifs/trending');
+  expect(nativeRequest).toHaveBeenCalledTimes(1);
+  expect(originalFetch).toHaveBeenCalledTimes(3);
+});

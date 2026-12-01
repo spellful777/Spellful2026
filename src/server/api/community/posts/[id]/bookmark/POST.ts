@@ -1,7 +1,7 @@
 import { visiblePostForMember } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityBookmarks, communityPosts } from '@/server/db/schema.js';
+import { communityBookmarks, communityPosts, grimoireCommunityRefs } from '@/server/db/schema.js';
 import { eq, and } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
@@ -24,12 +24,16 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
     const [existing] = await tx.select({ id: communityBookmarks.id }).from(communityBookmarks)
       .where(and(eq(communityBookmarks.userId, session.user.id), eq(communityBookmarks.postId, postId))).limit(1);
-    const bookmarked = desired ?? !existing;
+    const [legacy] = await tx.select({id:grimoireCommunityRefs.id}).from(grimoireCommunityRefs)
+      .where(and(eq(grimoireCommunityRefs.userId, session.user.id), eq(grimoireCommunityRefs.postId, postId))).limit(1);
+    const bookmarked = desired ?? !(existing || legacy);
     if (bookmarked && !existing) {
       await tx.insert(communityBookmarks).values({ userId: session.user.id, postId });
     } else if (!bookmarked && existing) {
       await tx.delete(communityBookmarks).where(eq(communityBookmarks.id, existing.id));
     }
+    if (!bookmarked && legacy) await tx.delete(grimoireCommunityRefs)
+      .where(and(eq(grimoireCommunityRefs.userId, session.user.id), eq(grimoireCommunityRefs.postId, postId)));
     return { bookmarked };
   });
   if (!result) return res.status(404).json({ error: 'Post not found' });

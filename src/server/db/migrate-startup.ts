@@ -1,3 +1,5 @@
+import { OWL_ID, OWL_NAME, OWL_HANDLE, OWL_AVATAR, OWL_BIO } from '@/lib/owl-identity';
+import { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/lib/team-identity';
 /**
  * Startup migration — adds any missing user-table columns.
  *
@@ -8,6 +10,7 @@
  * without touching the live database, leaving the two out of sync.
  */
 import mysql from 'mysql2/promise';
+import categories from './community-categories.json';
 import { getDatabaseCredentials } from './config.js';
 
 interface ColumnRow {
@@ -17,6 +20,7 @@ interface ColumnRow {
 export async function runStartupMigration(): Promise<void> {
   const cfg = getDatabaseCredentials();
   let conn: mysql.Connection | null = null;
+  let step = 'connect';
 
   try {
     conn = await mysql.createConnection({
@@ -28,9 +32,23 @@ export async function runStartupMigration(): Promise<void> {
       ssl: { rejectUnauthorized: false },
     });
 
+    try {
+      await conn.execute(`CREATE TABLE IF NOT EXISTS academy_daily_counts (
+        day DATE NOT NULL, metric VARCHAR(40) NOT NULL, total INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, metric)
+      )`);
+    } catch { console.error('Academy aggregate counters could not be initialized'); }
+
     // ── user table ────────────────────────────────────────────────────────────
+    step = 'read-user-schema';
     const [cols] = await (conn.execute('SHOW COLUMNS FROM user') as unknown as Promise<[ColumnRow[], unknown]>);
     const existing = new Set(cols.map((c) => c.Field));
+    // Rename the existing official account before later schema work can fail.
+    // Its stable ID preserves all previous posts, replies and conversations.
+    step = 'update-team-identity';
+    await conn.execute('UPDATE user SET name = ? WHERE id = ? AND NOT (name <=> ?)',
+      [SPELLFUL_TEAM_NAME, SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME]);
+    step = 'apply-schema';
 
     const userAlters: Array<{ col: string; sql: string }> = [
       { col: 'comment_gifs_enabled', sql: 'ALTER TABLE user ADD COLUMN comment_gifs_enabled BOOLEAN NULL' },
@@ -53,6 +71,8 @@ export async function runStartupMigration(): Promise<void> {
       { col: 'witch_path',          sql: "ALTER TABLE user ADD COLUMN witch_path VARCHAR(100) DEFAULT ''" },
       { col: 'profile_visibility',  sql: "ALTER TABLE user ADD COLUMN profile_visibility VARCHAR(20) DEFAULT 'private'" },
       { col: 'avatar_style',        sql: "ALTER TABLE user ADD COLUMN avatar_style VARCHAR(50) DEFAULT 'mystic-purple'" },
+      { col: 'member_tour_pending', sql: 'ALTER TABLE user ADD COLUMN member_tour_pending BOOLEAN NOT NULL DEFAULT FALSE' },
+      { col: 'spellbot_signup_pending', sql: 'ALTER TABLE user ADD COLUMN spellbot_signup_pending BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'welcome_sent',        sql: 'ALTER TABLE user ADD COLUMN welcome_sent BOOLEAN DEFAULT FALSE' },
       { col: 'cover_image',         sql: 'ALTER TABLE user ADD COLUMN cover_image TEXT NULL DEFAULT NULL' },
       { col: 'cover_preset',        sql: "ALTER TABLE user ADD COLUMN cover_preset VARCHAR(50) NOT NULL DEFAULT ''" },
@@ -1331,6 +1351,17 @@ export async function runStartupMigration(): Promise<void> {
       }
     }
 
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS email_events (
+        id INT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(36) NOT NULL, event_type VARCHAR(60) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'queued', attempts INT NOT NULL DEFAULT 0,
+        message_id VARCHAR(255), last_error VARCHAR(500), queued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        sent_at TIMESTAMP NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY email_events_user_event_uidx (user_id, event_type),
+        FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
     // ── marketing_consent table ──────────────────────────────────────────────
     // One row per (userId, category). Upserted on every preference change.
     try {
@@ -1384,6 +1415,18 @@ export async function runStartupMigration(): Promise<void> {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.moments_email_sends.error', msg: msg.slice(0, 120) }));
+    }
+
+    // Existing installations retain their historical receipts and get a bounded retry counter.
+    const [sendColumns] = await conn.query<mysql.RowDataPacket[]>('SHOW COLUMNS FROM moments_email_sends');
+    const sendLogAdditions = [
+      ['attempts', 'ALTER TABLE moments_email_sends ADD COLUMN attempts INT NOT NULL DEFAULT 0'],
+      ['last_attempt_at', 'ALTER TABLE moments_email_sends ADD COLUMN last_attempt_at TIMESTAMP NULL'],
+    ] as const;
+    for (const [column, alter] of sendLogAdditions) {
+      if (sendColumns.some(row => row.Field === column)) continue;
+      try { await conn.execute(alter); }
+      catch (err) { if ((err as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw err; }
     }
 
     // ── moments_scheduler_state table ────────────────────────────────────────
@@ -1824,12 +1867,20 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.platform_settings.error', msg: msg.slice(0, 120) }));
     }
     for (const statement of [
+      'ALTER TABLE community_categories ADD COLUMN members_only BOOLEAN NOT NULL DEFAULT FALSE',
+      'ALTER TABLE community_posts ADD COLUMN reply_policy VARCHAR(12) NULL',
+      'ALTER TABLE community_posts ADD COLUMN allow_reshares BOOLEAN NULL',
+      'ALTER TABLE community_posts ADD COLUMN forum_post BOOLEAN NOT NULL DEFAULT FALSE',
       'ALTER TABLE community_replies ADD COLUMN gif_url TEXT NULL',
+      'ALTER TABLE community_replies ADD COLUMN spark_media JSON NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_media JSON NULL',
+      'ALTER TABLE community_posts ADD COLUMN post_location VARCHAR(80) NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_topic VARCHAR(40) NULL',
       'ALTER TABLE community_posts ADD COLUMN spark_reading JSON NULL',
       'ALTER TABLE community_posts ADD COLUMN original_spark_id INT NULL',
       'ALTER TABLE community_posts ADD COLUMN reshare_of INT NULL',
+      'ALTER TABLE community_posts ADD COLUMN original_reply_id INT NULL',
+      'ALTER TABLE community_posts ADD COLUMN reply_reshare BOOLEAN NOT NULL DEFAULT FALSE',
       'ALTER TABLE community_replies ADD COLUMN suppress_link_preview BOOLEAN NOT NULL DEFAULT FALSE',
     ]) {
       try {
@@ -1837,6 +1888,36 @@ export async function runStartupMigration(): Promise<void> {
       } catch (error) {
         if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
       }
+    }
+
+    await conn.execute(`CREATE TABLE IF NOT EXISTS grimoire_collections (
+      id INT PRIMARY KEY AUTO_INCREMENT, user_id VARCHAR(36) NOT NULL, name VARCHAR(80) NOT NULL,
+      UNIQUE KEY uq_grimoire_collection (user_id,name), FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS grimoire_collection_items (
+      collection_id INT NOT NULL, kind VARCHAR(16) NOT NULL, item_id INT NOT NULL,
+      PRIMARY KEY (collection_id,kind,item_id), FOREIGN KEY (collection_id) REFERENCES grimoire_collections(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS grimoire_stars (
+      user_id VARCHAR(36) NOT NULL, kind VARCHAR(16) NOT NULL, item_id INT NOT NULL,
+      PRIMARY KEY (user_id,kind,item_id), FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+    await conn.execute(`CREATE TABLE IF NOT EXISTS community_welcome_pin (
+      slot INT PRIMARY KEY, post_id INT NOT NULL, FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+    await conn.execute(`CREATE TABLE IF NOT EXISTS community_write_receipts (
+      user_id VARCHAR(36) NOT NULL, token VARCHAR(36) NOT NULL, digest VARCHAR(64) NOT NULL, item_id INT NULL,
+      UNIQUE KEY uq_community_write (user_id,token), FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+    // A 280-grapheme post can exceed 300 database characters.
+    const [shortTitles] = await conn.execute(
+      "SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='community_posts' AND column_name='title' AND data_type='varchar'"
+    );
+    if (Array.isArray(shortTitles) && shortTitles.length) {
+      await conn.execute('ALTER TABLE community_posts MODIFY title TEXT NOT NULL');
     }
 
     await conn.execute(`
@@ -1850,6 +1931,13 @@ export async function runStartupMigration(): Promise<void> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
+    try {
+      await conn.execute(`ALTER TABLE spark_media_uploads ADD COLUMN reply_id INT NULL,
+        ADD CONSTRAINT fk_spark_media_reply FOREIGN KEY (reply_id) REFERENCES community_replies(id) ON DELETE CASCADE`);
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
+    }
+
     await conn.execute(`
       CREATE TABLE IF NOT EXISTS community_reply_favorites (
         user_id VARCHAR(36) NOT NULL,
@@ -1861,10 +1949,117 @@ export async function runStartupMigration(): Promise<void> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS community_forum_memberships (
+        category_id INT NOT NULL, user_id VARCHAR(36) NOT NULL,
+        UNIQUE KEY uq_forum_member(category_id,user_id),
+        FOREIGN KEY (category_id) REFERENCES community_categories(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
+    step = 'community-conversation-sources';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS community_conversation_sources (
+      source_key VARCHAR(160) PRIMARY KEY, post_id INT NULL UNIQUE, published BOOLEAN NOT NULL DEFAULT FALSE,
+      FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+    step = 'people-discovery';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS people_preferences (
+      user_id VARCHAR(36) PRIMARY KEY, topics JSON NULL, personalized BOOLEAN NOT NULL DEFAULT TRUE,
+      listed_area VARCHAR(40) NULL, INDEX idx_people_area(listed_area),
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS people_dismissals (
+      viewer_id VARCHAR(36) NOT NULL, member_id VARCHAR(36) NOT NULL, PRIMARY KEY (viewer_id,member_id),
+      FOREIGN KEY (viewer_id) REFERENCES user(id) ON DELETE CASCADE,
+      FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
+    // An accounts-only restore leaves the category table empty. Respect any
+    // categories already configured by an administrator, including disabled ones.
+    step = 'initialize-community-categories';
+    const [existingCategories] = await conn.execute<mysql.RowDataPacket[]>(
+      'SELECT id FROM community_categories LIMIT 1'
+    );
+    if (!existingCategories.length) {
+      const rows = categories.map(c => [c.name, c.slug, c.description, c.icon, c.sort]);
+      await conn.query(
+        `INSERT INTO community_categories (name, slug, description, icon, sort_order)
+         VALUES ? ON DUPLICATE KEY UPDATE id = id`,
+        [rows]
+      );
+    }
+    step = 'community-owl';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_used_intros (
+      intro_hash VARCHAR(64) CHARACTER SET ascii PRIMARY KEY
+    ) ENGINE=InnoDB`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_welcome_sequence (
+      id INT PRIMARY KEY, issued INT UNSIGNED NOT NULL
+    ) ENGINE=InnoDB`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_welcomes (
+      member_id VARCHAR(36) PRIMARY KEY, FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_report_locks (
+      member_id VARCHAR(36) PRIMARY KEY, FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.beginTransaction();
+    const [backfill] = await conn.execute<mysql.ResultSetHeader>(
+      "INSERT IGNORE INTO spellful_data_migrations (name) VALUES ('owl_existing_posters')"
+    );
+    if (backfill.affectedRows) await conn.execute(`INSERT IGNORE INTO owl_welcomes (member_id)
+      SELECT DISTINCT user_id FROM community_posts WHERE type='spark' AND reshare_of IS NULL`);
+    await conn.commit();
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_interactions (
+      id INT PRIMARY KEY AUTO_INCREMENT, member_id VARCHAR(36) NOT NULL, kind VARCHAR(20) NOT NULL,
+      status VARCHAR(16) NOT NULL, post_id INT NULL, reply_id INT NULL, report_id INT UNIQUE,
+      question TEXT, answer TEXT NOT NULL, path VARCHAR(250), staff_id VARCHAR(36), staff_note TEXT,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_owl_status(status,id), INDEX idx_owl_member(member_id,kind,created_at),
+      FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE,
+      FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE SET NULL,
+      FOREIGN KEY (reply_id) REFERENCES community_replies(id) ON DELETE SET NULL,
+      FOREIGN KEY (report_id) REFERENCES community_reports(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.beginTransaction();
+    const [introMigration] = await conn.execute<mysql.ResultSetHeader>(
+      "INSERT IGNORE INTO spellful_data_migrations (name) VALUES ('owl_reserve_earlier_intros')"
+    );
+    if (introMigration.affectedRows) await conn.execute(`INSERT IGNORE INTO owl_used_intros (intro_hash)
+      SELECT SHA2(LOWER(REGEXP_SUBSTR(answer,'^[^.!?]+[.!?]')),256) FROM owl_interactions
+      WHERE kind='welcome' OR answer LIKE 'Welcome to the Coven!%'`);
+    await conn.commit();
+    // Preserve the owl's ID so its existing conversations, cases and friendships stay linked.
+    // Only the system row may be renamed. A collision with a member must fail visibly.
+    const [owlRows] = await conn.execute<mysql.RowDataPacket[]>('SELECT id FROM user WHERE id = ?', [OWL_ID]);
+    if (owlRows.length) {
+      await conn.execute(`UPDATE user SET name=?, username=?, username_normalized=?, image=?, bio=?, profile_visibility='public',
+        bio_visibility='public', cover_image=NULL, cover_preset='spellful-default' WHERE id=?`,
+        [OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO, OWL_ID]);
+    } else {
+      await conn.execute(`INSERT INTO user
+        (id,name,email,username,username_normalized,image,bio,profile_visibility,bio_visibility,cover_preset,
+         account_type,guestbook_enabled,invite_permission,message_permission,hide_online_status)
+        VALUES (?, ?, 'community-owl@spellful.invalid',?,?,?,?,
+         'public','public','spellful-default','official',FALSE,'nobody','nobody',TRUE)`,
+        [OWL_ID, OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO]);
+    }
+
+
   } catch (e) {
     // Non-fatal — log and continue; the server still starts
-    const msg = e instanceof Error ? e.message : String(e);
-    console.error(JSON.stringify({ event: 'startup.migration.failed', msg: msg.slice(0, 200) }));
+    const code = e instanceof Error && 'code' in e && typeof e.code === 'string'
+      && /^[A-Z0-9_]{1,64}$/.test(e.code) ? e.code : 'UNKNOWN';
+    // The hosting dashboard displays the event name and omits structured fields.
+    console.error(`startup.migration.failed step=${step} code=${code}`);
+    if (conn && step === 'read-user-schema' && code === 'ER_NO_SUCH_TABLE') {
+      try {
+        const [tables] = await conn.query<mysql.RowDataPacket[]>('SHOW TABLES');
+        console.error(`startup.migration.visible-tables count=${tables.length}`);
+      } catch {
+        console.error('startup.migration.visible-tables count=unknown');
+      }
+    }
   } finally {
     if (conn) await conn.end().catch(() => undefined);
   }

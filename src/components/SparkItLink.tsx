@@ -8,22 +8,23 @@ export const sparkActionClass = 'spark-action coven-press min-h-11 shrink-0';
 
 interface SparkItLinkProps {
   iconOnly?: boolean;
+  label?: string;
   linkRef?: Ref<HTMLAnchorElement>;
   inactive?: boolean;
 }
 
-export default function SparkItLink({ iconOnly = false, linkRef, inactive = false }: SparkItLinkProps) {
+export default function SparkItLink({ iconOnly = false, linkRef, inactive = false, label = 'Post' }: SparkItLinkProps) {
   return (
     <Button asChild variant="outline" size={iconOnly ? 'icon' : 'default'} className={`${sparkActionClass} ${iconOnly ? 'spark-action-icon size-11' : ''}`}>
       <Link
         ref={linkRef}
         to={SPARK_COMPOSE}
-        aria-label={iconOnly ? 'Create a post' : undefined}
+        aria-label={iconOnly ? label : undefined}
         aria-hidden={inactive || undefined}
         tabIndex={inactive ? -1 : undefined}
       >
         <SparkIcon className="size-5 shrink-0" monochrome />
-        {!iconOnly && 'Spark it'}
+        {!iconOnly && 'Post'}
       </Link>
     </Button>
   );

@@ -6,6 +6,7 @@ import { Menu, X, User, BookOpen, ChevronDown, Users, Bookmark, Bell, Sparkles, 
 import { motion, AnimatePresence } from 'motion/react';
 import { useSession } from '@/lib/auth/auth-client';
 import MessagingBell from '@/components/MessagingBell';
+import { useCommunityNotifications } from '@/hooks/useCommunity';
 
 // ─── Nav structure ────────────────────────────────────────────────────────────
 // Desktop: Home | Discover | Connections | Explore | My Sanctuary
@@ -39,11 +40,14 @@ const NAV: NavItem[] = [
     label: 'Explore',
     mobileLabel: 'Explore',
     children: [
+      { label: 'People', href: '/explore/people' },
       // Divination & Insight
       { label: 'Tarot', href: '/tarot' },
       { label: 'Runes', href: '/runes' },
       { label: 'Numerology', href: '/numerology' },
+      { label: 'Dream Symbol Library', href: '/dream-symbols' },
       { label: 'Dream Journal', href: '/dream-journal', authRequired: true },
+      { label: 'Shadow Work', href: '/shadow-work' },
       // Moon & Astrology
       { label: 'Moon Calendar', href: '/moon-calendar' },
       { label: 'Moon Ritual', href: '/moon-ritual' },
@@ -73,11 +77,12 @@ const NAV: NavItem[] = [
   {
     label: 'Coven',
     mobileLabel: 'Coven',
+    href: COMMUNITY_FEED,
     authOnly: true,
     children: [
-      { label: 'Feed', href: COMMUNITY_FEED, authRequired: true, icon: 'discussions' },
+      { label: 'For You', href: COMMUNITY_FEED, icon: 'discussions' },
       { label: 'Groups', href: COMMUNITY_GROUPS, authRequired: true, icon: 'discussions' },
-      { label: 'Spark it', href: SPARK_COMPOSE, authRequired: true, icon: 'newpost' },
+      { label: 'Post', href: SPARK_COMPOSE, authRequired: true, icon: 'newpost' },
       { label: 'Messages', href: '/messages', authRequired: true, icon: 'messages' },
       { label: 'Favorites', href: COMMUNITY_FAVORITES, authRequired: true, icon: 'bookmark' },
       { label: 'Notifications', href: '/community/notifications', authRequired: true, icon: 'bell' },
@@ -109,20 +114,6 @@ const NAV: NavItem[] = [
     guestOnly: true,
   },
 ];
-
-// ─── Notification count ───────────────────────────────────────────────────────
-
-function useCommunityUnread(loggedIn: boolean) {
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (!loggedIn) return;
-    fetch('/api/community/notifications?page=1')
-      .then((r) => r.ok ? r.json() : null)
-      .then((d: { unread?: number } | null) => { if (d?.unread) setUnread(d.unread); })
-      .catch(() => {});
-  }, [loggedIn]);
-  return unread;
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -373,7 +364,7 @@ function DesktopDropdown({ item, pathname, session, unread = 0 }: DropdownProps)
 
 // ─── Main Header ──────────────────────────────────────────────────────────────
 
-export default function Header() {
+export default function Header({ hideOnMobile = false }: { hideOnMobile?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [navVisible, setNavVisible] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -382,7 +373,7 @@ export default function Header() {
   const navigationPath = location.pathname === COMMUNITY_FEED ? location.pathname + location.search : location.pathname;
   const lastScrollY = useRef(0);
   const { session, isPending } = useSession();
-  const unread = useCommunityUnread(!!session);
+  const unread = useCommunityNotifications();
 
   useEffect(() => {
     const onScroll = () => {
@@ -407,7 +398,7 @@ export default function Header() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-700${(!isPending && session) ? ' hidden md:block' : ''}`}
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-700${(hideOnMobile || (!isPending && session)) ? ' hidden md:block' : ''}`}
       style={{
         background: scrolled ? 'hsl(var(--background) / 0.92)' : 'transparent',
         backdropFilter: scrolled ? 'blur(12px)' : 'none',

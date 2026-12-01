@@ -1,7 +1,7 @@
 import type { SparkReading } from '@/lib/spark-reading';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import type { SparkMedia } from '@/lib/spark-media';
-import { mysqlTable, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, date, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
 // Note: tinyint imported above; used for TINYINT columns
 
 // ─── BetterAuth tables ───────────────────────────────────────────────────────
@@ -39,6 +39,8 @@ export const user = mysqlTable('user', {
   pronouns: varchar('pronouns', { length: 60 }).default(''),
   interestTags: json('interest_tags').$type<string[]>(),
   socialLinks: json('social_links').$type<Record<string, string>>(),
+  memberTourPending: boolean('member_tour_pending').notNull().default(false),
+  spellbotSignupPending: boolean('spellbot_signup_pending').notNull().default(false),
   welcomeSent: boolean('welcome_sent').default(false),
   commentGifsEnabled: boolean('comment_gifs_enabled'),
   shareLikesWithCoven: boolean('share_likes_with_coven').notNull().default(false),
@@ -83,6 +85,18 @@ export const user = mysqlTable('user', {
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
+
+export const peoplePreferences = mysqlTable('people_preferences', {
+  userId: varchar('user_id',{length:36}).primaryKey().references(()=>user.id,{onDelete:'cascade'}),
+  topics: json('topics').$type<string[]>(),
+  personalized: boolean('personalized').notNull().default(true),
+  listedArea: varchar('listed_area',{length:40}),
+}, t=>[index('idx_people_area').on(t.listedArea)]);
+
+export const peopleDismissals = mysqlTable('people_dismissals', {
+  viewerId: varchar('viewer_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+  memberId: varchar('member_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+}, t=>[primaryKey({columns:[t.viewerId,t.memberId]})]);
 
 export const session = mysqlTable('session', {
   id: varchar('id', { length: 36 }).primaryKey(),
@@ -183,6 +197,24 @@ export const grimoireEntries = mysqlTable('grimoire_entries', {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Tarot Readings ──────────────────────────────────────────────────────────
+export const grimoireCollections = mysqlTable('grimoire_collections', {
+  id: int('id').primaryKey().autoincrement(),
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  name: varchar('name', { length: 80 }).notNull(),
+}, table => [uniqueIndex('uq_grimoire_collection').on(table.userId, table.name)]);
+
+export const grimoireCollectionItems = mysqlTable('grimoire_collection_items', {
+  collectionId: int('collection_id').notNull().references(() => grimoireCollections.id, { onDelete: 'cascade' }),
+  kind: varchar('kind', { length: 16 }).notNull(),
+  itemId: int('item_id').notNull(),
+}, table => [primaryKey({columns: [table.collectionId, table.kind, table.itemId]})]);
+
+export const grimoireStars = mysqlTable('grimoire_stars', {
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  kind: varchar('kind', { length: 16 }).notNull(),
+  itemId: int('item_id').notNull(),
+}, table => [primaryKey({columns: [table.userId, table.kind, table.itemId]})]);
+
 export const tarotReadings = mysqlTable('tarot_readings', {
   id: int('id').primaryKey().autoincrement(),
   userId: varchar('user_id', { length: 36 })
@@ -604,6 +636,7 @@ export const candles = mysqlTable('candles', {
 // ─── Spellful Community ───────────────────────────────────────────────────────
 
 export const communityCategories = mysqlTable('community_categories', {
+  membersOnly: boolean('members_only').notNull().default(false),
   id: int('id').primaryKey().autoincrement(),
   name: varchar('name', { length: 100 }).notNull(),
   slug: varchar('slug', { length: 100 }).notNull().unique(),
@@ -614,19 +647,30 @@ export const communityCategories = mysqlTable('community_categories', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
+export const forumMemberships = mysqlTable('community_forum_memberships', {
+  categoryId: int('category_id').notNull().references(() => communityCategories.id, { onDelete: 'cascade' }),
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+}, table => [uniqueIndex('uq_forum_member').on(table.categoryId, table.userId)]);
+
 export const communityPosts = mysqlTable('community_posts', {
   id: int('id').primaryKey().autoincrement(),
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
   categoryId: int('category_id').notNull().references(() => communityCategories.id, { onDelete: 'cascade' }),
-  type: varchar('type', { length: 20 }).notNull().default('discussion'), // discussion | question
-  title: varchar('title', { length: 300 }).notNull(),
+  replyPolicy: varchar('reply_policy', { length: 12 }),
+  allowReshares: boolean('allow_reshares'),
+  forumPost: boolean('forum_post').notNull().default(false),
+  type: varchar('type', { length: 20 }).notNull().default('discussion'), // discussion | question | spark
+  title: text('title').notNull(),
   body: text('body').notNull(),
   imageUrl: text('image_url'),
+  postLocation: varchar('post_location', { length: 80 }),
   sparkTopic: varchar('spark_topic', { length: 40 }),
   sparkReading: json('spark_reading').$type<SparkReading>(),
   sparkMedia: json('spark_media').$type<SparkMedia[]>(),
   reshareOf: int('reshare_of'),
   originalSparkId: int('original_spark_id'),
+  originalReplyId: int('original_reply_id'),
+  replyReshare: boolean('reply_reshare').notNull().default(false),
   tags: varchar('tags', { length: 500 }).default(''),
   isPinned: boolean('is_pinned').default(false),
   isLocked: boolean('is_locked').default(false),
@@ -642,10 +686,24 @@ export const communityPosts = mysqlTable('community_posts', {
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
 
+export const conversationSources = mysqlTable('community_conversation_sources', {
+  key: varchar('source_key', { length: 160 }).primaryKey(),
+  postId: int('post_id').unique().references(() => communityPosts.id, { onDelete: 'set null' }),
+  published: boolean('published').notNull().default(false),
+});
+
+export const communityWriteReceipts = mysqlTable('community_write_receipts', {
+  userId: varchar('user_id', {length:36}).notNull().references(() => user.id, {onDelete:'cascade'}),
+  token: varchar('token', {length:36}).notNull(),
+  digest: varchar('digest', {length:64}).notNull(),
+  itemId: int('item_id'),
+}, table => [uniqueIndex('uq_community_write').on(table.userId,table.token)]);
+
 export const sparkMediaUploads = mysqlTable('spark_media_uploads', {
   id: varchar('id', { length: 36 }).primaryKey(),
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
   postId: int('post_id').references(() => communityPosts.id, { onDelete: 'set null' }),
+  replyId: int('reply_id').references(() => communityReplies.id, { onDelete: 'cascade' }),
   kind: varchar('kind', { length: 10 }).$type<SparkMedia['kind']>().notNull(),
 });
 
@@ -656,6 +714,7 @@ export const communityReplies = mysqlTable('community_replies', {
   parentId: int('parent_id'),
   body: text('body').notNull(),
   gifUrl: text('gif_url'),
+  sparkMedia: json('spark_media').$type<SparkMedia[]>(),
   suppressLinkPreview: boolean('suppress_link_preview').notNull().default(false),
   isHidden: boolean('is_hidden').default(false),
   likeCount: int('like_count').default(0),
@@ -764,6 +823,43 @@ export const communityUserBadges = mysqlTable('community_user_badges', {
   isHidden: boolean('is_hidden').default(false),
   awardedAt: timestamp('awarded_at').defaultNow(),
 });
+
+export const communityWelcomePin = mysqlTable('community_welcome_pin', {
+  slot: int('slot').primaryKey(),
+  postId: int('post_id').notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+});
+
+export const owlUsedIntros = mysqlTable('owl_used_intros', {
+  introHash: varchar('intro_hash', {length:64}).primaryKey(),
+});
+
+export const owlWelcomeSequence = mysqlTable('owl_welcome_sequence', {
+  id: int('id').primaryKey(),
+  issued: int('issued', {unsigned:true}).notNull(),
+});
+
+export const owlWelcomes = mysqlTable('owl_welcomes', {
+  memberId: varchar('member_id', {length:36}).primaryKey().references(() => user.id, {onDelete:'cascade'}),
+});
+export const owlReportLocks = mysqlTable('owl_report_locks', {
+  memberId: varchar('member_id', {length:36}).primaryKey().references(() => user.id, {onDelete:'cascade'}),
+});
+
+export const owlInteractions = mysqlTable('owl_interactions', {
+  id: int('id').primaryKey().autoincrement(),
+  memberId: varchar('member_id', {length:36}).notNull().references(() => user.id, {onDelete:'cascade'}),
+  kind: varchar('kind', {length:20}).notNull(),
+  status: varchar('status', {length:16}).notNull(),
+  postId: int('post_id').references(() => communityPosts.id, {onDelete:'set null'}),
+  replyId: int('reply_id').references(() => communityReplies.id, {onDelete:'set null'}),
+  reportId: int('report_id').unique().references(() => communityReports.id, {onDelete:'set null'}),
+  question: text('question'),
+  answer: text('answer').notNull(),
+  path: varchar('path', {length:250}),
+  staffId: varchar('staff_id', {length:36}),
+  staffNote: text('staff_note'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, t => [index('idx_owl_status').on(t.status,t.id), index('idx_owl_member').on(t.memberId,t.kind,t.createdAt)]);
 
 export const communityNotifications = mysqlTable('community_notifications', {
   id: int('id').primaryKey().autoincrement(),
@@ -895,6 +991,12 @@ export const reminderPreferences = mysqlTable('reminder_preferences', {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Spellful Academy ────────────────────────────────────────────────────────
+export const academyDailyCounts = mysqlTable('academy_daily_counts', {
+  day: date('day', { mode: 'string' }).notNull(),
+  metric: varchar('metric', { length: 40 }).notNull(),
+  total: int('total', { unsigned: true }).notNull().default(0),
+}, t => [primaryKey({ columns: [t.day, t.metric] })]);
+
 export const academyLessonProgress = mysqlTable(
   'academy_lesson_progress',
   {
@@ -1494,6 +1596,8 @@ export const momentsEmailSends = mysqlTable(
     dedupKey:     varchar('dedup_key', { length: 80 }).notNull(),
     templateVariant: varchar('template_variant', { length: 40 }).notNull().default('a'),
     status:       varchar('status', { length: 20 }).notNull().default('queued'),
+    attempts:     int('attempts').notNull().default(0),
+    lastAttemptAt: timestamp('last_attempt_at'),
     messageId:    varchar('message_id', { length: 255 }),
     errorMessage: varchar('error_message', { length: 500 }),
     // Whether a Plus CTA was included (free member + consented)

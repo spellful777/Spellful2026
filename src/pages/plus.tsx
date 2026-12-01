@@ -7,14 +7,15 @@ import { useState, useEffect } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, ChevronDown, ChevronUp, Sparkles, RotateCcw, Lock, ImageIcon } from 'lucide-react';
+import { Camera, Check, ChevronDown, ChevronUp, Sparkles, RotateCcw, Lock, ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSession } from '@/lib/auth/auth-client';
+import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { plus } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 import { Capacitor } from '@capacitor/core';
 import { fetchPlusProduct, purchasePlus, restorePurchases, retryUnfinishedPurchases } from '@/lib/storekit';
-import AvatarWithFrame, { FRAME_DEFS } from '@/components/AvatarWithFrame'; // frame picker
+import AvatarWithFrame from '@/components/AvatarWithFrame';
 
 const pricing = plus.pricing ?? {
   price: '$4.99',
@@ -25,8 +26,8 @@ const pricing = plus.pricing ?? {
 };
 
 const meta = (plus as { meta?: { title: string; description: string } }).meta ?? {
-  title: 'Spellful Plus — Deepen Your Practice',
-  description: 'Unlock advanced profile customization, unlimited routines, celestial themes, and more with Spellful Plus.',
+  title: 'Spellful Plus — Make the Magic Yours',
+  description: 'Personalize your profile with your own photo, curated banners and accent colors.',
 };
 
 const whyFree = (plus as { whyFree?: { heading: string; body: string } }).whyFree ?? {
@@ -35,14 +36,6 @@ const whyFree = (plus as { whyFree?: { heading: string; body: string } }).whyFre
 };
 
 const faqItems = (plus as { faq?: { id: string; question: string; answer: string }[] }).faq ?? [];
-
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-interface EntitlementState {
-  isPlus: boolean;
-  status: string | null;
-  expiresAt: string | null;
-}
 
 // ── Celestial divider ──────────────────────────────────────────────────────────
 
@@ -78,46 +71,9 @@ function SupporterBadgeIcon({ size = 20 }: { size?: number }) {
 // ── Feature tab data ───────────────────────────────────────────────────────────
 
 const FEATURE_TABS = [
-  {
-    id: 'practice',
-    icon: '✦',
-    label: 'Practice Studio',
-    headline: 'Your practice, your way.',
-    body: 'A customizable personal practice home with rearrangeable widgets — your tarot, moon phase, journal, and routines arranged exactly how you want them.',
-    detail: 'Drag and drop widgets to build a dashboard that reflects your unique path. Morning ritual? Evening reflection? Your Studio adapts.',
-  },
-  {
-    id: 'themes',
-    icon: '🎨',
-    label: 'Celestial Themes',
-    headline: 'A sanctuary that feels like yours.',
-    body: 'Additional celestial color palettes and alternate dashboard layouts to make Spellful feel uniquely yours.',
-    detail: 'Choose from deep midnight, twilight lavender, forest dusk, and more — each crafted to honor the aesthetic of your practice.',
-  },
-  {
-    id: 'routines',
-    icon: '📅',
-    label: 'Routine Builder Pro',
-    headline: 'Unlimited rituals, beautifully organized.',
-    body: 'Unlimited custom practice routines, flexible reminder schedules, and saved templates. Free accounts include one routine.',
-    detail: 'Build morning rituals, moon cycle practices, seasonal sabbat preparations, and more — with reminders that honor your schedule.',
-  },
-  {
-    id: 'profile',
-    icon: '🖼️',
-    label: 'Profile Art',
-    headline: 'Make your profile unmistakably yours.',
-    body: 'Upload your own avatar photo as a Plus member. Choose from curated banner presets and 15 color frame styles to personalize your profile.',
-    detail: 'Your profile becomes a true reflection of your practice — upload your own avatar photo, choose a beautiful banner preset, and wrap it in a stunning color frame.',
-  },
-  {
-    id: 'badge',
-    icon: '✦',
-    label: 'Supporter Badge',
-    headline: 'Wear your support with grace.',
-    body: 'An optional, tasteful celestial emblem you can choose to display on your profile and posts.',
-    detail: 'Showing your support for free spiritual education — always opt-in, never required, never intrusive.',
-  },
+  { id: 'profile', icon: '✦', label: 'Your Own Photo', headline: 'Put yourself in the picture.', body: 'Upload your own profile photo from your phone or computer with Spellful Plus.', detail: 'Your saved photo appears on your profile and beside your posts, replies and messages. Choose additional curated Spellful banners to complete your look.' },
+  { id: 'accent', icon: '✦', label: 'Profile Accents', headline: 'A little color, uniquely yours.', body: 'Choose a curated accent color for your member profile.', detail: 'Preview the available colors below.' },
+  { id: 'badge', icon: '✦', label: 'Supporter Badge', headline: 'Support independent spiritual education.', body: 'Choose whether to display your supporter badge.', detail: 'Always optional, never a requirement to participate.' },
 ] as const;
 
 // ── Profile Studio Preview ─────────────────────────────────────────────────────
@@ -129,7 +85,7 @@ const PREVIEW_BANNERS: ReadonlyArray<{ id: string; label: string; free: boolean;
   { id: 'ember',     label: 'Ember',           free: false, gradient: '', image: '/airo-assets/images/profile-covers/ember' },
   { id: 'forest',    label: 'Forest',          free: false, gradient: '', image: '/airo-assets/images/profile-covers/forest' },
   { id: 'cosmos',    label: 'Cosmos',          free: false, gradient: '', image: '/airo-assets/images/profile-covers/cosmos' },
-  { id: 'rose-mist', label: 'Rose Mist',       free: false, gradient: '', image: '/airo-assets/images/profile-covers/rose-mist' },
+  { id: 'rose', label: 'Rose Mist',       free: false, gradient: '', image: '/airo-assets/images/profile-covers/rose-mist' },
   { id: 'free',      label: 'Default',         free: true,  gradient: 'linear-gradient(135deg, hsl(248 41% 10%) 0%, hsl(251 39% 14%) 100%)' },
 ];
 
@@ -141,17 +97,15 @@ const PREVIEW_ACCENTS = [
   { id: 'free',     varName: '--preview-accent-free',     free: true  },
 ] as const;
 
-// Frames from AvatarWithFrame — all free, no Plus gating
-const PREVIEW_FRAMES = [
-  { id: '', label: 'None' },
-  ...FRAME_DEFS.map((f) => ({ id: f.key, label: f.label })),
-];
-
-function ProfileStudioPreview() {
-  const [banner, setBanner] = useState<string>('free');
+export function ProfileStudioPreview({ isSubscribed, isSignedIn, membershipLoading = false, canExplorePlus = true }: {
+  isSubscribed: boolean;
+  isSignedIn: boolean;
+  membershipLoading?: boolean;
+  canExplorePlus?: boolean;
+}) {
+  const [banner, setBanner] = useState<string>('spellful-default');
   const [accentId, setAccentId] = useState<string>('free');
-  const [frame, setFrame] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'banner' | 'accent' | 'frame'>('banner');
+  const [activeTab, setActiveTab] = useState<'photo' | 'banner' | 'accent'>('photo');
 
   const currentBanner = PREVIEW_BANNERS.find((b) => b.id === banner) ?? PREVIEW_BANNERS[PREVIEW_BANNERS.length - 1];
   const currentAccent = PREVIEW_ACCENTS.find((a) => a.id === accentId) ?? PREVIEW_ACCENTS[4];
@@ -159,7 +113,7 @@ function ProfileStudioPreview() {
   const accentCss = `hsl(var(${currentAccent.varName}))`;
   const accentAlpha = (opacity: number) => `hsl(var(${currentAccent.varName}) / ${opacity})`;
 
-  const isPlus = !currentBanner.free || !currentAccent.free;
+  const isPlus = activeTab === 'photo' || !currentBanner.free || !currentAccent.free;
 
   return (
     <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid hsl(var(--primary) / 0.25)', background: 'hsl(var(--card))' }}>
@@ -179,7 +133,7 @@ function ProfileStudioPreview() {
             {currentBanner.image && (
               <img
                 src={currentBanner.image}
-                alt="Custom profile banner"
+                alt="Spellful banner preview"
                 className="absolute inset-0 w-full h-full object-cover"
                 loading="lazy"
               />
@@ -188,25 +142,17 @@ function ProfileStudioPreview() {
           </motion.div>
         </AnimatePresence>
 
-        {/* Avatar — uses shared AvatarWithFrame so real PNG frames render */}
+        {/* Photo entry stays visible alongside the profile preview. */}
         <div className="absolute left-5 -bottom-8">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={frame}
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              transition={{ duration: 0.25 }}
-            >
-              <AvatarWithFrame
-                src={undefined}
-                frameKey={frame as Parameters<typeof AvatarWithFrame>[0]['frameKey']}
-                size={64}
-                isPlus={true}
-                alt="Preview avatar"
-              />
-            </motion.div>
-          </AnimatePresence>
+          <AvatarWithFrame src={undefined} size={64} alt="Preview avatar" />
+          <button
+            type="button"
+            onClick={() => setActiveTab('photo')}
+            aria-label="See custom profile photo uploads"
+            className="absolute -right-4 -bottom-1 flex h-11 w-11 items-center justify-center rounded-full border-4 border-card bg-primary text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
 
         {/* Plus badge indicator */}
@@ -273,25 +219,65 @@ function ProfileStudioPreview() {
       {/* Controls */}
       <div className="border-t px-5 py-4 space-y-4" style={{ borderColor: 'hsl(var(--border))' }}>
         {/* Tab selector */}
-        <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
-          {(['banner', 'accent', 'frame'] as const).map((t) => (
+        <div className="flex gap-1 p-1 rounded-xl" role="group" aria-label="Profile preview options" style={{ background: 'hsl(var(--muted))' }}>
+          {(['photo', 'banner', 'accent'] as const).map((t) => (
             <button
               key={t}
+              type="button"
+              aria-pressed={activeTab === t}
+              aria-controls={`profile-preview-${t}`}
               onClick={() => setActiveTab(t)}
-              className="flex-1 py-1.5 rounded-lg text-xs font-medium transition-all capitalize"
+              className="min-h-11 min-w-0 flex-1 rounded-lg px-2 py-2 text-sm font-medium transition-all capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               style={{
                 background: activeTab === t ? 'hsl(var(--card))' : 'transparent',
                 color: activeTab === t ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))',
               }}
             >
-              {t === 'banner' ? 'Banner' : t === 'accent' ? 'Accent' : 'Frame'}
+              {t === 'photo' ? 'Photo' : t === 'banner' ? 'Banner' : 'Accent'}
             </button>
           ))}
         </div>
 
+        {activeTab === 'photo' && (
+          <div id="profile-preview-photo" className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Camera className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              <h3 className="text-base font-semibold">Your own profile photo</h3>
+              <span className="ml-auto rounded-full bg-primary/15 px-2 py-1 text-xs font-medium text-primary">Plus</span>
+            </div>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Choose a photo from your phone or computer. Your saved avatar follows you across your profile, posts, replies and messages.
+            </p>
+            {membershipLoading ? (
+              <Button type="button" disabled className="min-h-11 w-full">Checking membership…</Button>
+            ) : isSubscribed ? (
+              <Button asChild className="min-h-11 w-full">
+                <Link to="/account/profile#profile-picture"><Camera className="mr-2 h-4 w-4" aria-hidden="true" />Upload your photo</Link>
+              </Button>
+            ) : isSignedIn && !canExplorePlus ? (
+              <>
+                <p role="status" className="text-sm text-muted-foreground">Your membership could not be checked. Open Profile Studio to try again.</p>
+                <Button asChild className="min-h-11 w-full"><Link to="/account/profile#profile-picture">Open Profile Studio</Link></Button>
+              </>
+            ) : (
+              <>
+                <Button asChild className="min-h-11 w-full">
+                  <a href="#plus-membership"><Lock className="mr-2 h-4 w-4" aria-hidden="true" />Unlock photo uploads</a>
+                </Button>
+                {!isSignedIn && (
+                  <Link className="flex min-h-11 items-center justify-center text-center text-sm text-primary underline underline-offset-4" to="/login?redirect=%2Faccount%2Fprofile%23profile-picture">
+                    Already a Plus member? Sign in
+                  </Link>
+                )}
+              </>
+            )}
+            <p className="text-sm leading-relaxed text-muted-foreground">Free members can choose from all nine Spellful avatars.</p>
+          </div>
+        )}
+
         {/* Banner picker */}
         {activeTab === 'banner' && (
-          <div className="flex gap-2 flex-wrap">
+          <div id="profile-preview-banner" className="flex gap-2 flex-wrap">
             {PREVIEW_BANNERS.map((b) => (
               <button
                 key={b.id}
@@ -328,7 +314,7 @@ function ProfileStudioPreview() {
 
         {/* Accent picker */}
         {activeTab === 'accent' && (
-          <div className="flex gap-2 flex-wrap">
+          <div id="profile-preview-accent" className="flex gap-2 flex-wrap">
             {PREVIEW_ACCENTS.map((a) => (
               <button
                 key={a.id}
@@ -351,36 +337,6 @@ function ProfileStudioPreview() {
             ))}
           </div>
         )}
-
-        {/* Frame picker — uses real AvatarWithFrame thumbnails */}
-        {activeTab === 'frame' && (
-          <div className="grid grid-cols-4 gap-2">
-            {PREVIEW_FRAMES.map((f) => (
-              <button
-                key={f.id}
-                onClick={() => setFrame(f.id)}
-                className="relative flex flex-col items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg p-1 transition-all"
-                style={{
-                  background: frame === f.id ? `${accentCss}18` : 'transparent',
-                  outline: frame === f.id ? `2px solid ${accentCss}` : '2px solid transparent',
-                  outlineOffset: '2px',
-                }}
-              >
-                <AvatarWithFrame
-                  src={undefined}
-                  frameKey={f.id}
-                  size={44}
-                  alt={f.label}
-                />
-                <span className="text-[10px] leading-tight text-center line-clamp-1"
-                  style={{ color: frame === f.id ? accentCss : 'hsl(var(--muted-foreground))' }}>
-                  {f.label}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-
 
       </div>
     </div>
@@ -477,23 +433,21 @@ function PurchaseCta({
 
 export default function PlusPage() {
   const { session } = useSession();
-  const [entitlement, setEntitlement] = useState<EntitlementState | null>(null);
+  const { data: entitlement, isLoading: membershipLoading, canExplorePlus, refetch: refetchEntitlement } = useEntitlement();
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
   const [displayPrice, setDisplayPrice] = useState<string>(Capacitor.getPlatform() === 'ios' ? '' : pricing.price);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
-  const [activeFeature, setActiveFeature] = useState<string>('practice');
+  const [activeFeature, setActiveFeature] = useState<string>('profile');
   const isNative = Capacitor.getPlatform() === 'ios';
 
   useEffect(() => {
-    if (!session?.user) return;
+    if (!session?.user?.id) return;
     retryUnfinishedPurchases(session.user.id).catch(() => undefined)
-      .then(() => fetch('/api/plus/entitlement', { credentials: 'include' }))
-      .then((r) => r.json() as Promise<EntitlementState>)
-      .then(setEntitlement)
+      .then(() => refetchEntitlement())
       .catch(() => undefined);
-  }, [session?.user]);
+  }, [session?.user?.id]);
 
   useEffect(() => {
     if (!isNative) return;
@@ -511,7 +465,7 @@ export default function PlusPage() {
     try {
       const result = await purchasePlus(session.user.id);
       if (result.ok && result.isPlus) {
-        setEntitlement({ isPlus: true, status: result.status, expiresAt: result.expiresAt });
+        refetchEntitlement();
       } else if (result.error && result.error !== 'USER_CANCELLED') {
         setPurchaseError('Purchase could not be completed. Please try again.');
       }
@@ -527,7 +481,7 @@ export default function PlusPage() {
     try {
       const result = await restorePurchases();
       if (result.ok && result.isPlus) {
-        setEntitlement({ isPlus: true, status: result.status, expiresAt: result.expiresAt });
+        refetchEntitlement();
       } else if (result.error === 'NO_TRANSACTIONS') {
         setPurchaseError('No active Spellful Plus subscription was found.');
       } else if (result.error) {
@@ -584,7 +538,7 @@ export default function PlusPage() {
             </h1>
 
             <p className="text-base md:text-lg text-muted-foreground mb-10 max-w-xl mx-auto leading-relaxed">
-              Create a sanctuary that reflects your unique path with celestial themes, personalized rituals, and magical tools designed around your practice.
+              Make your corner of the community your own with a personal profile photo, curated Spellful banners and profile accent colors.
             </p>
 
             <PurchaseCta
@@ -612,7 +566,7 @@ export default function PlusPage() {
               Discover Your Plus Features
             </h2>
             <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Every feature is designed to deepen your practice — not gate it.
+              More self-expression. Never less freedom.
             </p>
           </motion.div>
 
@@ -682,14 +636,14 @@ export default function PlusPage() {
               Your Profile, Your Way
             </h2>
             <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-              Try the advanced profile editor below — see exactly what Plus unlocks.
+              Your own profile photo, curated Spellful banners and accent colors. Make your profile feel like you.
             </p>
           </motion.div>
           <motion.div
             initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }} transition={{ duration: 0.5, delay: 0.1, ease: 'easeOut' as const }}
           >
-            <ProfileStudioPreview />
+            <ProfileStudioPreview isSubscribed={isSubscribed} isSignedIn={!!session?.user?.id} membershipLoading={membershipLoading} canExplorePlus={canExplorePlus} />
           </motion.div>
         </section>
 
@@ -766,8 +720,24 @@ export default function PlusPage() {
           </motion.div>
         </section>
 
+        <section aria-labelledby="plus-roadmap" className="px-4 pb-12 max-w-2xl mx-auto">
+          <div className="rounded-2xl border border-border bg-card p-6">
+            <p className="text-xs uppercase tracking-widest text-primary mb-2">Planned features · not yet available</p>
+            <h2 id="plus-roadmap" className="font-heading text-2xl mb-3">More ways to make it yours</h2>
+            <p className="text-sm text-muted-foreground mb-4">We are working toward additional optional membership benefits. These are not included in the current purchase promise until they launch.</p>
+            <ul className="grid gap-3 sm:grid-cols-2 text-sm text-foreground">
+              {['Alternate app icons', 'Seasonal cosmetic releases', 'Custom private Grimoire collections', 'Early access to selected features', 'Gift Plus to Coven members', 'Annual membership option'].map(label => <li key={label} className="flex gap-2"><span className="text-primary" aria-hidden="true">✦</span>{label}</li>)}
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-6 mt-4">
+            <h2 className="font-heading text-xl mb-2">Creators belong here, too.</h2>
+            <p className="text-sm text-muted-foreground mb-3">Creator applications are free and require manual approval, regardless of membership. Our planned marketplace will have zero Spellful commissions and zero listing fees.</p>
+            <Link to="/creators" className="text-sm text-primary underline underline-offset-4">Learn about the creator program</Link>
+          </div>
+        </section>
+
         {/* ── Section 4: Pricing ── */}
-        <section className="py-20 px-4 max-w-sm mx-auto text-center">
+        <section id="plus-membership" className="scroll-mt-24 py-20 px-4 max-w-sm mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }} transition={{ duration: 0.5, ease: 'easeOut' as const }}

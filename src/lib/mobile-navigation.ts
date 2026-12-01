@@ -1,9 +1,14 @@
+import { BookOpen, Home, Search, User, Users } from 'lucide-react';
+
 export type MobileDestination = 'Explore' | 'Coven' | 'Home' | 'Grimoire' | 'You';
 const belongsTo = (path: string, roots: string[]) => roots.some(root => path === root || path.startsWith(root + '/'));
 
 export function mobileDestination(path: string, search = ''): MobileDestination {
   const params = new URLSearchParams(search);
-  if (path === '/') return params.get('feed') === 'explore' ? 'Explore' : 'Home';
+  if (path === '/') {
+    const feed = params.get('feed');
+    return feed === 'following' || feed === 'explore' ? 'Coven' : 'Home';
+  }
   if (path === '/login') {
     const redirect = params.get('redirect');
     if (redirect?.startsWith('/') && !redirect.startsWith('//')) {
@@ -18,3 +23,11 @@ export function mobileDestination(path: string, search = ''): MobileDestination 
   if (belongsTo(path, ['/account', '/profile', '/u', '/signup', '/plus', '/onboarding'])) return 'You';
   return 'Explore';
 }
+
+export const MEMBER_TABS = [
+  { label: 'Home', href: '/', Icon: Home, private: false },
+  { label: 'Explore', href: '/explore', Icon: Search, private: false },
+  { label: 'Coven', href: '/community', Icon: Users, private: false },
+  { label: 'Grimoire', href: '/grimoire', Icon: BookOpen, private: true },
+  { label: 'You', href: '/account', Icon: User, private: true },
+] satisfies { label: MobileDestination; href: string; Icon: typeof Home; private: boolean }[];

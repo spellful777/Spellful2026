@@ -5,6 +5,7 @@ import { eq, and } from 'drizzle-orm';
 import { getAuthSession } from '../../../lib/auth-session.js';
 
 export default async function handler(req: Request<{ id: string }>, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
   const session = await getAuthSession(req);
   if (!session) return res.status(401).json({ error: 'Unauthorized' });
 

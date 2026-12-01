@@ -1,6 +1,7 @@
+import { natalWheelSvg } from './natal-wheel';
 import { describe, expect, it } from 'vitest';
 import { findTopic, topicPath } from './spark-topics';
-import { natalWheelSvg, parseSparkReading } from './spark-reading';
+import { parseSparkReading } from './spark-reading';
 import { projectTarot } from './shared-reading';
 
 const chart = { type: 'natal', ascendant: 22, houses: Array.from({ length: 12 }, (_, index) => index * 30),
@@ -17,8 +18,9 @@ describe('Spark reading projections', () => {
     if (approved?.type !== 'natal') throw Error('Missing natal projection');
     const svg = natalWheelSvg(approved);
     expect(svg).toMatch(/^<svg /);
-    expect(svg).toContain('♈');
-    expect(svg).not.toMatch(/metadata|latitude|longitude|birth|date|location|<script/i);
+    expect(svg.match(/<image /g)).toHaveLength(12);
+    expect(svg).toContain('<title>Aries</title>');
+    expect(svg.replace(/href="[^"]*"/g, '')).not.toMatch(/metadata|latitude|longitude|birth|date|location|<script/i);
   });
 
   it('uses the canonical spread, reversal and optional standard meaning, never private text', () => {
@@ -30,6 +32,17 @@ describe('Spark reading projections', () => {
     if (spread?.type !== 'tarot') throw Error('Missing tarot projection');
     expect(projectTarot(spread)?.[0]).toMatchObject({ name: 'The Fool', reversed: true, interpretation: undefined });
     expect(projectTarot({ ...spread, includeInterpretations: true })?.[0].interpretation).toBeTruthy();
+  });
+
+  it('shares only selected rune and planetary results', () => {
+    const daily = { type: 'runes', spread: 'daily', stones: [{ symbol: 'ᚠ', reversed: true }] };
+    expect(parseSparkReading(daily)).toEqual(daily);
+    expect(parseSparkReading({ ...daily, intention: 'Personal reflection' })).toBeNull();
+    expect(parseSparkReading({ ...daily, spread: 'wisdom' })).toBeNull();
+    const planet = { type: 'planet', planet: 'venus', sign: 'Aries' };
+    expect(parseSparkReading(planet)).toEqual(planet);
+    expect(parseSparkReading({ ...planet, birthTime: '01:00' })).toBeNull();
+    expect(parseSparkReading({ ...planet, planet: 'unknown' })).toBeNull();
   });
 
   it('uses the same topic URLs for existing profile interests and Spark labels', () => {

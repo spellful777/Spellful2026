@@ -1,0 +1,23 @@
+.people-page{width:min(100%,42rem);margin:auto;padding:1rem 1rem 6rem;color:hsl(var(--foreground))}
+.people-title,.people-toolbar,.people-related>header{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.people-title h1{font-family:var(--font-heading,Georgia),serif;font-size:2rem;line-height:1.15;margin:.25rem 0 .8rem}
+.people-search{display:flex;align-items:center;gap:.6rem;padding-left:.85rem;border:1px solid hsl(var(--border));background:hsl(var(--card));border-radius:.7rem}
+.people-search input{background:transparent;min-width:0;width:100%;min-height:44px;font-size:1rem}.people-search button,.people-more{display:inline-grid;place-items:center;min-width:44px;min-height:44px}
+.people-search svg,.people-reason,.people-person small,.people-help,.people-sheet p{color:hsl(var(--muted-foreground))}
+.people-tabs{display:flex;border-bottom:1px solid hsl(var(--border));margin:.6rem 0;gap:.4rem}
+.people-tabs button{flex:1;min-height:44px;border-bottom:2px solid transparent;color:hsl(var(--muted-foreground));font-size:.94rem}
+.people-tabs button[aria-pressed=true]{color:hsl(var(--foreground));border-color:hsl(var(--primary));font-weight:600}
+.people-chips{display:flex;flex-wrap:wrap;gap:.3rem}.people-chips button{min-height:44px;padding:.3rem .7rem;border:1px solid hsl(var(--border));border-radius:1.4rem;display:inline-flex;align-items:center;gap:.3rem;font-size:.875rem}
+.people-chips button[aria-pressed=true]{background:hsl(var(--muted));border-color:hsl(var(--primary))}
+.people-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:start;gap:.2rem;padding:.75rem 0;border-bottom:1px solid hsl(var(--border))}
+.people-person{display:grid;grid-template-columns:40px minmax(0,1fr);gap:.65rem;min-height:44px;min-width:0;overflow-wrap:anywhere}.people-person > img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.people-person strong,.people-person small,.people-reason{display:block}.people-person strong{font-size:1rem}.people-person small,.people-reason{font-size:.875rem;line-height:1.4}.people-reason{margin-top:.25rem}
+.people-row .follow-capsule{min-height:44px;min-width:5rem;border:1px solid hsl(var(--border));border-radius:2rem;background:hsl(var(--card));padding:.3rem .55rem}.people-row .follow-control small{max-width:6rem;display:block}
+.people-row .people-more{color:hsl(var(--muted-foreground))}.people-toolbar{justify-content:flex-start;flex-wrap:wrap}
+.people-link,.people-related header a,.people-related p button{color:hsl(var(--primary));display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.people-filters,.people-empty,.people-related{border:1px solid hsl(var(--border));border-radius:.8rem;padding:.9rem;background:hsl(var(--card));margin:.7rem 0}
+.people-field{display:grid;gap:.45rem}.people-field select{min-height:44px;max-width:100%;padding:.5rem;color:hsl(var(--foreground));background:hsl(var(--background));border:1px solid hsl(var(--border));border-radius:.45rem}
+.people-help,.people-check{display:flex;align-items:center;gap:.5rem}.people-help{font-size:.875rem;margin:.75rem 0}.people-check{min-height:44px}
+.people-sheet{max-width:min(94vw,28rem);max-height:85dvh;overflow:auto;background:hsl(var(--card))}
+.people-primary{min-height:44px;border-radius:1.5rem;background:hsl(var(--primary));color:hsl(var(--primary-foreground));font-weight:600;padding:.6rem 1rem}.people-primary:disabled{opacity:.5}
+.people-related h3{font-weight:600}.people-notice{margin-top:.5rem}.people-related .people-row:last-child{border:0}

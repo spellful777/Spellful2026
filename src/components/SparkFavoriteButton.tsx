@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Star } from 'lucide-react';
+import { Bookmark } from 'lucide-react';
 
 export function useSparkFavorite(postId: number, bookmarked: boolean, onChanged?: (saved: boolean) => void) {
   const [saved, setSaved] = useState(bookmarked);
@@ -37,14 +37,14 @@ export default function SparkFavoriteButton({ postId, bookmarked }: { postId: nu
     <>
       <button
         type="button"
-        aria-label="Favorite Spark"
+        aria-label={saved ? 'Remove from Grimoire' : 'Save post to Grimoire'}
         aria-pressed={saved}
         aria-disabled={pending}
-        title={saved ? 'Remove from Favorites' : 'Save to Favorites'}
+        title={saved ? 'Remove from Grimoire' : 'Save to Grimoire'}
         onClick={toggle}
         className={`coven-press inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg transition-colors hover:bg-muted hover:text-primary focus-visible:outline focus-visible:outline-primary ${saved ? 'text-primary' : 'text-muted-foreground'}`}
       >
-        <Star className={`size-4 ${saved ? 'fill-current' : ''}`} aria-hidden="true" />
+        <Bookmark className={`size-4 ${saved ? 'fill-current' : ''}`} aria-hidden="true" />
       </button>
       {failed && <span role="status" className="sr-only">Couldn’t update Favorites. Try again.</span>}
     </>

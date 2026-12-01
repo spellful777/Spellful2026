@@ -1,3 +1,4 @@
+import AstroEventDetail from '@/components/AstroEventDetail';
 import { calendar } from 'virtual:content';
 import { useState, useMemo } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -181,7 +182,7 @@ function DayDetail({ date, events }: DayDetailProps) {
                     {cfg?.label}
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">{e.detail}</p>
+                <p className="text-xs text-muted-foreground leading-relaxed"><AstroEventDetail event={e} /></p>
                 {e.practices.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs text-muted-foreground font-semibold mb-1">Suggested practices:</p>

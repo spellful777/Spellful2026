@@ -63,7 +63,8 @@ export function DreamVaultProvider({ children }: { children: ReactNode }) {
     try {
       const resp = await fetch('/api/grimoire?type=dream_vault_config');
       if (!resp.ok) { setStatus('no_vault'); return; }
-      const entries = (await resp.json()) as Array<{ metadata: Record<string, unknown> }>;
+      const data = await resp.json();
+      const entries = Array.isArray(data) ? data : data.entries;
       const config = entries[0]?.metadata as unknown as WrappedVault | undefined;
       if (config?.wrappedKey && config?.salt && config?.iv) {
         setWrappedVault(config);
@@ -102,7 +103,7 @@ export function DreamVaultProvider({ children }: { children: ReactNode }) {
     const wrapped = await wrapVaultKey(key, passphrase);
 
     // Store the wrapped vault config on the server
-    await fetch('/api/grimoire', {
+    const created = await fetch('/api/grimoire', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -114,6 +115,7 @@ export function DreamVaultProvider({ children }: { children: ReactNode }) {
       }),
     });
 
+    if (!created.ok) { await loadVaultConfig(); throw Error('Could not create the vault.'); }
     setWrappedVault(wrapped);
     setVaultKey(key);
     setStatus('unlocked');
@@ -142,16 +144,15 @@ export function DreamVaultProvider({ children }: { children: ReactNode }) {
 
     // Find and update the vault config entry
     const resp = await fetch('/api/grimoire?type=dream_vault_config');
-    if (resp.ok) {
-      const entries = (await resp.json()) as Array<{ id: number }>;
-      if (entries[0]) {
-        await fetch(`/api/grimoire/${entries[0].id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ metadata: newWrapped }),
-        });
-      }
-    }
+    if (!resp.ok) throw Error('Could not load your vault.');
+    const data = await resp.json();
+    const entry = (Array.isArray(data) ? data : data.entries)[0];
+    if (!entry) throw Error('Vault configuration unavailable.');
+    const updated = await fetch(`/api/grimoire/${entry.id}`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ metadata: newWrapped }),
+    });
+    if (!updated.ok) throw Error('Could not update your passphrase.');
 
     setWrappedVault(newWrapped);
     setVaultKey(key);

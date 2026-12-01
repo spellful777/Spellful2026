@@ -1,3 +1,4 @@
+import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from '../router';
 
 /**
@@ -10,6 +11,7 @@ import { Link } from '../router';
 export default function NotFoundPage() {
   return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: 'linear-gradient(to bottom right, hsl(var(--primary)), hsl(var(--secondary)))' }}>
+    <Helmet><title>Page not found | Spellful</title><meta name="robots" content="noindex" /></Helmet>
     <div className="container mx-auto px-4 max-w-2xl text-center">
       <div className="space-y-8">
         <div className="space-y-4">

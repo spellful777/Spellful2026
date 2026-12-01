@@ -9,7 +9,7 @@ const RESERVED = new Set([
   'admin', 'administrator', 'admins', 'adm1n', 'adm1ns',
   'moderator', 'moderators', 'mod', 'mods', 'm0d', 'm0ds',
   'support', 'supports', 'supp0rt',
-  'spellful', 'spellfu1', 'sp3llful',
+  'spellful', 'spellbot', 'hexley', 'spellfu1', 'sp3llful',
   'staff', 'team', 'official', 'help', 'helpdesk',
   'system', 'root', 'null', 'undefined', 'anonymous',
   'test', 'testuser', 'demo', 'guest',

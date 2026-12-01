@@ -1,3 +1,5 @@
+import { authorVisible } from '@/server/lib/community-post-access.js';
+import { memberAvatar } from '@/server/lib/member-avatar.js';
 /**
  * GET /api/community/discover
  * Returns discoverable public members, optionally filtered by interest tags,
@@ -47,6 +49,7 @@ export default async function handler(req: Request, res: Response) {
   const conditions = [
     eq(user.profileVisibility, 'public'),
     eq(user.discoverable, true),
+    authorVisible(user.id, viewerId ?? undefined),
     // Exclude system account
     ne(user.id, SPELLFUL_TEAM_ID),
   ];
@@ -56,6 +59,7 @@ export default async function handler(req: Request, res: Response) {
   }
 
   if (rawQ) {
+    conditions.push(eq(user.searchIndexed, true));
     const qLike = `%${rawQ}%`;
     conditions.push(sql`(LOWER(${user.username}) LIKE ${qLike} OR LOWER(${user.name}) LIKE ${qLike})`);
   }
@@ -97,8 +101,8 @@ export default async function handler(req: Request, res: Response) {
       id: user.id,
       username: user.username,
       name: user.name,
-      image: user.image,
-      bio: user.bio,
+      image: memberAvatar,
+      bio: sql<string | null>`case when ${user.bioVisibility} = 'public' then ${user.bio} else null end`,
       interestTags: user.interestTags,
       witchPath: user.witchPath,
       accountType: user.accountType,

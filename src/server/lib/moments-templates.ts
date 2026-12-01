@@ -10,10 +10,14 @@
  */
 
 const BASE_URL = 'https://spellful.com';
-const EMAIL_HEADER_URL = 'https://spellful.com/airo-assets/images/email/header-banner';
-const EMAIL_FOOTER_URL = 'https://spellful.com/airo-assets/images/email/footer-banner';
+const EMAIL_HEADER_URL = 'https://spellful.com/assets/media/email-header-banner-45daac55.jpg';
+const EMAIL_FOOTER_URL = 'https://spellful.com/assets/media/email-footer-banner-7fcc502a.jpg';
 
 // ─── Shared HTML Primitives ───────────────────────────────────────────────────
+
+function escapeHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
 
 function emailShell(opts: {
   subject: string;
@@ -29,12 +33,12 @@ function emailShell(opts: {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${opts.subject}</title>
+  <title>${escapeHtml(opts.subject)}</title>
 </head>
 <body style="margin:0;padding:0;background:#0d0b14;font-family:Georgia,'Times New Roman',serif;">
   <!-- Preheader (hidden) -->
   <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">
-    ${opts.preheader}&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;
+    ${escapeHtml(opts.preheader)}&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;
   </div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
          style="background:#0d0b14;padding:32px 16px;">
@@ -110,8 +114,7 @@ function plusCtaBlock(name: string): string {
     <tr>
       <td style="padding-top:24px;">
         <p style="margin:0 0 8px 0;font-size:13px;color:#b8a9d9;font-family:Arial,sans-serif;line-height:1.6;">
-          Make your Spellful space truly your own, ${name}. Custom profile themes, exclusive rituals,
-          and more await with Spellful Plus.
+          Make your Spellful space truly your own, ${escapeHtml(name)}. Explore the profile themes and personalization available with Spellful Plus.
         </p>
         <a href="${BASE_URL}/plus"
            style="font-size:13px;color:#c9a84c;font-family:Arial,sans-serif;text-decoration:underline;">
@@ -125,13 +128,13 @@ function plusCtaBlock(name: string): string {
 function h1(text: string): string {
   return `<h1 style="margin:0 0 20px 0;font-size:24px;font-weight:700;color:#f0eaff;
                      line-height:1.3;text-align:center;font-family:Georgia,'Times New Roman',serif;">
-    ${text}
+    ${escapeHtml(text)}
   </h1>`;
 }
 
 function p(text: string): string {
   return `<p style="margin:0 0 16px 0;font-size:15px;line-height:1.7;color:#c8bfe8;
-                    font-family:Arial,sans-serif;">${text}</p>`;
+                    font-family:Arial,sans-serif;">${escapeHtml(text)}</p>`;
 }
 
 function divider(): string {
@@ -241,8 +244,8 @@ export function buildNewMoonEmail(opts: {
         p(`This is the moment to write your wishes, set your intentions, and call in what you want to grow over the coming lunar cycle.`) +
         divider() +
         p(`Light a black or white candle, find a quiet moment, and let the new moon hold your dreams.`) +
-        goldButton('Explore Moon Rituals', `${BASE_URL}/moon-rituals`),
-      text: `${moonName}\n\nThe new moon rises tonight, ${firstName}. In the darkness before the light returns, there is extraordinary power for planting seeds of intention.\n\nExplore moon rituals: ${BASE_URL}/moon-rituals`,
+        goldButton('Explore Moon Rituals', `${BASE_URL}/moon-ritual`),
+      text: `${moonName}\n\nThe new moon rises tonight, ${firstName}. In the darkness before the light returns, there is extraordinary power for planting seeds of intention.\n\nExplore moon rituals: ${BASE_URL}/moon-ritual`,
     },
     b: {
       subject: `New moon tonight — set your intentions, ${firstName}`,
@@ -291,8 +294,8 @@ export function buildFullMoonEmail(opts: {
         p(`What has been building since the new moon? What are you ready to release? The full moon holds space for both celebration and letting go.`) +
         divider() +
         p(`Try a simple release ritual: write what you wish to release on paper, then safely burn or bury it under the moonlight.`) +
-        goldButton('Explore Full Moon Rituals', `${BASE_URL}/moon-rituals`),
-      text: `${moonName}\n\nThe full moon illuminates the sky tonight, ${firstName}. This is the peak of the lunar cycle — a time of culmination, revelation, and release.\n\nExplore full moon rituals: ${BASE_URL}/moon-rituals`,
+        goldButton('Explore Full Moon Rituals', `${BASE_URL}/moon-ritual`),
+      text: `${moonName}\n\nThe full moon illuminates the sky tonight, ${firstName}. This is the peak of the lunar cycle — a time of culmination, revelation, and release.\n\nExplore full moon rituals: ${BASE_URL}/moon-ritual`,
     },
     b: {
       subject: `Full moon energy is here, ${firstName}`,
@@ -300,8 +303,8 @@ export function buildFullMoonEmail(opts: {
       bodyHtml: h1(`Full Moon Tonight`) +
         p(`${firstName}, the full moon is at its peak. This is the most powerful time for divination, charging your tools, and releasing what no longer serves you.`) +
         p(`Pull a tarot card tonight and ask: what is the full moon illuminating for me right now?`) +
-        goldButton('Open Tarot', `${BASE_URL}/resources/tarot`),
-      text: `Full Moon Tonight\n\n${firstName}, the full moon is at its peak. Pull a tarot card and ask: what is the full moon illuminating for me right now?\n\nOpen Tarot: ${BASE_URL}/resources/tarot`,
+        goldButton('Open Tarot', `${BASE_URL}/tarot`),
+      text: `Full Moon Tonight\n\n${firstName}, the full moon is at its peak. Pull a tarot card and ask: what is the full moon illuminating for me right now?\n\nOpen Tarot: ${BASE_URL}/tarot`,
     },
   };
 
@@ -408,8 +411,8 @@ export function buildAnniversaryEmail(opts: {
       bodyHtml: h1(`We are glad you are here, ${firstName}`) +
         p(`It has been ${yearLabel} since you joined Spellful. Thank you for being part of this community and for bringing your own magic to the coven.`) +
         p(`Your journey here is your own — the Grimoire entries, the moon rituals, the daily check-ins. We hope Spellful has been a meaningful part of your year.`) +
-        goldButton('Visit Your Profile', `${BASE_URL}/profile`),
-      text: `We are glad you are here, ${firstName}\n\nIt has been ${yearLabel} since you joined Spellful. Thank you for being part of this community.\n\nVisit your profile: ${BASE_URL}/profile`,
+        goldButton('Visit Your Profile', `${BASE_URL}/account/profile`),
+      text: `We are glad you are here, ${firstName}\n\nIt has been ${yearLabel} since you joined Spellful. Thank you for being part of this community.\n\nVisit your profile: ${BASE_URL}/account/profile`,
     },
     b: {
       subject: `${yearLabel} of magic — thank you, ${firstName} \u2728`,
@@ -464,8 +467,8 @@ export function buildDiscoveryEmail(opts: {
       bodyHtml: h1(`The Moon Calendar`) +
         p(`${firstName}, each month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year — all in one place.`) +
         p(`You can use the moon calendar to plan rituals, set intentions, and stay connected to the seasonal rhythms that matter to you.`) +
-        goldButton('Explore the Moon Calendar', `${BASE_URL}/moon`),
-      text: `The Moon Calendar, ${firstName}\n\nEach month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year.\n\nExplore the moon calendar: ${BASE_URL}/moon`,
+        goldButton('Explore the Moon Calendar', `${BASE_URL}/moon-calendar`),
+      text: `The Moon Calendar, ${firstName}\n\nEach month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year.\n\nExplore the moon calendar: ${BASE_URL}/moon-calendar`,
     },
   };
 
@@ -480,49 +483,31 @@ export function buildDiscoveryEmail(opts: {
   };
 }
 
-// ─── Re-engagement Templates ──────────────────────────────────────────────────
-
-export function buildReEngagementEmail(opts: {
-  name: string;
-  variant: 'a' | 'b';
+export function buildCommunityInvitation(opts: {
+  question: string;
+  invitation: string;
+  forum: { slug: string; name: string } | null;
+  horoscope: { sign: string; headline: string } | null;
   token: string;
-  isPlus: boolean;
-  plusCtaConsented: boolean;
 }): MomentsEmailResult {
-  const { name, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
-  const unsub = unsubscribeUrl(token);
+  const { question, invitation, forum, horoscope, token } = opts;
+  const url = forum ? BASE_URL + '/community/' + encodeURIComponent(forum.slug) : BASE_URL + '/community?view=forums';
+  const label = forum ? 'Visit ' + forum.name : 'Explore the forums';
+  const note = horoscope ? 'From your ' + horoscope.sign + ' horoscope' : '';
+  const readingUrl = BASE_URL + '/horoscope';
   const prefs = preferencesUrl(token);
-  const showPlusCta = !isPlus && plusCtaConsented;
-
-  const variants = {
-    a: {
-      subject: `${firstName}, your coven misses you`,
-      preheader: `The magic is still here whenever you are ready to return.`,
-      bodyHtml: h1(`We have been thinking of you`) +
-        p(`${firstName}, it has been a while since we have seen you in the coven. Life gets busy — we understand. But your magic does not disappear when you step away.`) +
-        p(`Come back whenever you are ready. Your Grimoire is waiting, the community is here, and the moon keeps turning.`) +
-        goldButton('Return to Spellful', `${BASE_URL}/dashboard`),
-      text: `We have been thinking of you, ${firstName}\n\nIt has been a while since we have seen you in the coven. Your Grimoire is waiting, the community is here, and the moon keeps turning.\n\nReturn to Spellful: ${BASE_URL}/dashboard`,
-    },
-    b: {
-      subject: `A lot has happened since you were last here, ${firstName}`,
-      preheader: `New rituals, new community posts, and the moon has cycled several times.`,
-      bodyHtml: h1(`Welcome Back, ${firstName}`) +
-        p(`The coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.`) +
-        p(`Your space is exactly as you left it. Come back and see what you have missed.`) +
-        goldButton('See What is New', `${BASE_URL}/community`),
-      text: `Welcome Back, ${firstName}\n\nThe coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.\n\nSee what is new: ${BASE_URL}/community`,
-    },
-  };
-
-  const v = variants[variant];
-  const plusHtml = showPlusCta ? plusCtaBlock(firstName) : '';
-  const plusText = showPlusCta ? `\n\n---\nDiscover Spellful Plus: ${BASE_URL}/plus` : '';
-
+  const unsub = unsubscribeUrl(token);
   return {
-    subject: v.subject,
-    html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    subject: question,
+    html: emailShell({
+      subject: question, preheader: 'A conversation starter for your Coven.',
+      bodyHtml: h1(question) + p(invitation) + goldButton(escapeHtml(label), url)
+        + (horoscope ? divider() + p(note) + p(horoscope.headline)
+          + '<a href="' + readingUrl + '" style="color:#D9B85C">Read your horoscope</a>' : ''),
+      plusCtaHtml: '', preferencesUrl: prefs, unsubscribeUrl: unsub,
+    }),
+    text: [question, invitation, label + ' — ' + url,
+      ...(horoscope ? [note + '\n' + horoscope.headline, 'Read your horoscope — ' + readingUrl] : []),
+      'Email preferences — ' + prefs, 'Unsubscribe — ' + unsub].join('\n\n'),
   };
 }

@@ -1,5 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { RouteObject } from 'react-router';
+import { Navigate, RouteObject } from 'react-router';
 
 // Lazy-load every page so the preview only fetches the current page's module
 // rather than all 95+ at once (which overwhelmed the dev-server connection limit).
@@ -7,6 +7,7 @@ import { RouteObject } from 'react-router';
 // on 404 routes and aborts to client rendering.
 import ProdNotFoundPage from './pages/_404';
 
+const WitchTokPage = lazy(() => import('./pages/witchtok'));
 const HomePage = lazy(() => import('./pages/index'));
 const ResourcesPage = lazy(() => import('./pages/resources'));
 const MoonCalendarPage = lazy(() => import('./pages/moon-calendar'));
@@ -30,6 +31,8 @@ const MoonRitualPage = lazy(() => import('./pages/moon-ritual'));
 const DashboardPage = lazy(() => import('./pages/dashboard'));
 const TimelinePage = lazy(() => import('./pages/timeline'));
 const CalendarPage = lazy(() => import('./pages/calendar'));
+const ShadowWorkPage = lazy(() => import('./pages/shadow-work'));
+const DreamSymbolsPage = lazy(() => import('./pages/dream-symbols'));
 const DreamJournalPage = lazy(() => import('./pages/dream-journal'));
 const SanctuaryPage = lazy(() => import('./pages/sanctuary'));
 const SpellsPage = lazy(() => import('./pages/spells/index'));
@@ -63,10 +66,11 @@ const TermsPage = lazy(() => import('./pages/terms'));
 const CommunityPage = lazy(() => import('./pages/community/index'));
 const CommunityCategoryPage = lazy(() => import('./pages/community/[slug]'));
 const CommunityPostPage = lazy(() => import('./pages/community/post/[id]'));
+const DiscussionPage = lazy(() => import('./components/CovenConversation'));
 const CommunityDiscoverPage = lazy(() => import('./pages/community/discover'));
 const CommunityNewPage = lazy(() => import('./pages/community/new'));
-const CommunityBookmarksPage = lazy(() => import('./pages/community/bookmarks'));
 const CommunityNotificationsPage = lazy(() => import('./pages/community/notifications'));
+const CommunityActivityUpdatePage = lazy(() => import('./pages/community/notifications/[id]'));
 const CommunityHelpGettingStartedPage = lazy(() => import('./pages/community/help/getting-started'));
 const CommunityHelpFaqPage = lazy(() => import('./pages/community/help/faq'));
 const CommunityHelpGlossaryPage = lazy(() => import('./pages/community/help/glossary'));
@@ -92,6 +96,7 @@ const AppStoreScreenshotsPage = lazy(() => import('./pages/app-store-screenshots
 const AppLaunchKitPage = lazy(() => import('./pages/app-launch-kit'));
 const HoroscopePage = lazy(() => import('./pages/horoscope'));
 const LearnPage = lazy(() => import('./pages/learn/index'));
+const FirstReading = lazy(() => import('./pages/learn/FirstReading'));
 const AcademyTopicPage = lazy(() => import('./pages/learn/[topicSlug]/index'));
 const AcademyLessonPage = lazy(() => import('./pages/learn/[topicSlug]/[lessonSlug]'));
 const HowToReadYourBirthChartPage = lazy(() => import('./pages/seo-guides/how-to-read-your-birth-chart'));
@@ -126,6 +131,7 @@ function Lazy({ children }: { children: React.ReactNode }) {
 }
 
 export const routes: RouteObject[] = [
+  { path: '/explore/people', element: <Lazy><CommunityDiscoverPage /></Lazy> },
   { path: '/explore/topics/:topic', element: <Lazy><ExploreTopic /></Lazy> },
   {
     path: '/login',
@@ -264,6 +270,26 @@ export const routes: RouteObject[] = [
     element: <Lazy><CalendarPage /></Lazy>,
   },
   {
+    path: '/shadow-work',
+    element: <Lazy><ShadowWorkPage /></Lazy>,
+  },
+  {
+    path: '/dream-symbols',
+    element: <Lazy><DreamSymbolsPage /></Lazy>,
+  },
+  {
+    path: '/dream-symbols/:slug',
+    loader: async ({ params }) => {
+      const { dreamSymbols } = await import('./lib/dream-symbols');
+      if (!dreamSymbols.some(symbol => symbol.slug === params.slug)) {
+        throw new Response('Unknown dream symbol', { status: 404 });
+      }
+      return null;
+    },
+    element: <Lazy><DreamSymbolsPage /></Lazy>,
+    errorElement: <ProdNotFoundPage />,
+  },
+  {
     path: '/dream-journal',
     element: <Lazy><DreamJournalPage /></Lazy>,
   },
@@ -294,6 +320,7 @@ export const routes: RouteObject[] = [
   { path: '/numerology', element: <Lazy><NumerologyPage /></Lazy> },
   { path: '/runes', element: <Lazy><RunesPage /></Lazy> },
   { path: '/compatibility', element: <Lazy><CompatibilityPage /></Lazy> },
+  { path: '/u/spellful', element: <Navigate to="/u/spellbot" replace /> },
   { path: '/profile/:username', element: <Lazy><ProfilePage /></Lazy> },
   {
     path: '/u/:username',
@@ -320,18 +347,22 @@ export const routes: RouteObject[] = [
   // does not match "new", "bookmarks", "notifications", "post", or "discover"
   // as a :slug param and render the wrong page.
   { path: '/community/new', element: <Lazy><CommunityNewPage /></Lazy> },
-  { path: '/community/bookmarks', element: <Lazy><CommunityBookmarksPage /></Lazy> },
+  { path: '/community/bookmarks', element: <Navigate replace to="/grimoire?saved=posts"/> },
   { path: '/community/notifications', element: <Lazy><CommunityNotificationsPage /></Lazy> },
+  { path: '/community/notifications/:id', element: <Lazy><CommunityActivityUpdatePage /></Lazy> },
+  { path: '/community/discuss/:source', element: <Lazy><DiscussionPage /></Lazy> },
   { path: '/community/discover', element: <Lazy><CommunityDiscoverPage /></Lazy> },
   { path: '/community/search', element: <Lazy><CommunitySearchPage /></Lazy> },
   { path: '/community/post/:id', element: <Lazy><CommunityPostPage /></Lazy>,
-    loader: async ({ params }) => {
+    loader: async ({ params, request, context }) => {
+      const id = Number(params.id);
+      const canonical = new URL('/community/post/'+id, request.url).href;
       try {
-        const base = typeof window === 'undefined' ? 'http://localhost:3000' : '';
-        const response = await fetch(base + '/api/community/posts/' + encodeURIComponent(params.id ?? '') + '/reading-preview');
-        if (response.ok) return { readingPreview: await response.json() };
-      } catch { /* Keep the standard preview. */ }
-      return { readingPreview: null };
+        if (typeof window === 'undefined') return {canonical, preview:await (context as unknown as {publicPostPreview:(id:number)=>Promise<unknown>}).publicPostPreview(id)};
+        const response = await fetch('/api/community/posts/'+id+'/link-preview', {signal:request.signal,cache:'no-store'});
+        if (response.ok) return {canonical, preview:await response.json()};
+      } catch { /* Render the generic brand card when visibility cannot be verified. */ }
+      return {canonical,preview:null};
     },
   },
   { path: '/community/help/getting-started', element: <Lazy><CommunityHelpGettingStartedPage /></Lazy> },
@@ -363,7 +394,9 @@ export const routes: RouteObject[] = [
   { path: '/app-store-screenshots', element: <Lazy><AppStoreScreenshotsPage /></Lazy> },
   { path: '/app-launch-kit', element: <Lazy><AppLaunchKitPage /></Lazy> },
   { path: '/horoscope', element: <Lazy><HoroscopePage /></Lazy> },
+  { path: '/witchtok', element: <Lazy><WitchTokPage /></Lazy> },
   { path: '/learn', element: <Lazy><LearnPage /></Lazy> },
+  { path: '/learn/tarot/first-reading', element: <Lazy><FirstReading /></Lazy> },
   { path: '/learn/:topicSlug', element: <Lazy><AcademyTopicPage /></Lazy> },
   { path: '/learn/:topicSlug/:lessonSlug', element: <Lazy><AcademyLessonPage /></Lazy> },
   { path: '/seo-guides/how-to-read-your-birth-chart', element: <Lazy><HowToReadYourBirthChartPage /></Lazy> },

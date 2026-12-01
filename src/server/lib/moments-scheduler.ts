@@ -1,456 +1,249 @@
-import { selectRows } from '@/server/db/select-rows';
-/**
- * Spellful Moments — Daily Lifecycle Email Scheduler
- *
- * Runs once at server boot, then every 24 hours.
- * For each occasion today (birthdays, new/full moons, sabbats, re-engagement),
- * resolves eligible members, checks consent, deduplicates, dispatches email,
- * and records the outcome in moments_email_sends.
- *
- * Safe to run multiple times per day — dedup key prevents double-sends.
- * Configurable pause via moments_scheduler_state.paused = true.
- */
-
+import { and, eq, sql } from 'drizzle-orm';
+import type { RowDataPacket } from 'mysql2';
 import { db } from '@/server/db/client.js';
-import { sql } from 'drizzle-orm';
+import { communityCategories } from '@/server/db/schema.js';
+import { forumAllows } from './community-post-access.js';
+import { communityPrompt, horoscopeNote, respectsInvitationSpacing } from './community-invitation.js';
+import { selectRows } from '@/server/db/select-rows';
 import { sendEmail } from '@/server/email.js';
-import { getEntitlement } from '@/server/lib/plus-entitlement.js';
-import { createMomentsToken } from '@/server/lib/moments-tokens.js';
+import { getEntitlement } from './plus-entitlement.js';
+import { createMomentsToken } from './moments-tokens.js';
+import { gatewayFailure } from './email-failure.js';
+import { retryWelcomeEmails } from './welcome-email.js';
 import {
-  todayUtcIso,
-  currentQuarter,
-  isBirthdayToday,
-  birthdayDedupKey,
-  moonDedupKey,
-  sabbatDedupKey,
-  reEngagementDedupKey,
-  anniversaryDedupKey,
-  discoveryDedupKey,
-  getOccasionsForDate,
-} from '@/server/lib/moments-calendar.js';
+  anniversaryDedupKey, birthdayDedupKey, discoveryDedupKey, getOccasionsForDate,
+  isBirthdayToday, moonDedupKey, reEngagementDedupKey, sabbatDedupKey,
+} from './moments-calendar.js';
 import {
-  buildBirthdayEmail,
-  buildNewMoonEmail,
-  buildFullMoonEmail,
-  buildSabbatEmail,
-  buildReEngagementEmail,
-  buildAnniversaryEmail,
-  buildDiscoveryEmail,
-} from '@/server/lib/moments-templates.js';
+  buildAnniversaryEmail, buildBirthdayEmail, buildDiscoveryEmail, buildFullMoonEmail,
+  buildNewMoonEmail, buildCommunityInvitation, buildSabbatEmail, type MomentsEmailResult,
+} from './moments-templates.js';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface EligibleUser {
+interface Member {
   id: string;
   name: string | null;
   email: string;
   birthDate: string | null;
-  lastLoginAt: Date | null;
   joinedAt: Date | null;
+  sunSign: string | null;
+  timezone: string | null;
 }
 
-interface ConsentRow {
-  userId: string;
+type TemplateOptions = { name: string; variant: 'a' | 'b'; token: string; isPlus: boolean; plusCtaConsented: boolean };
+interface Occasion {
+  key: string;
+  type: string;
   category: string;
-  consented: boolean;
+  render: (options: TemplateOptions) => MomentsEmailResult | Promise<MomentsEmailResult>;
 }
+interface SendRecord { dedup_key: string; scheduled_for: string; occasion: string; status: string }
+const DAY = 86_400_000;
+const PERSONAL = new Set(['birthday', 'anniversary']);
 
-// ─── Consent helper ───────────────────────────────────────────────────────────
-
-/** Returns a map of userId -> Set<category> for all consented rows */
-async function loadConsent(userIds: string[]): Promise<Map<string, Set<string>>> {
-  if (!db || userIds.length === 0) return new Map();
-  const inList = sql.join(userIds.map(id => sql`${id}`), sql`, `);
-  const [rows] = await db.execute<ConsentRow>(
-    sql`SELECT user_id AS userId, category, consented
-        FROM marketing_consent
-        WHERE user_id IN (${inList}) AND consented = TRUE`,
-  );
-  const map = new Map<string, Set<string>>();
-  for (const row of selectRows<ConsentRow>(rows)) {
-    if (!map.has(row.userId)) map.set(row.userId, new Set());
-    map.get(row.userId)!.add(row.category);
-  }
-  return map;
-}
-
-/** Returns true if the user has consented to a given category */
-function hasConsent(consentMap: Map<string, Set<string>>, userId: string, category: string): boolean {
-  return consentMap.get(userId)?.has(category) ?? false;
-}
-
-// ─── Dedup helper ─────────────────────────────────────────────────────────────
-
-/** Returns a set of "userId:dedupKey" strings that have already been sent/queued */
-async function loadSentDedup(userIds: string[], dedupKeys: string[]): Promise<Set<string>> {
-  if (!db || userIds.length === 0 || dedupKeys.length === 0) return new Set();
-  const uList = sql.join(userIds.map(id => sql`${id}`), sql`, `);
-  const dList = sql.join(dedupKeys.map(k => sql`${k}`), sql`, `);
-  const [rows] = await db.execute<{ user_id: string; dedup_key: string }>(
-    sql`SELECT user_id, dedup_key FROM moments_email_sends
-        WHERE user_id IN (${uList})
-          AND dedup_key IN (${dList})
-          AND status IN ('queued','sent')`,
-  );
-  const set = new Set<string>();
-  for (const row of selectRows<{ user_id: string; dedup_key: string }>(rows)) {
-    set.add(`${row.user_id}:${row.dedup_key}`);
-  }
-  return set;
-}
-
-// ─── Record send outcome ──────────────────────────────────────────────────────
-
-async function recordSend(opts: {
-  userId: string;
-  occasion: string;
-  dedupKey: string;
-  variant: string;
-  status: 'sent' | 'failed' | 'skipped';
-  messageId?: string;
-  errorMessage?: string;
-  includedPlusCta: boolean;
-  scheduledFor: string;
-}): Promise<void> {
-  if (!db) return;
+function localTime(now: Date, zone: string | null) {
+  let format: Intl.DateTimeFormat;
+  const options = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' } as const;
   try {
-    await db.execute(
-      sql`INSERT IGNORE INTO moments_email_sends
-          (user_id, occasion, dedup_key, template_variant, status, message_id, error_message,
-           included_plus_cta, scheduled_for, sent_at)
-          VALUES (${opts.userId}, ${opts.occasion}, ${opts.dedupKey}, ${opts.variant},
-                  ${opts.status}, ${opts.messageId ?? null}, ${opts.errorMessage ?? null},
-                  ${opts.includedPlusCta ? 1 : 0}, ${opts.scheduledFor},
-                  ${opts.status === 'sent' ? new Date() : null})`,
-    );
+    format = new Intl.DateTimeFormat('en-CA', { ...options, timeZone: zone || 'UTC' });
   } catch {
-    // Duplicate key = already recorded; safe to ignore
+    format = new Intl.DateTimeFormat('en-CA', { ...options, timeZone: 'UTC' });
   }
+  const parts = Object.fromEntries(format.formatToParts(now).map(p => [p.type, p.value]));
+  return { date: parts.year + '-' + parts.month + '-' + parts.day, hour: Number(parts.hour) };
 }
 
-// ─── Variant selector ─────────────────────────────────────────────────────────
-
-/** Deterministic variant selection based on userId hash — same user always gets same variant */
-function pickVariant<T extends string>(userId: string, variants: T[]): T {
-  let hash = 0;
-  for (let i = 0; i < userId.length; i++) {
-    hash = (hash * 31 + userId.charCodeAt(i)) >>> 0;
+function occasionsFor(member: Member, date: string, now: Date): Occasion[] {
+  const year = Number(date.slice(0, 4));
+  const quarter = Math.ceil(Number(date.slice(5, 7)) / 3);
+  const result: Occasion[] = [];
+  if (member.birthDate && isBirthdayToday(member.birthDate, date)) {
+    result.push({ key: birthdayDedupKey(year), type: 'birthday', category: 'birthday', render: opts =>
+      buildBirthdayEmail({ ...opts, variant: variantFor(member.id, ['a', 'b', 'c'] as const) }) });
   }
+  const joined = member.joinedAt && new Date(member.joinedAt);
+  if (joined) {
+    const joinDate = localTime(joined, member.timezone).date;
+    const years = year - Number(joinDate.slice(0, 4));
+    if (years > 0 && isBirthdayToday(joinDate, date)) {
+      result.push({ key: anniversaryDedupKey(year), type: 'anniversary', category: 'community',
+        render: opts => buildAnniversaryEmail({ ...opts, years }) });
+    }
+  }
+  const { sabbats, moonEvents } = getOccasionsForDate(date, member.timezone);
+  for (const sabbat of sabbats) {
+    result.push({ key: sabbatDedupKey(sabbat.name, year), type: 'sabbat', category: 'moon_seasonal',
+      render: opts => buildSabbatEmail({ ...opts, sabbatName: sabbat.name, sabbatDescription: sabbat.description }) });
+  }
+  for (const moon of moonEvents) {
+    result.push({ key: moonDedupKey(moon.type, moon.date), type: moon.type, category: 'moon_seasonal',
+      render: opts => (moon.type === 'new_moon' ? buildNewMoonEmail : buildFullMoonEmail)({ ...opts, moonName: moon.name }) });
+  }
+  if (joined && now.getTime() - joined.getTime() > 7 * DAY) {
+    result.push({ key: discoveryDedupKey(year, quarter), type: 'discovery', category: 'discovery', render: buildDiscoveryEmail });
+  }
+  if (joined && now.getTime() - joined.getTime() >= 30 * DAY) {
+    // Spread the quarterly invitations across the first four weeks using the original join date.
+    const start = Date.UTC(year, (quarter - 1) * 3, 1);
+    const offset = (joined.getUTCDate() - 1) % 28;
+    if (Date.parse(date) >= start + offset * DAY) {
+      result.push({ key: reEngagementDedupKey(year, quarter), type: 'community_check_in', category: 'community',
+        render: async ({ token }) => {
+          const prompt = communityPrompt(year, quarter);
+          const [forum] = await db.select({ name: communityCategories.name, slug: communityCategories.slug })
+            .from(communityCategories).where(and(eq(communityCategories.slug, prompt.slug), forumAllows())).limit(1);
+          const horoscope = prompt.includeHoroscope
+            ? horoscopeNote(member.birthDate, member.sunSign, now.toISOString().slice(0, 10)) : null;
+          return buildCommunityInvitation({ ...prompt, forum: forum ?? null, horoscope, token });
+        },
+      });
+    }
+  }
+  return result;
+}
+
+function variantFor<T extends string>(id: string, variants: readonly T[]): T {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
   return variants[hash % variants.length]!;
 }
 
-// ─── Main run function ────────────────────────────────────────────────────────
+async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
+  const { date, hour } = localTime(now, member.timezone);
+  if (hour < 9 || hour >= 20) return false;
+  const occasions = occasionsFor(member, date, now);
+  if (!occasions.length) return false;
+  const cutoff = new Date(Math.min(Date.parse(date) - 90 * DAY, Date.parse(date.slice(0, 4) + '-01-01')))
+    .toISOString().slice(0, 10);
+  const [log] = await db.execute(sql`SELECT dedup_key, scheduled_for, occasion, status FROM moments_email_sends
+    WHERE user_id = ${member.id} AND scheduled_for >= ${cutoff}
+      AND (status IN ('sent','queued','sending','unconfirmed') OR
+        (status = 'failed' AND (attempts >= 3 OR last_attempt_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE))))`);
+  const history = selectRows<SendRecord>(log);
+  if (history.some(row => row.scheduled_for === date && row.status !== 'failed')) return false;
+  const month = date.slice(0, 7);
+  const promotions = history.filter(row => row.status !== 'failed' && row.scheduled_for.startsWith(month) && !PERSONAL.has(row.occasion)).length;
 
-export async function runMomentsScheduler(): Promise<{
-  date: string;
-  sent: number;
-  skipped: number;
-  errors: number;
-}> {
-  if (!db) {
-    console.error(JSON.stringify({ event: 'moments.scheduler.no_db' }));
-    return { date: todayUtcIso(), sent: 0, skipped: 0, errors: 0 };
+  // Read the member's current choices at dispatch, including withdrawals since this run began.
+  const [prefs] = await db.execute(sql`SELECT mc.category FROM marketing_consent mc JOIN \`user\` u ON u.id = mc.user_id
+    WHERE u.id = ${member.id} AND u.email = ${member.email} AND u.email_verified = 1
+      AND u.deletion_requested_at IS NULL AND mc.consented = 1`);
+  const consent = new Set(selectRows<{ category: string }>(prefs).map(row => row.category));
+  const occasion = occasions.find(item => consent.has(item.category) &&
+    (PERSONAL.has(item.type) || promotions < 2) && respectsInvitationSpacing(item.type, date, history)
+    && !history.some(row => row.dedup_key === item.key));
+  if (!occasion) return false;
+
+  const token = await createMomentsToken(member.id, 'unsubscribe');
+  const wantsOffers = occasion.type !== 'community_check_in' && consent.has('plus_offers');
+  // If entitlement lookup fails, withhold the promotion and keep the occasion mail.
+  let includeOffer = false;
+  if (wantsOffers) {
+    try { includeOffer = !(await getEntitlement(member.id)).isPlus; }
+    catch { console.error(JSON.stringify({ event: 'moments.plus_lookup_failed' })); }
   }
+  const variant = variantFor(member.id, ['a', 'b'] as const);
+  const templateVariant = occasion.type === 'birthday' ? variantFor(member.id, ['a', 'b', 'c'] as const) : variant;
+  const name = member.name?.replace(/[\r\n\t]+/g, ' ').trim() || 'friend';
+  const template = await occasion.render({ name, variant, token,
+    isPlus: !includeOffer, plusCtaConsented: includeOffer });
 
-  const today = todayUtcIso();
-  const year = parseInt(today.slice(0, 4), 10);
-  const quarter = currentQuarter();
-
-  // ── Check pause flag and dedup for today ──────────────────────────────────
-  const [stateRows] = await db.execute<{
-    paused: number;
-    last_run_date: string | null;
-  }>(sql`SELECT paused, last_run_date FROM moments_scheduler_state WHERE id = 1 LIMIT 1`);
-
-  const state = (selectRows<{ paused: number; last_run_date: string | null }>(stateRows))[0];
-  if (state?.paused) {
-    console.log(JSON.stringify({ event: 'moments.scheduler.paused', date: today }));
-    return { date: today, sent: 0, skipped: 0, errors: 0 };
-  }
-  if (state?.last_run_date === today) {
-    console.log(JSON.stringify({ event: 'moments.scheduler.already_ran', date: today }));
-    return { date: today, sent: 0, skipped: 0, errors: 0 };
-  }
-
-  let sent = 0;
-  let skipped = 0;
-  let errors = 0;
-  let errorDetail = '';
-
+  // Make the intent durable first. Only the worker that changes pending/failed to sending may dispatch.
+  await db.execute(sql`INSERT INTO moments_email_sends
+    (user_id, occasion, dedup_key, template_variant, scheduled_for, status)
+    VALUES (${member.id}, ${occasion.type}, ${occasion.key}, ${templateVariant}, ${date}, 'pending')
+    ON DUPLICATE KEY UPDATE dedup_key = VALUES(dedup_key)`);
+  const [claim] = await db.execute(sql`UPDATE moments_email_sends SET status = 'sending', error_message = NULL,
+    scheduled_for = ${date}, included_plus_cta = ${includeOffer}, attempts = attempts + 1, last_attempt_at = NOW()
+    WHERE user_id = ${member.id} AND dedup_key = ${occasion.key} AND status IN ('pending','failed') AND attempts < 3
+      AND (last_attempt_at IS NULL OR last_attempt_at <= DATE_SUB(NOW(), INTERVAL 10 MINUTE))
+      AND EXISTS (SELECT 1 FROM marketing_consent WHERE user_id = ${member.id}
+        AND category = ${occasion.category} AND consented = 1)`);
+  if (claim.affectedRows !== 1) return false;
+  let messageId: string;
   try {
-    // ── Load all eligible users (email verified, not deleted) ────────────────
-    const [userRows] = await db.execute<EligibleUser>(
-      sql`SELECT u.id, u.name, u.email, u.birth_date AS birthDate,
-                 u.created_at AS joinedAt,
-                 s.created_at AS lastLoginAt
-          FROM \`user\` u
-          LEFT JOIN session s ON s.user_id = u.id
-            AND s.created_at = (SELECT MAX(s2.created_at) FROM session s2 WHERE s2.user_id = u.id)
-          WHERE u.email_verified = TRUE
-            AND u.deletion_requested_at IS NULL
-          GROUP BY u.id`,
-    );
-    const users = selectRows<EligibleUser>(userRows);
-    if (users.length === 0) {
-      await updateSchedulerState(today, 0, 0, 0, null);
-      return { date: today, sent: 0, skipped: 0, errors: 0 };
-    }
-
-    const userIds = users.map(u => u.id);
-
-    // ── Determine today's occasions ──────────────────────────────────────────
-    const { moonEvents, sabbats } = getOccasionsForDate(today);
-    const birthdayDedupK = birthdayDedupKey(year);
-    const reEngageDedupK = reEngagementDedupKey(year, quarter);
-    const anniversaryDedupK = anniversaryDedupKey(year);
-    const discoveryDedupK = discoveryDedupKey(year, quarter);
-    const allDedupKeys = [
-      birthdayDedupK,
-      reEngageDedupK,
-      anniversaryDedupK,
-      discoveryDedupK,
-      ...moonEvents.map(e => moonDedupKey(e.type, e.date)),
-      ...sabbats.map(s => sabbatDedupKey(s.name, year)),
-    ];
-
-    // ── Load consent + dedup in parallel ────────────────────────────────────
-    const [consentMap, sentDedup] = await Promise.all([
-      loadConsent(userIds),
-      loadSentDedup(userIds, allDedupKeys),
-    ]);
-
-    // ── Process each user ────────────────────────────────────────────────────
-    for (const user of users) {
-      const userId = user.id;
-      const name = user.name ?? user.email.split('@')[0] ?? 'friend';
-      const email = user.email;
-
-      // Generate unsubscribe token once per user (reused across all sends today)
-      let token: string;
-      try {
-        token = await createMomentsToken(userId, 'unsubscribe');
-      } catch {
-        errors++;
-        continue;
-      }
-
-      // Check Plus entitlement once per user
-      let isPlus = false;
-      try {
-        const ent = await getEntitlement(userId);
-        isPlus = ent.isPlus;
-      } catch {
-        // Non-fatal — treat as free member
-      }
-
-      const plusCtaConsented = hasConsent(consentMap, userId, 'plus_offers');
-
-      // ── Birthday ────────────────────────────────────────────────────────
-      if (
-        user.birthDate &&
-        isBirthdayToday(user.birthDate, today) &&
-        hasConsent(consentMap, userId, 'birthday') &&
-        !sentDedup.has(`${userId}:${birthdayDedupK}`)
-      ) {
-        const variant = pickVariant(userId, ['a', 'b', 'c'] as const);
-        const tpl = buildBirthdayEmail({ name, variant, token, isPlus, plusCtaConsented });
-        try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
-          await recordSend({ userId, occasion: 'birthday', dedupKey: birthdayDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
-          sent++;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          await recordSend({ userId, occasion: 'birthday', dedupKey: birthdayDedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
-          errors++;
-          errorDetail = msg.slice(0, 200);
-        }
-      }
-
-      // ── Moon events ─────────────────────────────────────────────────────
-      for (const moonEvent of moonEvents) {
-        const dedupK = moonDedupKey(moonEvent.type, moonEvent.date);
-        if (
-          hasConsent(consentMap, userId, 'moon_seasonal') &&
-          !sentDedup.has(`${userId}:${dedupK}`)
-        ) {
-          const variant = pickVariant(userId, ['a', 'b'] as const);
-          const tpl = moonEvent.type === 'new_moon'
-            ? buildNewMoonEmail({ name, moonName: moonEvent.name, variant, token, isPlus, plusCtaConsented })
-            : buildFullMoonEmail({ name, moonName: moonEvent.name, variant, token, isPlus, plusCtaConsented });
-          try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
-            await recordSend({ userId, occasion: moonEvent.type, dedupKey: dedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
-            sent++;
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            await recordSend({ userId, occasion: moonEvent.type, dedupKey: dedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
-            errors++;
-            errorDetail = msg.slice(0, 200);
-          }
-        } else {
-          skipped++;
-        }
-      }
-
-      // ── Sabbats ─────────────────────────────────────────────────────────
-      for (const sabbat of sabbats) {
-        const dedupK = sabbatDedupKey(sabbat.name, year);
-        if (
-          hasConsent(consentMap, userId, 'moon_seasonal') &&
-          !sentDedup.has(`${userId}:${dedupK}`)
-        ) {
-          const variant = pickVariant(userId, ['a', 'b'] as const);
-          const tpl = buildSabbatEmail({ name, sabbatName: sabbat.name, sabbatDescription: sabbat.description, variant, token, isPlus, plusCtaConsented });
-          try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
-            await recordSend({ userId, occasion: 'sabbat', dedupKey: dedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
-            sent++;
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            await recordSend({ userId, occasion: 'sabbat', dedupKey: dedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
-            errors++;
-            errorDetail = msg.slice(0, 200);
-          }
-        } else {
-          skipped++;
-        }
-      }
-
-      // ── Membership Anniversary (annual, 1+ years) ────────────────────────
-      const joined = user.joinedAt ? new Date(user.joinedAt) : null;
-      if (joined) {
-        const joinedIso = joined.toISOString().slice(0, 10);
-        const joinMonth = joinedIso.slice(5, 7);
-        const joinDay = joinedIso.slice(8, 10);
-        const todayMD = today.slice(5);
-        const yearsAsMember = year - parseInt(joinedIso.slice(0, 4), 10);
-        if (
-          yearsAsMember >= 1 &&
-          `${joinMonth}-${joinDay}` === todayMD &&
-          hasConsent(consentMap, userId, 'community') &&
-          !sentDedup.has(`${userId}:${anniversaryDedupK}`)
-        ) {
-          const variant = pickVariant(userId, ['a', 'b'] as const);
-          const tpl = buildAnniversaryEmail({ name, years: yearsAsMember, variant, token, isPlus, plusCtaConsented });
-          try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
-            await recordSend({ userId, occasion: 'anniversary', dedupKey: anniversaryDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
-            sent++;
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            await recordSend({ userId, occasion: 'anniversary', dedupKey: anniversaryDedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
-            errors++;
-            errorDetail = msg.slice(0, 200);
-          }
-        }
-      }
-
-      // ── Feature Discovery (quarterly, for users joined > 7 days ago) ─────
-      if (
-        joined &&
-        Math.floor((Date.now() - joined.getTime()) / 86_400_000) > 7 &&
-        hasConsent(consentMap, userId, 'discovery') &&
-        !sentDedup.has(`${userId}:${discoveryDedupK}`)
-      ) {
-        const variant = pickVariant(userId, ['a', 'b'] as const);
-        const tpl = buildDiscoveryEmail({ name, variant, token, isPlus, plusCtaConsented });
-        try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
-          await recordSend({ userId, occasion: 'discovery', dedupKey: discoveryDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
-          sent++;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          await recordSend({ userId, occasion: 'discovery', dedupKey: discoveryDedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
-          errors++;
-          errorDetail = msg.slice(0, 200);
-        }
-      }
-
-      // ── Re-engagement (quarterly, for users inactive > 30 days) ─────────
-      const lastLogin = user.lastLoginAt ? new Date(user.lastLoginAt) : null;
-      const daysSinceLogin = lastLogin
-        ? Math.floor((Date.now() - lastLogin.getTime()) / 86_400_000)
-        : 999;
-      if (
-        daysSinceLogin > 30 &&
-        hasConsent(consentMap, userId, 'community') &&
-        !sentDedup.has(`${userId}:${reEngageDedupK}`)
-      ) {
-        const variant = pickVariant(userId, ['a', 'b'] as const);
-        const tpl = buildReEngagementEmail({ name, variant, token, isPlus, plusCtaConsented });
-        try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
-          await recordSend({ userId, occasion: 're_engagement', dedupKey: reEngageDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
-          sent++;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          await recordSend({ userId, occasion: 're_engagement', dedupKey: reEngageDedupK, variant, status: 'failed', errorMessage: msg.slice(0, 500), includedPlusCta: false, scheduledFor: today });
-          errors++;
-          errorDetail = msg.slice(0, 200);
-        }
-      }
-    }
+    ({ messageId } = await sendEmail({ to: member.email, ...template, fromName: 'Spellful Team' }));
   } catch (err) {
-    errorDetail = err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200);
-    console.error(JSON.stringify({ event: 'moments.scheduler.fatal', error: errorDetail }));
+    const failure = gatewayFailure(err);
+    await db.execute(sql`UPDATE moments_email_sends SET status = ${failure.status}, error_message = ${failure.detail}
+      WHERE user_id = ${member.id} AND dedup_key = ${occasion.key}`);
+    throw new Error(failure.detail);
   }
-
-  await updateSchedulerState(today, sent, skipped, errors, errorDetail || null);
-
-  console.log(JSON.stringify({ event: 'moments.scheduler.complete', date: today, sent, skipped, errors }));
-  return { date: today, sent, skipped, errors };
+  await db.execute(sql`UPDATE moments_email_sends SET status = 'sent', sent_at = NOW(), message_id = ${messageId}
+    WHERE user_id = ${member.id} AND dedup_key = ${occasion.key}`);
+  return true;
 }
 
-async function updateSchedulerState(
-  date: string,
-  sent: number,
-  skipped: number,
-  errors: number,
-  errorDetail: string | null,
-): Promise<void> {
-  if (!db) return;
+
+function errorDetail(error: unknown): string {
+  const cause = (error as { cause?: { code?: string } } | null)?.cause?.code;
+  if (cause && /^[A-Z0-9_]+$/.test(cause)) return 'Database error (' + cause + ').';
+  if (error instanceof Error && !error.message.startsWith('Failed query:')) return error.message.slice(0, 180);
+  return 'The scheduler could not read or update its database.';
+}
+
+export async function runMomentsScheduler(now = new Date()) {
+  const date = now.toISOString().slice(0, 10);
+  const outcome = { date, sent: 0, skipped: 0, errors: 0 };
+  // Serialize Run Now, multiple hosting processes, and periodic ticks using a connection-owned lock.
+  const conn = await db.$client.getConnection();
+  let locked = false;
   try {
-    await db.execute(
-      sql`UPDATE moments_scheduler_state SET
-            last_run_at = NOW(),
-            last_run_date = ${date},
-            last_run_sent_count = ${sent},
-            last_run_skip_count = ${skipped},
-            last_run_error_count = ${errors},
-            last_run_error_detail = ${errorDetail},
-            consecutive_fail_days = CASE WHEN ${errors} > 0 THEN consecutive_fail_days + 1 ELSE 0 END
-          WHERE id = 1`,
-    );
-  } catch {
-    // Non-fatal
+    const [locks] = await conn.query<RowDataPacket[]>("SELECT GET_LOCK(SHA2(CONCAT(DATABASE(), ':moments'), 256), 0) AS acquired");
+    locked = Boolean(locks[0]?.acquired);
+    if (!locked) return outcome;
+    const [state] = await db.execute(sql`SELECT paused FROM moments_scheduler_state WHERE id = 1`);
+    if (selectRows<{ paused: number }>(state)[0]?.paused) return outcome;
+    let detail: string | null = null;
+    try {
+      // A previous worker stopped between claim and acknowledgement. The gateway has no replay key.
+      await db.execute(sql`UPDATE moments_email_sends SET status = 'unconfirmed',
+        error_message = 'Delivery outcome unknown after restart.' WHERE status = 'sending'`);
+      const [rows] = await db.execute(sql`SELECT u.id, u.name, u.email, u.birth_date AS birthDate,
+        u.created_at AS joinedAt, u.sun_sign AS sunSign, p.timezone
+        FROM \`user\` u LEFT JOIN dashboard_preferences p ON p.user_id = u.id
+        WHERE u.email_verified = 1 AND u.deletion_requested_at IS NULL
+          AND EXISTS (SELECT 1 FROM marketing_consent c WHERE c.user_id = u.id AND c.consented = 1)`);
+      for (const member of selectRows<Member>(rows)) {
+        try {
+          if (await sendDueMoment(member, now)) outcome.sent++;
+          else outcome.skipped++;
+        } catch (err) {
+          outcome.errors++;
+          detail = errorDetail(err);
+        }
+      }
+    } catch (err) {
+      outcome.errors++;
+      detail = errorDetail(err);
+    }
+    await db.execute(sql`UPDATE moments_scheduler_state SET
+      consecutive_fail_days = CASE WHEN ${outcome.errors} = 0 THEN 0
+        WHEN last_run_date = ${date} THEN GREATEST(1, consecutive_fail_days) ELSE consecutive_fail_days + 1 END,
+      last_run_at = NOW(), last_run_date = ${date}, last_run_sent_count = ${outcome.sent},
+      last_run_skip_count = ${outcome.skipped}, last_run_error_count = ${outcome.errors}, last_run_error_detail = ${detail}
+      WHERE id = 1`);
+    if (detail) console.error(JSON.stringify({ event: 'moments.scheduler.error', detail }));
+    return outcome;
+  } finally {
+    try {
+      if (locked) await conn.query("SELECT RELEASE_LOCK(SHA2(CONCAT(DATABASE(), ':moments'), 256))");
+      conn.release();
+    } catch { conn.destroy(); }
   }
 }
 
-// ─── Scheduler boot ───────────────────────────────────────────────────────────
-
-const INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
-
-let schedulerInterval: ReturnType<typeof setInterval> | null = null;
-
+let timer: ReturnType<typeof setInterval> | undefined;
 export function startMomentsScheduler(): void {
-  // Run immediately at boot (with a short delay to let DB settle)
-  setTimeout(() => {
-    runMomentsScheduler().catch(err => {
-      console.error(JSON.stringify({ event: 'moments.scheduler.boot_error', error: String(err) }));
-    });
-  }, 10_000);
-
-  // Then every 24 hours
-  schedulerInterval = setInterval(() => {
-    runMomentsScheduler().catch(err => {
-      console.error(JSON.stringify({ event: 'moments.scheduler.interval_error', error: String(err) }));
-    });
-  }, INTERVAL_MS);
+  if (timer) return;
+  const tick = () => {
+    void retryWelcomeEmails().catch(() => console.error('welcome_email.retry_failed'));
+    void runMomentsScheduler().catch(err => console.error('moments.scheduler.failed', errorDetail(err)));
+  };
+  timer = setInterval(tick, 15 * 60_000);
+  timer.unref();
+  tick();
 }
-
 export function stopMomentsScheduler(): void {
-  if (schedulerInterval) {
-    clearInterval(schedulerInterval);
-    schedulerInterval = null;
-  }
+  clearInterval(timer);
+  timer = undefined;
 }

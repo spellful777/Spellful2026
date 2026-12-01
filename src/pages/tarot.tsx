@@ -1,8 +1,8 @@
-import { useNavigate } from 'react-router';
-import { startSparkReadingDraft } from '@/lib/spark-reading-draft';
+import { discussionPath } from '@/components/CovenConversation';
+import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { tarot } from 'virtual:content';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import MoonNightSky from '@/components/MoonNightSky';
@@ -43,13 +43,9 @@ interface SavedReading {
 }
 
 // ── Spread layout diagrams ────────────────────────────────────────────────────
-function SpreadDiagram({ spreadId }: { spreadId: string }) {
-  const size = 10;
-  const gap = 4;
-  const cardW = size;
-  const cardH = Math.round(size * 1.8);
-
-  const positions: Array<{ x: number; y: number }> = useMemo(() => {
+function spreadCoordinates(spreadId: string) {
+  const cardW = 10, cardH = 18, gap = 4;
+  return (() => {
     switch (spreadId) {
       case 'one-card':
         return [{ x: 0, y: 0 }];
@@ -85,7 +81,15 @@ function SpreadDiagram({ spreadId }: { spreadId: string }) {
       default:
         return [{ x: 0, y: 0 }];
     }
-  }, [spreadId, cardW, cardH]);
+  })();
+
+}
+
+function SpreadDiagram({ spreadId }: { spreadId: string }) {
+  const cardW = 10;
+  const cardH = 18;
+
+  const positions = spreadCoordinates(spreadId);
 
   const maxX = Math.max(...positions.map(p => p.x)) + cardW;
   const maxY = Math.max(...positions.map(p => p.y)) + cardH;
@@ -192,7 +196,7 @@ function FlipCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: prefersReduced ? 0 : delay, duration: prefersReduced ? 0.1 : 0.5, ease: 'easeOut' as const }}
       className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 rounded-xl"
-      style={{ perspective: '1000px', width: '100%', height: '100%' }}
+      style={{ perspective: '1000px', width: '100%', height: '100%', position: 'relative' }}
       onClick={onClick}
       onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       tabIndex={0}
@@ -200,6 +204,25 @@ function FlipCard({
       aria-label={flipped ? `${card.name}${reversed ? ' reversed' : ''}, position ${index + 1}` : `Card ${index + 1}, tap to reveal`}
       aria-pressed={flipped}
     >
+      {flipped && (
+        <motion.div aria-hidden="true" className="absolute pointer-events-none rounded-xl"
+          style={{ inset: 0, boxShadow: '0 0 22px hsl(var(--primary) / 0.55), 0 0 42px hsl(var(--primary) / 0.2)' }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: prefersReduced ? 0.55 : [0, 1, 0.45] }}
+          transition={{ duration: prefersReduced ? 0 : 1.35, delay: prefersReduced ? 0 : 0.25 }}
+        />
+      )}
+      {flipped && !prefersReduced && Array.from({ length: 8 }, (_, i) => {
+        const angle = i * Math.PI / 4;
+        return (
+          <motion.span key={i} aria-hidden="true" className="absolute pointer-events-none"
+            style={{ left: '50%', top: '50%', zIndex: 2, color: 'hsl(var(--primary))', fontSize: i % 2 ? 9 : 14, textShadow: '0 0 8px currentColor' }}
+            initial={{ x: 0, y: 0, opacity: 0, scale: 0.2 }}
+            animate={{ x: [0, Math.cos(angle) * 44, Math.cos(angle) * 62], y: [0, Math.sin(angle) * 64, Math.sin(angle) * 84], opacity: [0, 0.95, 0], scale: [0.2, 1, 0.35] }}
+            transition={{ duration: 0.95, delay: 0.32 + i * 0.035, ease: 'easeOut' }}
+          >✦</motion.span>
+        );
+      })}
       <motion.div
         animate={{ rotateY: flipped ? 180 : 0 }}
         transition={{ duration: prefersReduced ? 0.1 : 0.7, ease: 'easeInOut' as const }}
@@ -1163,15 +1186,16 @@ function GuestInvitePanel() {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function TarotPage() {
-  const { hash, key } = useLocation();
+  const { hash, key, search } = useLocation();
+  const spreadId = new URLSearchParams(search).get('spread');
+  const requestedSpread = SPREADS.find(spread => spread.id === spreadId) ?? SPREADS[0];
   useEffect(() => {
     if (hash === '#reading') document.getElementById('reading')?.scrollIntoView();
   }, [hash, key]);
   const { isAuthenticated } = useSession();
-  const [selectedSpread, setSelectedSpread] = useState<SpreadDefinition>(SPREADS[0]);
+  const [selectedSpread, setSelectedSpread] = useState<SpreadDefinition>(requestedSpread);
   const [phase, setPhase] = useState<'select' | 'shuffle' | 'draw' | 'reading'>('select');
   const [intention, setIntention] = useState('');
-  const navigate = useNavigate();
   const [drawnCards, setDrawnCards] = useState<DrawnCard[]>([]);
   const [flippedCards, setFlippedCards] = useState<Set<number>>(new Set());
   const [selectedCard, setSelectedCard] = useState<DrawnCard | null>(null);
@@ -1197,7 +1221,7 @@ export default function TarotPage() {
     }
   }, []);
 
-  const handleSpreadSelect = (spread: SpreadDefinition) => {
+  const handleSpreadSelect = useCallback((spread: SpreadDefinition) => {
     setSelectedSpread(spread);
     setPhase('select');
     setDrawnCards([]);
@@ -1205,7 +1229,11 @@ export default function TarotPage() {
     setSelectedCard(null);
     setSaved(false);
     setSaveError('');
-  };
+  }, []);
+
+  useEffect(() => {
+    if (spreadId) handleSpreadSelect(requestedSpread);
+  }, [spreadId, requestedSpread, handleSpreadSelect]);
 
   const handleShuffle = () => {
     shuffleDoneRef.current = false;
@@ -1307,6 +1335,7 @@ export default function TarotPage() {
       if (!res.ok) throw new Error('Failed to save');
       setSaved(true);
       if (showHistory) void loadHistory();
+      const savedReading = await res.json();
       // Mirror to Grimoire so it appears in the user's Book of Shadows
       void fetch('/api/grimoire', {
         method: 'POST',
@@ -1323,6 +1352,7 @@ export default function TarotPage() {
           moonPhase: '',
           entryDate: new Date().toISOString().split('T')[0],
           metadata: {
+            sourceReadingId: savedReading.id,
             spreadType: selectedSpread.id,
             cards: drawnCards.map((d, i) => ({
               position: selectedSpread.positions[i]?.id,
@@ -1353,12 +1383,8 @@ export default function TarotPage() {
     }
   };
 
-  const cardCount = selectedSpread.positions.length;
-  const gridCols =
-    cardCount === 1 ? 'grid-cols-1 max-w-[200px] mx-auto' :
-    cardCount <= 3 ? 'grid-cols-3 max-w-2xl mx-auto' :
-    cardCount === 4 ? 'grid-cols-2 sm:grid-cols-4' :
-    'grid-cols-3 sm:grid-cols-5';
+  const layout = spreadCoordinates(selectedSpread.id);
+  const layoutWidth = Math.max(...layout.map(p => p.x)) + 10;
 
   const allFlipped = drawnCards.length > 0 && flippedCards.size === drawnCards.length;
   const someFlipped = flippedCards.size > 0 && !allFlipped;
@@ -1448,13 +1474,13 @@ export default function TarotPage() {
                 className="text-5xl md:text-6xl mb-4"
                 style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}
               >
-                The Cards Are Waiting.
+                {tarot.hero.title}
               </h1>
               <p
                 className="text-lg mb-8 max-w-xl mx-auto"
                 style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}
               >
-                Shuffle the deck, draw your cards, and receive the wisdom the universe has for you in this moment.
+                {tarot.hero.subtitle}
               </p>
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -1636,9 +1662,9 @@ export default function TarotPage() {
                   )}
                 </div>
 
-                <div className={`grid ${gridCols} gap-4`}>
+                <div className="grid mx-auto w-full gap-y-4" style={{ maxWidth: layoutWidth * 18, gridTemplateColumns: `repeat(${layoutWidth}, minmax(0, 1fr))` }}>
                   {drawnCards.map((drawn, i) => (
-                    <div key={i} className="flex flex-col items-center gap-2">
+                    <div key={i} className="flex flex-col items-center gap-1 min-w-0" style={{ gridColumn: `${layout[i].x + 1} / span 10`, gridRow: layout[i].y / 22 + 1 }}>
                       <div className="w-full" style={{ aspectRatio: '5 / 9' }}>
                         <FlipCard
                           card={drawn.card}
@@ -1652,6 +1678,8 @@ export default function TarotPage() {
                       <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                         {drawn.positionLabel}
                       </p>
+                      {flippedCards.has(i) && <Link className="inline-flex min-h-11 items-center text-center text-sm text-primary"
+                        aria-label={'Discuss ' + drawn.card.name + ' in Coven'} to={discussionPath('card-' + drawn.card.id)}>Discuss this card</Link>}
                       {!flippedCards.has(i) && (
                         <p className="text-xs text-center" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
                           Tap to reveal
@@ -1674,13 +1702,13 @@ export default function TarotPage() {
 
                 {allFlipped && (
                   <>
-                  <Button type="button" className="min-h-11" onClick={() => navigate(startSparkReadingDraft({
+                  <ReadingFeedShare reading={{
                     type: 'tarot', spreadType: selectedSpread.id, includePositions: true, includeInterpretations: false,
                     cards: drawnCards.map((item, displayOrder) => ({
                       cardId: item.card.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
                       reversed: item.reversed, displayOrder,
                     })),
-                  }))}>Spark this reading</Button>
+                  }}/>
                   <StoryWeaver drawn={drawnCards} spreadName={selectedSpread.name} onShare={() => setShareTarotOpen(true)} />
                   </>
                 )}

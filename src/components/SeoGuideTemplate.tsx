@@ -1,3 +1,4 @@
+import { CovenConversation } from '@/components/CovenConversation';
 /**
  * Chrome pieces for the 12 standalone SEO guide pages at /seo-guides/*.
  * SeoGuideShell: wraps the page with branded header, footer, and styles.
@@ -310,6 +311,21 @@ interface SeoGuideShellProps {
   children: ReactNode;
 }
 
+const guideConversations: Record<string, string> = {
+  'eight-moon-phases-meaning': 'lesson:moon-phases:lunar-cycle-basics',
+  'how-to-use-a-moon-calendar': 'lesson:moon-phases:lunar-cycle-basics',
+  'new-moon-vs-full-moon-rituals': 'lesson:moon-phases:lunar-ritual-associations',
+  'how-to-create-a-grimoire': 'guide-grimoire',
+  'how-to-read-tarot-for-beginners': 'lesson:tarot:what-is-tarot',
+  'major-vs-minor-arcana': 'lesson:tarot:major-arcana',
+  'three-card-tarot-spreads': 'guide-spreads',
+  'how-to-read-your-birth-chart': 'guide-birth-chart',
+  'moon-sign-meaning': 'guide-moon-sign',
+  'sun-moon-rising-signs-explained': 'guide-big-three',
+  'twelve-astrological-houses': 'lesson:astrology:the-twelve-houses',
+  'witchcraft-for-beginners': 'lesson:witchcraft:ritual-tools-and-ethics',
+};
+
 export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellProps) {
   return (
     <>
@@ -354,6 +370,12 @@ export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellPro
 
         <main id="main-content">
           {children}
+          {['witchcraft-for-beginners', 'how-to-read-tarot-for-beginners', 'new-moon-vs-full-moon-rituals', 'how-to-create-a-grimoire'].includes(slug) && (
+            <p className="mx-auto mb-6 max-w-3xl px-5 text-muted-foreground">
+              Exploring something you saw on TikTok? <a href="/witchtok" className="text-primary underline">Find tarot, moon rituals and community in our WitchTok guide</a>.
+            </p>
+          )}
+          {guideConversations[slug] && <div className="mx-auto max-w-3xl px-4"><CovenConversation source={guideConversations[slug]} label="Guide discussion" /></div>}
           <SeoGuideClosingPanel slug={slug} />
         </main>
 

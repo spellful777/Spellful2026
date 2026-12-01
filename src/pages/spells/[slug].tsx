@@ -510,33 +510,20 @@ export default function SpellDetailPage() {
   }, [slug]);
 
   const doSave = async () => {
-    if (!session) return;
+    if (!session || saveBusy) return;
     setSaveBusy(true);
-    const r = await fetch(`/api/spells/${slug}/save`, { method: 'POST' });
-    const d = await r.json() as { saved: boolean; saveCount: number };
-    setSaved(d.saved);
-    setSaveCount(d.saveCount);
-    setSaveMsg(d.saved ? 'Saved to your Grimoire!' : 'Removed from Grimoire');
-    // Mirror save (not unsave) to Grimoire so it appears in Book of Shadows
-    if (d.saved && spell) {
-      void fetch('/api/grimoire', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          type: 'spell',
-          title: spell.title,
-          content: spell.subtitle || spell.intention || '',
-          notes: spell.intention ? `Intention: ${spell.intention}` : '',
-          tags: `spell,${spell.moonPhase ? spell.moonPhase.toLowerCase() : ''}`.replace(/,$/, ''),
-          moonPhase: spell.moonPhase ?? '',
-          entryDate: new Date().toISOString().split('T')[0],
-          metadata: { spellSlug: slug, difficulty: spell.difficulty, durationMinutes: spell.durationMinutes },
-        }),
+    try {
+      const response = await fetch(`/api/spells/${slug}/save`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({saved:!saved}),
       });
-    }
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      setSaved(result.saved);
+      setSaveCount(result.saveCount);
+      setSaveMsg(result.saved ? 'Saved to your Grimoire' : 'Removed from Grimoire');
+    } catch { setSaveMsg('Couldn’t update your Grimoire. Try again.'); }
+    finally { setSaveBusy(false); }
     setTimeout(() => setSaveMsg(''), 3000);
-    setSaveBusy(false);
   };
 
   const doReview = async () => {

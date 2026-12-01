@@ -1,7 +1,15 @@
+import { OWL_AVATAR } from '@/lib/spellful-owl';
+import BigThreeSummary from '@/components/BigThreeSummary';
+import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
+import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
+import AvatarUpload from '@/components/AvatarUpload';
+import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
+import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
+import accountWordmark from '@/assets/my-spellful-account.png';
 import { motion, useReducedMotion } from 'motion/react';
 import { useSession, signOut, authClient } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
@@ -11,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import {
-  User, Star, LogOut, Sparkles, Camera, Eye, EyeOff,
+  User, Star, LogOut, Sparkles, Eye, EyeOff,
   ShieldCheck, ShieldOff, Shield, Smartphone, Key, Check, X, QrCode,
   Globe, Lock, Users, Monitor, Trash2, Activity, Bell, MessageSquare as MessageSquareIcon,
   Download, AlertTriangle, Sliders, Type, Contrast, Wand2, CheckCircle2, Award, Crown, ChevronRight,
@@ -53,11 +61,6 @@ function TwinkleStar({ x, y, delay }: { x: string; y: string; delay: number }) {
     >✦</motion.span>
   );
 }
-
-const ZODIAC_GLYPHS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋', Leo: '♌', Virgo: '♍',
-  Libra: '♎', Scorpio: '♏', Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 // ── Section card wrapper ──────────────────────────────────────────────────────
 function SettingsCard({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -243,14 +246,19 @@ const OFFICIAL_BADGE_LABELS: Record<string, { label: string; emoji: string }> = 
 
 export default function AccountPage() {
   const navigate = useNavigate();
-  const { session, isPending } = useSession();
+  const { session, isPending, refetch } = useSession();
+  const entitlement = useEntitlement();
+  const { data: { isPlus } } = entitlement;
 
   // Profile state
   const [avatarUrl, setAvatarUrl] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarRefresh = useRef<{ userId: string; image: string } | null>(null);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarError, setAvatarError] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [profileError, setProfileError] = useState('');
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -402,11 +410,24 @@ export default function AccountPage() {
   const [sunSign, setSunSign] = useState('');
   const [moonSign, setMoonSign] = useState('');
   const [risingSign, setRisingSign] = useState('');
+  const [birthDetailsSaving, setBirthDetailsSaving] = useState(false);
+  const [birthDetailsSaved, setBirthDetailsSaved] = useState(false);
+  const [birthDetailsError, setBirthDetailsError] = useState('');
 
   useEffect(() => {
     if (!session?.user) return;
     const u = session.user as { image?: string; twoFactorEnabled?: boolean; birthDate?: string; birthTime?: string; birthLocation?: string; sunSign?: string; moonSign?: string; risingSign?: string };
-    setAvatarUrl(u.image ?? '/airo-assets/images/avatars/default-hat-purple');
+    const savedAvatar = avatarRefresh.current;
+    if (savedAvatar?.userId === session.user.id) {
+      // Refresh navigation/composer photos without erasing unsaved account fields.
+      // A refetch may first emit the old session before returning the new image.
+      setAvatarUrl(savedAvatar.image);
+      if (u.image === savedAvatar.image) avatarRefresh.current = null;
+      return;
+    }
+    avatarRefresh.current = null;
+    setDisplayName(session.user.name ?? '');
+    setAvatarUrl(profileAvatar(u.image, (u as { avatarPreset?: string }).avatarPreset));
     setTwoFaEnabled(u.twoFactorEnabled ?? false);
     const extUser = u as { username?: string; bio?: string; location?: string; witchPath?: string; profileVisibility?: string };
     setUsername(extUser.username ?? '');
@@ -445,44 +466,18 @@ export default function AccountPage() {
     navigate('/');
   }
 
-  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  function handleAvatarUploaded(url: string) {
+    setAvatarUrl(url);
     setAvatarError('');
-    if (file.size > 5 * 1024 * 1024) {
-      setAvatarError('Image must be 5 MB or smaller.');
-      e.target.value = '';
-      return;
+    if (session?.user.id) {
+      avatarRefresh.current = { userId: session.user.id, image: url };
+      notifyAvatarChanged({ userId: session.user.id, image: url });
     }
-    const objectUrl = URL.createObjectURL(file);
-    const valid = await new Promise<boolean>(resolve => {
-      const img = new Image();
-      img.onload = () => { URL.revokeObjectURL(objectUrl); resolve(img.width === img.height); };
-      img.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(false); };
-      img.src = objectUrl;
-    });
-    if (!valid) {
-      setAvatarError('Photo must be square (equal width and height).');
-      e.target.value = '';
-      return;
-    }
-    setAvatarLoading(true);
-    try {
-      const formData = new FormData();
-      formData.append('avatar', file);
-      const res = await fetch('/api/account/avatar', { method: 'POST', body: formData, credentials: 'include' });
-      const data = await res.json() as { url?: string; error?: string };
-      if (data.url) { setAvatarUrl(data.url); }
-      else if (data.error) { setAvatarError(data.error); }
-    } catch {
-      setAvatarError('Upload failed. Please try again.');
-    } finally {
-      setAvatarLoading(false);
-      e.target.value = '';
-    }
+    void refetch();
   }
 
   async function handleSelectDefaultAvatar(avatarSlotUrl: string) {
+    if (avatarLoading || avatarUrl === avatarSlotUrl) return;
     setAvatarError('');
     setAvatarLoading(true);
     try {
@@ -493,23 +488,53 @@ export default function AccountPage() {
         body: JSON.stringify({ url: avatarSlotUrl }),
       });
       const data = await res.json() as { url?: string; error?: string };
-      if (data.url) { setAvatarUrl(data.url); }
-    } catch { /* silent */ }
+      if (res.ok && data.url) handleAvatarUploaded(data.url);
+      else setAvatarError(data.error ?? 'Your hat could not be saved.');
+    } catch { setAvatarError('Your hat could not be saved. Please try again.'); }
     finally { setAvatarLoading(false); }
   }
 
   async function handleSaveProfile() {
+    if (profileSaving) return;
+    setProfileSaving(true);
     setProfileSaved(false);
+    setProfileError('');
     try {
-      await authClient.updateUser({ birthDate, birthTime, birthLocation, sunSign, moonSign, risingSign } as Record<string, string>);
+      const result = await authClient.updateUser({ name: displayName });
+      if (result.error || !result.data?.status) {
+        setProfileError(result.error?.message || 'Your profile could not be saved. Please try again.');
+        return;
+      }
       setProfileSaved(true);
-      setTimeout(() => setProfileSaved(false), 2500);
     } catch {
-      // silent
+      setProfileError('Your profile could not be saved. Please try again.');
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  async function handleSaveBirthDetails() {
+    if (birthDetailsSaving) return;
+    setBirthDetailsSaving(true);
+    setBirthDetailsSaved(false);
+    setBirthDetailsError('');
+    try {
+      const result = await authClient.updateUser({ birthDate, birthTime, birthLocation, sunSign, moonSign, risingSign } as Record<string, string>);
+      if (result.error || !result.data?.status) {
+        setBirthDetailsError(result.error?.message || 'Your birth details could not be saved. Please try again.');
+        return;
+      }
+      setBirthDetailsSaved(true);
+    } catch {
+      setBirthDetailsError('Your birth details could not be saved. Please try again.');
+    } finally {
+      setBirthDetailsSaving(false);
     }
   }
 
   async function handleSavePublicProfile() {
+    if (publicProfileLoading) return;
+    setPublicProfileSaved(false);
     setPublicProfileError('');
     setPublicProfileLoading(true);
     try {
@@ -520,9 +545,9 @@ export default function AccountPage() {
         body: JSON.stringify({ username, bio, location, witchPath, profileVisibility }),
       });
       const data = await res.json() as { ok?: boolean; error?: string };
-      if (data.error) { setPublicProfileError(data.error); }
-      else { setPublicProfileSaved(true); setTimeout(() => setPublicProfileSaved(false), 2500); }
-    } catch { setPublicProfileError('Failed to save profile'); }
+      if (res.ok && data.ok) { setPublicProfileSaved(true); }
+      else { setPublicProfileError(data.error || 'Your profile could not be saved. Please try again.'); }
+    } catch { setPublicProfileError('Your profile could not be saved. Please try again.'); }
     finally { setPublicProfileLoading(false); }
   }
 
@@ -736,7 +761,7 @@ export default function AccountPage() {
               <TwinkleStar x="4%" y="80%" delay={0.7} />
 
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
                   {/* Avatar */}
                   <div className="relative flex-shrink-0">
                     <div className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center"
@@ -759,9 +784,15 @@ export default function AccountPage() {
                     </div>
                   </div>
 
-                  <div className="min-w-0">
-                    <h1 className="font-serif text-xl leading-tight truncate" style={{ color: 'hsl(var(--foreground))' }}>
-                      My Spellful Account
+                  <div className="min-w-0 flex-1">
+                    <h1>
+                      <img
+                        src={accountWordmark}
+                        alt="My Spellful Account"
+                        width={960}
+                        height={170}
+                        className="block h-auto w-full max-w-[17rem]"
+                      />
                     </h1>
                     <p className="text-xs mt-0.5 truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       {user.name && <span className="font-medium" style={{ color: 'hsl(var(--accent))' }}>{user.name}</span>}
@@ -785,33 +816,31 @@ export default function AccountPage() {
 
             {/* ── Tabs ── */}
             <Tabs defaultValue="profile">
-              {/* Tab bar */}
-              <TabsList
-                className="w-full mb-6 grid grid-cols-4 h-auto p-1 rounded-xl gap-1"
-                style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
-              >
-                {([
-                  { value: 'profile', icon: User, label: account.tabs.profile },
-                  { value: 'security', icon: ShieldCheck, label: account.tabs.security },
-                  { value: 'astro', icon: Star, label: account.tabs.astrology },
-                  { value: 'privacy', icon: ShieldOff, label: 'Privacy' },
-                  { value: 'accessibility', icon: Sliders, label: 'Accessibility' },
-                ] as const).map(({ value, icon: Icon, label }) => (
-                  <TabsTrigger
-                    key={value}
-                    value={value}
-                    className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all
-                      data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm
-                      data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
-                  >
-                    <Icon className="w-4 h-4 flex-shrink-0" />
-                    <span>{label}</span>
-                  </TabsTrigger>
-                ))}
-                {/* Customize tab — navigates to profile studio */}
+              <div className="mb-6 rounded-xl border border-border bg-muted p-1">
+                <TabsList aria-label="Account settings" className="flex h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-lg p-0.5">
+                  {([
+                    { value: 'profile', icon: User, label: account.tabs.profile },
+                    { value: 'security', icon: ShieldCheck, label: account.tabs.security },
+                    { value: 'astro', icon: Star, label: account.tabs.astrology },
+                    { value: 'privacy', icon: ShieldOff, label: 'Privacy' },
+                    { value: 'accessibility', icon: Sliders, label: 'Accessibility' },
+                  ] as const).map(({ value, icon: Icon, label }) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className="min-h-11 flex-auto shrink-0 gap-1.5 px-0.5 py-2 text-[0.8125rem] font-medium rounded-lg transition-colors sm:px-2 sm:text-sm
+                        data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm
+                        data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
+                    >
+                      <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
+                      <span>{label}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {/* Profile Studio is a destination outside the settings tabs. */}
                 <Link
                   to="/account/profile"
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all col-span-4 mt-1"
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all min-h-11 mt-1"
                   style={{
                     background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.18) 100%)',
                     border: '1px solid hsl(var(--primary) / 0.45)',
@@ -822,10 +851,17 @@ export default function AccountPage() {
                   <Sparkles className="w-4 h-4 flex-shrink-0" />
                   <span>Customize Profile</span>
                 </Link>
-              </TabsList>
+              </div>
 
               {/* ── Profile Tab ── */}
               <TabsContent value="profile" className="space-y-4">
+
+                <Link to="/account?tour=welcome" preventScrollReset
+                  className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground hover:border-primary focus-visible:outline-primary">
+                  <img src={OWL_AVATAR} alt="" width={32} height={32} className="size-8 rounded-full" />
+                  Take the Spellful tour
+                  <ChevronRight aria-hidden="true" className="ml-auto size-4 text-primary" />
+                </Link>
 
                 {/* ── Profile Studio CTA ── */}
                 <Link
@@ -871,44 +907,24 @@ export default function AccountPage() {
                   <div className="mb-1">
                     <h2 className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>Choose Your Magical Look</h2>
                     <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      Every witch has their own style. Pick the avatar that feels like you, or upload a little magic of your own.
+                      Choose a free witch hat or upload your own photo with Plus.
                     </p>
                   </div>
 
-                  {/* Current avatar preview + upload */}
-                  <div className="flex items-center gap-4 mt-4 mb-5">
-                    <div className="relative flex-shrink-0">
-                      <div className="w-20 h-20 rounded-full overflow-hidden flex items-center justify-center"
-                        style={{
-                          background: 'hsl(var(--muted))',
-                          boxShadow: '0 0 0 2px hsl(var(--primary) / 0.6), 0 0 0 4px hsl(var(--background))',
-                        }}>
-                        {avatarLoading ? (
-                          <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                            className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
-                        ) : avatarUrl ? (
-                          <img src={uploadedMediaUrl(avatarUrl)} alt={user.name ?? 'Your avatar'} className="w-full h-full object-cover" />
-                        ) : (
-                          <span className="text-2xl font-serif" style={{ color: 'hsl(var(--primary))' }}>{initials}</span>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => fileInputRef.current?.click()}
-                        className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary"
-                        style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
-                        aria-label="Upload custom photo"
-                      >
-                        <Camera className="w-3.5 h-3.5" />
-                      </button>
-                      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp"
-                        className="hidden" onChange={handleAvatarChange} />
-                    </div>
-                    <div className="space-y-0.5">
-                      <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>Your current look</p>
-                      <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{account.profileTab.uploadHint}</p>
-                      <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{account.profileTab.uploadConstraints}</p>
-                      {avatarError && <p className="text-xs mt-1" style={{ color: 'hsl(var(--destructive))' }}>{avatarError}</p>}
-                    </div>
+                  <div id="profile-picture" className="mt-4 mb-5 scroll-mt-24">
+                    <AvatarUpload
+                      key={user.id}
+                      image={avatarUrl || profileAvatar(user.image)}
+                      name={user.name || 'Your account'}
+                      isPlus={isPlus}
+                      membershipLoading={entitlement.isLoading}
+                      canExplorePlus={entitlement.canExplorePlus}
+                      onRetryMembership={entitlement.refetch}
+                      onUploaded={handleAvatarUploaded}
+                      onBusyChange={setAvatarLoading}
+                      disabled={avatarLoading}
+                    />
+                    {avatarError && <p role="alert" className="mt-2 text-sm text-destructive">{avatarError}</p>}
                   </div>
 
                   {/* Witch hat preset grid */}
@@ -918,12 +934,12 @@ export default function AccountPage() {
                       {account.profileTab.avatarPickerTitle}
                     </p>
                     <div className="grid grid-cols-5 sm:grid-cols-9 gap-2 sm:gap-3">
-                      {account.DEFAULT_AVATARS.map(function(avatar) {
-                        const isSelected = avatarUrl === avatar.url;
+                      {DEFAULT_AVATARS.map(function(avatar) {
+                        const isSelected = avatarUrl === avatar.src;
                         return (
                           <button
-                            key={avatar.id}
-                            onClick={function() { void handleSelectDefaultAvatar(avatar.url); }}
+                            key={avatar.key}
+                            onClick={function() { void handleSelectDefaultAvatar(avatar.src); }}
                             disabled={avatarLoading}
                             className="relative rounded-full overflow-hidden aspect-square transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
                             style={isSelected ? {
@@ -933,7 +949,7 @@ export default function AccountPage() {
                             aria-pressed={isSelected}
                             title={avatar.label}
                           >
-                            <img src={avatar.url} alt={avatar.label} className="w-full h-full object-cover" loading="lazy" />
+                            <img src={avatar.src} alt={avatar.label} className="w-full h-full object-cover" loading="lazy" />
                             {isSelected && (
                               <div className="absolute inset-0 flex items-center justify-center rounded-full pointer-events-none"
                                 style={{ background: 'hsl(var(--primary) / 0.2)' }}>
@@ -955,15 +971,17 @@ export default function AccountPage() {
                     <Label htmlFor="name" className="text-sm text-muted-foreground">Name</Label>
                     <Input
                       id="name"
-                      defaultValue={user.name ?? ''}
+                      value={displayName}
+                      disabled={profileSaving}
                       className="bg-muted border-border"
-                      onBlur={async (e) => { await authClient.updateUser({ name: e.target.value }); }}
+                      onChange={e => { setDisplayName(e.target.value); setProfileSaved(false); setProfileError(''); }}
                     />
                     <p className="text-xs text-muted-foreground">This is how you appear across Spellful.</p>
                   </div>
-                  <div className="mt-4">
-                    <Button onClick={handleSaveProfile} className="bg-primary text-primary-foreground">
-                      {profileSaved
+                  <div className="mt-4 space-y-3">
+                    <ProfileSaveFeedback saved={profileSaved} error={profileError} />
+                    <Button onClick={handleSaveProfile} disabled={profileSaving} className="bg-primary text-primary-foreground">
+                      {profileSaving ? 'Saving…' : profileSaved
                         ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span>
                         : 'Save Profile'}
                     </Button>
@@ -974,7 +992,7 @@ export default function AccountPage() {
                 <SettingsCard>
                   <CardHeading icon={Globe}>{account.profileTab.publicProfileTitle}</CardHeading>
 
-                  <div className="space-y-4">
+                  <div className="space-y-4" onChangeCapture={() => { setPublicProfileSaved(false); setPublicProfileError(''); }}>
                     <div className="space-y-2">
                       <Label className="text-sm text-muted-foreground">{account.profileTab.usernameLabel}</Label>
                       {usernameCooldownDays !== null ? (
@@ -985,7 +1003,7 @@ export default function AccountPage() {
                         <>
                           <div className="flex items-center gap-2">
                             <span className="text-muted-foreground text-sm">@</span>
-                            <Input
+                            <Input id="profile-username"
                               value={usernameInput}
                               onChange={e => {
                                 const v = e.target.value.slice(0, 12);
@@ -1044,6 +1062,7 @@ export default function AccountPage() {
                       </Label>
                       <textarea
                         value={bio}
+                        disabled={publicProfileLoading}
                         onChange={e => setBio(e.target.value)}
                         maxLength={160}
                         rows={3}
@@ -1057,6 +1076,7 @@ export default function AccountPage() {
                       <Label className="text-sm text-muted-foreground">Location</Label>
                       <Input
                         value={location}
+                        disabled={publicProfileLoading}
                         onChange={e => setLocation(e.target.value)}
                         placeholder="City, Country (optional)"
                         className="bg-muted border-border"
@@ -1068,6 +1088,7 @@ export default function AccountPage() {
                       <Label className="text-sm text-muted-foreground">Witch Path</Label>
                       <select
                         value={witchPath}
+                        disabled={publicProfileLoading}
                         onChange={e => setWitchPath(e.target.value)}
                         className="w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                         style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))' }}
@@ -1089,7 +1110,8 @@ export default function AccountPage() {
                         ] as const).map(({ value, label, icon: Icon, desc }) => (
                           <button
                             key={value}
-                            onClick={() => setProfileVisibility(value)}
+                            onClick={() => { setProfileVisibility(value); setPublicProfileSaved(false); setPublicProfileError(''); }}
+                            disabled={publicProfileLoading}
                             className={`p-3 rounded-xl border text-center transition-all focus:outline-none focus:ring-2 focus:ring-primary ${profileVisibility === value ? 'border-primary' : 'border-border hover:border-primary/40'}`}
                             style={profileVisibility === value ? { background: 'hsl(var(--primary) / 0.1)' } : {}}
                             aria-pressed={profileVisibility === value}
@@ -1129,7 +1151,7 @@ export default function AccountPage() {
                       />
                     </div>
 
-                    {publicProfileError && <p className="text-sm text-destructive">{publicProfileError}</p>}
+                    <ProfileSaveFeedback saved={publicProfileSaved} error={publicProfileError} />
 
                     <div className="flex items-center gap-3 pt-1">
                       <Button onClick={handleSavePublicProfile} disabled={publicProfileLoading} className="bg-primary text-primary-foreground">
@@ -1607,27 +1629,7 @@ export default function AccountPage() {
               {/* ── Astrology Tab ── */}
               <TabsContent value="astro" className="space-y-4">
 
-                {/* Cosmic summary strip — only when values are saved */}
-                {(sunSign || moonSign || risingSign) && (
-                  <div className="rounded-2xl px-5 py-4 flex items-center gap-4 flex-wrap"
-                    style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--primary) / 0.25)' }}>
-                    {[
-                      { label: 'Sun', sign: sunSign, glyph: '☀️' },
-                      { label: 'Moon', sign: moonSign, glyph: '🌙' },
-                      { label: 'Rising', sign: risingSign, glyph: '⬆️' },
-                    ].filter(item => item.sign).map(item => (
-                      <div key={item.label} className="flex items-center gap-2">
-                        <span className="text-base leading-none">{item.glyph}</span>
-                        <div>
-                          <p className="text-xs uppercase tracking-wide" style={{ color: 'hsl(var(--muted-foreground))' }}>{item.label}</p>
-                          <p className="text-sm font-medium leading-tight" style={{ color: 'hsl(var(--foreground))' }}>
-                            {ZODIAC_GLYPHS[item.sign] ?? ''} {item.sign}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <BigThreeSummary sunSign={sunSign} moonSign={moonSign} risingSign={risingSign} />
 
                 <SettingsCard>
                   <div className="flex items-center gap-2 mb-1">
@@ -1636,16 +1638,17 @@ export default function AccountPage() {
                   </div>
                   <p className="text-xs mb-5" style={{ color: 'hsl(var(--muted-foreground))' }}>Your story is written in the stars.</p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2">
+                  <fieldset disabled={birthDetailsSaving} className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-4"
+                    onChangeCapture={() => { setBirthDetailsSaved(false); setBirthDetailsError(''); }}>
+                    <div className="min-w-0 space-y-2">
                       <Label htmlFor="birthDate" className="text-sm text-muted-foreground">{account.astroTab.birthDateLabel}</Label>
                       <Input id="birthDate" type="date" value={birthDate} onChange={e => setBirthDate(e.target.value)}
-                        className="bg-muted border-border" />
+                        className="w-full min-w-0 max-w-full bg-muted border-border" />
                     </div>
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                       <Label htmlFor="birthTime" className="text-sm text-muted-foreground">{account.astroTab.birthTimeLabel}</Label>
                       <Input id="birthTime" type="time" value={birthTime} onChange={e => setBirthTime(e.target.value)}
-                        className="bg-muted border-border" />
+                        className="w-full min-w-0 max-w-full bg-muted border-border" />
                     </div>
                     <div className="space-y-2 sm:col-span-2">
                       <Label htmlFor="birthLocation" className="text-sm text-muted-foreground">{account.astroTab.birthLocationLabel}</Label>
@@ -1672,15 +1675,16 @@ export default function AccountPage() {
                         </select>
                       </div>
                     ))}
-                  </div>
+                  </fieldset>
 
                   <p className="text-xs mt-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Birth details are private and never shown on your public profile.
                   </p>
 
-                  <div className="mt-4">
-                    <Button onClick={handleSaveProfile} className="bg-primary text-primary-foreground">
-                      {profileSaved
+                  <div className="mt-4 space-y-3">
+                    <ProfileSaveFeedback saved={birthDetailsSaved} error={birthDetailsError} successMessage="Birth details saved." />
+                    <Button onClick={handleSaveBirthDetails} disabled={birthDetailsSaving} className="bg-primary text-primary-foreground">
+                      {birthDetailsSaving ? 'Saving…' : birthDetailsSaved
                         ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />{account.astroTab.savedButton}</span>
                         : account.astroTab.saveButton}
                     </Button>

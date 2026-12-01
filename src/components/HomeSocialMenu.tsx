@@ -1,53 +1,118 @@
-import { useEffect, useState, type Ref } from 'react';
-import { ChevronRight, Bell, Compass, MessageSquare, Pencil, Star, User } from 'lucide-react';
-import { Link } from 'react-router';
-import { getMoonPhase, moonGlyph, type MoonPhaseName } from '@/lib/moon-phase-engine';
+import type { Ref } from 'react';
+import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
+import { Link, useLocation } from 'react-router';
+import AvatarWithFrame from './AvatarWithFrame';
+import CosmicPulse from './CosmicPulse';
+import cosmicPulseWordmark from '@/assets/cosmic-pulse-wordmark.png';
+import socialLogo from '@/assets/spellful-social.webp';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
+import { MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
+import { moonGlyph } from '@/lib/moon-phase-engine';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import SparkItLink from '@/components/SparkItLink';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { COMMUNITY_FEED, COMMUNITY_REQUESTS, COMMUNITY_FAVORITES, HOME_EXPLORE } from '@/lib/community-navigation';
+import { COMMUNITY_CONNECTIONS, HOME_FEED, COMMUNITY_REQUESTS, COMMUNITY_FAVORITES, HOME_EXPLORE } from '@/lib/community-navigation';
 
-function HomeMoonLink() {
-  const [phase, setPhase] = useState<MoonPhaseName | null>(null);
+function HomeMoonLink({ community = false }: { community?: boolean }) {
+  const moon = useHomeMoon();
+  const phase = moon?.phaseName;
 
-  useEffect(() => {
-    const updateMoon = () => setPhase(getMoonPhase().phase);
-    updateMoon();
-    const timer = setInterval(updateMoon, 60_000);
-    window.addEventListener('focus', updateMoon);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', updateMoon);
-    };
-  }, []);
-
-  return (
-    <Link to="/moon-calendar" className="home-social-surface coven-press flex min-h-11 items-center gap-2 rounded-lg px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-primary">
+  const contents = <>
       <span className="flex size-6 shrink-0 items-center justify-center text-xl leading-none" aria-hidden="true">{moonGlyph(phase ?? undefined)}</span>
       <span className="min-w-0 flex-1 font-semibold text-foreground">{phase ?? 'Moon calendar'}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    </Link>
-  );
+  </>;
+  const className = "home-social-surface coven-press flex min-h-11 items-center gap-2 rounded-lg px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-primary";
+  if (!community) return <Link to="/moon-calendar" className={className}>{contents}</Link>;
+  return <Dialog>
+    <DialogTrigger asChild>
+      <button type="button" className="home-social-surface coven-press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left focus-visible:outline focus-visible:outline-primary">
+        <span className="shrink-0 text-2xl" aria-hidden="true">{moonGlyph(phase)}</span>
+        <span className="sr-only">Tonight’s moon, </span>
+        <span className="min-w-0 font-heading text-base">{phase ?? 'Moon calendar'}</span>
+        {moon && <span className="ml-auto text-xs text-accent">{moon.illumination}% illuminated</span>}
+        <span className="sr-only">Open Cosmic Pulse</span>
+        <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      </button>
+    </DialogTrigger>
+    <DialogContent className="max-h-[80dvh] overflow-auto">
+      <DialogTitle className="min-w-0 pr-8">
+        <img src={cosmicPulseWordmark} alt="Cosmic Pulse" width={832} height={107} className="block h-auto w-52 max-w-full" />
+      </DialogTitle>
+      <MoonCycleStrip moon={moon} />
+      <CosmicPulse expanded />
+    </DialogContent>
+  </Dialog>;
+}
+
+export function SocialWordmark() {
+  return <Link to="/" aria-label="Spellful Social — home" className="inline-flex min-h-11 items-center">
+    <img src={socialLogo} alt="" width={146} height={65} className="h-11 w-auto object-contain" />
+  </Link>;
 }
 
 interface HomeSocialMenuProps {
+  visitor: boolean;
   username?: string | null;
-  sparkRef: Ref<HTMLAnchorElement>;
-  floatingSpark: boolean;
+  memberId?: string;
+  image?: string | null;
+  sparkRef?: Ref<HTMLAnchorElement>;
+  floatingSpark?: boolean;
+  community?: boolean;
 }
 
-export default function HomeSocialMenu({ username, sparkRef, floatingSpark }: HomeSocialMenuProps) {
-  const pendingRequests = useSocialSummary()?.pendingRequests ?? 0;
-  const profile = username ? `/u/${encodeURIComponent(username)}` : '/account/edit-profile';
+export default function HomeSocialMenu({ visitor, username, memberId, image, sparkRef, floatingSpark, community }: HomeSocialMenuProps) {
+  const pendingRequests = useSocialSummary(!visitor)?.pendingRequests ?? 0;
+  const location = useLocation();
+  const slug = username || (memberId && '~' + memberId);
+  const profile = slug ? '/u/' + encodeURIComponent(slug) : '/account/edit-profile';
+  if (community) return <header className="space-y-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <SocialWordmark />
+      <h1 className="sr-only">Community</h1>
+      <div className="community-header-controls">
+        <Link to={visitor ? '/community/search' : '/community/discover'} aria-label={visitor ? 'Search public posts' : 'Search people'}><Search size={17} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Search</span></Link>
+        {visitor ? <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in</Link> : <>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><button type="button" aria-label={pendingRequests ? `Activity, ${pendingRequests} pending Coven requests` : 'Activity'}>
+              <Bell size={19} aria-hidden="true" /><span className="sr-only">Activity</span>
+              {pendingRequests > 0 && <span className="social-count">{pendingRequests}</span>}
+            </button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="home-social-menu [&_[role=menuitem]]:min-h-11">
+              <DropdownMenuItem asChild><Link to="/community/notifications">Replies and mentions</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={COMMUNITY_REQUESTS}>Coven requests</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={COMMUNITY_CONNECTIONS}>My Coven</Link></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Link className="gold-mail-action" to="/messages" aria-label="Messages" title="Messages"><Mail size={20} aria-hidden="true" /></Link>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><button type="button" aria-label="My profile" title="My profile">
+              <AvatarWithFrame size={30} src={image} alt="" />
+            </button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="home-social-menu [&_[role=menuitem]]:min-h-11">
+              <DropdownMenuItem asChild><Link to={profile}><User aria-hidden="true" />View my profile</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/account/edit-profile"><Pencil aria-hidden="true" />Edit my profile</Link></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>}
+      </div>
+    </div>
+    <HomeMoonLink community />
+  </header>;
   return (
     <header className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="sr-only md:not-sr-only md:font-heading md:text-3xl">Home</h1>
+        <h1 className="sr-only md:not-sr-only md:font-heading md:text-3xl">{community ? 'Community' : 'Posts'}</h1>
         <Link to="/" aria-label="Spellful Home" className="home-brand relative inline-flex min-h-11 items-center rounded-sm focus-visible:outline focus-visible:outline-primary md:hidden">
-          <img src="/airo-assets/images/logo/official-white" alt="" width={82} height={44} className="block h-11 w-auto" />
+          <img src="/assets/media/logo-official-white-8b86d830.png" alt="" width={82} height={44} className="block h-11 w-auto" />
         </Link>
         <div className="home-header-actions flex shrink-0 items-center gap-2.5">
-          <DropdownMenu>
+          {visitor ? (
+            <Link to={'/login?redirect=' + encodeURIComponent(HOME_FEED)} aria-label="Sign in to your Coven"
+              className="inline-flex size-11 items-center justify-center rounded-md text-foreground focus-visible:outline focus-visible:outline-primary">
+              <User className="size-5" strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          ) : <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
@@ -63,8 +128,8 @@ export default function HomeSocialMenu({ username, sparkRef, floatingSpark }: Ho
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="home-social-menu w-52 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]:focus]:text-background">
-              <DropdownMenuItem asChild><Link to={COMMUNITY_FEED}><MessageSquare aria-hidden="true" />Community</Link></DropdownMenuItem>
-              <DropdownMenuItem asChild><Link to="/community/discover"><Compass aria-hidden="true" />Find members</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to={COMMUNITY_CONNECTIONS}><Users aria-hidden="true" />My Coven</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/community/discover"><Compass aria-hidden="true" />Find people</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={HOME_EXPLORE}><Compass aria-hidden="true" />Explore</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={COMMUNITY_REQUESTS}><Bell aria-hidden="true" />Coven requests</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={COMMUNITY_FAVORITES}><Star aria-hidden="true" />Favorites</Link></DropdownMenuItem>
@@ -72,7 +137,7 @@ export default function HomeSocialMenu({ username, sparkRef, floatingSpark }: Ho
               {username && <DropdownMenuItem asChild><Link to={profile}><User aria-hidden="true" />View my profile</Link></DropdownMenuItem>}
               <DropdownMenuItem asChild><Link to="/account/edit-profile"><Pencil aria-hidden="true" />{username ? 'Edit my profile' : 'Set up my profile'}</Link></DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
           <SparkItLink iconOnly linkRef={sparkRef} inactive={floatingSpark} />
         </div>
       </div>

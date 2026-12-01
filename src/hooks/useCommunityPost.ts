@@ -27,31 +27,41 @@ export interface CommunityReply {
   updatedAt: string;
   userId: string;
   authorName: string | null;
+  authorOfficial?: boolean;
   authorImage: string | null;
+  authorFrame?: string | null;
+  authorPreset?: string | null;
   authorUsername: string | null;
   authorLocation: string | null;
   likedBy?: string[];
   liked: boolean;
   favorited?: boolean;
+  reshared?: boolean;
   suppressLinkPreview?: boolean;
   gifUrl?: string | null;
+  sparkMedia?: SparkMedia[] | null;
 }
 
 export interface CommunityPostDetail {
+  forumPost?: boolean;
   id: number;
   type: 'discussion' | 'question' | 'spark';
   title: string;
   body: string;
+  postLocation?: string | null;
   sparkTopic?: string | null;
   sparkReading?: SparkReading | null;
   sparkMedia?: SparkMedia[] | null;
   reshareOf?: number | null;
   reshareCount?: number;
   reshared?: boolean;
+  originalReplyId?: number | null;
+  replyReshare?: boolean;
   originalSparkId?: number | null;
   originalSpark?: OriginalSpark | null;
   imageUrl: string | null;
   tags: string | null;
+  canPinWelcome?:boolean; welcomePinned?: boolean; replyPolicy?: string | null; allowReshares?: boolean; canReply?: boolean;
   isPinned: boolean;
   isLocked: boolean;
   isHidden: boolean;
@@ -65,7 +75,10 @@ export interface CommunityPostDetail {
   userId: string;
   categoryId: number;
   authorName: string | null;
+  authorOfficial?: boolean;
   authorImage: string | null;
+  authorFrame?: string | null;
+  authorPreset?: string | null;
   authorUsername: string | null;
   authorLocation: string | null;
   categoryName: string | null;
@@ -94,7 +107,7 @@ export function usePostDetail(postId: number | null, viewerId?: string | null) {
     setError(null);
     fetch(`/api/community/posts/${postId}`, { signal: request.signal })
       .then(response => {
-        if (!response.ok) throw new Error(response.status === 404 ? 'Not found' : 'Could not load the conversation');
+        if (!response.ok) throw new Error(response.status === 404 || response.status === 403 ? 'Not found' : 'Could not load the conversation');
         return response.json() as Promise<CommunityPostDetail>;
       })
       .then(data => { if (!request.signal.aborted) setPost(data); })

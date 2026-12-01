@@ -3,8 +3,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useEffect, useRef, useState } from 'react';
-import { sparkMediaPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { isSparkMediaId, sparkMediaPath, sparkMediaConfigPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
 
 type Upload = {
   id: string;
@@ -18,27 +18,70 @@ type Upload = {
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
 
+const photoExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif'];
+const videoExtensions = ['.mp4', '.m4v', '.mov', '.webm'];
+
+async function uploadBody(file: File): Promise<Blob> {
+  if (!/\.hei[cf]$/i.test(file.name) && !/^image\/hei[cf]/i.test(file.type)) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new window.Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw Error();
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error()), 'image/jpeg', .9));
+  } finally { URL.revokeObjectURL(url); }
+}
+
 export function useSparkAttachments(enabled: boolean) {
   const [limits, setLimits] = useState<(SparkMediaLimits & { enabled: boolean }) | null>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [error, setError] = useState('');
   const [replacement, setReplacement] = useState<Upload[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [configRevision, setConfigRevision] = useState(0);
   const removing = useRef(false);
   const active = useRef<{ id: string; request: XMLHttpRequest } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const abort = new AbortController();
-    fetch('/api/community/spark-media/config', { signal: abort.signal })
+    setChecking(true);
+    setError('');
+    fetch(sparkMediaConfigPath(), { signal: abort.signal, credentials: 'include', cache: 'no-store' })
       .then(response => {
         if (!response.ok) throw new Error();
         return response.json();
-      }).then(setLimits).catch(() => {
+      }).then(value => {
+        if (!value || typeof value.enabled !== 'boolean' ||
+            !['photos', 'photoBytes', 'videoBytes', 'videoSeconds'].every(key =>
+              Number.isSafeInteger(value[key]) && value[key] > 0)) throw new Error();
+        if (!abort.signal.aborted) setLimits(value);
+      }).catch(() => {
         if (!abort.signal.aborted) setError('Couldn’t load upload limits.');
+      }).finally(() => {
+        if (!abort.signal.aborted) setChecking(false);
       });
     return () => abort.abort();
-  }, [enabled]);
+  }, [enabled, configRevision]);
+
+  useEffect(() => {
+    if (!enabled || limits?.enabled) return;
+    const refresh = () => setConfigRevision(value => value + 1);
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [enabled, limits?.enabled]);
 
   useEffect(() => () => {
     const request = active.current?.request;
@@ -74,7 +117,9 @@ export function useSparkAttachments(enabled: boolean) {
     request.timeout = 310000;
     request.ontimeout = () => finish({ state: 'failed', error: 'Upload timed out. Try again.' });
     update(next.id, { state: 'uploading' });
-    request.send(next.file);
+    void uploadBody(next.file).then(body => {
+      if (active.current?.request === request) request.send(body);
+    }).catch(() => finish({ state: 'failed', error: 'This device couldn’t read the photo. Choose a JPEG or PNG copy.' }));
   }, [uploads, busy, enabled]);
 
   function select(files: FileList | null, kind: SparkMediaKind) {
@@ -82,8 +127,10 @@ export function useSparkAttachments(enabled: boolean) {
     setError('');
     const selected: Upload[] = [];
     for (const file of files) {
-      if (!(kind === 'video' ? videoTypes : photoTypes).includes(file.type)) {
-        setError('Choose JPEG, PNG, WebP, MP4, MOV, or WebM files.');
+      const types = kind === 'video' ? videoTypes : [...photoTypes, 'image/heic', 'image/heif'];
+      const extensions = kind === 'video' ? videoExtensions : photoExtensions;
+      if (!types.includes(file.type.toLowerCase()) && !extensions.some(ext => file.name.toLowerCase().endsWith(ext))) {
+        setError(kind === 'photo' ? 'Choose a JPEG, PNG, WebP, HEIC, or HEIF photo.' : 'Choose an MP4, MOV, or WebM video.');
         return;
       }
       if (!file.size || file.size > (kind === 'video' ? limits.videoBytes : limits.photoBytes)) {
@@ -138,8 +185,14 @@ export function useSparkAttachments(enabled: boolean) {
     void fetch(sparkMediaPath(upload.id), { method: 'DELETE', credentials: 'include' }).catch(() => {});
     update(upload.id, { id: crypto.randomUUID(), state: 'queued', progress: 0, error: undefined });
   };
+  function restoreReady(value: unknown) {
+    if (!Array.isArray(value)) return;
+    setUploads(value.filter(item => item && isSparkMediaId(item.id) && ['photo', 'video'].includes(item.kind))
+      .map(item => ({id:item.id,kind:item.kind,file:new File([], String(item.name || 'Attachment')), state:'ready',progress:100})));
+  }
   return {
-    limits, uploads, error, select, discard, retry, busy,
+    restoreReady, limits, uploads, error, select, discard, retry, busy, checking,
+    refreshAvailability: () => setConfigRevision(value => value + 1),
     replacement, confirmReplacement, cancelReplacement: () => setReplacement(null),
   };
 }
@@ -152,13 +205,13 @@ function AttachmentThumbnail({ upload, disabled, onRemove, onRetry }: {
 }) {
   const [preview, setPreview] = useState('');
   useEffect(() => {
-    if (upload.kind !== 'photo') return;
+    if (upload.kind !== 'photo' || !upload.file.size) return;
     const url = URL.createObjectURL(upload.file);
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [upload.file, upload.kind]);
 
-  const source = upload.kind === 'photo' ? preview
+  const source = upload.kind === 'photo' ? preview || (upload.state === 'ready' ? sparkMediaPath(upload.id) + '?draft=1' : '')
     : upload.state === 'ready' ? sparkMediaPath(upload.id, true) + '?draft=1' : '';
   const duration = upload.duration ? Math.ceil(upload.duration) : null;
   return (
@@ -181,17 +234,22 @@ function AttachmentThumbnail({ upload, disabled, onRemove, onRetry }: {
   );
 }
 
-export function SparkAttachments({ attachments, disabled }: {
+export function SparkAttachments({ attachments, disabled, photosOnly = false, actions, ariaLabel }: {
   attachments: ReturnType<typeof useSparkAttachments>;
+  photosOnly?: boolean;
   disabled: boolean;
+  actions?: ReactNode;
+  ariaLabel?: string;
 }) {
-  const { limits, uploads, error, select, discard, retry, busy, replacement, confirmReplacement, cancelReplacement } = attachments;
+  const { limits, uploads, error, select, discard, retry, busy, checking, refreshAvailability,
+    replacement, confirmReplacement, cancelReplacement } = attachments;
+  const labelId = useId();
   const photos = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLInputElement>(null);
   const kind = uploads[0]?.kind;
   const unavailable = disabled || busy || !limits?.enabled;
   const mb = 1024 * 1024;
-  return <section className="spark-draft-media" aria-label="Spark attachments">
+  return <section className="spark-draft-media" aria-label={ariaLabel ?? (photosOnly ? 'Reply photos' : 'Post attachments')}>
     {uploads.length > 0 && <div className="spark-draft-preview">
       <div className="spark-draft-thumbnails" data-single={uploads.length === 1}>
         {uploads.map(upload => <AttachmentThumbnail key={upload.id} upload={upload} disabled={disabled || busy}
@@ -201,26 +259,34 @@ export function SparkAttachments({ attachments, disabled }: {
     </div>}
     <div className="spark-draft-media-buttons">
       <button type="button" disabled={unavailable || (kind === 'photo' && uploads.length === limits?.photos)}
-        data-selected={kind === 'photo'} aria-describedby="spark-media-limits spark-photo-size" onClick={() => photos.current?.click()}>
-        <Image className="size-5" aria-hidden="true" /> Photos
+        data-selected={kind === 'photo'} aria-describedby={labelId + '-limits ' + labelId + '-photos'} onClick={() => photos.current?.click()}>
+        <Image className="size-5" aria-hidden="true" /> {photosOnly ? 'Add photos' : 'Photos'}
       </button>
-      <button type="button" disabled={unavailable || kind === 'video'} data-selected={kind === 'video'}
-        aria-describedby="spark-media-limits spark-video-size" onClick={() => video.current?.click()}>
+      {!photosOnly && <button type="button" disabled={unavailable || kind === 'video'} data-selected={kind === 'video'}
+        aria-describedby={labelId + '-limits ' + labelId + '-video'} onClick={() => video.current?.click()}>
         <Video className="size-5" aria-hidden="true" /> Video
-      </button>
-      <input type="file" hidden ref={photos} multiple accept={photoTypes.join(',')}
+      </button>}
+      {actions}
+      <input type="file" hidden ref={photos} multiple accept={[...photoTypes, 'image/heic', 'image/heif', ...photoExtensions].join(',')}
         onChange={event => { select(event.currentTarget.files, 'photo'); event.currentTarget.value = ''; }} />
-      <input type="file" hidden ref={video} accept={videoTypes.join(',')}
-        onChange={event => { select(event.currentTarget.files, 'video'); event.currentTarget.value = ''; }} />
+      {!photosOnly && <input type="file" hidden ref={video} accept={[...videoTypes, ...videoExtensions].join(',')}
+        onChange={event => { select(event.currentTarget.files, 'video'); event.currentTarget.value = ''; }} />}
     </div>
-    <p id="spark-media-limits">{limits
-      ? 'Up to ' + limits.photos + ' photos or 1 video · ' + limits.videoSeconds + 's max'
+    <p id={labelId + '-limits'} className={photosOnly && !uploads.length ? 'sr-only' : undefined}>{limits
+      ? 'Up to ' + limits.photos + (photosOnly ? ' photos' : ' photos or 1 video · ' + limits.videoSeconds + 's max')
       : error ? 'Attachment limits unavailable.' : 'Loading attachment limits…'}</p>
     {limits && <>
-      <span id="spark-photo-size" className="sr-only">Up to {limits.photoBytes / mb} MB per photo.</span>
-      <span id="spark-video-size" className="sr-only">Up to {limits.videoBytes / mb} MB per video.</span>
+      <span id={labelId + '-photos'} className="sr-only">Up to {limits.photoBytes / mb} MB per photo.</span>
+      <span id={labelId + '-video'} className="sr-only">Up to {limits.videoBytes / mb} MB per video.</span>
     </>}
-    {limits && !limits.enabled && <p>Uploads are currently unavailable.</p>}
+    {!limits?.enabled && (limits || error) && <div role="status">
+      <p>Photo and video uploads are temporarily unavailable.</p>
+      <button type="button" onClick={refreshAvailability} disabled={disabled || checking}
+        className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4">
+        <RotateCcw className="size-4" aria-hidden="true" />
+        {checking ? 'Checking uploads…' : 'Try uploads again'}
+      </button>
+    </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {uploads.filter(upload => upload.error).map(upload =>
       <p key={upload.id} role="alert" className="text-destructive">{upload.file.name}: {upload.error}</p>)}

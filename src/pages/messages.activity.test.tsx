@@ -1,0 +1,140 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
+import MessagesPage from './messages';
+
+vi.mock('@/lib/auth/auth-client', () => ({ useSession: () => ({ session: { user: { id: 'recipient' } }, isPending: false }) }));
+vi.mock('@dr.pogodin/react-helmet', () => ({ Helmet: () => null }));
+vi.mock('@/hooks/usePwa', () => ({ usePwa: () => {} }));
+vi.mock('@/hooks/usePWAInstall', () => ({ usePWAInstall: () => ({ isInstalled: true }) }));
+vi.mock('@/hooks/useMessengerSSE', () => ({ useMessengerSSE: () => {} }));
+const readiness = vi.hoisted(() => ({ wait: undefined as Promise<{ publicKeyJwk: object }> | undefined }));
+vi.mock('@/lib/dm-crypto', () => ({ getOrCreateKeyPair: async () => readiness.wait ?? ({ publicKeyJwk: {} }), encryptMessage: vi.fn(), decryptMessage: async () => 'Decrypted fixture' }));
+vi.mock('@/components/OnlineDot', () => ({ OnlineDot: () => null }));
+vi.mock('@/components/ActiveNowStrip', () => ({ default: () => null }));
+vi.mock('@/components/InstallSpellful', () => ({ InstallBanner: () => null }));
+vi.mock('@/components/MessagingPrivacyModal', () => ({ default: () => null }));
+vi.mock('@/components/BlockedMembersModal', () => ({ default: () => null }));
+
+const conversation = {
+  id: 12, updatedAt: '2026-11-30T10:00:00Z', unreadCount: 1, lastMessage: null,
+  otherUser: { id: 'hexley', username: 'hexley', name: 'Hexley', image: null },
+};
+const message = {
+  id: 70, conversationId: 12, senderId: 'hexley', ciphertext: '', iv: '', status: 'sent',
+  createdAt: '2026-11-30T09:00:00Z', readAt: null, systemMessage: 'The exact message from Activity.',
+};
+let targetStatus: number;
+let pending: boolean;
+let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+
+beforeEach(() => {
+  targetStatus = 200;
+  pending = false;
+  readiness.wait = undefined;
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  fetchMock = vi.fn<typeof fetch>(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    let value: unknown = {};
+    let status = 200;
+    if (url.startsWith('/api/conversations?')) value = { conversations: pending ? [] : [conversation], hasMore: false };
+    else if (url === '/api/message-requests') value = { requests: pending ? [{ id: 7, conversationId: 12, requesterId: 'hexley', requesterName: 'Hexley', requesterUsername: 'hexley', requesterImage: null, latest: null }] : [] };
+    else if (url === '/api/groups') value = { groups: [] };
+    else if (url === '/api/coven') value = { connections: [] };
+    else if (url.startsWith('/api/keys?')) value = { publicKey: null };
+    else if (url.includes('/wallpaper')) value = { themeId: 'default', customImageUrl: null, dimAmount: 40, blurAmount: 0 };
+    else if (url.includes('/coven/status')) value = { status: null, connectionId: null };
+    else if (url.includes('/messages?target=')) { status = targetStatus; value = status === 200 ? { messages: [message], hasMore: true, oldestId: 70 } : { error: 'Message unavailable' }; }
+    else if (url.endsWith('/messages')) value = { messages: [{ ...message, id: 300, systemMessage: 'Newest message' }], hasMore: true, oldestId: 300 };
+    else if (url === '/api/presence/batch') value = { presence: {} };
+    return new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function show(search = '?conversation=12&message=70') {
+  return render(<MemoryRouter initialEntries={['/community/notifications', { pathname: '/messages', search, state: { fromActivity: true } }]} initialIndex={1}>
+    <Routes>
+      <Route path="/messages" element={<><Link to="/messages?conversation=12&message=71">Open another notification</Link><MessagesPage /></>} />
+      <Route path="/community/notifications" element={<h1>Activity fixture</h1>} />
+    </Routes>
+  </MemoryRouter>);
+}
+
+describe('Activity message links', () => {
+  it('ignores a delayed response for an older target in the same conversation', async () => {
+    let finishOriginal!: (response: Response) => void;
+    const delayed = new Promise<Response>(resolve => { finishOriginal = resolve; });
+    const normalFetch = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, options) => {
+      const url = String(input);
+      if (url.includes('/messages?target=70')) return delayed;
+      if (url.includes('/messages?target=71')) return new Response(JSON.stringify({ messages: [{ ...message, id: 71, systemMessage: 'Second notified message' }], hasMore: false }));
+      return normalFetch(input, options);
+    });
+    show();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/messages?target=70'))).toBe(true));
+    fireEvent.click(screen.getByRole('link', { name: 'Open another notification' }));
+    await screen.findAllByText('Second notified message');
+    await act(async () => { finishOriginal(new Response(JSON.stringify({ messages: [message], hasMore: false }))); await delayed; });
+    expect(screen.queryByText('The exact message from Activity.')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Second notified message').length).toBeGreaterThan(0);
+  });
+
+  it('waits for the messaging key setup before opening an encrypted target', async () => {
+    let ready!: (value: { publicKeyJwk: object }) => void;
+    readiness.wait = new Promise(resolve => { ready = resolve; });
+    show();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/conversations?'))).toBe(true));
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/messages?target='))).toBe(false);
+    ready({ publicKeyJwk: {} });
+    await screen.findAllByText('The exact message from Activity.');
+  });
+
+  it('reports a malformed message link instead of loading unrelated messages', async () => {
+    show('?conversation=12&message=bad');
+    await screen.findByText('This message link is invalid.');
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/12/messages'))).toBe(false);
+  });
+
+  it('clears a previous unavailable notice when retry successfully loads the exact target', async () => {
+    targetStatus = 404;
+    show();
+    await screen.findAllByText('This message is no longer available.');
+    targetStatus = 200;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findAllByText('The exact message from Activity.');
+    expect(screen.queryByText('This message is no longer available.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Newest message')).not.toBeInTheDocument();
+  });
+
+  it('opens the exact existing conversation and focuses the notified message', async () => {
+    show();
+    await screen.findAllByText('The exact message from Activity.');
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-message-id', '70'));
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/conversations/12/messages?target=70')).toBe(true);
+    expect(fetchMock.mock.calls.some(([url, options]) => String(url) === '/api/conversations' && options?.method === 'POST')).toBe(false);
+    expect(screen.queryByText('Newest message')).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to Activity' })[0]);
+    await screen.findByRole('heading', { name: 'Activity fixture' });
+  });
+
+  it.each([403, 404])('shows unavailable for rejected target (%i), never falls back to another message', async status => {
+    targetStatus = status;
+    show();
+    await screen.findAllByText('This message is no longer available.');
+    expect(screen.queryByText('The exact message from Activity.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Newest message')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url) === '/api/conversations/12/messages')).toBe(false);
+  });
+
+  it('opens a pending message request for review without accepting it', async () => {
+    pending = true;
+    show();
+    await screen.findAllByText('The exact message from Activity.');
+    expect(screen.getAllByRole('button', { name: 'Accept' }).length).toBeGreaterThan(0);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/accept'))).toBe(false);
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-message-id', '70'));
+  });
+});

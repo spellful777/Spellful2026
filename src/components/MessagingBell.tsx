@@ -117,7 +117,7 @@ export default function MessagingBell() {
         onClick={handleOpen}
         aria-label={`Messages${totalUnread > 0 ? `, ${totalUnread} unread` : ''}`}
         aria-expanded={open}
-        className="relative flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="gold-mail-action relative flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         style={{
           background: open
             ? 'hsl(var(--primary) / 0.15)'

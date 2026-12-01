@@ -1,3 +1,5 @@
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { STARTER_AVATAR } from '@/lib/default-avatars';
 /**
  * BetterAuth Server Configuration
  *
@@ -14,6 +16,8 @@ import { emailOTP } from 'better-auth/plugins';
 import { twoFactor } from 'better-auth/plugins';
 
 import { db } from '@/server/db/client';
+import { sql } from 'drizzle-orm';
+import { welcomeSpellbotMember } from '@/server/lib/spellbot-signup.js';
 import { user, session, account, verification, twoFactorTable } from '@/server/db/schema';
 import { getSecret } from '#airo/secrets';
 
@@ -46,16 +50,20 @@ function createAuth() {
 
     user: {
       additionalFields: {
+        spellbotSignupPending: { type: 'boolean', input: false, returned: false, required: false },
         isAdmin: {
           type: 'boolean',
           defaultValue: false,
           input: false,
           returned: true,
         },
+        // Set on account creation, including social sign-up. Migrated members keep the database default.
+        memberTourPending: { type: 'boolean', defaultValue: true, input: false, returned: true },
         // No defaultValue — must be NULL until the user sets one.
         // An empty-string default causes ER_DUP_ENTRY on the unique index
         // when a second user signs up before choosing a username.
         username: { type: 'string', input: false, returned: true },
+        avatarPreset: { type: 'string', input: false, returned: true },
         platformRole: { type: 'string', defaultValue: 'member', input: false, returned: true },
         accountType: { type: 'string', defaultValue: 'community_member', input: false, returned: true },
         // Birth data is sensitive — not returned in session; fetch via profile API only
@@ -107,6 +115,13 @@ function createAuth() {
       requireEmailVerification: true,
       // Minimum 12 characters — balances security with usability for a spiritual community platform
       minPasswordLength: 12,
+    },
+
+    emailVerification: {
+      afterEmailVerification: async verified => {
+        const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
+        await sendWelcomeEmail(verified.id);
+      },
     },
 
     // ── Email OTP — verification on signup & password reset ──────────────────
@@ -187,15 +202,35 @@ function createAuth() {
     ],
 
     // ── Database Hooks — server-side lifecycle events ────────────────────────
+    hooks: {
+      before: createAuthMiddleware(async ctx => {
+        if (ctx.path === '/update-user' && ctx.body?.image !== undefined) {
+          throw new APIError('BAD_REQUEST', { message: 'Choose a witch hat or upload a Plus photo in your profile.' });
+        }
+      }),
+    },
     databaseHooks: {
+      // A later session retries a welcome interrupted during account creation.
+      session: { create: { after: async session => { await welcomeSpellbotMember(session.userId); } } },
       user: {
         create: {
-          after: async (createdUser) => {
+          before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src, spellbotSignupPending: true } }),
+          after: async (createdUser, ctx) => {
+            await welcomeSpellbotMember(createdUser.id);
+            const consent = ctx?.path === '/sign-up/email' && ctx.body?.marketingConsent;
+            if (consent && typeof consent === 'object') {
+              const choices = ['birthday', 'moon_seasonal', 'community'].filter(key => typeof consent[key] === 'boolean');
+              if (choices.length) {
+                const rows = choices.map(key => sql`(${createdUser.id}, ${key}, ${consent[key]}, 'signup', '1.0')`);
+                await db.execute(sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
+                  VALUES ${sql.join(rows, sql`, `)}`);
+              }
+            }
             // For OAuth providers, the user is created already-verified.
             // Queue the welcome email server-side without depending on the browser.
             if (createdUser.emailVerified) {
               const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
-              void sendWelcomeEmail(createdUser.id);
+              await sendWelcomeEmail(createdUser.id);
             }
           },
         },

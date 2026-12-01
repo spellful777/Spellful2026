@@ -40,3 +40,8 @@ export function ogMeta(opts: OgMetaOptions) {
     twitterImageAlt: opts.imageAlt ?? OG_IMAGE_ALT,
   };
 }
+
+/** Both public Spellful hostnames share the apex HTTPS canonical. */
+export function canonicalSiteOrigin(origin: string): string {
+  return /^https?:\/\/(?:www\.)?spellful\.com(?::(?:80|443))?$/i.test(origin) ? SITE_URL : origin;
+}

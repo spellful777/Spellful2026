@@ -1,8 +1,10 @@
-import { sparkShareMeta } from './lib/spark-share-meta';
+import { createMediaAssetsMiddleware } from "../../export-plugins/media-assets-plugin";
+import { sparkShareMeta, postLinkPreview, postLinkImage } from './lib/spark-share-meta';
 import { topicMembers } from './lib/topic-members';
 import sparkChartImage from './api/community/posts/[id]/chart/GET';
 import { commentLinkPreview } from './lib/comment-link-preview';
 import { sparkCollections } from './lib/spark-collections';
+import replyReshare from './api/community/replies/[id]/reshare/POST';
 import sparkReshare from './api/community/posts/[id]/reshare/POST';
 import { sparkMediaConfig, uploadSparkMedia, deleteSparkMedia, readSparkMedia, startSparkMediaCleanup } from "./lib/spark-media";
 import { selectRows } from '@/server/db/select-rows';
@@ -15,6 +17,7 @@ import { dirname, extname, join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 
 // <api-imports>
+import academyMetrics from "./api/academy/metrics/POST";
 import academy__bookmarks__post from "./api/academy/bookmarks/POST";
 import academy__progress__get from "./api/academy/progress/GET";
 import academy__progress__post from "./api/academy/progress/POST";
@@ -22,6 +25,7 @@ import account__activity__get from "./api/account/activity/GET";
 import account__astrology__get from "./api/account/astrology/GET";
 import account__astrology__patch from "./api/account/astrology/PATCH";
 import account__avatar__post from "./api/account/avatar/POST";
+import { readAvatar } from "./lib/avatar-upload";
 import account__avatar__default__post from "./api/account/avatar/default/POST";
 import account__delete__delete from "./api/account/delete/DELETE";
 import account__delete__post from "./api/account/delete/POST";
@@ -37,6 +41,7 @@ import account__profile__patch from "./api/account/profile/PATCH";
 import account__sessions__delete from "./api/account/sessions/DELETE";
 import account__sessions__get from "./api/account/sessions/GET";
 import account__sessions__id__delete from "./api/account/sessions/[id]/DELETE";
+import dismissMemberTour from "./api/account/member-tour/PUT";
 import account__signup_source__post from "./api/account/signup-source/POST";
 import account__type__get from "./api/account/type/GET";
 import account__type__post from "./api/account/type/POST";
@@ -50,6 +55,9 @@ import admin__bug_reports__id__patch from "./api/admin/bug-reports/[id]/PATCH";
 import admin__command_center__audit_log__get from "./api/admin/command-center/audit-log/GET";
 import admin__command_center__community__get from "./api/admin/command-center/community/GET";
 import admin__command_center__community__patch from "./api/admin/command-center/community/PATCH";
+import owlQueue from "./api/admin/command-center/owl/GET";
+import updateOwlCase from "./api/admin/command-center/owl/PATCH";
+import { isOwlReport } from "@/lib/spellful-owl";
 import admin__command_center__dashboard__get from "./api/admin/command-center/dashboard/GET";
 import admin__command_center__email_marketing__get from "./api/admin/command-center/email-marketing/GET";
 import admin__command_center__integrations__get from "./api/admin/command-center/integrations/GET";
@@ -108,11 +116,16 @@ import checkin__today__get from "./api/checkin/today/GET";
 import checkin__today__post from "./api/checkin/today/POST";
 import circles__get from "./api/circles/GET";
 import circles__id__join__post from "./api/circles/[id]/join/POST";
+import community__gif_gallery__get from "./api/community/gif-gallery/GET";
 import community__announcements__get from "./api/community/announcements/GET";
 import community__appeals__post from "./api/community/appeals/POST";
 import community__blocks__post from "./api/community/blocks/POST";
 import community__bookmarks__get from "./api/community/bookmarks/GET";
+import forumMembership from "./api/community/categories/POST";
 import community__categories__get from "./api/community/categories/GET";
+import peopleGet from "./api/community/people/GET";
+import peoplePost from "./api/community/people/POST";
+import feedTrendingTopics from "./api/community/trending-topics/GET";
 import community__discover__get from "./api/community/discover/GET";
 import community__follows__get from "./api/community/follows/GET";
 import community__follows__post from "./api/community/follows/POST";
@@ -120,6 +133,7 @@ import community__friend_updates__get from "./api/community/friend-updates/GET";
 import community__friend_updates__hide__post from "./api/community/friend-updates/hide/POST";
 import community__friend_updates__react__post from "./api/community/friend-updates/react/POST";
 import community__grimoire_save__post from "./api/community/grimoire-save/POST";
+import communityConversation from "./api/community/conversation/GET";
 import community__hearth__get from "./api/community/hearth/GET";
 import community__help__faq__get from "./api/community/help/faq/GET";
 import community__help__faq__post from "./api/community/help/faq/POST";
@@ -135,6 +149,7 @@ import community__help__rules__id__put from "./api/community/help/rules/[id]/PUT
 import getCosmicPulse from "./api/cosmic-pulse/GET";
 import community__mute__post from "./api/community/mute/POST";
 import community__notifications__get from "./api/community/notifications/GET";
+import community__notifications__id__get from "./api/community/notifications/[id]/GET";
 import community__notifications__read__post from "./api/community/notifications/read/POST";
 import community__posts__get from "./api/community/posts/GET";
 import community__posts__post from "./api/community/posts/POST";
@@ -186,6 +201,11 @@ import dashboard__widgets__get from "./api/dashboard/widgets/GET";
 import dashboard__widgets__put from "./api/dashboard/widgets/PUT";
 import email_preferences__get from "./api/email-preferences/GET";
 import email_preferences__post from "./api/email-preferences/POST";
+import grimoireOrganization from "./api/grimoire/organize/GET";
+import organizeGrimoire from "./api/grimoire/organize/POST";
+import getResourceSpreads from "./api/grimoire/resource-spreads/GET";
+import saveResourceSpread from "./api/grimoire/resource-spreads/POST";
+import grimoireSaved from "./api/grimoire/saved/GET";
 import grimoire__get from "./api/grimoire/GET";
 import grimoire__post from "./api/grimoire/POST";
 import grimoire__id__delete from "./api/grimoire/[id]/DELETE";
@@ -331,7 +351,8 @@ import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
-import { seoRoutes } from "../lib/seo-routes";
+import { isUtilityPage, publicSitemapRoutes } from "./public-sitemap";
+import { canonicalSiteOrigin } from "../lib/og-meta";
 import {
 	loadAdSenseRuntimeConfig,
 	resolveAdSenseTextFile,
@@ -570,6 +591,7 @@ function normalizeCommerceApiBaseUrlEnv() {
 normalizeCommerceApiBaseUrlEnv();
 
 const app = express();
+let databaseReady: Promise<void> = Promise.resolve();
 
 // Honour x-forwarded-* from the load balancer so req.protocol/req.hostname
 // reflect the public-facing values. Express-maintained parsing respects the
@@ -604,6 +626,7 @@ app.use(
         mediaSrc: ["'self'", "blob:", "https:"],
         connectSrc: [
           "'self'",
+          "https://api.giphy.com",
           "https://csp.secureserver.net",
           "https://csp.test-secureserver.net",
         ],
@@ -680,12 +703,16 @@ const apiLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api', apiLimiter);
+app.use('/api', (_req, _res, next) => {
+  databaseReady.then(() => next(), next);
+});
 
 // ── Body size limits ──────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // <api-registrations>
+app.post("/api/academy/metrics", rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false }), academyMetrics);
 app.post("/api/academy/bookmarks", academy__bookmarks__post);
 app.get("/api/academy/progress", academy__progress__get);
 app.post("/api/academy/progress", academy__progress__post);
@@ -693,6 +720,7 @@ app.get("/api/account/activity", account__activity__get);
 app.get("/api/account/astrology", account__astrology__get);
 app.patch("/api/account/astrology", account__astrology__patch);
 app.post("/api/account/avatar", uploadLimiter, account__avatar__post);
+app.get("/airo-assets/uploads/avatars/:filename", readAvatar);
 app.post("/api/account/avatar/default", account__avatar__default__post);
 app.delete("/api/account/delete", account__delete__delete);
 app.post("/api/account/delete", sensitiveAccountLimiter, account__delete__post);
@@ -708,6 +736,7 @@ app.patch("/api/account/profile", account__profile__patch);
 app.delete("/api/account/sessions", account__sessions__delete);
 app.get("/api/account/sessions", account__sessions__get);
 app.delete("/api/account/sessions/:id", account__sessions__id__delete);
+app.put("/api/account/member-tour", dismissMemberTour);
 app.post("/api/account/signup-source", account__signup_source__post);
 app.get("/api/account/type", account__type__get);
 app.post("/api/account/type", account__type__post);
@@ -721,6 +750,8 @@ app.patch("/api/admin/bug-reports/:id", admin__bug_reports__id__patch);
 app.get("/api/admin/command-center/audit-log", admin__command_center__audit_log__get);
 app.get("/api/admin/command-center/community", admin__command_center__community__get);
 app.patch("/api/admin/command-center/community", admin__command_center__community__patch);
+app.get("/api/admin/command-center/owl", owlQueue);
+app.patch("/api/admin/command-center/owl", updateOwlCase);
 app.get("/api/admin/command-center/dashboard", admin__command_center__dashboard__get);
 app.get("/api/admin/command-center/email-marketing", admin__command_center__email_marketing__get);
 app.get("/api/admin/command-center/integrations", admin__command_center__integrations__get);
@@ -779,13 +810,18 @@ app.get("/api/checkin/today", checkin__today__get);
 app.post("/api/checkin/today", checkin__today__post);
 app.get("/api/circles", circles__get);
 app.post("/api/circles/:id/join", circles__id__join__post);
+app.get("/api/community/gif-gallery", community__gif_gallery__get);
 app.get("/api/community/announcements", community__announcements__get);
 app.post("/api/community/appeals", community__appeals__post);
 app.post("/api/community/blocks", community__blocks__post);
 app.get("/api/community/comment-link-preview", uploadLimiter, commentLinkPreview);
 app.get("/api/community/spark-collections", sparkCollections);
 app.get("/api/community/bookmarks", community__bookmarks__get);
+app.post("/api/community/categories", forumMembership);
 app.get("/api/community/categories", community__categories__get);
+app.get("/api/community/people",peopleGet);
+app.post("/api/community/people",peoplePost);
+app.get("/api/community/trending-topics", feedTrendingTopics);
 app.get("/api/community/discover", community__discover__get);
 app.get("/api/community/follows", community__follows__get);
 app.post("/api/community/follows", community__follows__post);
@@ -793,6 +829,8 @@ app.get("/api/community/friend-updates", community__friend_updates__get);
 app.post("/api/community/friend-updates/hide", community__friend_updates__hide__post);
 app.post("/api/community/friend-updates/react", community__friend_updates__react__post);
 app.post("/api/community/grimoire-save", community__grimoire_save__post);
+app.get("/api/community/conversation", communityConversation);
+app.post("/api/community/conversation", communityConversation);
 app.get("/api/community/hearth", community__hearth__get);
 app.get("/api/community/help/faq", community__help__faq__get);
 app.post("/api/community/help/faq", community__help__faq__post);
@@ -808,6 +846,7 @@ app.put("/api/community/help/rules/:id", community__help__rules__id__put);
 app.get("/api/cosmic-pulse", getCosmicPulse);
 app.post("/api/community/mute", community__mute__post);
 app.get("/api/community/notifications", community__notifications__get);
+app.get("/api/community/notifications/:id", community__notifications__id__get);
 app.post("/api/community/notifications/read", community__notifications__read__post);
 app.get("/api/community/spark-media/config", sparkMediaConfig);
 app.put("/api/community/spark-media/:id", uploadLimiter, uploadSparkMedia);
@@ -815,8 +854,12 @@ app.delete("/api/community/spark-media/:id", deleteSparkMedia);
 app.get(["/api/community/spark-media/:id", "/api/community/spark-media/:id/poster"], readSparkMedia);
 app.get("/api/community/topics/:topic/members", topicMembers);
 app.get("/api/community/posts", community__posts__get);
-app.post("/api/community/posts", community__posts__post);
+const limitOwlReports: import('express').RequestHandler = (req,res,next) =>
+  typeof req.body?.body === 'string' && isOwlReport(req.body.body) ? reportLimiter(req,res,next) : next();
+app.post("/api/community/posts", limitOwlReports, community__posts__post);
 app.delete("/api/community/posts/:id", community__posts__id__delete);
+app.get("/api/community/posts/:id/link-preview", postLinkPreview);
+app.get("/api/community/posts/:id/link-image", postLinkImage);
 app.get("/api/community/posts/:id/reading-preview", sparkShareMeta);
 app.get("/api/community/posts/:id/chart.svg", sparkChartImage);
 app.get("/api/community/posts/:id", community__posts__id__get);
@@ -824,10 +867,11 @@ app.put("/api/community/posts/:id", community__posts__id__put);
 app.post("/api/community/posts/:id/accept-answer", community__posts__id__accept_answer__post);
 app.post("/api/community/posts/:id/bookmark", community__posts__id__bookmark__post);
 app.post("/api/community/posts/:id/reshare", sparkReshare);
+app.post("/api/community/replies/:id/reshare", replyReshare);
 app.post("/api/community/posts/:id/like", community__posts__id__like__post);
 app.post("/api/community/posts/:id/poll/vote", community__posts__id__poll__vote__post);
 app.get("/api/community/posts/:id/replies", community__posts__id__replies__get);
-app.post("/api/community/posts/:id/replies", community__posts__id__replies__post);
+app.post("/api/community/posts/:id/replies", limitOwlReports, community__posts__id__replies__post);
 app.post("/api/community/posts/:id/share", community__posts__id__share__post);
 app.delete("/api/community/replies/:id", community__replies__id__delete);
 app.put("/api/community/replies/:id", community__replies__id__put);
@@ -870,6 +914,11 @@ app.post("/api/email-preferences", email_preferences__post);
 app.get("/api/grimoire", grimoire__get);
 app.post("/api/grimoire", grimoire__post);
 app.delete("/api/grimoire/:id", grimoire__id__delete);
+app.get("/api/grimoire/organize", grimoireOrganization);
+app.post("/api/grimoire/organize", organizeGrimoire);
+app.get("/api/grimoire/resource-spreads", getResourceSpreads);
+app.post("/api/grimoire/resource-spreads", saveResourceSpread);
+app.get("/api/grimoire/saved", grimoireSaved);
 app.get("/api/grimoire/:id", grimoire__id__get);
 app.put("/api/grimoire/:id", grimoire__id__put);
 app.get("/api/groups", groups__get);
@@ -1083,7 +1132,7 @@ app.get("/robots.txt", (req, res) => {
 			.send("User-agent: *\nDisallow: /\n");
 		return;
 	}
-	const base = baseUrl(req);
+	const base = canonicalSiteOrigin(baseUrl(req));
 	const body = [
 		"User-agent: *",
 		"Allow: /",
@@ -1112,15 +1161,14 @@ app.get("/robots.txt", (req, res) => {
 	res.type("text/plain").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(body);
 });
 
-app.get("/sitemap.xml", (req, res) => {
+app.get("/sitemap.xml", async (req, res) => {
 	if (isSystemHost(req)) {
 		const empty = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>\n`;
 		res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(empty);
 		return;
 	}
-	const base = baseUrl(req);
-	const urls = seoRoutes
-		.filter((r) => typeof r.path === "string" && r.path.startsWith("/"))
+	const base = canonicalSiteOrigin(baseUrl(req));
+	const urls = publicSitemapRoutes
 		.map((r) => {
 			const loc = `${base}${r.path}`;
 			const parts = [`    <loc>${escapeXml(loc)}</loc>`];
@@ -1158,6 +1206,9 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const indexNowKey = loadIndexNowKey(__dirname);
 
 	registerAdSenseTextRoutes(app, adSenseRuntimeConfig);
+
+	// Resolve approved artwork before the HTML fallback handles a public image URL.
+	app.get(/^\/airo-assets\/images\//, createMediaAssetsMiddleware(() => dirname(__dirname)));
 
 	if (indexNowKey !== null) {
 		app.get(`/${indexNowKey}.txt`, (_req, res) => {
@@ -1260,7 +1311,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			const socialPreviewImage: string | undefined = socialPreviewImageUrl(req);
 			const result = await renderFn(
 				req.url,
-				`${req.protocol}://${req.hostname}`,
+				canonicalSiteOrigin(`${req.protocol}://${req.get("host")}`),
 				socialPreviewImage,
 			);
 			if (result.redirect) {
@@ -1290,25 +1341,21 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				return;
 			}
 			preferredOrigin(req);
-			// Per-host SEO injection. System URLs get a noindex meta so
-			// crawlers drop them from the index over time; customer-attached
-			// hosts get a self-canonical link so search engines treat them
-			// as authoritative for the rendered content.
-			const seoHead = isSystemHost(req)
-				? `<meta name="robots" content="noindex,nofollow">`
-				: `<link rel="canonical" href="${escapeXml(`${req.protocol}://${req.hostname}${req.path}`)}">`;
+			if (isSystemHost(req)) res.set("X-Robots-Tag", "noindex, nofollow");
+			else if (isUtilityPage(req.path)) res.set("X-Robots-Tag", "noindex");
+
 			// Function replacements disable String.replace's $-special sequences
 			// ($&, $', $`, $$) so user-authored titles / JSON-LD like
 			// "Save $& today" insert literally instead of being interpolated.
 			const out = renderSsrDocument(
 				template,
-				{ ...result, head: seoHead + result.head },
+				result,
 				adSenseRuntimeConfig,
 			);
 			res
 				.status(result.status)
 				.set("Content-Type", "text/html; charset=utf-8")
-				.set("Cache-Control", "no-cache")
+				.set("Cache-Control", /^\/community\/post\//.test(req.path) ? "private, no-store" : "no-cache")
 				.send(out);
 		} catch (err) {
 			// 503 surfaces the failure in CDN/monitoring without caching a broken
@@ -1381,14 +1428,14 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const host = process.env.HOST || "0.0.0.0";
 
 	// Run startup migrations to ensure DB schema matches code (safe to re-run).
-	// Wrapped in void+then to avoid top-level await (not supported in the SSR bundle target).
-	void runStartupMigration().then(startSparkMediaCleanup).catch((e: unknown) => {
+	// Static pages can start immediately. API requests wait for the same migration.
+	databaseReady = runStartupMigration().catch((e: unknown) => {
 		console.error(JSON.stringify({ event: 'startup.migration.uncaught', msg: e instanceof Error ? e.message : String(e) }));
 	});
 
-	// Boot the Spellful Moments lifecycle email scheduler.
-	// Runs once at boot (after a 10s delay) then every 24 hours.
-	startMomentsScheduler();
+	void databaseReady.then(startSparkMediaCleanup).catch(() => console.error('spark.media.cleanup.failed'));
+
+	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
 
 	// ── Account deletion purge job ────────────────────────────────────────────
 	// Runs every 6 hours. Permanently deletes accounts where deletion was

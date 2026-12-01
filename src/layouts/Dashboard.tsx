@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { uploadedMediaUrl } from "@/lib/native-api";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
@@ -273,7 +274,7 @@ export default function Dashboard({
               >
                 {user.avatar ? (
                   <img
-                    src={user.avatar}
+                    src={uploadedMediaUrl(user.avatar)}
                     alt={user.name}
                     className="h-8 w-8 rounded-full"
                   />

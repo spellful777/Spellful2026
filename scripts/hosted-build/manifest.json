@@ -1,0 +1,9 @@
+{
+  "inputs": "7228d0a0f881e7edcd9572b3891d882e3d85cbefaac9b94b17f023fd20ddd42d",
+  "sha256": "e50ad0d9437baa3232d305fce7643da814618c3a81a31d3a75f97eb0d23b5cfb",
+  "parts": [
+    "app.tar.gz.part-001",
+    "app.tar.gz.part-002"
+  ],
+  "sourceRevision": "ca8f7b7733dbeb4f8156728a362b6b0aa5bff40d"
+}

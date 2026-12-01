@@ -7,7 +7,9 @@
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { authorVisible } from '@/server/lib/community-post-access.js';
+import { user } from '@/server/db/schema.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
@@ -19,6 +21,9 @@ export default async function handler(req: Request, res: Response) {
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
 
   try {
+    res.setHeader('Cache-Control', 'private, no-store');
+    const [target] = await db.select({id:user.id}).from(user).where(and(eq(user.id,targetUserId), authorVisible(user.id,myId ?? undefined))).limit(1);
+    if (!target) return res.status(404).json({error: 'Member unavailable'});
     const [followersRow, followingRow] = await Promise.all([
       db.execute(sql`SELECT COUNT(*) AS cnt FROM user_follows WHERE following_id = ${targetUserId}`) as unknown as Promise<[Array<{ cnt: number }>, unknown]>,
       db.execute(sql`SELECT COUNT(*) AS cnt FROM user_follows WHERE follower_id = ${targetUserId}`) as unknown as Promise<[Array<{ cnt: number }>, unknown]>,
@@ -38,6 +43,6 @@ export default async function handler(req: Request, res: Response) {
       followingCount: Number((followingRow[0] as Array<{ cnt: number }>)[0]?.cnt ?? 0),
     });
   } catch {
-    res.json({ following: false, followersCount: 0, followingCount: 0 });
+    res.status(503).json({ error: 'Following is temporarily unavailable' });
   }
 }

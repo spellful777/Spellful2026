@@ -1,0 +1,69 @@
+.compat-page {max-width:47rem;margin:auto;padding:1.25rem .95rem 4rem}
+.compat-hero {text-align:center;margin:0 auto 1.2rem;max-width:38rem}
+.compat-hero img {display:block;width:min(100%,21rem);height:auto;margin:0 auto}
+.compat-hero p,.compat-report p {line-height:1.52}
+.compat-hero p {max-width:34rem;margin:.2rem auto;color:hsl(var(--muted-foreground))}
+.compat-form,.compat-report,.compat-quick {border:1px solid hsl(var(--primary)/.23);background:hsl(var(--card));border-radius:1rem;padding:clamp(.9rem,3vw,1.5rem);overflow-wrap:anywhere}
+.compat-form {max-width:36rem;margin:auto;background:linear-gradient(160deg,hsl(var(--primary)/.06),transparent 48%),hsl(var(--card))}
+.compat-mode,.compat-progress,.compat-submit,.compat-actions,.compat-step,.birth-pair,.compat-wheel figcaption,.compat-edit {display:flex;align-items:center;gap:.45rem}
+.compat-mode {background:hsl(var(--background)/.8);padding:.22rem;border-radius:.7rem;border:1px solid hsl(var(--border));margin-bottom:1.1rem}
+.compat-mode button,.compat-submit button,.compat-actions button,.compat-edit {display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;padding:.45rem .8rem;border-radius:.55rem;font-size:.92rem}
+.compat-mode button {flex:1;color:hsl(var(--muted-foreground))}
+.compat-mode [aria-pressed=true] {background:hsl(var(--primary)/.16);color:hsl(var(--primary));box-shadow:inset 0 0 0 1px hsl(var(--primary)/.34)}
+.compat-kicker {color:hsl(var(--primary));font-size:.78rem;letter-spacing:.075em;text-transform:uppercase}
+.compat-step,.compat-intro {justify-content:space-between;margin-bottom:.8rem}
+.compat-step h2,.compat-intro h2 {font:1.65rem/1.25 var(--font-heading),serif;scroll-margin-top:6rem}
+.compat-progress i {width:1.6rem;height:3px;border-radius:1rem;background:hsl(var(--border))}
+.compat-progress i:first-child,.compat-progress.step-1 i {background:hsl(var(--primary))}
+.birth-fields {min-width:0;display:grid;gap:.6rem}
+.birth-fields label {display:block;min-width:0;font-size:.9rem;color:hsl(var(--foreground))}
+.birth-fields label small,.birth-helper,.compat-note,.compat-source {color:hsl(var(--muted-foreground))}
+.birth-fields input,.birth-fields select {display:block;width:100%;box-sizing:border-box;min-width:0;max-width:100%;height:44px;margin-top:.2rem;border-radius:.55rem;border:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));font-size:1rem;padding:.4rem .65rem;color-scheme:dark}
+.birth-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.birth-helper,.compat-note,.compat-source {font-size:.85rem}
+.birth-helper:empty {display:none}
+.birth-manual,.compat-source a {text-decoration:underline;text-underline-offset:.18em}
+.birth-manual {justify-self:start;font-size:.87rem;color:hsl(var(--primary));min-height:44px}
+.birth-matches {max-height:12rem;overflow:auto;border:1px solid hsl(var(--border));border-radius:.55rem}
+.birth-matches button {text-align:left;width:100%;min-height:44px;padding:.45rem .7rem}
+.birth-matches button:hover,.birth-matches button:focus-visible {background:hsl(var(--primary)/.13)}
+.compat-submit button,.compat-edit,.compat-actions button {border:1px solid hsl(var(--border))}
+.compat-submit button[type=submit] {background:hsl(var(--primary));color:hsl(var(--primary-foreground));flex:1;font-weight:600}
+.compat-submit {margin-top:.6rem}
+.compat-source {margin:.8rem 0 0;text-align:center}
+.compat-error {color:hsl(var(--foreground));border-left:2px solid hsl(var(--destructive));padding:.45rem .7rem}
+.compat-intro,.compat-actions,.compat-wheel figcaption {display:flex;flex-wrap:wrap}
+.compat-intro {align-items:center;column-gap:.8rem}
+.compat-intro h2 {flex:1;min-width:9rem}
+.compat-intro .compat-kicker {width:100%}
+.compat-snapshot {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);align-items:center;gap:1.2rem}
+.compat-snapshot h3 {font:1.35rem/1.3 var(--font-heading),serif;margin-bottom:.5rem}
+.compat-snapshot p,.compat-fold p {color:hsl(var(--muted-foreground))}
+.compat-wheel {text-align:center;margin:.4rem auto .75rem;max-width:23rem;width:100%}
+.compat-wheel img {width:100%;height:auto;display:block}
+.compat-wheel figcaption {justify-content:center;gap:.2rem .8rem;font-size:.84rem;margin:.4rem auto}
+.compat-wheel figcaption span:first-child {color:#e9cd8e}
+.compat-wheel figcaption span:last-child {color:#d7c6ee}
+.compat-actions {margin:1rem 0 .45rem}
+.compat-actions button:disabled {opacity:.65}
+.compat-note {margin:.4rem 0 1rem}
+.compat-fold,.compat-quick {border-top:1px solid hsl(var(--border))}
+.compat-fold summary,.compat-quick>summary {cursor:pointer;padding:.65rem .1rem;min-height:44px;font-weight:500}
+.compat-fold[open] summary {color:hsl(var(--primary))}
+.compat-fold section {margin:.45rem 0 1rem}
+.compat-fold h4 {font-weight:600;margin-bottom:.15rem}
+.compat-table {width:100%;border-collapse:collapse;font-size:.9rem;table-layout:fixed}
+.compat-table td,.compat-table th {text-align:left;vertical-align:top;padding:.4rem .15rem;border-bottom:1px solid hsl(var(--border));overflow-wrap:anywhere}
+.compat-table th:first-child {width:23%}
+.compat-quick {margin:1rem auto 0;max-width:36rem;padding:.2rem .85rem}
+.compat-print {display:none}
+@media(max-width:36rem){.compat-snapshot{grid-template-columns:1fr;gap:.5rem}.compat-wheel{max-width:17rem}.compat-page{padding-top:.65rem}.compat-hero img{max-width:16rem}.compat-actions button{flex:1 1 8rem}.compat-edit{font-size:.85rem}}
+@media print {
+  body:has(>.compat-print)>:not(.compat-print){display:none!important}
+  html:has(.compat-print),body:has(.compat-print){display:block!important;background:white!important;color:#21192b!important;overflow:visible!important;height:auto!important;margin:0!important}
+  .compat-print {display:block!important;color:#21192b;font:10.5pt/1.45 Georgia,serif}
+  .compat-print h1{font-size:23pt}.compat-print h2{font-size:16pt;margin:14pt 0 3pt}.compat-print h3{font-size:11pt;margin:7pt 0 1pt}
+  .compat-print h1,.compat-print h2,.compat-print h3{break-after:avoid}.compat-print p{margin:2pt 0 6pt;orphans:2;widows:2}
+  .compat-print .compat-wheel{max-width:62mm;break-inside:avoid}.compat-print .compat-wheel figcaption span{color:#31223d}
+  .compat-print .compat-table td,.compat-print .compat-table th{border-color:#ccc}.compat-print tr{break-inside:avoid}
+}

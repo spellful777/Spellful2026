@@ -28,6 +28,10 @@ final class SpellfulIntegration: XCTestCase {
         let store = try SKTestSession(contentsOf: resource)
         store.resetToDefaultState()
         store.disableDialogs = true
+        guard store.disableDialogs else {
+            XCTFail("The simulator could not configure its local StoreKit session.")
+            return
+        }
         store.clearTransactions()
         defer { store.clearTransactions() }
         let web = try await appWebView()

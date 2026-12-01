@@ -17,8 +17,8 @@ export default async function handler(req: Request, res: Response) {
     // Dynamic import keeps the scheduler out of the client bundle
     const { runMomentsScheduler } = await import('../../../lib/moments-scheduler.js');
     const result = await runMomentsScheduler();
-    return res.json({ ok: true, ...result });
+    return res.status(result.errors ? 503 : 200).json({ ok: !result.errors, ...result });
   } catch (err) {
-    return res.status(500).json({ error: 'Scheduler run failed', detail: String(err) });
+    return res.status(500).json({ error: 'Scheduler run failed', detail: 'Check scheduler status and server logs.' });
   }
 }

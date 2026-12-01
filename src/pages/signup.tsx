@@ -1,6 +1,9 @@
+import { recordHomepageMetric } from '@/lib/academy-metrics';
+import { DEFAULT_AVATARS, STARTER_AVATAR } from '@/lib/default-avatars';
 import { signup } from 'virtual:content';
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router';
+import { useNavigate, useSearchParams, Link } from 'react-router';
+import { toSafeInternalPath } from '@/lib/auth/safe-redirect';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { authClient, useSession } from '@/lib/auth/auth-client';
@@ -27,29 +30,20 @@ const STAR_DATA = Array.from({ length: 40 }, (_, i) => {
 
 type Step = 'form' | 'verify' | 'avatar';
 
-const AVATAR_PRESETS = [
-  { key: 'default-hat-black',   label: 'White Hat',  src: '/airo-assets/images/avatars/default-hat-black' },
-  { key: 'default-hat-blue',    label: 'Sapphire',  src: '/airo-assets/images/avatars/default-hat-blue' },
-  { key: 'default-hat-green',   label: 'Emerald',   src: '/airo-assets/images/avatars/default-hat-green' },
-  { key: 'default-hat-orange',  label: 'Amber',     src: '/airo-assets/images/avatars/default-hat-orange' },
-  { key: 'default-hat-purple',  label: 'Amethyst',  src: '/airo-assets/images/avatars/default-hat-purple' },
-  { key: 'default-hat-red',     label: 'Crimson',   src: '/airo-assets/images/avatars/default-hat-red' },
-  { key: 'default-hat-rainbow', label: 'Rainbow',   src: '/airo-assets/images/avatars/default-hat-rainbow' },
-  { key: 'default-hat-trans',   label: 'Trans',     src: '/airo-assets/images/avatars/default-hat-trans' },
-  { key: 'default-hat-lesbian', label: 'Lesbian',   src: '/airo-assets/images/avatars/default-hat-lesbian' },
-];
 
 export default function SignupPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const returnTo = toSafeInternalPath(params.get('redirect'));
   const { session, isPending } = useSession();
   const [step, setStep] = useState<Step>('form');
 
   // Redirect already-authenticated users away from signup
   useEffect(() => {
-    if (!isPending && session) {
-      navigate('/', { replace: true });
+    if (!isPending && session && step === 'form') {
+      navigate(returnTo ?? '/', { replace: true });
     }
-  }, [session, isPending, navigate]);
+  }, [session, isPending, navigate, step, returnTo]);
 
   // Core auth fields
   const [name, setName] = useState('');
@@ -80,9 +74,10 @@ export default function SignupPage() {
   // Marketing consent (unchecked by default — voluntary opt-in)
   const [consentBirthday, setConsentBirthday] = useState(false);
   const [consentMoon, setConsentMoon] = useState(false);
+  const [consentCommunity, setConsentCommunity] = useState(false);
 
   // Avatar picker
-  const [selectedAvatar, setSelectedAvatar] = useState<string>('default-hat-purple');
+  const [selectedAvatar, setSelectedAvatar] = useState<string>(STARTER_AVATAR.key);
   const [savingAvatar, setSavingAvatar] = useState(false);
 
   // Username field
@@ -122,7 +117,8 @@ export default function SignupPage() {
     if (usernameAvailable === null || usernameChecking) { setError('Please wait while we check your username.'); return; }
     setLoading(true);
     try {
-      const result = await authClient.signUp.email({ name, email, password });
+      const registration = { name, email, password, marketingConsent: { birthday: consentBirthday, moon_seasonal: consentMoon, community: consentCommunity } };
+      const result = await authClient.signUp.email(registration);
       if (!result) {
         setError('Something went wrong. Please try again.');
         return;
@@ -141,8 +137,6 @@ export default function SignupPage() {
 
   async function saveSignupMeta() {
     try {
-      // Trigger welcome email (belt-and-suspenders fallback — server hook is primary)
-      void fetch('/api/welcome-email', { method: 'POST', credentials: 'include' });
       // Save signup source if provided (fire-and-forget)
       if (signupSource) {
         void fetch('/api/account/signup-source', {
@@ -152,16 +146,6 @@ export default function SignupPage() {
           body: JSON.stringify({ source: signupSource }),
         });
       }
-      // Save marketing consent choices (fire-and-forget)
-      void fetch('/api/account/email-consent', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          categories: { birthday: consentBirthday, moon_seasonal: consentMoon },
-          source: 'signup',
-        }),
-      });
       // Save chosen username (authenticated now — session just created)
       if (username) {
         await fetch('/api/username/change', {
@@ -190,6 +174,16 @@ export default function SignupPage() {
       if (result.error) {
         setError(result.error.message ?? 'Invalid or expired code.');
       } else {
+        if (params.get('from') === 'homepage') recordHomepageMetric('home-signup-verified');
+        // OTP verification can succeed without issuing a session.
+        const signedIn = await authClient.getSession();
+        if (!signedIn.data?.user) {
+          const login = await authClient.signIn.email({ email, password });
+          if (login.error || !login.data?.user) {
+            navigate('/login?redirect=' + encodeURIComponent(returnTo ?? '/account/edit-profile'));
+            return;
+          }
+        }
         await saveSignupMeta();
         setStep('avatar');
       }
@@ -201,27 +195,30 @@ export default function SignupPage() {
   }
 
   async function handleAvatarContinue() {
+    setError('');
     setSavingAvatar(true);
     try {
-      await fetch('/api/profile', {
+      const res = await fetch('/api/profile', {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ avatarPreset: selectedAvatar }),
       });
+      if (!res.ok) throw new Error();
+      navigate(returnTo ?? '/');
     } catch {
-      // Non-critical — proceed anyway
+      setError('Your hat could not be saved. Please try again.');
     } finally {
       setSavingAvatar(false);
     }
-    navigate('/');
   }
 
   async function handleResend() {
     setResending(true);
     setError('');
     try {
-      await (authClient as unknown as { emailOtp?: { sendVerificationOtp: (opts: { email: string; type: string }) => Promise<void> } }).emailOtp?.sendVerificationOtp({ email, type: 'email-verification' });
+      const result = await authClient.emailOtp.sendVerificationOtp({ email, type: 'email-verification' });
+      if (result.error) setError('Could not resend code. Please try again.');
     } catch {
       setError('Could not resend code. Please try again.');
     } finally {
@@ -231,7 +228,7 @@ export default function SignupPage() {
 
   // Don't render while session is resolving
   if (isPending) return null;
-  if (session) return null;
+  if (session && step === 'form') return null;
 
   return (
     <>
@@ -350,14 +347,14 @@ export default function SignupPage() {
                     <div className="relative">
                       <Input id="password" type={showPassword ? 'text' : 'password'} value={password}
                         onChange={e => setPassword(e.target.value)} placeholder="••••••••" required
-                        autoComplete="new-password" className="bg-muted border-border pr-10" minLength={8} />
+                        autoComplete="new-password" className="bg-muted border-border pr-10" minLength={12} />
                       <button type="button" onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}>
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">Minimum 8 characters</p>
+                    <p className="text-xs text-muted-foreground">Minimum 12 characters</p>
                   </div>
 
                   {/* ── How did you hear about us? ── */}
@@ -426,6 +423,13 @@ export default function SignupPage() {
                         Send me moon phase and seasonal emails (optional)
                       </span>
                     </label>
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input type="checkbox" checked={consentCommunity}
+                        onChange={e => setConsentCommunity(e.target.checked)} className="mt-0.5 accent-primary" />
+                      <span className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
+                        Send me an occasional Coven conversation starter (up to four a year). Some include a horoscope note if I save my birthday.
+                      </span>
+                    </label>
                   </div>
 
                   <Button type="submit" disabled={loading}
@@ -447,7 +451,7 @@ export default function SignupPage() {
 
                 <p className="text-center text-sm text-muted-foreground">
                   <span>{signup.signInPrompt}</span>{' '}
-                  <Link to="/login" className="font-medium text-primary hover:text-primary/80 transition-colors">{signup.signInLink}</Link>
+                  <Link to={returnTo ? '/login?redirect=' + encodeURIComponent(returnTo) : '/login'} className="font-medium text-primary hover:text-primary/80 transition-colors">{signup.signInLink}</Link>
                 </p>
               </>
             ) : step === 'avatar' ? (
@@ -468,7 +472,7 @@ export default function SignupPage() {
                 </div>
 
                 <div className="grid grid-cols-3 gap-3 mb-6">
-                  {AVATAR_PRESETS.map(preset => (
+                  {DEFAULT_AVATARS.map(preset => (
                     <button
                       key={preset.key}
                       onClick={() => setSelectedAvatar(preset.key)}
@@ -502,6 +506,7 @@ export default function SignupPage() {
                   ))}
                 </div>
 
+                {error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
                 <Button
                   onClick={() => void handleAvatarContinue()}
                   disabled={savingAvatar}

@@ -1,5 +1,5 @@
 import { StrictMode, Suspense } from 'react';
-import { renderToString } from 'react-dom/server';
+import { renderToReadableStream } from 'react-dom/server';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
 import type { HelmetServerState } from '@dr.pogodin/react-helmet';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -52,7 +52,12 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
   // createStaticHandler works off a WHATWG Request. We only need the pathname +
   // search; scheme/host don't affect routing. Using a stable sentinel host
   // avoids env-dependent URL parsing.
-  const context = await handler.query(new Request(`http://ssr${url}`));
+  const context = await handler.query(new Request(new URL(url, siteOrigin || 'http://ssr')), {
+    requestContext: {publicPostPreview: async (id:number) => {
+      const { publicPostPreview } = await import('./server/lib/spark-share-meta');
+      return publicPostPreview(id);
+    }},
+  });
 
   // A loader/action that throws a Response (or calls redirect()) surfaces here
   // as a Response instead of a StaticHandlerContext. Forward the redirect.
@@ -79,7 +84,7 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
     },
   });
 
-  const html = renderToString(
+  const stream = await renderToReadableStream(
     <StrictMode>
       <HelmetProvider context={helmetContext}>
         <QueryClientProvider client={queryClient}>
@@ -88,8 +93,12 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
           </JsonLdSiteUrlProvider>
         </QueryClientProvider>
       </HelmetProvider>
-    </StrictMode>
+    </StrictMode>,
+    { signal: AbortSignal.timeout(8000) },
   );
+  // The template needs the complete route and its metadata in one HTML response.
+  await stream.allReady;
+  const html = await new Response(stream).text();
 
   const h = helmetContext.helmet;
   const head = h
@@ -103,5 +112,6 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
         .join('\n')
     : '';
 
-  return { html, head, status: context.statusCode ?? 200 };
+  const notFound = context.matches.some(match => match.route.id === 'airo-not-found');
+  return { html, head, status: notFound ? 404 : context.statusCode };
 }

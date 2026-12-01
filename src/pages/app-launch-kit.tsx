@@ -441,7 +441,7 @@ export default function AppLaunchKitPage() {
                       <p className="text-xs font-semibold text-foreground">spellful.com</p>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-mono text-muted-foreground">{app_launch_kit.bluesky.post2.length}/300</span>
-                        <InlineCopy copyText="What's inside Spellful:\n\n🃏 78-card tarot deck — 5 spreads, original artwork\n⭐ Birth chart & synastry (VSOP87 accuracy)\n🌙 Moon ritual planner — 48 rituals\n📖 Personal grimoire & dream journal\n🔮 Spellful Academy — 22 lessons\n\nAll free. No ads." />
+                        <InlineCopy copyText="What's inside Spellful:\n\n🃏 78-card tarot deck — 5 spreads, original artwork\n⭐ Birth chart & synastry (VSOP87 accuracy)\n🌙 Moon ritual planner — 48 rituals\n📖 Personal grimoire & dream journal\n🔮 Spellful Academy — 25 lessons\n\nAll free. No ads." />
                       </div>
                     </div>
                     <p className="text-sm leading-relaxed whitespace-pre-wrap text-card-foreground">{app_launch_kit.bluesky.post2}</p>

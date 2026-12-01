@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Spellful Plus — Deepen Your Practice",
-    "description": "Unlock advanced profile customization, unlimited routines, celestial themes, and more with Spellful Plus."
+    "title": "Spellful Plus — Make the Magic Yours",
+    "description": "Personalize your member profile with your own photo, curated Spellful banners, profile accents and an optional supporter badge."
   },
   "pricing": {
     "price": "$4.99",
@@ -27,13 +27,9 @@
     ],
     "plusItems": [
       "Everything in Free, plus:",
-      "My Practice Studio with rearrangeable widgets",
-      "Unlimited practice routines",
-      "Routine templates and advanced reminders",
-      "Celestial themes and alternate layouts",
-      "Upload a custom avatar photo",
-      "Upload custom banner artwork",
-      "10 exclusive Plus profile frames",
+      "Upload your own profile photo from your device",
+      "Choose additional Spellful profile banners",
+      "Personalize profile accent colors",
       "Optional Supporter badge (opt-in)"
     ]
   },
@@ -43,9 +39,14 @@
   },
   "faq": [
     {
+      "id": "faq-profile-photo",
+      "question": "Can I upload my own profile photo?",
+      "answer": "Yes. Spellful Plus members can upload a personal photo from their phone or computer in Account or Profile Studio. Your saved photo appears on your profile, posts, replies and messages. Free members can choose from the nine Spellful avatars."
+    },
+    {
       "id": "faq-1",
       "question": "What is Spellful Plus?",
-      "answer": "Spellful Plus is a monthly subscription that unlocks advanced profile customization, unlimited practice routines, celestial themes, exclusive avatar frames, and more — while supporting free spiritual education for everyone."
+      "answer": "Spellful Plus supports free spiritual education and lets you personalize your profile with a photo from your device, curated Spellful banners, profile accent colors and an optional supporter badge."
     },
     {
       "id": "faq-2",
@@ -60,12 +61,22 @@
     {
       "id": "faq-4",
       "question": "Is Plus available on iOS and Android?",
-      "answer": "Yes. Spellful Plus is available on iOS, Android, and web. Your subscription works across all platforms."
+      "answer": "Subscriptions are currently offered through the iOS app where available. Sign in with the same account to access your membership."
     },
     {
       "id": "faq-5",
       "question": "What payment methods are accepted?",
-      "answer": "On iOS, payment is handled through Apple's App Store. On Android, through Google Play. On web, we accept major credit and debit cards."
+      "answer": "Purchases currently use Apple’s App Store billing where available."
+    },
+    {
+      "id": "faq-6",
+      "question": "Can I upload a custom profile banner?",
+      "answer": "No. Free members use the default Spellful banner; Plus members can select from the existing curated Spellful banners. Only profile photos can be uploaded."
+    },
+    {
+      "id": "faq-7",
+      "question": "Do I need Plus to become a creator?",
+      "answer": "No. Creator applications are free and require manual approval. Plus does not affect approval. Spellful’s planned creator marketplace has no listing fees or Spellful commissions."
     }
   ]
 }

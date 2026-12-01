@@ -1,51 +1,23 @@
-import { uploadedMediaUrl } from '@/lib/native-api';
-/**
- * CommandCenter — signed-in dashboard, mobile-first compact layout.
- *
- * Order (matches design spec):
- *  1. Top header bar — logo centered, hamburger left, profile right
- *  2. Welcome — "Welcome back, [Name] ✦", italic subtitle, moon-phase dot strip
- *  3. Tonight's Moon — compact card, clickable → /moon-ritual
- *  4. Your Daily Guidance — compact card, clickable → /horoscope
- *  5. Your Inner Universe — 3×2 icon grid + "Explore All →"
- *  6. Private Correspondence — full-width row → /messages
- */
+import AstroEventDetail from '@/components/AstroEventDetail';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { motion } from 'motion/react';
-import { Menu, User, Bell, Mail, Stars, Moon, BookOpen, Orbit, PenLine, CircleDot, ChevronRight, Sparkles } from 'lucide-react';
-import { HOME_FEED } from '@/lib/community-navigation';
-import { useSocialSummary } from '@/hooks/useSocialSummary';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/lib/auth/auth-client';
+import { markCommunityNotificationsRead, notificationReplySummaryKey } from '@/lib/notification-state';
+import { Link } from 'react-router';
+import { motion } from 'motion/react';
+import { Bell, Mail, Stars, Moon, BookOpen, Orbit, PenLine, CircleDot, ChevronRight, Sparkles } from 'lucide-react';
+import { useSocialSummary } from '@/hooks/useSocialSummary';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import { getUpcomingEvents, formatEventDate, formatEventDay } from '@/lib/astro-feed';
 import type { AstroEvent } from '@/lib/astro-feed';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
-import { getMoonPhase } from '@/lib/moon-phase-engine';
+import ZodiacIcon from '@/components/ZodiacIcon';
+import { HomeMoonSummary, MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
+import { CovenConversation } from './CovenConversation';
+import { CommunityPostBody } from './CommunityPostBody';
+import { sparkReplyPath } from '@/lib/spark-comments';
 import TwinkleStars from '@/components/TwinkleStars';
-
-// ─── Moon glyph ───────────────────────────────────────────────────────────────
-function moonGlyph(phase: string): string {
-  const p = phase.toLowerCase();
-  if (p.includes('new'))             return '🌑';
-  if (p.includes('waxing crescent')) return '🌒';
-  if (p.includes('first quarter'))   return '🌓';
-  if (p.includes('waxing gibbous'))  return '🌔';
-  if (p.includes('full'))            return '🌕';
-  if (p.includes('waning gibbous'))  return '🌖';
-  if (p.includes('last quarter') || p.includes('third quarter')) return '🌗';
-  if (p.includes('waning crescent')) return '🌘';
-  return '🌙';
-}
-
-// Moon phase dot strip — decorative ◐ ● ◑ ○ style
-const PHASE_DOTS = ['◯', '◔', '◑', '◕', '●', '◕', '◑', '◔'];
-
-const SIGN_SYMBOLS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
+import cosmicCalendarWordmark from '@/assets/cosmic-calendar-wordmark.png';
 
 // ─── Inner Universe grid items ────────────────────────────────────────────────
 const UNIVERSE_ITEMS = [
@@ -103,61 +75,6 @@ function CompactCard({
 }
 
 // ─── Tonight's Moon card ──────────────────────────────────────────────────────
-interface MoonProps {
-  phaseName: string;
-  sign: string;
-  illumination: number;
-  message: string;
-  moonBarLabel: string;
-}
-
-function MoonCard({ moon }: { moon: MoonProps }) {
-  return (
-    <CompactCard href="/moon-ritual" delay={0.1}>
-      <div className="flex items-center gap-3 flex-1 min-w-0">
-        {/* Moon glyph in a soft circle */}
-        <div
-          className="w-16 h-16 rounded-full flex items-center justify-center text-4xl shrink-0"
-          style={{
-            background: 'hsl(var(--primary) / 0.12)',
-            border: '1px solid hsl(var(--primary) / 0.25)',
-          }}
-          aria-hidden="true"
-        >
-          {moonGlyph(moon.phaseName)}
-        </div>
-        <div className="min-w-0">
-          <p
-            className="text-xs uppercase tracking-widest mb-0.5"
-            style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.18em', fontSize: '0.65rem' }}
-          >
-            {moon.moonBarLabel}
-          </p>
-          <p
-            className="leading-tight truncate"
-            style={{ fontFamily: 'var(--font-heading)', fontSize: '1.2rem', fontWeight: 400, color: 'hsl(var(--foreground))' }}
-          >
-            {moon.phaseName}
-          </p>
-          <p
-            className="text-xs mt-0.5"
-            style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)' }}
-          >
-            {moon.sign ? `${moon.sign} · ` : ''}{moon.illumination}% illuminated
-          </p>
-          <p
-            className="text-xs mt-1 line-clamp-1"
-            style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontStyle: 'italic' }}
-          >
-            {moon.message}
-          </p>
-        </div>
-      </div>
-      <span className="text-sm ml-3 shrink-0" style={{ color: 'hsl(var(--primary) / 0.5)' }} aria-hidden="true">›</span>
-    </CompactCard>
-  );
-}
-
 // ─── Your Daily Guidance card — full inline layout, no extra click ────────────
 function useDailyGuidance() {
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
@@ -231,7 +148,6 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
     );
   }
 
-  const signSymbol = SIGN_SYMBOLS[horoscope.sign] ?? '✦';
   const dateLabel = new Date(horoscope.date + 'T12:00:00Z').toLocaleDateString('en-US',
     { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
@@ -240,46 +156,27 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay: 0.15 }}
-      className="rounded-2xl px-5 pt-5 pb-4"
+      className="min-w-0 rounded-2xl px-4 pt-4 pb-3 sm:px-5 sm:pt-5"
       style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
     >
-      {/* Eyebrow row */}
-      <div className="flex items-start justify-between mb-5">
-        <div>
-          <p
-            className="text-xs uppercase tracking-widest mb-0.5"
-            style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.18em', fontSize: '0.65rem' }}
-          >
-            Your Day at a Glance
-          </p>
-          <p
-            className="text-xs"
-            style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-heading)', fontStyle: 'italic' }}
-          >
-            {dateLabel}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0 ml-3">
-          <div className="flex items-center gap-1.5">
-            <span style={{ fontSize: '1.2rem', lineHeight: 1 }}>{signSymbol}</span>
-            <span
-              style={{
-                color: 'hsl(var(--accent))',
-                fontFamily: 'var(--font-heading)',
-                fontSize: '0.9rem',
-                fontStyle: 'italic',
-              }}
-            >
-              {horoscope.sign}
-            </span>
+      <header className="mb-4 border-b border-primary/20 pb-4">
+        <h2 className="mb-2 font-sans text-sm font-medium uppercase tracking-widest text-primary">
+          Your Day at a Glance
+        </h2>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
+          <ZodiacIcon sign={horoscope.sign} size={52} />
+          <div className="min-w-0">
+            <p className="font-heading text-2xl leading-tight text-foreground">{horoscope.sign}</p>
+            <time dateTime={horoscope.date} className="block font-sans text-sm leading-snug text-muted-foreground">
+              {dateLabel}
+            </time>
           </div>
-          <HoroscopeShareMenu horoscope={horoscope} />
         </div>
-      </div>
+      </header>
 
       {/* Large italic headline */}
       <h3
-        className="mb-5 leading-tight"
+        className="mb-3 leading-tight"
         style={{
           fontFamily: 'var(--font-heading)',
           fontSize: 'clamp(1.8rem, 7vw, 2.6rem)',
@@ -293,7 +190,7 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
 
       {/* Body paragraph */}
       <p
-        className={`mb-5 leading-relaxed ${expanded ? "" : "line-clamp-3 md:line-clamp-none"}`}
+        className={`mb-2 md:mb-5 leading-relaxed ${expanded ? "" : "line-clamp-3 md:line-clamp-none"}`}
         style={{
           fontFamily: 'var(--font-heading)',
           fontSize: '1rem',
@@ -407,62 +304,105 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
         Updates at midnight · Returns tomorrow
       </p>
       </div>
+      <div role="group" aria-label="Share your forecast" className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+        <HoroscopeShareMenu horoscope={horoscope} />
+      </div>
     </motion.div>
   );
 }
 
 // ─── Inner Universe grid ──────────────────────────────────────────────────────
 function HomeActivity() {
+  const userId = useSession().session?.user?.id;
+  const queryClient = useQueryClient();
   const summary = useSocialSummary();
-  const [replies, setReplies] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   useEffect(() => {
-    const abort = new AbortController();
+    const controller = new AbortController();
     let pending = false;
-    async function refresh() {
-      if (document.hidden || pending) return;
+    async function refreshUnread() {
+      if (document.hidden || pending || controller.signal.aborted) return;
       pending = true;
       try {
-        const result = await fetch('/api/community/notifications?summary=1', { signal: abort.signal, cache: 'no-store' });
-        if (!result.ok) return;
-        const data = await result.json() as { unreadReplies?: number };
-        if (!abort.signal.aborted) setReplies(data.unreadReplies ?? 0);
-      } catch { /* Keep the last confirmed count. */ }
+        const response = await fetch('/api/conversations', { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) return;
+        type ConversationCount = { unreadCount?: number };
+        const raw = await response.json() as ConversationCount[] | { conversations?: ConversationCount[] };
+        const conversations = Array.isArray(raw) ? raw : raw.conversations;
+        if (!Array.isArray(conversations) || controller.signal.aborted) return;
+        setUnreadMessages(conversations.reduce((total, conversation) =>
+          total + (Number.isFinite(conversation.unreadCount) ? Math.max(0, Math.floor(conversation.unreadCount!)) : 0), 0));
+      } catch { /* Keep the last confirmed unread count. */ }
       finally { pending = false; }
     }
-    void refresh();
-    const timer = window.setInterval(refresh, 15000);
-    window.addEventListener('focus', refresh);
-    return () => { abort.abort(); window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+    void refreshUnread();
+    const timer = window.setInterval(refreshUnread, 15000);
+    window.addEventListener('focus', refreshUnread);
+    document.addEventListener('visibilitychange', refreshUnread);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshUnread);
+      document.removeEventListener('visibilitychange', refreshUnread);
+    };
   }, []);
+  type RecentReply = { id: number; postId: number; replyId: number; title: string; author: string; body: string };
+  const { data: activity } = useQuery({
+    queryKey: notificationReplySummaryKey(userId),
+    queryFn: async ({ signal }): Promise<{ unreadReplies: number; latestReply?: RecentReply | null }> => {
+      const result = await fetch('/api/community/notifications?summary=1', { signal, cache: 'no-store', credentials: 'include' });
+      if (!result.ok) throw new Error('Activity could not be loaded.');
+      return result.json();
+    },
+    enabled: !!userId,
+    staleTime: 15_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: 'always',
+  });
   const requests = summary?.pendingRequests ?? 0;
-  return <section aria-label="Updates and messages" className="flex gap-1 rounded-xl border border-border bg-card px-2">
-    <Link to="/community/notifications" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-1">
-      <Bell className="size-4 shrink-0 text-primary" aria-hidden="true" />
-      <span className="min-w-0 flex-1"><strong className="block text-sm">Activity</strong>
+  const replies = activity?.unreadReplies ?? 0;
+  const latest = activity?.latestReply;
+  function read(id: number) {
+    if (userId) void markCommunityNotificationsRead(queryClient, userId, { ids: [id] }).catch(() => undefined);
+  }
+  return <><section aria-label="Updates and messages" className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2">
+    <Link to="/community/notifications" className="coven-press flex min-h-12 min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
+      <Bell className="size-5 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" />
+      <span className="min-w-0 flex-1"><span className="block leading-tight">Activity</span>
         {(replies > 0 || requests > 0) && <span className="block text-xs text-muted-foreground">
           {[replies && `${replies} new ${replies === 1 ? 'reply' : 'replies'}`,
             requests && `${requests} Coven ${requests === 1 ? 'request' : 'requests'}`].filter(Boolean).join(' · ')}
         </span>}
       </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <ChevronRight className="size-4 shrink-0 text-primary/60" aria-hidden="true" />
     </Link>
-    <Link to="/messages" className="flex min-h-12 shrink-0 items-center gap-1.5 border-l border-border px-2 text-xs text-muted-foreground">
-      <Mail className="size-4" aria-hidden="true" /> Inbox
+    <Link to="/messages" className="coven-press flex min-h-12 min-w-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
+      <Mail className="size-5 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" /> <span className="whitespace-nowrap leading-tight">Inbox</span>
+      {unreadMessages > 0 && <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground tabular-nums" aria-label={`${unreadMessages} unread ${unreadMessages === 1 ? 'message' : 'messages'}`}>{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
     </Link>
-  </section>;
+  </section>
+    {latest ? <article className="coven-invitation">
+      <div className="coven-invitation-byline"><span>{latest.author || 'A member'} replied to you</span></div>
+      <h2>{latest.title}</h2>
+      <div className="coven-reply-preview line-clamp-2"><CommunityPostBody html={latest.body || 'Shared a reply'} /></div>
+      <div className="coven-invitation-actions"><Link to={sparkReplyPath(latest.postId, latest.replyId)}
+        onClick={() => read(latest.id)}>Continue conversation</Link></div>
+    </article> : activity && <CovenConversation source="guidance" label="Daily guidance in Coven" />}
+  </>;
 }
 
 function InnerUniverseGrid() {
   return <section aria-labelledby="home-universe">
     <div className="mb-1.5 flex items-center justify-between gap-2">
-      <h2 id="home-universe" className="font-heading text-lg">Your Inner Universe</h2>
+      <h2 id="home-universe" className="min-w-0 flex-1"><img src="data:image/png;base64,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" alt="Your Inner Universe" width={360} height={64} className="block h-auto w-full max-w-[230px] sm:max-w-[280px]" /></h2>
       <Link to="/dashboard" className="inline-flex min-h-10 shrink-0 items-center text-xs text-primary">Explore All →</Link>
     </div>
     <div className="grid grid-cols-3 gap-1.5">
       {UNIVERSE_ITEMS.map(({ href, icon: Icon, label }) => <Link key={href} to={href}
-        className="coven-press flex min-h-12 min-w-0 items-center gap-1 rounded-xl border border-border bg-card px-1.5 text-xs hover:border-primary/50">
-        <Icon className="size-4 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" />
-        <span>{label}</span>
+        className="coven-press flex min-h-12 min-w-0 items-center gap-1.5 rounded-xl border border-border bg-card px-2 text-xs text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary sm:gap-2 sm:px-3 sm:text-sm"
+        style={{ fontFamily: 'var(--font-sans)' }}>
+        <Icon className="size-4 shrink-0 text-primary sm:size-5" strokeWidth={1.6} aria-hidden="true" />
+        <span className="min-w-0 leading-tight">{label}</span>
       </Link>)}
     </div>
   </section>;
@@ -526,13 +466,13 @@ function CosmicCalendarCard() {
       style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
     >
       {/* Header */}
-      <div className="px-5 pt-5 pb-3 flex items-center justify-between">
-        <p style={{ fontFamily: 'var(--font-heading)', fontSize: '1.05rem', color: 'hsl(var(--foreground))' }}>
-          Cosmic Calendar
-        </p>
+      <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
+        <h2 className="min-w-0">
+          <img src={cosmicCalendarWordmark} alt="Cosmic Calendar" width={880} height={141} className="block h-auto w-44 max-w-full" />
+        </h2>
         <Link
           to="/calendar"
-          className="text-xs transition-opacity hover:opacity-70"
+          className="shrink-0 whitespace-nowrap text-xs transition-opacity hover:opacity-70"
           style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}
         >
           View All →
@@ -602,7 +542,7 @@ function CosmicCalendarCard() {
                   </p>
                   {ev.detail && (
                     <p className="text-xs mt-0.5 leading-snug" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                      {ev.detail}
+                      <AstroEventDetail event={ev} />
                     </p>
                   )}
                 </div>
@@ -658,172 +598,78 @@ function CosmicCalendarCard() {
 
 
 // ─── Main component ───────────────────────────────────────────────────────────
-export default function CommandCenter() {
-  const { session } = useSession();
-  const navigate = useNavigate();
+export default function CommandCenter({ name }: { name?: string | null }) {
+  const firstName = name?.trim().split(/\s+/)[0];
   const guidance = useDailyGuidance();
 
-  // Compute moon data internally — safe on SSR (static initial) and hydrates client-side
-  const [moon, setMoon] = useState<{
-    phaseName: string;
-    sign: string;
-    illumination: number;
-    message: string;
-    moonBarLabel: string;
-  }>({
-    phaseName: 'Full Moon',
-    sign: '',
-    illumination: 100,
-    message: 'The moon illuminates your path.',
-    moonBarLabel: "Tonight's Moon",
-  });
-
-  useEffect(() => {
-    try {
-      const result = getMoonPhase(new Date());
-      setMoon(prev => ({
-        ...prev,
-        phaseName: result.phase,
-        illumination: Math.round(result.illumination),
-      }));
-    } catch {
-      // keep defaults
-    }
-  }, []);
-
-  if (!session) return null;
-
-  const user = session.user;
-  const displayName = user.name ?? user.email?.split('@')[0] ?? 'Witch';
-  const firstName = displayName.split(' ')[0];
-  const userImage = (user as { image?: string | null }).image ?? null;
-
-  // Pick a phase dot index based on phase name
-  const phaseIndex = (() => {
-    const p = moon.phaseName.toLowerCase();
-    if (p.includes('new'))             return 0;
-    if (p.includes('waxing crescent')) return 1;
-    if (p.includes('first quarter'))   return 2;
-    if (p.includes('waxing gibbous'))  return 3;
-    if (p.includes('full'))            return 4;
-    if (p.includes('waning gibbous'))  return 5;
-    if (p.includes('last quarter') || p.includes('third quarter')) return 6;
-    if (p.includes('waning crescent')) return 7;
-    return 4;
-  })();
+  const moon = useHomeMoon();
 
   return (
     <section
-      aria-label="Your magical sanctuary"
+      aria-labelledby="home-sanctuary-title"
+      className="mx-auto max-w-6xl"
       style={{ background: 'hsl(var(--background))' }}
     >
-      {/* ── Top header bar ── */}
-      <div
-        className="sticky top-0 z-30 flex items-center justify-between px-4 py-3"
-        style={{
-          background: 'hsl(var(--background) / 0.92)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          borderBottom: '1px solid hsl(var(--border))',
-        }}
-      >
-        {/* Hamburger */}
-        <button
-          className="w-9 h-9 flex items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          style={{ color: 'hsl(var(--foreground) / 0.7)' }}
-          aria-label="Open Spark feed"
-          onClick={() => navigate(HOME_FEED)}
-        >
-          <Menu className="w-5 h-5" />
-        </button>
-
-        {/* Logo */}
-        <Link to="/" className="flex items-center" aria-label="Spellful home">
-          <img
-            src="/airo-assets/images/logo/horizontal"
-            alt="Spellful"
-            className="h-auto w-auto object-contain"
-            style={{ maxHeight: '32px', maxWidth: '140px' }}
-          />
-        </Link>
-
-        {/* Profile */}
-        <button
-          className="w-9 h-9 flex items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          style={{ color: 'hsl(var(--foreground) / 0.7)' }}
-          aria-label="Account"
-          onClick={() => { void navigate('/account'); }}
-        >
-          {userImage ? (
-            <img
-              src={uploadedMediaUrl(userImage)}
-              alt={user.name ?? 'Profile'}
-              className="w-7 h-7 rounded-full object-cover"
-              style={{ outline: '1.5px solid hsl(var(--primary) / 0.5)', outlineOffset: '1px' }}
-            />
-          ) : (
-            <User className="w-5 h-5" />
-          )}
-        </button>
-      </div>
-
-      {/* ── Welcome + moon dots ── */}
-      <motion.div
+      <motion.header
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45 }}
-        className="relative px-5 pt-6 pb-5 text-center overflow-hidden"
+        className="relative overflow-hidden px-4 pb-5 pt-8 text-center sm:text-left"
       >
         <TwinkleStars count={32} opacity={0.55} />
-        <h2
-          className="leading-tight mb-1"
-          style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: 'clamp(1.6rem, 6vw, 2.2rem)',
-            fontWeight: 400,
-            color: 'hsl(var(--foreground))',
-          }}
-        >
-          Welcome back, {firstName} ✦
-        </h2>
-        <p
-          className="mb-4"
-          style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: '0.95rem',
-            fontStyle: 'italic',
-            color: 'hsl(var(--muted-foreground))',
-            fontWeight: 300,
-          }}
-        >
-          The stars are brighter with you here.
-        </p>
-        {/* Moon phase dot strip */}
-        <div className="flex items-center justify-center gap-1.5" aria-hidden="true">
-          {PHASE_DOTS.map((dot, i) => (
-            <span
-              key={i}
-              style={{
-                fontSize: i === phaseIndex ? '1rem' : '0.65rem',
-                color: i === phaseIndex ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.4)',
-                transition: 'all 0.2s',
-                lineHeight: 1,
-              }}
+        <div className="relative mb-3 flex items-center justify-center gap-4 sm:justify-between">
+          <div className="min-w-0">
+            <h1
+              id="home-sanctuary-title"
+              className="mb-1 break-words font-normal leading-tight text-foreground"
+              style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}
             >
-              {dot}
-            </span>
-          ))}
+              {firstName ? `${firstName}'s Sanctuary` : 'Your Sanctuary'}
+            </h1>
+            <p className="text-[0.95rem] font-light italic text-muted-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
+              The stars are brighter with you here.
+            </p>
+          </div>
+          <Link
+            to="/dashboard"
+            className="hidden shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs text-primary-foreground sm:inline-flex"
+            style={{ fontFamily: 'var(--font-sans)', letterSpacing: '0.06em' }}
+          >
+            <Sparkles size={13} aria-hidden="true" />
+            My Sanctuary
+          </Link>
         </div>
-      </motion.div>
+        <MoonCycleStrip moon={moon} />
+      </motion.header>
 
       {/* ── Cards stack ── */}
       <div className="px-4 pb-8 flex flex-col gap-3">
-        <MoonCard moon={moon} />
+        <CompactCard href="/moon-ritual" delay={0.1}>
+          <HomeMoonSummary moon={moon} />
+          <ChevronRight className="ml-3 size-4 shrink-0 text-primary/50" aria-hidden="true" />
+        </CompactCard>
         <DailyGuidanceCard {...guidance} />
         <HomeActivity />
         <InnerUniverseGrid />
+        <Link to="/community" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
+          <span className="relative shrink-0" aria-hidden="true"><Moon className="size-5" strokeWidth={1.6} /><Sparkles className="absolute -right-1 -top-1 size-3" strokeWidth={1.5} /></span>
+          <span className="relative z-10 whitespace-nowrap">For You</span>
+          <svg className="pointer-events-none ml-auto h-9 w-[48%] text-primary" viewBox="0 0 180 36" fill="none" aria-hidden="true" focusable="false">
+            <path d="M1 27 C35 43 55 2 90 15 S135 36 179 5" stroke="currentColor" strokeOpacity=".22" strokeDasharray="1 5" strokeLinecap="round" />
+            <g fill="currentColor" style={{ filter: 'drop-shadow(0 0 2px hsl(var(--primary) / 0.3))' }}>
+              {[ [24,27,6], [57,14,7], [93,16,9], [132,23,6], [164,12,7] ].map(([x,y,r]) => (
+                <path
+                  key={x}
+                  d="M0 -10 2.94 -4.05 9.51 -3.09 4.76 1.55 5.88 8.09 0 5 -5.88 8.09 -4.76 1.55 -9.51 -3.09 -2.94 -4.05Z"
+                  transform={`translate(${x} ${y}) scale(${r / 10})`}
+                  fillOpacity={r === 9 ? 1 : 0.85}
+                />
+              ))}
+            </g>
+          </svg>
+          <ChevronRight className="relative size-4 shrink-0" aria-hidden="true" />
+        </Link>
         <CosmicWeatherStrip forecast={guidance.horoscope} />
-        <Link to={HOME_FEED} className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm text-primary"><Sparkles className="size-4" /> Open Spark feed <ChevronRight className="ml-auto size-4" /></Link>
         <CosmicCalendarCard />
       </div>
     </section>

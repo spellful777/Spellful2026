@@ -29,6 +29,7 @@ interface SchedulerRow {
 }
 
 interface KpiRow {
+  unconfirmed: number;
   total: number;
   sent: number;
   failed: number;
@@ -98,6 +99,7 @@ export default async function handler(req: Request, res: Response) {
       db.execute(sql`
         SELECT
           COUNT(*)                                        AS total,
+          SUM(status = 'unconfirmed')                     AS unconfirmed,
           SUM(status = 'sent')                            AS sent,
           SUM(status = 'failed')                          AS failed,
           SUM(status = 'skipped')                         AS skipped,
@@ -161,7 +163,7 @@ export default async function handler(req: Request, res: Response) {
     ]);
 
     const scheduler = (selectRows<SchedulerRow>(schedulerRows[0]))[0] ?? null;
-    const kpi = ((selectRows<KpiRow>(kpiRows[0]))[0]) ?? { total: 0, sent: 0, failed: 0, skipped: 0, unique_recipients: 0 };
+    const kpi = ((selectRows<KpiRow>(kpiRows[0]))[0]) ?? { total: 0, sent: 0, failed: 0, skipped: 0, unique_recipients: 0, unconfirmed: 0 };
     const occasions = (selectRows<OccasionRow>(occasionRows[0]));
     const days_series = (selectRows<DayRow>(dayRows[0]));
     const consent = (selectRows<ConsentRow>(consentRows[0]));
@@ -184,6 +186,7 @@ export default async function handler(req: Request, res: Response) {
         consecutiveFailDays: Number(scheduler.consecutive_fail_days),
       } : null,
       kpis: {
+        unconfirmed: Number(kpi.unconfirmed),
         total: Number(kpi.total),
         sent: Number(kpi.sent),
         failed: Number(kpi.failed),

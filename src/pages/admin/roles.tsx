@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useEffect, useCallback } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
@@ -494,7 +495,7 @@ export default function AdminRolesPage() {
                       <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center"
                         style={{ background: 'hsl(var(--muted))' }}>
                         {m.image
-                          ? <img src={m.image} alt="" className="w-full h-full object-cover" />
+                          ? <img src={uploadedMediaUrl(m.image)} alt="" className="w-full h-full object-cover" />
                           : <User className="w-4 h-4" style={{ color: 'hsl(var(--muted-foreground))' }} />}
                       </div>
 
