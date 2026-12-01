@@ -6,6 +6,7 @@ import AvatarWithFrame from './AvatarWithFrame';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from './ui/sheet';
 
 type Summary = {
+  starterProfile?: boolean;
   authorOfficial?: boolean;
   name: string | null;
   username: string | null;
@@ -59,11 +60,11 @@ function ProfileDetails({ slug, href }: { slug: string; href: string }) {
           {summary.username && <span className="break-all text-sm text-muted-foreground">@{summary.username}</span>}
         </div>
       </div>
-      <dl className="flex flex-wrap gap-x-5 text-sm">
+      {!summary.starterProfile && <dl className="flex flex-wrap gap-x-5 text-sm">
         <div className="flex items-baseline gap-1"><dt className="order-2">Coven</dt><dd className="font-semibold">{summary.covenCount.toLocaleString()}</dd></div>
         <div className="flex items-baseline gap-1"><dt className="order-2">{summary.followerCount === 1 ? 'Follower' : 'Followers'}</dt><dd className="font-semibold">{summary.followerCount.toLocaleString()}</dd></div>
         <div className="flex items-baseline gap-1"><dt className="order-2">Following</dt><dd className="font-semibold">{summary.followingCount?.toLocaleString() ?? '—'}</dd></div>
-      </dl>
+      </dl>}
       {summary.inCoven && <p className="text-sm text-primary">In your Coven</p>}
       {summary.bio && <p className="line-clamp-3 break-words text-sm">{summary.bio}</p>}
     </> : <p role="status" className="text-sm">{failed ? 'Profile preview unavailable.' : 'Loading profile…'}</p>}
