@@ -7,9 +7,9 @@ adb shell wm dismiss-keyguard
 # The app and its test APK are built before the emulator starts.
 adb install -t -r android/app/build/outputs/apk/debug/app-debug.apk
 adb install -t -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-report=$(adb shell am instrument -w -r com.spellful.app.test/androidx.test.runner.AndroidJUnitRunner)
-printf '%s\n' "$report"
-if ! grep -Fq 'OK (1 test)' <<< "$report"; then
+report=$(mktemp)
+adb shell am instrument -w -r com.spellful.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$report"
+if ! grep -Fq 'OK (1 test)' "$report"; then
   adb logcat -d -s AndroidRuntime:E TestRunner:E Capacitor/Console:E | tail -80
   exit 1
 fi
