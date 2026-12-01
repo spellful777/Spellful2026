@@ -1,3 +1,4 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { OWL_AVATAR, OWL_NAME, OWL_TAG } from '@/lib/owl-identity';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -80,7 +81,7 @@ function TourDialog({ onExit, onCloseForNow }: TourDialogProps) {
         <div className="flex items-center gap-3">
           <img alt="" src={OWL_AVATAR} width={56} height={56} className="size-14 shrink-0 rounded-full border border-primary/45 object-cover" />
           <div className="flex-1">
-            <p className="font-heading text-lg text-primary">{OWL_NAME}</p>
+            <p className="flex items-center gap-1.5 font-heading text-lg text-primary">{OWL_NAME}<OfficialAccountBadge official /></p>
             <p className="text-sm text-muted-foreground">{OWL_TAG} · Your tour guide</p>
           </div>
           <button type="button" disabled={saving} onClick={() => void leave()} className="min-h-11 rounded px-2 text-sm underline underline-offset-4">Skip tour</button>
