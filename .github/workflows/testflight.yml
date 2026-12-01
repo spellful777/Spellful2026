@@ -1,7 +1,7 @@
 name: Upload Spellful to TestFlight
 on:
   push:
-    branches: [release/spellful-8, release/app-store-20261130]
+    branches: [release/spellful-8, release/app-store-20261130, qa/reviewer-verification-20261201]
     paths: ['.github/workflows/testflight.yml']
   workflow_dispatch:
     inputs:
@@ -24,12 +24,14 @@ jobs:
       (github.event_name == 'workflow_dispatch' &&
         (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/spellful-8' || github.ref == 'refs/heads/codex/godaddy-production-start' || github.ref == 'refs/heads/release/app-store-20261130')) ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/release/spellful-8' || github.ref == 'refs/heads/release/app-store-20261130') &&
-        contains(github.event.head_commit.message, '[testflight]'))
+        contains(github.event.head_commit.message, '[testflight]')) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/qa/reviewer-verification-20261201' &&
+        contains(github.event.head_commit.message, '[testflight-14]'))
     environment: testflight
     runs-on: macos-26-intel
     timeout-minutes: 90
     env:
-      BUILD_NUMBER: ${{ inputs.build_number || '13' }}
+      BUILD_NUMBER: ${{ inputs.build_number || (github.ref == 'refs/heads/qa/reviewer-verification-20261201' && '14' || '13') }}
       IOS_RELEASE_TARGET: ${{ inputs.backend || 'production' }}
       VITE_IOS_API_ORIGIN: ${{ inputs.backend == 'staging' && 'https://staging.spellful.com' || 'https://spellful.com' }}
     steps:
