@@ -20,7 +20,7 @@ const MAX_ATTEMPTS = 3;
 const BASE_URL = 'https://spellful.com';
 const FEATURE_LINKS: Record<string, string> = {
   horoscope: `${BASE_URL}/horoscope`,
-  moon: `${BASE_URL}/moon`,
+  moon: `${BASE_URL}/moon-calendar`,
   tarot: `${BASE_URL}/tarot`,
   grimoire: `${BASE_URL}/grimoire`,
   community: `${BASE_URL}/community`,
@@ -42,11 +42,11 @@ function buildWelcomeHtml(firstName: string): string {
     paragraphs: [
       `We're so glad you're here! From all of us in The High Coven, thank you for joining our community. Whether you're exploring astrology, expanding your spiritual practice, or simply discovering a little magic in your everyday life, we're excited to have you with us.`,
       `Here are some wonderful places to start:`,
-      `<a href="${FEATURE_LINKS.horoscope}" style="color:#222;text-decoration:none;">🔮 <strong>Daily Horoscopes</strong></a> — Discover insights for your zodiac sign.<br>
-<a href="${FEATURE_LINKS.moon}" style="color:#222;text-decoration:none;">🌙 <strong>Moon Calendar</strong></a> — Explore moon phases and lunar events.<br>
-<a href="${FEATURE_LINKS.tarot}" style="color:#222;text-decoration:none;">🃏 <strong>Tarot</strong></a> — Explore cards and readings for reflection and inspiration.<br>
-<a href="${FEATURE_LINKS.grimoire}" style="color:#222;text-decoration:none;">📖 <strong>Your Grimoire</strong></a> — Keep your notes, discoveries, and personal magical knowledge together.<br>
-<a href="${FEATURE_LINKS.community}" style="color:#222;text-decoration:none;">🌿 <strong>Community</strong></a> — Meet fellow members, share ideas, and explore discussions.`,
+      `<a href="${FEATURE_LINKS.horoscope}" style="color:#D9B85C;text-decoration:underline;">🔮 <strong>Daily Horoscopes</strong></a> — Discover insights for your zodiac sign.`,
+      `<a href="${FEATURE_LINKS.moon}" style="color:#D9B85C;text-decoration:underline;">🌙 <strong>Moon Calendar</strong></a> — Explore moon phases and lunar events.`,
+      `<a href="${FEATURE_LINKS.tarot}" style="color:#D9B85C;text-decoration:underline;">🃏 <strong>Tarot</strong></a> — Explore cards and readings for reflection and inspiration.`,
+      `<a href="${FEATURE_LINKS.grimoire}" style="color:#D9B85C;text-decoration:underline;">📖 <strong>Your Grimoire</strong></a> — Keep your notes, discoveries, and personal magical knowledge together.`,
+      `<a href="${FEATURE_LINKS.community}" style="color:#D9B85C;text-decoration:underline;">🌿 <strong>Community</strong></a> — Meet fellow members, share ideas, and explore discussions.`,
       `Complete your profile, explore your favorite features, and make Spellful your own. There's no rush — your journey is yours to enjoy.`,
       `With love, light &amp; a little magic,<br><strong>The High Coven 💜</strong>`,
     ],
@@ -131,7 +131,7 @@ export async function sendWelcomeEmail(userId: string): Promise<void> {
       }
     }
 
-    const firstName = (u.name ?? '').split(' ')[0] ?? '';
+    const firstName = (u.name ?? '').trim().split(/\s+/)[0] ?? '';
 
     let messageId: string | undefined;
     try {
