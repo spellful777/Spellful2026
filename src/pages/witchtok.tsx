@@ -52,7 +52,7 @@ export default function WitchTokPage() {
         <section>
           <h2 className={heading}>Make your first grimoire entry</h2>
           <p>A grimoire is a working record of your craft. Divide one page into four parts for the source, your question, the practice, and a reflection. Under source, write the creator’s handle and the tradition they named. Under reflection, leave room for something you would change. When two creators give the same symbol different meanings, keeping both sources lets you return to each explanation.</p>
-          <p className="mt-3"><Link className={link} to="/seo-guides/how-to-create-a-grimoire/">Learn how to organize your first grimoire</Link>, or explore <Link className={link} to="/seo-guides/witchcraft-for-beginners/">witchcraft basics and the ethics of borrowing practices</Link>.</p>
+          <p className="mt-3"><Link className={link} to="/seo-guides/how-to-create-a-grimoire/">Learn how to organize a digital grimoire or Book of Shadows</Link>, or explore <Link className={link} to="/seo-guides/witchcraft-for-beginners/">witchcraft for beginners, from a first ritual to the ethics of borrowing practices</Link>.</p>
         </section>
         <section className="rounded-2xl border border-primary/30 bg-card p-5 sm:p-6">
           <h2 className={heading}>Find a witchcraft community beyond the comments</h2>
