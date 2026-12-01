@@ -4,11 +4,11 @@ import { seo_guide_tarot_beginners } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'how-to-read-tarot-for-beginners';
-const CANONICAL = 'https://spellful.com/seo-guides/how-to-read-tarot-for-beginners/';
+const CANONICAL = 'https://spellful.com/seo-guides/how-to-read-tarot-for-beginners';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "How to Read Tarot Cards for Beginners | Spellful";
 const ARTICLE_DESCRIPTION = "Learn tarot deck structure, simple spreads, question-setting, and an approachable method for your first reading.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/how-to-read-tarot-for-beginners/#article","headline":"How to Read Tarot Cards for Beginners","description":"Learn tarot deck structure, simple spreads, question-setting, and an approachable method for your first reading.","url":"https://spellful.com/seo-guides/how-to-read-tarot-for-beginners/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/how-to-read-tarot-for-beginners#article","headline":"How to Read Tarot Cards for Beginners","description":"Learn tarot deck structure, simple spreads, question-setting, and an approachable method for your first reading.","url":"https://spellful.com/seo-guides/how-to-read-tarot-for-beginners","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function HowToReadTarotPage() {
   return (

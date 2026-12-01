@@ -4,11 +4,11 @@ import { seo_guide_witchcraft } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'witchcraft-for-beginners';
-const CANONICAL = 'https://spellful.com/seo-guides/witchcraft-for-beginners/';
+const CANONICAL = 'https://spellful.com/seo-guides/witchcraft-for-beginners';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "Witchcraft for Beginners: Where to Start | Spellful";
 const ARTICLE_DESCRIPTION = "A welcoming, practical introduction to witchcraft traditions, ethical exploration, journaling, and simple low-risk practices.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/witchcraft-for-beginners/#article","headline":"Witchcraft for Beginners: Where to Start","description":"A welcoming, practical introduction to witchcraft traditions, ethical exploration, journaling, and simple low-risk practices.","url":"https://spellful.com/seo-guides/witchcraft-for-beginners/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/witchcraft-for-beginners#article","headline":"Witchcraft for Beginners: Where to Start","description":"A welcoming, practical introduction to witchcraft traditions, ethical exploration, journaling, and simple low-risk practices.","url":"https://spellful.com/seo-guides/witchcraft-for-beginners","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function WitchcraftForBeginnersPage() {
   return (

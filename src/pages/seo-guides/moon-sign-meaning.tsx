@@ -4,11 +4,11 @@ import { seo_guide_moon_sign } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'moon-sign-meaning';
-const CANONICAL = 'https://spellful.com/seo-guides/moon-sign-meaning/';
+const CANONICAL = 'https://spellful.com/seo-guides/moon-sign-meaning';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "What Does Your Moon Sign Mean? | Spellful";
 const ARTICLE_DESCRIPTION = "Explore the traditional meaning of Moon signs, emotional themes, and how to use lunar astrology thoughtfully.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/moon-sign-meaning/#article","headline":"What Does Your Moon Sign Mean?","description":"Explore the traditional meaning of Moon signs, emotional themes, and how to use lunar astrology thoughtfully.","url":"https://spellful.com/seo-guides/moon-sign-meaning/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/moon-sign-meaning#article","headline":"What Does Your Moon Sign Mean?","description":"Explore the traditional meaning of Moon signs, emotional themes, and how to use lunar astrology thoughtfully.","url":"https://spellful.com/seo-guides/moon-sign-meaning","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function MoonSignMeaningPage() {
   return (

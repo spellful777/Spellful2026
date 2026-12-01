@@ -4,11 +4,11 @@ import { seo_guide_moon_calendar } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'how-to-use-a-moon-calendar';
-const CANONICAL = 'https://spellful.com/seo-guides/how-to-use-a-moon-calendar/';
+const CANONICAL = 'https://spellful.com/seo-guides/how-to-use-a-moon-calendar';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "How to Use a Moon Calendar | Spellful";
 const ARTICLE_DESCRIPTION = "Read moon phases, local dates, zodiac labels, and lunar events without confusing astronomy with spiritual interpretation.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/how-to-use-a-moon-calendar/#article","headline":"How to Use a Moon Calendar","description":"Read moon phases, local dates, zodiac labels, and lunar events without confusing astronomy with spiritual interpretation.","url":"https://spellful.com/seo-guides/how-to-use-a-moon-calendar/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/how-to-use-a-moon-calendar#article","headline":"How to Use a Moon Calendar","description":"Read moon phases, local dates, zodiac labels, and lunar events without confusing astronomy with spiritual interpretation.","url":"https://spellful.com/seo-guides/how-to-use-a-moon-calendar","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function HowToUseMoonCalendarPage() {
   return (

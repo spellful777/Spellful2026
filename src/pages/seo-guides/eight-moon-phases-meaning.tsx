@@ -4,11 +4,11 @@ import { seo_guide_moon_phases } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'eight-moon-phases-meaning';
-const CANONICAL = 'https://spellful.com/seo-guides/eight-moon-phases-meaning/';
+const CANONICAL = 'https://spellful.com/seo-guides/eight-moon-phases-meaning';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "The Eight Moon Phases and Their Meanings | Spellful";
 const ARTICLE_DESCRIPTION = "Learn the astronomical sequence of lunar phases and the symbolic meanings often used in moon-magic traditions.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/eight-moon-phases-meaning/#article","headline":"The Eight Moon Phases and Their Meanings","description":"Learn the astronomical sequence of lunar phases and the symbolic meanings often used in moon-magic traditions.","url":"https://spellful.com/seo-guides/eight-moon-phases-meaning/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/eight-moon-phases-meaning#article","headline":"The Eight Moon Phases and Their Meanings","description":"Learn the astronomical sequence of lunar phases and the symbolic meanings often used in moon-magic traditions.","url":"https://spellful.com/seo-guides/eight-moon-phases-meaning","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function EightMoonPhasesPage() {
   return (

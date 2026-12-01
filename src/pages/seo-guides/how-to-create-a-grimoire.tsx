@@ -4,11 +4,11 @@ import { seo_guide_grimoire } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'how-to-create-a-grimoire';
-const CANONICAL = 'https://spellful.com/seo-guides/how-to-create-a-grimoire/';
+const CANONICAL = 'https://spellful.com/seo-guides/how-to-create-a-grimoire';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "How to Create Your First Grimoire | Spellful";
 const ARTICLE_DESCRIPTION = "Create a personal grimoire with useful sections for notes, correspondences, rituals, and reflections — without expensive supplies.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/how-to-create-a-grimoire/#article","headline":"How to Create Your First Grimoire","description":"Create a personal grimoire with useful sections for notes, correspondences, rituals, and reflections — without expensive supplies.","url":"https://spellful.com/seo-guides/how-to-create-a-grimoire/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/how-to-create-a-grimoire#article","headline":"How to Create Your First Grimoire","description":"Create a personal grimoire with useful sections for notes, correspondences, rituals, and reflections — without expensive supplies.","url":"https://spellful.com/seo-guides/how-to-create-a-grimoire","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function HowToCreateGrimoirePage() {
   return (

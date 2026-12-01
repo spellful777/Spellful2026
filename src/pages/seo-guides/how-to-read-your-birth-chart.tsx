@@ -4,11 +4,11 @@ import { seo_guide_birth_chart } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'how-to-read-your-birth-chart';
-const CANONICAL = 'https://spellful.com/seo-guides/how-to-read-your-birth-chart/';
+const CANONICAL = 'https://spellful.com/seo-guides/how-to-read-your-birth-chart';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "How to Read Your Birth Chart: A Beginner's Guide | Spellful";
 const ARTICLE_DESCRIPTION = "Learn the essential parts of a natal chart, from planets and signs to houses and aspects, with a beginner-friendly reading method.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/how-to-read-your-birth-chart/#article","headline":"How to Read Your Birth Chart: A Beginner's Guide","description":"Learn the essential parts of a natal chart, from planets and signs to houses and aspects, with a beginner-friendly reading method.","url":"https://spellful.com/seo-guides/how-to-read-your-birth-chart/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/how-to-read-your-birth-chart#article","headline":"How to Read Your Birth Chart: A Beginner's Guide","description":"Learn the essential parts of a natal chart, from planets and signs to houses and aspects, with a beginner-friendly reading method.","url":"https://spellful.com/seo-guides/how-to-read-your-birth-chart","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function HowToReadYourBirthChartPage() {
   return (

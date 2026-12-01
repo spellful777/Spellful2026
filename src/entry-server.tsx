@@ -112,5 +112,6 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
         .join('\n')
     : '';
 
-  return { html, head, status: context.statusCode ?? 200 };
+  const status = context.matches.some(match => match.route.id === 'airo-not-found') ? 404 : (context.statusCode ?? 200);
+  return { html, head, status };
 }

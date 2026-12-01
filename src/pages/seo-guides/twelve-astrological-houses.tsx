@@ -4,11 +4,11 @@ import { seo_guide_houses } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 
 const SLUG = 'twelve-astrological-houses';
-const CANONICAL = 'https://spellful.com/seo-guides/twelve-astrological-houses/';
+const CANONICAL = 'https://spellful.com/seo-guides/twelve-astrological-houses';
 const SITE_URL = 'https://spellful.com';
 const ARTICLE_TITLE = "What Are the 12 Astrological Houses? | Spellful";
 const ARTICLE_DESCRIPTION = "A clear guide to the twelve houses of a birth chart and the life themes astrologers traditionally associate with each.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/twelve-astrological-houses/#article","headline":"What Are the 12 Astrological Houses?","description":"A clear guide to the twelve houses of a birth chart and the life themes astrologers traditionally associate with each.","url":"https://spellful.com/seo-guides/twelve-astrological-houses/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/twelve-astrological-houses#article","headline":"What Are the 12 Astrological Houses?","description":"A clear guide to the twelve houses of a birth chart and the life themes astrologers traditionally associate with each.","url":"https://spellful.com/seo-guides/twelve-astrological-houses","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
 
 export default function TwelveAstrologicalHousesPage() {
   return (

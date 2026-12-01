@@ -204,7 +204,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const discoverAfter = Math.min(3, posts.length) - 1;
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
     <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
-    <Helmet><title>{viewer ? 'Community | Spellful' : 'Spellful Social · Public community'}</title></Helmet>
+    <Helmet><title>{viewer ? 'Community | Spellful' : 'Spellful Social | Free Spiritual Community for Tarot & Astrology'}</title></Helmet>
     <HomeSocialMenu community visitor={!viewer} username={username} memberId={viewer} image={image} />
     {viewer && !draft && !keyboard && <button ref={postButton} type="button" className="feed-compose-button gold-action" aria-label="New post" onClick={() => openComposer()}>
       <SquarePen size={20} aria-hidden="true" />Post
@@ -223,7 +223,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
         <img className="feed-tab-wordmark feed-tab-wordmark--forums" src={forumsTab} alt="Forums" />
       </Link>
     </nav>
-    {!viewer && !forums && !personal && <section className="rounded-xl border border-primary/30 bg-card p-3"><h2 className="font-heading text-lg">Find your people on Spellful</h2><p className="my-2 text-sm text-muted-foreground">Read public conversations freely. Create an account to post, reply, follow members, build your Coven and personalize your profile.</p><div className="flex flex-wrap items-center gap-3"><Link className="social-primary" to="/signup?from=community">Create free account</Link><Link className="text-sm text-primary" to="/login?redirect=%2Fcommunity">Sign in</Link></div></section>}
+    {!viewer && !forums && !personal && <section className="rounded-xl border border-primary/30 bg-card p-3"><h1 className="font-heading text-lg">Find your spiritual community on Spellful</h1><p className="my-2 text-sm text-muted-foreground">Explore public conversations about tarot, astrology, moon magic and witchcraft. Create an account to post, reply, follow members, build your Coven and personalize your profile.</p><div className="flex flex-wrap items-center gap-3"><Link className="social-primary" to="/signup?from=community">Create free account</Link><Link className="text-sm text-primary" to="/login?redirect=%2Fcommunity">Sign in</Link></div></section>}
     {!anchorPresent && editorCard}
     {published && published !== dismissedReceipt && <PostPublishedNotice postId={published} onDismiss={() => setDismissedReceipt(published)} />}
     {published && !following && receipt.post && !posts.some(post => post.id === published) &&
