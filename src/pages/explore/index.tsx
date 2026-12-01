@@ -1,3 +1,4 @@
+import { folkloreEntries, folklorePath } from '@/lib/folklore-data';
 import ExploreSocial from '@/components/ExploreSocial';
 import { useSession } from '@/lib/auth/auth-client';
 /**
@@ -83,6 +84,7 @@ const CATEGORIES: ExploreCategory[] = [
     color: 'hsl(var(--accent))',
     items: [
       { label: 'Spellful Academy', href: '/learn', icon: <GraduationCap className="w-5 h-5" />, desc: '25 free guided lessons', tags: ['learn', 'academy', 'lessons', 'beginner'] },
+      { label: 'Folklore Library', href: '/folklore', icon: <BookOpen className="w-5 h-5" />, desc: 'Mythology, folk magic & seasonal traditions', tags: ['folklore', 'witchcraft', 'mythology', 'deities', 'folk magic', 'history', 'witchtok'] },
       { label: 'Resources', href: '/resources', icon: <BookOpen className="w-5 h-5" />, desc: 'Guides, spreads & references', tags: ['resources', 'guides', 'reference'] },
     ],
   },
@@ -113,7 +115,8 @@ function addRecent(key: string, href: string) {
 
 function SearchResults({ query, onNavigate }: { query: string; onNavigate: (href: string) => void }) {
   const q = query.toLowerCase().trim();
-  const results = ALL_ITEMS.filter(
+  const folkloreItems: ExploreItem[] = folkloreEntries.map(entry => ({ label: entry.title, href: folklorePath(entry.slug), icon: <BookOpen className="w-5 h-5" />, desc: entry.culture + ' · ' + entry.category, tags: [...entry.tags, entry.category.toLowerCase(), entry.culture.toLowerCase()] }));
+  const results = [...ALL_ITEMS, ...folkloreItems].filter(
     (item) =>
       item.label.toLowerCase().includes(q) ||
       item.desc.toLowerCase().includes(q) ||
