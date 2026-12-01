@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { useState, useEffect, useCallback } from 'react';
 import { getMoonPhase } from '@/lib/moon-phase-engine';
 import { Link, useSearchParams } from 'react-router';
@@ -1071,6 +1072,7 @@ export default function SpellsPage() {
             </div>
           </motion.div>
         </section>
+      <FolkloreLink query="folk magic" description="Discover the documented history and folklore behind magical practices." />
       </main>
     </>
   );
