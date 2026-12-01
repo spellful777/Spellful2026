@@ -2,7 +2,8 @@
 from pathlib import Path
 from PIL import Image
 
-assets = Path("android/app/src/main/assets/public/assets")
+public = Path("android/app/src/main/assets/public")
+assets = public / "assets"
 for path in (assets / "media").rglob("*.png"):
     if path.stat().st_size < 1_000_000:
         continue
@@ -13,5 +14,5 @@ for path in (assets / "media").rglob("*.png"):
         source.save(path)
 # The source project includes internal planning documents among its public files.
 # They aren't referenced by the app or needed in a Play download.
-for path in assets.glob("*.docx"):
+for path in public.rglob("*.docx"):
     path.unlink()
