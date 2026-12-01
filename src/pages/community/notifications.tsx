@@ -1,4 +1,5 @@
 import { uploadedMediaUrl } from '@/lib/native-api';
+import MyCoven from '@/components/MyCoven';
 import { COMMUNITY_REQUESTS } from '@/lib/community-navigation';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import { useState, useEffect, useCallback } from 'react';
@@ -69,7 +70,7 @@ function NotifRow({
   const isConversation = ['unavailable','direct_reply','reply','like'].includes(notif.type);
   const ago = formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true });
   const isMuted = notif.postId ? mutedPostIds.has(notif.postId) : false;
-  const typeLabel = notif.type === 'owl_staff' ? 'Staff follow-up' : notif.type === 'owl' ? 'sent you a private message' : notif.type === 'unavailable' ? 'Unavailable' : notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
+  const typeLabel = notif.type === 'owl_staff' ? 'Staff follow-up' : notif.type === 'owl' ? 'sent you an update' : notif.type === 'unavailable' ? 'Unavailable' : notif.type === 'conversation' ? 'New replies' : notif.type === 'direct_reply' ? 'replied directly to you' : notif.type === 'follow_up'
     ? 'Follow-up'
     : community_notifications.types[notif.type] ?? community_notifications.types.system;
 
@@ -319,6 +320,7 @@ export default function NotificationsPage() {
         </div>
 
         <div className="max-w-2xl mx-auto px-4 py-8">
+          {session?.user?.id && <MyCoven key={session.user.id} currentUserId={session.user.id} requestsOnly />}
           {loading && notifications.length === 0 ? (
             <div className="space-y-3">
               {[...Array(5)].map((_, i) => (
