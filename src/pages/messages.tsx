@@ -254,10 +254,10 @@ function DesktopThread({
       <div className="flex items-center gap-3 p-4" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
         <button
           type="button"
-          onClick={() => { if (activeOtherUser?.username) navigate(`/u/${activeOtherUser.username}`); }}
+          onClick={() => { if (activeOtherUser) navigate(`/u/${encodeURIComponent(activeOtherUser.username || '~' + activeOtherUser.id)}`); }}
           className="relative flex-shrink-0 cursor-pointer disabled:cursor-default"
-          disabled={!activeOtherUser?.username}
-          aria-label={activeOtherUser?.username ? `View ${activeOtherUser.name ?? activeOtherUser.username}'s profile` : undefined}>
+          disabled={!activeOtherUser}
+          aria-label={activeOtherUser ? `View ${activeOtherUser.name ?? activeOtherUser.username ?? 'member'}'s profile` : undefined}>
           <Avatar user={activeOtherUser} size={36} />
           {activeOtherUser && (
             <div className="absolute -bottom-0.5 -right-0.5">
@@ -267,10 +267,10 @@ function DesktopThread({
         </button>
         <button
           type="button"
-          onClick={() => { if (activeOtherUser?.username) navigate(`/u/${activeOtherUser.username}`); }}
+          onClick={() => { if (activeOtherUser) navigate(`/u/${encodeURIComponent(activeOtherUser.username || '~' + activeOtherUser.id)}`); }}
           className="flex-1 min-w-0 text-left cursor-pointer disabled:cursor-default"
-          disabled={!activeOtherUser?.username}
-          aria-label={activeOtherUser?.username ? `View ${activeOtherUser.name ?? activeOtherUser.username}'s profile` : undefined}>
+          disabled={!activeOtherUser}
+          aria-label={activeOtherUser ? `View ${activeOtherUser.name ?? activeOtherUser.username ?? 'member'}'s profile` : undefined}>
           <p className="font-medium text-sm truncate hover:underline" style={{ color: 'hsl(var(--foreground))' }}>
             {activeOtherUser?.name ?? activeOtherUser?.username ?? 'Unknown'}
           </p>
@@ -3142,10 +3142,10 @@ export default function MessagesPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { if (activeOtherUser?.username) navigate(`/u/${activeOtherUser.username}`); }}
+                  onClick={() => { if (activeOtherUser) navigate(`/u/${encodeURIComponent(activeOtherUser.username || '~' + activeOtherUser.id)}`); }}
                   className="min-w-0 flex-1 flex flex-col items-center gap-0.5 cursor-pointer disabled:cursor-default"
-                  disabled={!activeOtherUser?.username}
-                  aria-label={activeOtherUser?.username ? `View ${activeOtherUser.name ?? activeOtherUser.username}'s profile` : undefined}>
+                  disabled={!activeOtherUser}
+                  aria-label={activeOtherUser ? `View ${activeOtherUser.name ?? activeOtherUser.username ?? 'member'}'s profile` : undefined}>
                   <span className="relative">
                     <Avatar user={activeOtherUser} size={32} />
                     {activeOtherUser && (
@@ -4137,10 +4137,10 @@ export default function MessagesPage() {
                       borderBottom: '1px solid hsl(var(--border))',
                     }}>
                     <a
-                      href={conv.otherUser?.username ? `/u/${conv.otherUser.username}` : undefined}
+                      href={conv.otherUser ? `/u/${encodeURIComponent(conv.otherUser.username || '~' + conv.otherUser.id)}` : undefined}
                       onClick={e => e.stopPropagation()}
                       className="relative flex-shrink-0"
-                      aria-label={conv.otherUser?.username ? `View ${conv.otherUser.name ?? conv.otherUser.username}'s profile` : undefined}>
+                      aria-label={conv.otherUser ? `View ${conv.otherUser.name ?? conv.otherUser.username ?? 'member'}'s profile` : undefined}>
                       <Avatar user={conv.otherUser} size={40} />
                       {conv.otherUser && (
                         <div className="absolute -bottom-0.5 -right-0.5">
