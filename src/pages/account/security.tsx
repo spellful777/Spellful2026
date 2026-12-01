@@ -1,8 +1,12 @@
 /**
  * /account/security — Password, sessions, account deletion
  */
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useSearchParams, Link, Navigate } from 'react-router';
+import AccountTwoFactorSettings from '@/components/AccountTwoFactorSettings';
+import type { AccountSecurityStatus } from '@/lib/account-security-client';
+import { toSafeInternalPath } from '@/lib/auth/safe-redirect';
+import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, validatePasswordFormat } from '@/lib/password-policy';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useSession } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
@@ -26,8 +30,12 @@ interface SessionRow {
 interface PasswordForm { current: string; next: string; confirm: string; }
 
 export default function SecurityPage() {
-  const { data: session } = useSession();
+  const { data: session, refetch, isPending, sessionCheckFailed } = useSession();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = toSafeInternalPath(searchParams.get('redirect'));
+  const [securityStatus, setSecurityStatus] = useState<AccountSecurityStatus | null>(null);
+  const [securityRefresh, setSecurityRefresh] = useState(0);
 
   // Password
   const [showPasswordForm, setShowPasswordForm] = useState(false);
@@ -36,9 +44,15 @@ export default function SecurityPage() {
   const [pwStatus, setPwStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [pwError, setPwError] = useState('');
 
+  useEffect(() => {
+    if (securityStatus?.passwordResetRequired) setShowPasswordForm(true);
+  }, [securityStatus?.passwordResetRequired]);
+
   // Sessions
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sessionsError, setSessionsError] = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
   const [revoking, setRevoking] = useState<string | null>(null);
 
   // Account deletion
@@ -48,28 +62,40 @@ export default function SecurityPage() {
   const [deleteError, setDeleteError] = useState('');
   const [scheduledDeletion, setScheduledDeletion] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch('/api/account/sessions', { credentials: 'include' })
-      .then((r) => r.json())
-      .then((d: { sessions?: SessionRow[] }) => { setSessions(d.sessions ?? []); })
-      .catch(() => {})
-      .finally(() => setSessionsLoading(false));
+  const loadSessions = useCallback(async () => {
+    setSessionsLoading(true);
+    setSessionsError('');
+    try {
+      const response = await fetch('/api/account/sessions', { credentials: 'include', cache: 'no-store' });
+      if (!response.ok) throw new Error('Could not load your active sessions. Verify your account security and try again.');
+      const body = await response.json() as { sessions?: SessionRow[] };
+      if (!Array.isArray(body.sessions)) throw new Error('Could not confirm your active sessions. Please try again.');
+      setSessions(body.sessions);
+    } catch (err) { setSessionsError(err instanceof Error ? err.message : 'Could not load your sessions.'); }
+    finally { setSessionsLoading(false); }
   }, []);
+
+  useEffect(() => { if (session?.user) void loadSessions(); }, [session?.user.id, loadSessions]);
 
   async function handlePasswordChange(e: React.FormEvent) {
     e.preventDefault();
     setPwError('');
+    if (securityStatus?.passwordResetRequired) { setPwError('Use the email recovery link to reset this password.'); return; }
     if (pwForm.next !== pwForm.confirm) { setPwError('New passwords do not match.'); return; }
-    if (pwForm.next.length < 12) { setPwError('Password must be at least 12 characters.'); return; }
+    const formatError = validatePasswordFormat(pwForm.next);
+    if (formatError) { setPwError(formatError); return; }
     setPwStatus('saving');
     try {
       const res = await fetch('/api/account/password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ currentPassword: pwForm.current, newPassword: pwForm.next }),
       });
       if (res.ok) {
         setPwStatus('saved');
+        setSecurityRefresh(v => v + 1);
+        await refetch();
         setPwForm({ current: '', next: '', confirm: '' });
         setTimeout(() => { setPwStatus('idle'); setShowPasswordForm(false); }, 2000);
       } else {
@@ -85,10 +111,14 @@ export default function SecurityPage() {
 
   async function revokeSession(id: string) {
     setRevoking(id);
+    setSessionsError('');
+    setSessionNotice('');
     try {
-      await fetch(`/api/account/sessions/${id}`, { method: 'DELETE', credentials: 'include' });
-      setSessions((s) => s.filter((x) => x.id !== id));
-    } catch { /* silently ignore */ }
+      const response = await fetch(`/api/account/sessions/${id}`, { method: 'DELETE', credentials: 'include' });
+      if (!response.ok) throw new Error('That device could not be signed out. Please try again.');
+      setSessions((items) => items.filter((item) => item.id !== id));
+      setSessionNotice('That device was signed out.');
+    } catch (err) { setSessionsError(err instanceof Error ? err.message : 'Could not sign out that device.'); }
     finally { setRevoking(null); }
   }
 
@@ -121,14 +151,21 @@ export default function SecurityPage() {
 
   async function handleCancelDeletion() {
     try {
-      await fetch('/api/account/delete', { method: 'DELETE', credentials: 'include' });
+      const response = await fetch('/api/account/delete', { method: 'DELETE', credentials: 'include' });
+      if (!response.ok) throw new Error('Could not cancel account deletion. Please try again.');
       setDeleteStatus('idle');
       setScheduledDeletion(null);
-    } catch { /* silently ignore */ }
+      setDeleteError('');
+    } catch (err) { setDeleteError(err instanceof Error ? err.message : 'Could not cancel account deletion.'); }
   }
 
+  if (isPending) return <main className="min-h-screen flex items-center justify-center"><p role="status" className="text-muted-foreground">Checking your session…</p></main>;
+  if (sessionCheckFailed) return <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-5 text-center">
+    <p role="alert">We couldn’t check your session. Please try again.</p><Button onClick={() => void refetch()}>Retry</Button>
+  </main>;
   if (!session?.user) {
-    return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading…</p></main>;
+    const back = '/account/security' + (returnTo ? '?redirect=' + encodeURIComponent(returnTo) : '');
+    return <Navigate replace to={'/login?redirect=' + encodeURIComponent(back)} />;
   }
 
   return (
@@ -151,11 +188,18 @@ export default function SecurityPage() {
 
         <h1 className="font-serif text-2xl font-semibold text-foreground mb-6">Security</h1>
 
+        {securityStatus?.passwordResetRequired && <div role="alert" className="mb-5 rounded-xl border border-primary/40 bg-primary/10 p-4 text-sm space-y-2">
+          <p className="font-medium text-foreground">Please reset your password to secure your account.</p>
+          <p className="text-muted-foreground">To confirm it’s you, reset your password using the code sent to your verified email address.</p>
+          <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">Reset password by email</Link>
+        </div>}
+
         {/* ── Password ──────────────────────────────────────────────────────── */}
         <section className="mb-5">
           <button
             type="button"
             onClick={() => setShowPasswordForm((v) => !v)}
+            disabled={!!securityStatus?.passwordResetRequired}
             className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl border transition-colors hover:border-primary/40"
             style={{ background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}
           >
@@ -170,7 +214,7 @@ export default function SecurityPage() {
             )}
           </button>
 
-          {showPasswordForm && (
+          {showPasswordForm && !securityStatus?.passwordResetRequired && (
             <form
               onSubmit={(e) => { void handlePasswordChange(e); }}
               className="mt-2 rounded-2xl border px-4 py-4 space-y-4"
@@ -182,6 +226,7 @@ export default function SecurityPage() {
                   <Input
                     id="current-pw"
                     type={showPw ? 'text' : 'password'}
+                    autoComplete="current-password"
                     value={pwForm.current}
                     onChange={(e) => setPwForm((f) => ({ ...f, current: e.target.value }))}
                     className="bg-muted border-border pr-10"
@@ -190,6 +235,7 @@ export default function SecurityPage() {
                   <button
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
+                    aria-label={showPw ? 'Hide passwords' : 'Show passwords'}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -201,6 +247,8 @@ export default function SecurityPage() {
                 <Input
                   id="new-pw"
                   type={showPw ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={PASSWORD_MIN_LENGTH}
                   value={pwForm.next}
                   onChange={(e) => setPwForm((f) => ({ ...f, next: e.target.value }))}
                   className="bg-muted border-border"
@@ -212,19 +260,26 @@ export default function SecurityPage() {
                 <Input
                   id="confirm-pw"
                   type={showPw ? 'text' : 'password'}
+                  autoComplete="new-password"
                   value={pwForm.confirm}
                   onChange={(e) => setPwForm((f) => ({ ...f, confirm: e.target.value }))}
                   className="bg-muted border-border"
                   required
                 />
               </div>
-              {pwError && <p className="text-sm text-destructive">{pwError}</p>}
+              <p className="text-sm text-muted-foreground">Use {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} characters. Choose a unique passphrase or use your password manager. Other devices will be signed out.</p>
+              {pwError && <p role="alert" className="text-sm text-destructive">{pwError}</p>}
+              {pwStatus === 'saved' && <p role="status" className="text-sm text-primary">Your password was updated.</p>}
               <Button type="submit" disabled={pwStatus === 'saving'} className="bg-primary text-primary-foreground">
                 {pwStatus === 'saving' ? 'Updating…' : pwStatus === 'saved' ? 'Updated ✓' : 'Update Password'}
               </Button>
             </form>
           )}
         </section>
+
+        <div className="mb-5">
+          <AccountTwoFactorSettings onChanged={async () => { await refetch(); await loadSessions(); }} onStatusChange={setSecurityStatus} refreshKey={securityRefresh} onReady={returnTo ? () => navigate(returnTo, { replace: true }) : undefined} />
+        </div>
 
         {/* ── Active sessions ───────────────────────────────────────────────── */}
         <section className="mb-5">
@@ -235,9 +290,11 @@ export default function SecurityPage() {
             className="rounded-2xl border overflow-hidden divide-y"
             style={{ background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}
           >
+            {sessionsError && <div className="px-4 py-3 space-y-2"><p role="alert" className="text-sm text-destructive">{sessionsError}</p><Button variant="outline" onClick={() => void loadSessions()} className="min-h-11">Retry sessions</Button></div>}
+            {sessionNotice && <p role="status" className="px-4 py-3 text-sm text-primary">{sessionNotice}</p>}
             {sessionsLoading ? (
               <p className="px-4 py-3 text-sm text-muted-foreground">Loading sessions…</p>
-            ) : sessions.length === 0 ? (
+            ) : sessions.length === 0 && !sessionsError ? (
               <p className="px-4 py-3 text-sm text-muted-foreground">No active sessions found.</p>
             ) : (
               sessions.map((s) => (
@@ -309,6 +366,7 @@ export default function SecurityPage() {
               >
                 Cancel deletion
               </Button>
+              {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
             </div>
           ) : (
             <div

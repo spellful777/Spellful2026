@@ -57,7 +57,15 @@ if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
     const sessionRead = method === 'GET' &&
       /^\/api\/(conversations|messages|groups|presence|profile|keys|message-requests)(?:\/|$)/.test(url.pathname);
     const tourWrite = method === 'PUT' && url.pathname === '/api/account/member-tour';
-    if ((authPath || sessionRead || tourWrite) && (local || url.origin === apiOrigin)) {
+    const headers = new Headers(input instanceof Request ? input.headers : undefined);
+    new Headers(init?.headers).forEach((value, key) => headers.set(key, value));
+    const contentType = headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    const explicitBody = init?.body;
+    const multipart = (typeof FormData !== 'undefined' && explicitBody instanceof FormData) ||
+      contentType === 'multipart/form-data';
+    const accountJson = /^\/api\/account(?:\/|$)/.test(url.pathname) && !multipart &&
+      (['GET', 'HEAD', 'DELETE'].includes(method) || contentType === 'application/json');
+    if ((authPath || sessionRead || tourWrite || accountJson) && (local || url.origin === apiOrigin)) {
       const target = apiOrigin + url.pathname + url.search;
       const request = input instanceof Request ? new Request(input, init) : new Request(target, init);
       return fetchNativeJson(target, request);

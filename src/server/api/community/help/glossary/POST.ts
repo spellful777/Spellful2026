@@ -5,10 +5,11 @@ import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityGlossary } from '@/server/db/schema.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+import { hasRole } from '@/server/lib/require-role.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
-  if (!session?.user?.id || !(session.user as { isAdmin?: boolean }).isAdmin) {
+  if (!session?.user?.id || !hasRole(session, 'admin')) {
     return res.status(403).json({ error: 'Admin access required' });
   }
 

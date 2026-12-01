@@ -13,6 +13,7 @@ import Breadcrumbs from '@/components/Breadcrumbs';
 import BackToTop from '@/components/BackToTop';
 import RecentlyVisited, { useRecentPages } from '@/components/RecentlyVisited';
 import MemberWalkthrough from '@/components/MemberWalkthrough';
+import AccountSecurityGate from '@/components/AccountSecurityGate';
 import CovenAlertToast from '@/components/CovenAlertToast';
 
 /**
@@ -86,13 +87,13 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           pb-16 on mobile so the fixed bottom nav never covers page content */}
       <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
         {!communityHome && !exploreHome && <Breadcrumbs />}
-        {children}
+        <AccountSecurityGate>{children}</AccountSecurityGate>
       </div>
       {communityHome ? <div className="hidden md:block"><Footer /></div> : <Footer />}
       <MobileBottomNav />
       {!communityHome && !exploreHome && <BackToTop />}
       {!communityHome && <RecentlyVisited />}
-      {!isPending && viewerId && !['/signup', '/login'].includes(pathname.replace(/\/$/, '')) && (
+      {!isPending && viewerId && !['/signup', '/login', '/account/security', '/forgot-password'].includes(pathname.replace(/\/$/, '')) && (
         <MemberWalkthrough key={viewerId} memberId={viewerId}
           pending={'memberTourPending' in session.user && session.user.memberTourPending === true} />
       )}

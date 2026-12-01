@@ -7,6 +7,7 @@ import { toSafeInternalPath } from '@/lib/auth/safe-redirect';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { authClient, useSession } from '@/lib/auth/auth-client';
+import { PASSWORD_MIN_LENGTH, PASSWORD_GUIDANCE, validatePasswordFormat } from '@/lib/password-policy';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -115,6 +116,8 @@ export default function SignupPage() {
     if (fmtErr) { setError(usernameErrorMessage(fmtErr)); return; }
     if (usernameAvailable === false) { setError('That username is already taken. Please choose another.'); return; }
     if (usernameAvailable === null || usernameChecking) { setError('Please wait while we check your username.'); return; }
+    const passwordError = validatePasswordFormat(password);
+    if (passwordError) { setError(passwordError); return; }
     setLoading(true);
     try {
       const registration = { name, email, password, marketingConsent: { birthday: consentBirthday, moon_seasonal: consentMoon, community: consentCommunity } };
@@ -347,14 +350,14 @@ export default function SignupPage() {
                     <div className="relative">
                       <Input id="password" type={showPassword ? 'text' : 'password'} value={password}
                         onChange={e => setPassword(e.target.value)} placeholder="••••••••" required
-                        autoComplete="new-password" className="bg-muted border-border pr-10" minLength={12} />
+                        autoComplete="new-password" className="bg-muted border-border pr-10" minLength={PASSWORD_MIN_LENGTH} />
                       <button type="button" onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}>
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">Minimum 12 characters</p>
+                    <p className="text-sm text-muted-foreground">{PASSWORD_GUIDANCE}</p>
                   </div>
 
                   {/* ── How did you hear about us? ── */}

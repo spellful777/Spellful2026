@@ -1,6 +1,9 @@
 import { OWL_AVATAR } from '@/lib/spellful-owl';
 import BigThreeSummary from '@/components/BigThreeSummary';
 import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
+import AccountTwoFactorSettings from '@/components/AccountTwoFactorSettings';
+import type { AccountSecurityStatus } from '@/lib/account-security-client';
+import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, validatePasswordFormat } from '@/lib/password-policy';
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
 import AvatarUpload from '@/components/AvatarUpload';
 import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
@@ -17,10 +20,9 @@ import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import {
   User, Star, LogOut, Sparkles, Eye, EyeOff,
-  ShieldCheck, ShieldOff, Shield, Smartphone, Key, Check, X, QrCode,
+  ShieldCheck, ShieldOff, Shield, Key, Check,
   Globe, Lock, Users, Monitor, Trash2, Activity, Bell, MessageSquare as MessageSquareIcon,
   Download, AlertTriangle, Sliders, Type, Contrast, Wand2, CheckCircle2, Award, Crown, ChevronRight,
 } from 'lucide-react';
@@ -84,147 +86,6 @@ function CardHeading({ icon: Icon, children, className }: { icon: React.ElementT
   );
 }
 
-// ── 2FA Setup Modal ───────────────────────────────────────────────────────────
-function TwoFaSetup({ onClose, onEnabled }: { onClose: () => void; onEnabled: () => void }) {
-  const [step, setStep] = useState<'choice' | 'totp-qr' | 'totp-verify' | 'done'>('choice');
-  const [qrUri, setQrUri] = useState('');
-  const [totpCode, setTotpCode] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [backupCodes, setBackupCodes] = useState<string[]>([]);
-
-  async function startTotp() {
-    setLoading(true);
-    setError('');
-    try {
-      const twoFactor = (authClient as unknown as { twoFactor?: { getTotpUri: (opts: { password: string }) => Promise<{ data?: { totpURI?: string }; error?: { message?: string } }> } }).twoFactor;
-      const result = await twoFactor?.getTotpUri({ password: '' });
-      if (result?.data?.totpURI) {
-        setQrUri(result.data.totpURI);
-        setStep('totp-qr');
-      } else {
-        setError(result?.error?.message ?? 'Could not generate QR code.');
-      }
-    } catch {
-      setError('Something went wrong.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function verifyTotp() {
-    if (totpCode.length < 6) { setError('Enter the 6-digit code.'); return; }
-    setLoading(true);
-    setError('');
-    try {
-      const twoFactor = (authClient as unknown as { twoFactor?: { enableTwoFactor: (opts: { code: string }) => Promise<{ data?: { backupCodes?: string[] }; error?: { message?: string } }> } }).twoFactor;
-      const result = await twoFactor?.enableTwoFactor({ code: totpCode });
-      if (result?.data?.backupCodes) {
-        setBackupCodes(result.data.backupCodes);
-        setStep('done');
-        onEnabled();
-      } else {
-        setError(result?.error?.message ?? 'Invalid code. Please try again.');
-      }
-    } catch {
-      setError('Something went wrong.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'hsl(var(--background) / 0.85)', backdropFilter: 'blur(10px)' }}>
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md rounded-2xl p-6"
-        style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-serif" style={{ color: 'hsl(var(--foreground))' }}>{account.twoFaModal.title}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors p-1 rounded-lg hover:bg-muted" aria-label="Close">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {step === 'choice' && (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground mb-4">{account.twoFaModal.choiceIntro}</p>
-            <button onClick={startTotp} disabled={loading}
-              className="w-full flex items-center gap-3 p-4 rounded-xl text-left transition-all hover:opacity-90"
-              style={{ background: 'hsl(var(--primary) / 0.1)', border: '1px solid hsl(var(--primary) / 0.3)' }}>
-              <QrCode className="w-5 h-5 flex-shrink-0" style={{ color: 'hsl(var(--primary))' }} />
-              <div>
-                <p className="font-medium text-sm" style={{ color: 'hsl(var(--foreground))' }}>{account.twoFaModal.totpOptionTitle}</p>
-                <p className="text-xs text-muted-foreground">{account.twoFaModal.totpOptionDesc}</p>
-              </div>
-            </button>
-            <button className="w-full flex items-center gap-3 p-4 rounded-xl text-left opacity-50 cursor-not-allowed"
-              style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
-              title="SMS requires Twilio configuration" disabled>
-              <Smartphone className="w-5 h-5 flex-shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />
-              <div>
-                <p className="font-medium text-sm" style={{ color: 'hsl(var(--foreground))' }}>{account.twoFaModal.smsOptionTitle}</p>
-                <p className="text-xs text-muted-foreground">{account.twoFaModal.smsOptionDesc}</p>
-              </div>
-            </button>
-            {error && <p className="text-sm text-destructive text-center">{error}</p>}
-          </div>
-        )}
-
-        {step === 'totp-qr' && (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Scan this QR code with your authenticator app:</p>
-            <div className="flex justify-center p-4 rounded-xl" style={{ background: 'white' }}>
-              <img src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrUri)}`}
-                alt="TOTP QR code" className="w-44 h-44" />
-            </div>
-            <p className="text-xs text-muted-foreground text-center break-all px-2"
-              style={{ fontFamily: 'monospace' }}>{qrUri}</p>
-            <Button onClick={() => setStep('totp-verify')} className="w-full bg-primary text-primary-foreground">
-              I've scanned it — enter code
-            </Button>
-          </div>
-        )}
-
-        {step === 'totp-verify' && (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">Enter the 6-digit code from your authenticator app to confirm setup:</p>
-            <div className="flex justify-center">
-              <InputOTP maxLength={6} value={totpCode} onChange={setTotpCode}>
-                <InputOTPGroup>
-                  {[0,1,2,3,4,5].map(i => <InputOTPSlot key={i} index={i} />)}
-                </InputOTPGroup>
-              </InputOTP>
-            </div>
-            {error && <p className="text-sm text-destructive text-center">{error}</p>}
-            <Button onClick={verifyTotp} disabled={loading || totpCode.length < 6}
-              className="w-full bg-primary text-primary-foreground">
-              {loading ? 'Verifying…' : 'Enable 2FA'}
-            </Button>
-          </div>
-        )}
-
-        {step === 'done' && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-success mb-2">
-              <Check className="w-5 h-5" />
-              <p className="font-medium">Two-factor authentication enabled!</p>
-            </div>
-            <p className="text-sm text-muted-foreground">Save these backup codes in a safe place. Each can only be used once:</p>
-            <div className="grid grid-cols-2 gap-2 p-3 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
-              {backupCodes.map((code, i) => (
-                <span key={i} className="text-xs font-mono text-center py-1" style={{ color: 'hsl(var(--foreground))' }}>{code}</span>
-              ))}
-            </div>
-            <Button onClick={onClose} className="w-full bg-primary text-primary-foreground">Done</Button>
-          </div>
-        )}
-      </motion.div>
-    </div>
-  );
-}
-
 // ── Main Account Page ─────────────────────────────────────────────────────────
 // ── Badge definitions ─────────────────────────────────────────────────────────
 interface UserBadge { id: number; badgeKey: string; badgeType: string; isVisible: number; sortOrder: number }
@@ -270,10 +131,8 @@ export default function AccountPage() {
   const [passwordSaved, setPasswordSaved] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
 
-  // 2FA state
-  const [twoFaEnabled, setTwoFaEnabled] = useState(false);
-  const [showTwoFaSetup, setShowTwoFaSetup] = useState(false);
-  const [twoFaLoading, setTwoFaLoading] = useState(false);
+  const [securityStatus, setSecurityStatus] = useState<AccountSecurityStatus | null>(null);
+  const [securityRefresh, setSecurityRefresh] = useState(0);
 
   // Sign out all sessions
   const [signOutAllLoading, setSignOutAllLoading] = useState(false);
@@ -402,6 +261,8 @@ export default function AccountPage() {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  const [sessionsError, setSessionsError] = useState('');
+  const [sessionsNotice, setSessionsNotice] = useState('');
 
   // Astro profile
   const [birthDate, setBirthDate] = useState('');
@@ -428,7 +289,6 @@ export default function AccountPage() {
     avatarRefresh.current = null;
     setDisplayName(session.user.name ?? '');
     setAvatarUrl(profileAvatar(u.image, (u as { avatarPreset?: string }).avatarPreset));
-    setTwoFaEnabled(u.twoFactorEnabled ?? false);
     const extUser = u as { username?: string; bio?: string; location?: string; witchPath?: string; profileVisibility?: string };
     setUsername(extUser.username ?? '');
     setUsernameInput(extUser.username ?? '');
@@ -581,18 +441,31 @@ export default function AccountPage() {
 
   async function loadSessions() {
     if (sessionsLoaded) return;
-    const [sessRes, actRes] = await Promise.all([
-      fetch('/api/account/sessions', { credentials: 'include' }).then(r => r.json()) as Promise<{ sessions?: SessionItem[] }>,
-      fetch('/api/account/activity', { credentials: 'include' }).then(r => r.json()) as Promise<{ activity?: ActivityItem[] }>,
-    ]);
-    setSessions(sessRes.sessions ?? []);
-    setActivity(actRes.activity ?? []);
-    setSessionsLoaded(true);
+    setSessionsError('');
+    try {
+      const [sessRes, actRes] = await Promise.all([
+        fetch('/api/account/sessions', { credentials: 'include', cache: 'no-store' }),
+        fetch('/api/account/activity', { credentials: 'include', cache: 'no-store' }),
+      ]);
+      if (!sessRes.ok || !actRes.ok) throw new Error('Could not load your sessions and activity. Verify your account security and try again.');
+      const sessionData = await sessRes.json() as { sessions?: SessionItem[] };
+      const activityData = await actRes.json() as { activity?: ActivityItem[] };
+      if (!Array.isArray(sessionData.sessions) || !Array.isArray(activityData.activity)) throw new Error('Could not confirm your sessions and activity. Please try again.');
+      setSessions(sessionData.sessions);
+      setActivity(activityData.activity);
+      setSessionsLoaded(true);
+    } catch (err) { setSessionsError(err instanceof Error ? err.message : 'Could not load your sessions.'); }
   }
 
   async function revokeSession(id: string) {
-    await fetch(`/api/account/sessions/${id}`, { method: 'DELETE', credentials: 'include' });
-    setSessions(prev => prev.filter(s => s.id !== id));
+    setSessionsError('');
+    setSessionsNotice('');
+    try {
+      const response = await fetch(`/api/account/sessions/${id}`, { method: 'DELETE', credentials: 'include' });
+      if (!response.ok) throw new Error('That device could not be signed out. Please try again.');
+      setSessions(prev => prev.filter(s => s.id !== id));
+      setSessionsNotice('That device was signed out.');
+    } catch (err) { setSessionsError(err instanceof Error ? err.message : 'Could not sign out that device.'); }
   }
 
   function parseDevice(ua: string | null): string {
@@ -608,8 +481,10 @@ export default function AccountPage() {
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
     setPasswordError('');
+    if (securityStatus?.passwordResetRequired) { setPasswordError('Use email recovery to reset this password.'); return; }
     if (newPassword !== confirmPassword) { setPasswordError('New passwords do not match.'); return; }
-    if (newPassword.length < 8) { setPasswordError('Password must be at least 8 characters.'); return; }
+    const formatError = validatePasswordFormat(newPassword);
+    if (formatError) { setPasswordError(formatError); return; }
     setPasswordLoading(true);
     try {
       const result = await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true });
@@ -617,6 +492,8 @@ export default function AccountPage() {
         setPasswordError((result as { error?: { message?: string } }).error?.message ?? 'Could not update password.');
       } else {
         setPasswordSaved(true);
+        await refetch();
+        setSecurityRefresh(value => value + 1);
         setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
         setTimeout(() => setPasswordSaved(false), 2500);
       }
@@ -629,13 +506,15 @@ export default function AccountPage() {
 
   async function signOutAllSessions() {
     setSignOutAllLoading(true);
+    setSessionsError('');
+    setSessionsNotice('');
     try {
-      await fetch('/api/account/sessions', { method: 'DELETE', credentials: 'include' });
-      // Reload sessions list
-      await loadSessions();
-    } finally {
-      setSignOutAllLoading(false);
-    }
+      const response = await fetch('/api/account/sessions', { method: 'DELETE', credentials: 'include' });
+      if (!response.ok) throw new Error('Other devices could not be signed out. Please try again.');
+      setSessions(items => items.filter(item => item.isCurrent));
+      setSessionsNotice('All other devices were signed out.');
+    } catch (err) { setSessionsError(err instanceof Error ? err.message : 'Could not sign out other devices.'); }
+    finally { setSignOutAllLoading(false); }
   }
 
   async function handleExportData() {
@@ -668,14 +547,14 @@ export default function AccountPage() {
         body: JSON.stringify({ password: deletePassword }),
       });
       const data = await res.json() as { ok?: boolean; scheduledDeletionAt?: string; error?: string };
-      if (data.ok) {
+      if (res.ok && data.ok) {
         setDeletionScheduledAt(data.scheduledDeletionAt ?? null);
         setDeleteConfirmOpen(false);
         setDeletePassword('');
       } else {
         setDeleteError(data.error ?? 'Something went wrong.');
       }
-    } finally {
+    } catch { setDeleteError('Could not request account deletion. Please try again.'); } finally {
       setDeleteLoading(false);
     }
   }
@@ -683,9 +562,11 @@ export default function AccountPage() {
   async function handleCancelDeletion() {
     setCancelDeletionLoading(true);
     try {
-      await fetch('/api/account/delete', { method: 'DELETE', credentials: 'include' });
+      const response = await fetch('/api/account/delete', { method: 'DELETE', credentials: 'include' });
+      if (!response.ok) throw new Error('Could not cancel account deletion. Please try again.');
       setDeletionScheduledAt(null);
-    } finally {
+      setDeleteError('');
+    } catch (err) { setDeleteError(err instanceof Error ? err.message : 'Could not cancel account deletion.'); } finally {
       setCancelDeletionLoading(false);
     }
   }
@@ -699,19 +580,6 @@ export default function AccountPage() {
     localStorage.setItem('spellful-reduced-motion', String(rm));
     localStorage.setItem('spellful-font-size', fs);
     localStorage.setItem('spellful-high-contrast', String(hc));
-  }
-
-  async function handleDisable2Fa() {
-    setTwoFaLoading(true);
-    try {
-      const twoFactor = (authClient as unknown as { twoFactor?: { disableTwoFactor: () => Promise<{ error?: { message?: string } }> } }).twoFactor;
-      await twoFactor?.disableTwoFactor();
-      setTwoFaEnabled(false);
-    } catch {
-      // silent
-    } finally {
-      setTwoFaLoading(false);
-    }
   }
 
   function handleSocialConnect(provider: 'google' | 'apple') {
@@ -739,13 +607,6 @@ export default function AccountPage() {
         <meta name="description" content={account.meta.description} />
         <meta name="robots" content="noindex" />
       </Helmet>
-
-      {showTwoFaSetup && (
-        <TwoFaSetup
-          onClose={() => setShowTwoFaSetup(false)}
-          onEnabled={() => setTwoFaEnabled(true)}
-        />
-      )}
 
       <main className="min-h-screen px-4 py-10 sm:py-14" style={{ background: 'hsl(var(--background))' }}>
         <div className="max-w-xl mx-auto">
@@ -1449,10 +1310,17 @@ export default function AccountPage() {
               {/* ── Security Tab ── */}
               <TabsContent value="security" className="space-y-4">
 
+                {securityStatus?.passwordResetRequired && <div role="alert" className="rounded-xl border border-primary/40 bg-primary/10 p-4 text-sm space-y-2">
+                  <p className="font-medium text-foreground">Reset your password to secure your account.</p>
+                  <p className="text-muted-foreground">Confirm it’s you with a code sent to your verified email address.</p>
+                  <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">Reset password by email</Link>
+                </div>}
+
                 {/* Change Password */}
                 <SettingsCard>
                   <CardHeading icon={Key}>{account.securityTab.passwordSectionTitle}</CardHeading>
-                  <form onSubmit={handleChangePassword} className="space-y-4">
+                  <form onSubmit={handleChangePassword}>
+                    <fieldset disabled={!!securityStatus?.passwordResetRequired} className="space-y-4 disabled:opacity-60">
                     <div className="space-y-2">
                       <Label htmlFor="current-pw" className="text-sm text-muted-foreground">{account.securityTab.currentPasswordLabel}</Label>
                       <div className="relative">
@@ -1471,7 +1339,7 @@ export default function AccountPage() {
                       <div className="relative">
                         <Input id="new-pw" type={showNew ? 'text' : 'password'} value={newPassword}
                           onChange={e => setNewPassword(e.target.value)} required autoComplete="new-password"
-                          className="bg-muted border-border pr-10" minLength={8} />
+                          className="bg-muted border-border pr-10" minLength={PASSWORD_MIN_LENGTH} />
                         <button type="button" onClick={() => setShowNew(!showNew)}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                           aria-label={showNew ? 'Hide password' : 'Show password'}>
@@ -1485,44 +1353,19 @@ export default function AccountPage() {
                         onChange={e => setConfirmPassword(e.target.value)} required autoComplete="new-password"
                         className="bg-muted border-border" />
                     </div>
-                    {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
+                    <p className="text-sm text-muted-foreground">Use {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} characters. Choose a unique passphrase or use your password manager. Other devices will be signed out.</p>
+                    {passwordError && <p role="alert" className="text-sm text-destructive">{passwordError}</p>}
+                    {passwordSaved && <p role="status" className="text-sm text-primary">Your password was updated.</p>}
                     <Button type="submit" disabled={passwordLoading} className="bg-primary text-primary-foreground">
                       {passwordLoading ? 'Saving…' : passwordSaved
                         ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Password updated</span>
                         : 'Update Password'}
                     </Button>
+                    </fieldset>
                   </form>
                 </SettingsCard>
 
-                {/* Two-Factor Auth */}
-                <SettingsCard>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      {twoFaEnabled
-                        ? <ShieldCheck className="w-5 h-5 flex-shrink-0" style={{ color: 'hsl(var(--success))' }} />
-                        : <ShieldOff className="w-5 h-5 flex-shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />}
-                      <div>
-                        <h2 className="font-serif text-base leading-tight" style={{ color: 'hsl(var(--foreground))' }}>
-                          {account.securityTab.twoFaSectionTitle}
-                        </h2>
-                        <p className="text-xs mt-0.5" style={{ color: twoFaEnabled ? 'hsl(var(--success))' : 'hsl(var(--muted-foreground))' }}>
-                          {twoFaEnabled ? 'Enabled — your account is protected' : 'Not enabled'}
-                        </p>
-                      </div>
-                    </div>
-                    {twoFaEnabled ? (
-                      <Button variant="outline" size="sm" onClick={handleDisable2Fa} disabled={twoFaLoading}
-                        className="text-destructive border-destructive/30 hover:bg-destructive/10 text-xs">
-                        {twoFaLoading ? 'Disabling…' : 'Disable'}
-                      </Button>
-                    ) : (
-                      <Button size="sm" onClick={() => setShowTwoFaSetup(true)}
-                        className="bg-primary text-primary-foreground text-xs">
-                        Enable 2FA
-                      </Button>
-                    )}
-                  </div>
-                </SettingsCard>
+                <AccountTwoFactorSettings onChanged={refetch} onStatusChange={setSecurityStatus} refreshKey={securityRefresh} />
 
                 {/* Connected Accounts */}
                 <SettingsCard>
@@ -1564,6 +1407,8 @@ export default function AccountPage() {
                       )}
                     </div>
                   </div>
+                  {sessionsError && <p role="alert" className="mb-3 text-sm text-destructive">{sessionsError}</p>}
+                  {sessionsNotice && <p role="status" className="mb-3 text-sm text-primary">{sessionsNotice}</p>}
                   {sessionsLoaded && sessions.length === 0 && (
                     <p className="text-sm text-muted-foreground">No active sessions found.</p>
                   )}
@@ -1838,6 +1683,7 @@ export default function AccountPage() {
                       <Button onClick={handleCancelDeletion} disabled={cancelDeletionLoading} variant="outline" className="text-sm">
                         {cancelDeletionLoading ? 'Cancelling…' : 'Cancel deletion'}
                       </Button>
+                      {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
                     </div>
                   ) : deleteConfirmOpen ? (
                     <div className="space-y-3">

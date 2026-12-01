@@ -12,17 +12,19 @@ import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { getAuth } from '@/lib/auth/auth.js';
 import { writeAuditEvent } from '@/server/lib/require-role.js';
+import { toWebRequest } from '@/lib/auth/express-adapter.js';
 
 export default async function handler(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
   const userId = session.user.id;
 
-  const { password } = req.body as { password?: string };
-  if (!password) return res.status(400).json({ error: 'Password required' });
+  const password = req.body?.password;
+  if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'Password required' });
 
-  // Fetch user email and deletion status
-  const [u] = await db.select({ id: user.id, email: user.email, deletionRequestedAt: user.deletionRequestedAt })
+  // Fetch deletion status without selecting unnecessary personal information.
+  const [u] = await db.select({ id: user.id, deletionRequestedAt: user.deletionRequestedAt })
     .from(user).where(eq(user.id, userId)).limit(1);
 
   if (!u) return res.status(404).json({ error: 'User not found' });
@@ -30,13 +32,14 @@ export default async function handler(req: Request, res: Response) {
     return res.status(409).json({ error: 'Deletion already requested', requestedAt: u.deletionRequestedAt });
   }
 
-  // Verify password by attempting a credential check via BetterAuth
+  // Verify the current account's password without creating a new sign-in session.
   try {
-    const auth = getAuth();
-    const verifyResult = await (auth.api as unknown as {
-      signInEmail: (opts: { body: { email: string; password: string } }) => Promise<{ error?: { message?: string } } | null>
-    }).signInEmail({ body: { email: u.email!, password } });
-    if (!verifyResult || (verifyResult as { error?: { message?: string } }).error) {
+    const verification = await getAuth().api.verifyPassword({
+      body: { password },
+      headers: toWebRequest(req).headers,
+      asResponse: true,
+    });
+    if (!verification.ok) {
       return res.status(403).json({ error: 'Incorrect password' });
     }
   } catch {

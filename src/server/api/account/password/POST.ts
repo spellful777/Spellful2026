@@ -5,45 +5,61 @@
  * Verifies the current password via BetterAuth before updating.
  */
 import type { Request, Response } from 'express';
+import { isAPIError } from 'better-auth/api';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { getAuth } from '@/lib/auth/auth.js';
+import { sendWebResponse, toWebRequest } from '@/lib/auth/express-adapter.js';
+import { validatePasswordFormat } from '@/lib/password-policy';
 
 export default async function handler(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { currentPassword, newPassword } = req.body as {
-    currentPassword?: string;
-    newPassword?: string;
-  };
-
-  if (!currentPassword || !newPassword) {
-    return res.status(400).json({ error: 'currentPassword and newPassword are required' });
+  const body = req.body as Record<string, unknown> | null | undefined;
+  const currentPassword = body?.currentPassword;
+  const newPassword = body?.newPassword;
+  if (typeof currentPassword !== 'string' || !currentPassword || typeof newPassword !== 'string') {
+    return res.status(400).json({ error: 'Enter your current password and a new password.' });
   }
-  if (newPassword.length < 12) {
-    return res.status(400).json({ error: 'Password must be at least 12 characters' });
-  }
+  const formatError = validatePasswordFormat(newPassword);
+  if (formatError) return res.status(400).json({ error: formatError });
 
   try {
-    const auth = getAuth();
-    // Use BetterAuth's changePassword API
-    const result = await (auth.api as unknown as {
-      changePassword: (opts: {
-        body: { currentPassword: string; newPassword: string; revokeOtherSessions: boolean };
-        headers: Record<string, string>;
-      }) => Promise<{ error?: { message?: string } } | null>;
-    }).changePassword({
-      body: { currentPassword, newPassword, revokeOtherSessions: false },
-      headers: { cookie: req.headers.cookie ?? '' },
+    const response = await getAuth().api.changePassword({
+      body: { currentPassword, newPassword, revokeOtherSessions: true },
+      headers: toWebRequest(req).headers,
+      asResponse: true,
     });
-
-    if (!result || (result as { error?: { message?: string } }).error) {
-      const msg = (result as { error?: { message?: string } } | null)?.error?.message;
-      return res.status(403).json({ error: msg ?? 'Incorrect current password' });
+    if (!response.ok) {
+      await sendWebResponse(response, res);
+      return;
     }
 
-    return res.json({ ok: true });
-  } catch {
-    return res.status(403).json({ error: 'Incorrect current password' });
+    // Revoking other sessions also rotates the current session. Forward the
+    // provider's cookies without exposing its raw session token in JSON.
+    const headers = new Headers(response.headers);
+    headers.set('content-type', 'application/json');
+    headers.delete('content-length');
+    headers.set('cache-control', 'private, no-store');
+    await sendWebResponse(new globalThis.Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers,
+    }), res);
+  } catch (error) {
+    // Better Auth's before hooks can throw APIError even with asResponse:true.
+    // Preserve intentional policy/recovery errors without exposing internal 5xx
+    // details that the provider may attach to an unexpected failure.
+    if (isAPIError(error)) {
+      const code = error.body?.code;
+      const expectedUnavailable = code === 'PASSWORD_CHECK_UNAVAILABLE' || code === 'AUTH_SECURITY_UNAVAILABLE';
+      if ((error.statusCode >= 400 && error.statusCode < 500) || (error.statusCode === 503 && expectedUnavailable)) {
+        return res.status(error.statusCode).json({
+          code: typeof code === 'string' && /^[A-Z0-9_]{1,80}$/.test(code) ? code : 'PASSWORD_CHANGE_REJECTED',
+          message: typeof error.body?.message === 'string' ? error.body.message : 'Your password could not be updated.',
+        });
+      }
+    }
+    res.status(503).json({ error: 'Your password could not be updated. Please try again shortly.' });
   }
 }

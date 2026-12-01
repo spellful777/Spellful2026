@@ -11,8 +11,7 @@ import type { Request as ExpressRequest, Response as ExpressResponse } from 'exp
 export function toWebRequest(req: ExpressRequest): Request {
   // Use actual protocol — hardcoding https breaks BetterAuth's CSRF origin
   // check in local dev (HTTP), causing sign-up/sign-in to silently fail.
-  const rawProto = req.get('x-forwarded-proto') || req.protocol || 'http';
-  const protocol = rawProto.split(',')[0].trim();
+  const protocol = req.protocol === 'https' ? 'https' : 'http';
   const host = req.get('host') || 'localhost';
   const url = `${protocol}://${host}${req.originalUrl}`;
 
@@ -31,6 +30,14 @@ export function toWebRequest(req: ExpressRequest): Request {
     }
   }
 
+  // Express evaluates proxy trust centrally. Do not let caller-supplied
+  // forwarding headers choose the identity used by authentication rate limits.
+  headers.delete('x-forwarded-for');
+  headers.delete('x-real-ip');
+  headers.delete('cf-connecting-ip');
+  headers.delete('x-spellful-client-ip');
+  if (req.ip) headers.set('x-spellful-client-ip', req.ip);
+
   const init: RequestInit = {
     method: req.method,
     headers,
@@ -38,9 +45,17 @@ export function toWebRequest(req: ExpressRequest): Request {
 
   // Add body for non-GET requests
   if (req.method !== 'GET' && req.method !== 'HEAD') {
-    if (req.body) {
-      init.body = JSON.stringify(req.body);
-      headers.set('content-type', 'application/json');
+    if (req.body !== undefined) {
+      const contentType = headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+      if (contentType === 'application/x-www-form-urlencoded') {
+        init.body = new URLSearchParams(req.body as Record<string, string>).toString();
+      } else if (contentType === 'application/json') {
+        init.body = JSON.stringify(req.body);
+      } else if (typeof req.body === 'string') {
+        init.body = req.body;
+      } else if (req.body instanceof Uint8Array) {
+        init.body = new Uint8Array(req.body).buffer;
+      }
     }
   }
 

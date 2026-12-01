@@ -49,22 +49,21 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
   // Respect notif_preview_private — if the user has opted for lock-screen privacy,
   // replace the message body with a generic placeholder so the content is not
   // visible on the lock screen. The title is also genericised for sensitive payloads.
-  let finalPayload = payload;
+  const privatePayload: PushPayload = {
+    title: 'Spellful',
+    body: 'You have a new notification',
+    url: payload.url,
+  };
+  let finalPayload = privatePayload;
   try {
     const [privRow] = await db
       .select({ notifPreviewPrivate: userTable.notifPreviewPrivate })
       .from(userTable)
       .where(eq(userTable.id, userId))
       .limit(1);
-    if (privRow?.notifPreviewPrivate) {
-      finalPayload = {
-        title: 'Spellful',
-        body: 'You have a new notification',
-        url: payload.url,
-      };
-    }
+    if (privRow && privRow.notifPreviewPrivate === false) finalPayload = payload;
   } catch {
-    // If the privacy check fails, use the original payload — do not block the notification
+    // A failed privacy lookup must not expose message content on a lock screen.
   }
 
   const subs = await db

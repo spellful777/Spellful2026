@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { authClient } from '@/lib/auth/auth-client';
+import { PASSWORD_MIN_LENGTH, PASSWORD_GUIDANCE, validatePasswordFormat } from '@/lib/password-policy';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -78,7 +79,8 @@ export default function ForgotPasswordPage() {
 
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 12) { setError('Password must be at least 12 characters.'); return; }
+    const passwordError = validatePasswordFormat(newPassword);
+    if (passwordError) { setError(passwordError); return; }
     if (newPassword !== confirmPassword) { setError('Passwords do not match.'); return; }
     setError('');
     setLoading(true);
@@ -86,9 +88,12 @@ export default function ForgotPasswordPage() {
       const result = await authClient.emailOtp.resetPassword({ email, otp, password: newPassword });
       if (result?.error) {
         setError(result.error.message ?? 'Could not reset password. The code may have expired.');
-        setStep('code');
-        setOtp('');
+        // Policy rejection does not spend the recovery code.
+        if (!['PASSWORD_COMPROMISED', 'PASSWORD_CHECK_UNAVAILABLE', 'INVALID_PASSWORD', 'PASSWORD_TOO_SHORT', 'PASSWORD_TOO_LONG'].includes(result.error.code ?? '')) {
+          setStep('code'); setOtp('');
+        }
       } else {
+        setNewPassword(''); setConfirmPassword(''); setOtp('');
         setStep('done');
       }
     } catch {
@@ -246,9 +251,9 @@ export default function ForgotPasswordPage() {
                     <Input id="newpw" type="password" value={newPassword}
                       onChange={e => setNewPassword(e.target.value)}
                       placeholder="••••••••"
-                      required autoComplete="new-password" minLength={12}
+                      required autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH}
                       className="bg-muted border-border" />
-                    <p className="text-xs text-muted-foreground">{c.passwordStep.passwordHint}</p>
+                    <p className="text-sm text-muted-foreground">{PASSWORD_GUIDANCE}</p>
                   </div>
 
                   <div className="space-y-2">

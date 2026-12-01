@@ -38,3 +38,39 @@ it('uses the same native transport for email sign-in and session lookup', async 
   expect(uploadedMediaUrl('/assets/media/bundled.png')).toBe('/assets/media/bundled.png');
   expect(originalFetch).not.toHaveBeenCalled();
 });
+
+it('uses the authenticated native cookie jar for account JSON reads and changes', async () => {
+  const originalFetch = vi.fn();
+  vi.stubGlobal('fetch', originalFetch);
+  nativeRequest.mockResolvedValue({ status: 200, headers: { 'content-type': 'application/json' }, data: { ok: true } });
+  await import('../native-api');
+  await fetch('/api/account/security');
+  await fetch('/api/account/password', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword: 'fixture', newPassword: 'a longer fixture passphrase' }),
+  });
+  await fetch('/api/account/sessions/fixture', { method: 'DELETE' });
+  expect(nativeRequest.mock.calls.map(([value]) => value.method)).toEqual(['GET', 'POST', 'DELETE']);
+  expect(nativeRequest.mock.calls.map(([value]) => value.url)).toEqual([
+    'https://spellful.com/api/account/security',
+    'https://spellful.com/api/account/password',
+    'https://spellful.com/api/account/sessions/fixture',
+  ]);
+  for (const [value] of nativeRequest.mock.calls) expect(value.headers.origin).toBe('https://spellful.com');
+  expect(originalFetch).not.toHaveBeenCalled();
+});
+
+it('preserves multipart uploads and leaves unrelated origins with ordinary fetch', async () => {
+  const originalFetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+  vi.stubGlobal('fetch', originalFetch);
+  await import('../native-api');
+  const form = new FormData();
+  form.append('avatar', new Blob(['synthetic-image'], { type: 'image/png' }), 'fixture.png');
+  await fetch('/api/account/avatar', { method: 'POST', body: form });
+  expect(originalFetch).toHaveBeenCalledWith('https://spellful.com/api/account/avatar', {
+    credentials: 'include', method: 'POST', body: form,
+  });
+  await fetch('https://unrelated.example.invalid/api/account/security');
+  expect(originalFetch).toHaveBeenLastCalledWith('https://unrelated.example.invalid/api/account/security', undefined);
+  expect(nativeRequest).not.toHaveBeenCalled();
+});

@@ -5,6 +5,8 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { toSafeInternalPath } from '@/lib/auth/safe-redirect';
 import { authClient, useSession } from '@/lib/auth/auth-client';
+import { getAccountSecurity } from '@/lib/account-security-client';
+import { apiOrigin } from '@/lib/native-api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -102,6 +104,10 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [twoFaCode, setTwoFaCode] = useState('');
+  const [useBackupCode, setUseBackupCode] = useState(false);
+  const [securityAttempt, setSecurityAttempt] = useState(0);
+  const [securityError, setSecurityError] = useState('');
+  const [providers, setProviders] = useState({ google: false, apple: false });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
@@ -109,9 +115,47 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
 
   useEffect(() => {
     if (isPending || !session) return;
-    if (onSignedIn) onSignedIn();
-    else navigate(destination, { replace: true });
-  }, [session, isPending, navigate, destination, onSignedIn]);
+    const controller = new AbortController();
+    setSecurityError('');
+    void getAccountSecurity(controller.signal).then(status => {
+      if (controller.signal.aborted) return;
+      if (status.requiresTwoFactor || status.requiresMfaVerification || status.passwordResetRequired) {
+        navigate(destination === '/account/security' ? destination : '/account/security?redirect=' + encodeURIComponent(destination), { replace: true });
+      } else if (onSignedIn) onSignedIn();
+      else navigate(destination, { replace: true });
+    }).catch(() => {
+      if (!controller.signal.aborted) setSecurityError('We couldn’t confirm your account security. Please try again.');
+    });
+    return () => controller.abort();
+  }, [session, isPending, navigate, destination, onSignedIn, securityAttempt]);
+
+  useEffect(() => {
+    if (session) return;
+    const controller = new AbortController();
+    void fetch('/api/auth/providers', { credentials: 'include', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) return;
+        const value = await response.json() as { google?: unknown; apple?: unknown };
+        if (!controller.signal.aborted) setProviders({ google: value.google === true, apple: value.apple === true });
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [session]);
+
+  async function handleSocialSignIn(provider: 'google' | 'apple') {
+    setError('');
+    if (window.self !== window.top) {
+      window.open(apiOrigin + '/login?redirect=' + encodeURIComponent(destination), '_blank', 'noopener,noreferrer');
+      setError('Continue signing in in the new tab.');
+      return;
+    }
+    setLoading(true);
+    const callbackPath = destination.startsWith('/account/security') ? destination : '/account/security?redirect=' + encodeURIComponent(destination);
+    try {
+      const result = await authClient.signIn.social({ provider, callbackURL: apiOrigin + callbackPath });
+      if (result.error) setError(result.error.message ?? 'Could not start social sign-in. Please try again.');
+    } catch { setError('Could not start social sign-in. Please try again.'); }
+    finally { setLoading(false); }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -126,11 +170,15 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
       }
       if (result.error) {
         if (result.error.code === 'TWO_FACTOR_REQUIRED' || result.error.message?.includes('two factor')) {
+          setPassword('');
+          setUseBackupCode(false);
           setStep('twofa');
         } else {
           setError(result.error.message ?? 'Invalid email or password.');
         }
       } else if (result.data && 'twoFactorRedirect' in result.data && result.data.twoFactorRedirect) {
+        setPassword('');
+        setUseBackupCode(false);
         setStep('twofa');
       } else {
         await refetch();
@@ -145,12 +193,15 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
 
   async function handleTwoFa(e: React.FormEvent) {
     e.preventDefault();
-    if (twoFaCode.length < 6) { setError('Please enter the full 6-digit code.'); return; }
+    const code = twoFaCode.trim();
+    if (useBackupCode ? !code : !/^\d{6}$/.test(code)) { setError(useBackupCode ? 'Enter one of your saved backup codes.' : 'Please enter the full 6-digit code.'); return; }
     setError('');
     setCheckedSignIn(false);
     setLoading(true);
     try {
-      const result = await authClient.twoFactor.verifyTotp({ code: twoFaCode });
+      const result = useBackupCode
+        ? await authClient.twoFactor.verifyBackupCode({ code })
+        : await authClient.twoFactor.verifyTotp({ code });
       if (result.error) {
         setError(result.error.message ?? 'Invalid code. Please try again.');
       } else {
@@ -165,7 +216,10 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
   }
 
   if (isPending) return <p role="status" className="p-5">Checking your session…</p>;
-  if (session) return null;
+  if (session) return <main className="min-h-screen flex flex-col items-center justify-center gap-4 p-5 text-center">
+    {securityError ? <><p role="alert" className="text-destructive">{securityError}</p><Button onClick={() => setSecurityAttempt(value => value + 1)}>Retry security check</Button></>
+      : <p role="status">Checking your account security…</p>}
+  </main>;
 
   const formError = error || (checkedSignIn ? 'We couldn’t confirm your session. Please try again.' : '');
   const c = login;
@@ -271,6 +325,12 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                     </p>
                   </div>
 
+                  {(providers.google || providers.apple) && <div className="mb-6 space-y-3">
+                    {providers.google && <Button type="button" variant="outline" className="min-h-11 w-full border-border" disabled={loading} onClick={() => void handleSocialSignIn('google')}>Continue with Google</Button>}
+                    {providers.apple && <Button type="button" variant="outline" className="min-h-11 w-full border-border" disabled={loading} onClick={() => void handleSocialSignIn('apple')}>Continue with Apple</Button>}
+                    <p className="text-center text-xs text-muted-foreground">or sign in with email</p>
+                  </div>}
+
                   <form onSubmit={handleSubmit} className="space-y-5">
                     <div className="space-y-2">
                       <Label htmlFor="email" style={{ fontFamily: 'var(--font-sans)', fontSize: '0.75rem', letterSpacing: '0.08em', color: 'hsl(var(--muted-foreground))' }}>
@@ -366,7 +426,7 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
 
                     <AnimatePresence>
                       {formError && (
-                        <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                        <motion.p role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                           style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', color: 'hsl(var(--destructive))', textAlign: 'center', padding: '0.5rem 0.75rem', background: 'hsl(var(--destructive) / 0.08)', borderRadius: 8, border: '1px solid hsl(var(--destructive) / 0.2)' }}>
                           {formError}
                         </motion.p>
@@ -384,9 +444,9 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                           </span>
                         ) : (
                           <span className="flex items-center gap-2 justify-center">
-                            <span>☽</span>
+                            <span aria-hidden="true">☽</span>
                             <span>{c.submitButton}</span>
-                            <span>☾</span>
+                            <span aria-hidden="true">☾</span>
                           </span>
                         )}
                       </Button>
@@ -432,16 +492,16 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                       {c.twoFaTitle}
                     </h1>
                     <p style={{ fontFamily: 'var(--font-sans)', fontSize: '0.85rem', color: 'hsl(var(--muted-foreground))' }}>
-                      {c.twoFaSubtitle}
+                      {useBackupCode ? 'Enter one of the backup codes you saved when setting up two-factor authentication.' : c.twoFaSubtitle}
                     </p>
                   </div>
 
                   <form onSubmit={handleTwoFa} className="space-y-6">
                     <div className="flex flex-col items-center gap-3">
-                      <Label style={{ fontFamily: 'var(--font-sans)', fontSize: '0.75rem', letterSpacing: '0.08em', color: 'hsl(var(--muted-foreground))' }}>
-                        {c.twoFaCodeLabel}
+                      <Label htmlFor="twofa-code" style={{ fontFamily: 'var(--font-sans)', fontSize: '0.75rem', letterSpacing: '0.08em', color: 'hsl(var(--muted-foreground))' }}>
+                        {useBackupCode ? 'Backup code' : c.twoFaCodeLabel}
                       </Label>
-                      <InputOTP maxLength={6} value={twoFaCode} onChange={setTwoFaCode}>
+                      {useBackupCode ? <Input id="twofa-code" value={twoFaCode} onChange={e => setTwoFaCode(e.target.value)} autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required className="bg-muted border-border text-base font-mono" /> : <InputOTP id="twofa-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={twoFaCode} onChange={setTwoFaCode}>
                         <InputOTPGroup>
                           <InputOTPSlot index={0} />
                           <InputOTPSlot index={1} />
@@ -450,12 +510,12 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                           <InputOTPSlot index={4} />
                           <InputOTPSlot index={5} />
                         </InputOTPGroup>
-                      </InputOTP>
+                      </InputOTP>}
                     </div>
 
                     <AnimatePresence>
                       {formError && (
-                        <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                        <motion.p role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                           style={{ fontFamily: 'var(--font-sans)', fontSize: '0.8rem', color: 'hsl(var(--destructive))', textAlign: 'center', padding: '0.5rem 0.75rem', background: 'hsl(var(--destructive) / 0.08)', borderRadius: 8, border: '1px solid hsl(var(--destructive) / 0.2)' }}>
                           {formError}
                         </motion.p>
@@ -463,7 +523,7 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                     </AnimatePresence>
 
                     <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}>
-                      <Button type="submit" disabled={loading || twoFaCode.length < 6} className="w-full"
+                      <Button type="submit" disabled={loading || (useBackupCode ? !twoFaCode.trim() : twoFaCode.length !== 6)} className="w-full"
                         style={{ background: `linear-gradient(135deg, hsl(var(--primary)), hsl(var(--login-btn-dark)))`, color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.06em', fontSize: '0.85rem', height: 46, border: 'none', boxShadow: '0 4px 20px hsl(var(--primary) / 0.35)' }}>
                         {loading ? (
                           <span className="flex items-center gap-2">
@@ -476,8 +536,13 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
                     </motion.div>
                   </form>
 
+                  <div className="mt-4 space-y-2 text-center text-sm">
+                    <button type="button" onClick={() => { setUseBackupCode(value => !value); setTwoFaCode(''); setError(''); }} className="min-h-11 text-primary underline underline-offset-4">{useBackupCode ? 'Use an authenticator code instead' : 'Use a backup code instead'}</button>
+                    <p className="text-muted-foreground">Lost your authenticator? Use a saved backup code. If you have neither, <a className="text-primary underline" href="mailto:support@spellful.com">contact support</a> for account recovery. Resetting your password does not remove two-factor authentication.</p>
+                  </div>
+
                   <p style={{ textAlign: 'center', marginTop: '1.25rem', fontFamily: 'var(--font-sans)', fontSize: '0.82rem' }}>
-                    <button type="button" onClick={() => { setStep('form'); setTwoFaCode(''); setError(''); }}
+                    <button type="button" onClick={() => { setStep('form'); setTwoFaCode(''); setUseBackupCode(false); setError(''); }}
                       style={{ color: 'hsl(var(--accent))', background: 'none', border: 'none', cursor: 'pointer' }}
                       className="hover:opacity-80 transition-opacity">
                       {c.twoFaBackButton}

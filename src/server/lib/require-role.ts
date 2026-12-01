@@ -16,6 +16,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { getAuthSession } from './auth-session.js';
 import { db } from '../db/client.js';
 import { auditEvents } from '../db/schema.js';
+import { effectivePlatformRole, getBoundAccountSecurityState, hasVerifiedMfaSession, isPrivilegedUser } from './account-security-policy.js';
 
 export type PlatformRole = 'owner' | 'admin' | 'moderator' | 'support' | 'member';
 export type AccountType = 'community_member' | 'creator' | 'organization' | 'official';
@@ -32,11 +33,12 @@ export function hasRole(
   minRole: PlatformRole,
 ): boolean {
   if (!session?.user) return false;
-  const u = session.user as { platformRole?: string; isAdmin?: boolean };
+  const u = getBoundAccountSecurityState(session) ?? session.user as { platformRole?: string; isAdmin?: boolean };
   // Legacy isAdmin flag counts as admin
-  const role = (u.platformRole as PlatformRole | undefined) ?? (u.isAdmin ? 'admin' : 'member');
+  const role = effectivePlatformRole(u) as PlatformRole;
   const userIdx = ROLE_ORDER.indexOf(role);
   const minIdx = ROLE_ORDER.indexOf(minRole);
+  if (minRole !== 'member' && isPrivilegedUser(u) && !hasVerifiedMfaSession(session)) return false;
   return userIdx >= minIdx;
 }
 

@@ -14,6 +14,7 @@ export const user = mysqlTable('user', {
   isAdmin: boolean('is_admin').default(false),
   phoneNumber: varchar('phone_number', { length: 30 }),
   twoFactorEnabled: boolean('two_factor_enabled').default(false),
+  passwordResetRequired: boolean('password_reset_required').notNull().default(false),
   // Spellful profile fields
   birthDate: varchar('birth_date', { length: 20 }),
   birthTime: varchar('birth_time', { length: 10 }),
@@ -104,12 +105,19 @@ export const session = mysqlTable('session', {
   token: varchar('token', { length: 255 }).notNull().unique(),
   ipAddress: varchar('ip_address', { length: 45 }),
   userAgent: text('user_agent'),
+  mfaVerifiedAt: timestamp('mfa_verified_at'),
   userId: varchar('user_id', { length: 36 })
     .notNull()
     .references(() => user.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
+
+export const authAttempts = mysqlTable('auth_attempts', {
+  bucketKey: varchar('bucket_key', { length: 64 }).primaryKey(),
+  attempts: int('attempts', { unsigned: true }).notNull().default(1),
+  expiresAt: timestamp('expires_at').notNull(),
+}, table => [index('idx_auth_attempts_expiry').on(table.expiresAt)]);
 
 export const account = mysqlTable('account', {
   id: varchar('id', { length: 36 }).primaryKey(),

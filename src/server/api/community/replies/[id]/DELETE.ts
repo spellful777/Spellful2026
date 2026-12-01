@@ -3,6 +3,7 @@ import { db } from '@/server/db/client.js';
 import { communityReplies, communityPosts } from '@/server/db/schema.js';
 import { eq, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+import { hasRole } from '@/server/lib/require-role.js';
 
 export default async function handler(req: Request<{ id: string }>, res: Response) {
   const session = await getAuthSession(req);
@@ -14,7 +15,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const [reply] = await db.select({ userId: communityReplies.userId, postId: communityReplies.postId }).from(communityReplies).where(eq(communityReplies.id, replyId)).limit(1);
   if (!reply) return res.status(404).json({ error: 'Reply not found' });
 
-  const isAdmin = (session.user as { isAdmin?: boolean }).isAdmin;
+  const isAdmin = hasRole(session, 'admin');
   if (reply.userId !== session.user.id && !isAdmin) return res.status(403).json({ error: 'Forbidden' });
 
   await db.delete(communityReplies).where(eq(communityReplies.id, replyId));

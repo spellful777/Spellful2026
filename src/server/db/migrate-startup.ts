@@ -57,6 +57,7 @@ export async function runStartupMigration(): Promise<void> {
       { col: 'is_admin',            sql: 'ALTER TABLE user ADD COLUMN is_admin BOOLEAN DEFAULT FALSE' },
       { col: 'phone_number',        sql: 'ALTER TABLE user ADD COLUMN phone_number VARCHAR(30)' },
       { col: 'two_factor_enabled',  sql: 'ALTER TABLE user ADD COLUMN two_factor_enabled BOOLEAN DEFAULT FALSE' },
+      { col: 'password_reset_required', sql: 'ALTER TABLE user ADD COLUMN password_reset_required BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'birth_date',          sql: 'ALTER TABLE user ADD COLUMN birth_date VARCHAR(20)' },
       { col: 'birth_time',          sql: 'ALTER TABLE user ADD COLUMN birth_time VARCHAR(10)' },
       { col: 'birth_location',      sql: 'ALTER TABLE user ADD COLUMN birth_location VARCHAR(255)' },
@@ -127,6 +128,20 @@ export async function runStartupMigration(): Promise<void> {
       }
     }
 
+    // Bind MFA proof to an exact server-side session.
+    step = 'account-security-schema';
+    const [sessionCols] = await (conn.execute('SHOW COLUMNS FROM session') as unknown as Promise<[ColumnRow[], unknown]>);
+    if (!sessionCols.some(column => column.Field === 'mfa_verified_at')) {
+      try { await conn.execute('ALTER TABLE session ADD COLUMN mfa_verified_at TIMESTAMP NULL'); }
+      catch (error) { if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error; }
+    }
+    await conn.execute(`CREATE TABLE IF NOT EXISTS auth_attempts (
+      bucket_key VARCHAR(64) PRIMARY KEY,
+      attempts INT UNSIGNED NOT NULL DEFAULT 1,
+      expires_at TIMESTAMP NOT NULL,
+      INDEX idx_auth_attempts_expiry (expires_at)
+    )`);
+
     // ── two_factor table ──────────────────────────────────────────────────────
     try {
       await conn.execute(`CREATE TABLE IF NOT EXISTS two_factor (
@@ -141,6 +156,21 @@ export async function runStartupMigration(): Promise<void> {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
       )`);
+      const [factorCols] = await (conn.execute('SHOW COLUMNS FROM two_factor') as unknown as Promise<[ColumnRow[], unknown]>);
+      const factorFields = new Set(factorCols.map(column => column.Field));
+      for (const [field, definition] of [
+        ['verified', 'BOOLEAN DEFAULT FALSE'], ['failed_verification_count', 'INT DEFAULT 0'], ['locked_until', 'TIMESTAMP NULL'],
+      ]) {
+        if (factorFields.has(field)) continue;
+        try {
+          await conn.execute(`ALTER TABLE two_factor ADD COLUMN ${field} ${definition}`);
+          if (field === 'verified') {
+            // Preserve enrolled authenticators when upgrading older provider
+            // schemas, without promoting any pending enrollment.
+            await conn.execute('UPDATE two_factor f INNER JOIN user u ON u.id = f.user_id SET f.verified = TRUE WHERE u.two_factor_enabled = TRUE');
+          }
+        } catch (error) { if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error; }
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.two_factor.error', msg: msg.slice(0, 120) }));

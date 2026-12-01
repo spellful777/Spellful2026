@@ -1,8 +1,9 @@
 import type { Request, Response } from 'express';
 import { db } from '../../../../../db/client.js';
-import { spells, spellReviews, user } from '../../../../../db/schema.js';
+import { spells, spellReviews } from '../../../../../db/schema.js';
 import { eq, and } from 'drizzle-orm';
 import { getAuthSession } from '../../../../../lib/auth-session.js';
+import { hasRole } from '../../../../../lib/require-role.js';
 
 export default async function handler(req: Request<{ slug: string; reviewId: string }>, res: Response) {
   const session = await getAuthSession(req);
@@ -21,8 +22,7 @@ export default async function handler(req: Request<{ slug: string; reviewId: str
   if (!review) return res.status(404).json({ error: 'Review not found' });
 
   // Check ownership or admin
-  const [currentUser] = await db.select({ isAdmin: user.isAdmin }).from(user).where(eq(user.id, session.user.id)).limit(1);
-  const isAdmin = currentUser?.isAdmin ?? false;
+  const isAdmin = hasRole(session, 'admin');
 
   if (review.userId !== session.user.id && !isAdmin) {
     return res.status(403).json({ error: 'Forbidden' });

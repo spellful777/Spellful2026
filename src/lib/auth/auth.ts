@@ -1,4 +1,4 @@
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { STARTER_AVATAR } from '@/lib/default-avatars';
 /**
  * BetterAuth Server Configuration
@@ -6,7 +6,7 @@ import { STARTER_AVATAR } from '@/lib/default-avatars';
  * Plugins enabled:
  *  - emailAndPassword (with email verification via OTP)
  *  - emailOTP (one-time code sent on signup / password reset)
- *  - twoFactor (TOTP authenticator app + SMS via Twilio)
+ *  - twoFactor (TOTP authenticator app + single-use backup codes)
  *  - socialProviders: Google, Apple
  */
 
@@ -20,6 +20,10 @@ import { sql } from 'drizzle-orm';
 import { welcomeSpellbotMember } from '@/server/lib/spellbot-signup.js';
 import { user, session, account, verification, twoFactorTable } from '@/server/db/schema';
 import { getSecret } from '#airo/secrets';
+import { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from '@/lib/password-policy';
+import { getTrustedAuthOrigins } from '@/server/lib/request-security';
+import { enforceAccountSecurityBeforeAuth, recordAccountSecurityAfterAuth } from '@/server/lib/account-security-auth';
+import { enforceCredentialSecurityBeforeAuth, checkVerifiedSignInPassword, completeVerifiedPasswordReset } from '@/server/lib/credential-security';
 
 let _auth: ReturnType<typeof createAuth> | null = null;
 
@@ -48,9 +52,31 @@ function createAuth() {
 
     secret: authSecret,
 
+    // Provider-handled failures never reach Express's error sanitizer. Supplying
+    // this callback suppresses Better Auth's fallback logging of raw exceptions.
+    onAPIError: {
+      onError(error) {
+        console.error(JSON.stringify({
+          event: 'auth.provider.error',
+          status: isAPIError(error) ? error.statusCode : 500,
+        }));
+      },
+    },
+    logger: {
+      level: 'warn',
+      // Other provider logs can include request content in messages or args.
+      // Keep their severity without forwarding either payload to the log sink.
+      log(level) {
+        const record = JSON.stringify({ event: 'auth.provider.log', level });
+        if (level === 'error') console.error(record);
+        else console.warn(record);
+      },
+    },
+
     user: {
       additionalFields: {
         spellbotSignupPending: { type: 'boolean', input: false, returned: false, required: false },
+        passwordResetRequired: { type: 'boolean', input: false, returned: false, defaultValue: false },
         isAdmin: {
           type: 'boolean',
           defaultValue: false,
@@ -77,23 +103,16 @@ function createAuth() {
       },
     },
 
-    trustedOrigins: (request?: Request) => {
-      if (!request) return [];
-      const origin = request.headers.get('origin');
-      if (!origin) return [];
-      try {
-        const originUrl = new URL(origin);
-        const hostname = originUrl.hostname;
-        if (hostname.endsWith('.airoapp.ai') || hostname.endsWith('.test-airoapp.ai')) return [origin];
-        if (hostname === 'localhost' || hostname === '127.0.0.1') return [origin];
-        if (hostname === 'spellful.com' || hostname === 'www.spellful.com') return [origin];
-        return [];
-      } catch {
-        return [];
-      }
+    trustedOrigins: getTrustedAuthOrigins,
+    session: { freshAge: 5 * 60, cookieCache: { enabled: false } },
+    rateLimit: {
+      enabled: true, window: 60, max: 100,
+      customRules: { '/get-session': false, '/sign-in/email': { window: 60, max: 10 }, '/two-factor/*': { window: 60, max: 15 } },
     },
 
     advanced: {
+      // The Express adapter overwrites this using trusted-proxy-aware req.ip.
+      ipAddress: { ipAddressHeaders: ['x-spellful-client-ip'] },
       defaultCookieAttributes: process.env.AIRO_PREVIEW === 'true'
         ? {
             // Preview iframe requires cross-site cookies
@@ -113,8 +132,11 @@ function createAuth() {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
-      // Minimum 12 characters — balances security with usability for a spiritual community platform
-      minPasswordLength: 12,
+      minPasswordLength: PASSWORD_MIN_LENGTH,
+      // The shared policy counts Unicode code points; the provider counts UTF-16.
+      maxPasswordLength: PASSWORD_MAX_LENGTH * 2,
+      revokeSessionsOnPasswordReset: true,
+      onPasswordReset: async ({ user: resetUser }) => { await completeVerifiedPasswordReset(resetUser.id, resetUser.email); },
     },
 
     emailVerification: {
@@ -174,44 +196,44 @@ function createAuth() {
           });
         },
         otpLength: 6,
+        storeOTP: 'hashed',
+        allowedAttempts: 5,
         expiresIn: 600, // 10 minutes
         sendVerificationOnSignUp: true,
       }),
 
       twoFactor({
         issuer: 'Spellful',
-        // SMS OTP via Twilio — only active when secrets are configured
-        otpOptions: {
-          async sendOTP({ user: u, otp }) {
-            const twilioSid = getSecret('TWILIO_ACCOUNT_SID');
-            const twilioToken = getSecret('TWILIO_AUTH_TOKEN');
-            const twilioFrom = getSecret('TWILIO_PHONE_NUMBER');
-            if (!twilioSid || !twilioToken || !twilioFrom) return; // SMS not configured — TOTP only
-            const twilio = await import('twilio');
-            const client = twilio.default(twilioSid as string, twilioToken as string);
-            const phone = (u as { phoneNumber?: string }).phoneNumber;
-            if (!phone) return;
-            await client.messages.create({
-              body: `Your Spellful 2FA code: ${otp}. Expires in 10 minutes.`,
-              from: twilioFrom as string,
-              to: phone,
-            });
-          },
-        },
+        allowPasswordless: true,
+        skipVerificationOnEnable: false,
+        backupCodeOptions: { storeBackupCodes: 'encrypted' },
+        accountLockout: { enabled: true, maxFailedAttempts: 10, durationSeconds: 900 },
       }),
     ],
 
     // ── Database Hooks — server-side lifecycle events ────────────────────────
     hooks: {
       before: createAuthMiddleware(async ctx => {
+        await enforceAccountSecurityBeforeAuth(ctx);
+        await enforceCredentialSecurityBeforeAuth(ctx);
         if (ctx.path === '/update-user' && ctx.body?.image !== undefined) {
           throw new APIError('BAD_REQUEST', { message: 'Choose a witch hat or upload a Plus photo in your profile.' });
         }
       }),
+      after: createAuthMiddleware(async ctx => { await recordAccountSecurityAfterAuth(ctx); }),
     },
     databaseHooks: {
       // A later session retries a welcome interrupted during account creation.
-      session: { create: { after: async session => { await welcomeSpellbotMember(session.userId); } } },
+      session: { create: {
+        before: async (createdSession, ctx) => {
+          if (ctx?.path === '/sign-in/email' && typeof ctx.body?.password === 'string') {
+            await checkVerifiedSignInPassword(createdSession.userId, ctx.body.password,
+              typeof ctx.body.email === 'string' ? ctx.body.email : undefined);
+          }
+          return { data: createdSession };
+        },
+        after: async session => { await welcomeSpellbotMember(session.userId); },
+      } },
       user: {
         create: {
           before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src, spellbotSignupPending: true } }),

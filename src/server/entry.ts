@@ -11,6 +11,10 @@ import { selectRows } from '@/server/db/select-rows';
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import { requireTrustedApiRequest } from './lib/request-security';
+import { enforceAccountSecurityMiddleware } from './lib/account-security';
+import accountSecurityStatus from './api/account/security/GET';
+import signInProviders from './api/auth/providers/GET';
 import { fileURLToPath } from "node:url";
 import { isIP } from "node:net";
 import { dirname, extname, join } from "node:path";
@@ -596,6 +600,7 @@ let databaseReady: Promise<void> = Promise.resolve();
 // existing trust-proxy config; direct header reads would let a client spoof
 // the sitemap origin in robots.txt.
 app.set("trust proxy", 1);
+app.use('/api', requireTrustedApiRequest);
 
 // ── Security headers ──────────────────────────────────────────────────────────
 // helmet() sets X-Frame-Options, X-Content-Type-Options, Strict-Transport-Security,
@@ -708,8 +713,11 @@ app.use('/api', (_req, _res, next) => {
 // ── Body size limits ──────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use('/api', enforceAccountSecurityMiddleware);
 
 // <api-registrations>
+app.get('/api/account/security', accountSecurityStatus);
+app.get('/api/auth/providers', signInProviders);
 app.post("/api/academy/metrics", rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false }), academyMetrics);
 app.post("/api/academy/bookmarks", academy__bookmarks__post);
 app.get("/api/academy/progress", academy__progress__get);
