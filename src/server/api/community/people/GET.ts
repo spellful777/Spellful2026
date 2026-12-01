@@ -4,6 +4,7 @@ import { db } from '@/server/db/client.js';
 import { user } from '@/server/db/schema.js';
 import { authorVisible } from '@/server/lib/community-post-access.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
+import { authorOfficial } from '@/server/lib/official-author.js';
 import { profileAvatar } from '@/lib/default-avatars.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
@@ -16,7 +17,7 @@ function topics(value: unknown): string[] {
   const data = typeof value === 'string' ? JSON.parse(value) : value;
   return Array.isArray(data) ? interests.filter(t => data.includes(t)) : [];
 }
-interface Row { id:string; username:string|null; name:string|null; image:string; tags:unknown;
+interface Row { id:string; username:string|null; name:string|null; image:string; tags:unknown; authorOfficial:number|string|boolean|null;
   following:number; connected:number; recent:number; newcomer:number }
 const eligible = (viewer?: string) => and(eq(user.discoverable,true), eq(user.profileVisibility,'public'),
   authorVisible(user.id,viewer),sql`${user.id} <> ${SPELLFUL_TEAM_ID}`);
@@ -91,7 +92,7 @@ export default async function handler(req: Request, res: Response) {
     const after = anchors.length ? sql`(select coalesce(max(position_no),0) from ordered where id in (
       ${sql.join(anchors.map(id=>sql`${id}`),sql`,`)}))` : sql`0`;
     const [result] = await db.execute(sql`with candidates as (
-      select ${user.id} id,${user.username} username,${user.name} name,${memberAvatar} image,${publicTags} tags,
+      select ${user.id} id,${user.username} username,${user.name} name,${memberAvatar} image,${publicTags} tags,${authorOfficial} authorOfficial,
         ${follows} following,${bridge} connected,${shared} shared,${priority} priority,${recent} last_post,
         (${user.createdAt} >= current_timestamp - interval 30 day) newcomer
       from ${user} left join people_preferences p on p.user_id=${user.id} where ${and(...conditions)}
@@ -102,7 +103,7 @@ export default async function handler(req: Request, res: Response) {
       select scored.*, row_number() over(partition by newcomer_slot order by priority,score desc,last_post desc,id) place from scored
     ), ordered as (
       select ranked.*, row_number() over(order by (id=${resume}) desc,${order},id) position_no from ranked
-    ) select id,username,name,image,tags,following,connected,newcomer,
+    ) select id,username,name,image,tags,authorOfficial,following,connected,newcomer,
       coalesce(last_post >= current_timestamp - interval 30 day,0) recent from ordered
       where position_no>${after} order by position_no limit ${limit+1}`);
     const rows = result as unknown as Row[];
@@ -117,7 +118,7 @@ export default async function handler(req: Request, res: Response) {
       else if (r.recent) {reason='Recently shared a public post';detail='This member contributed to a public conversation in the last 30 days.';}
       else if (r.newcomer) {reason='New to Spellful';detail='This member joined in the last 30 days.';}
       return {id:r.id,username:r.username,name:viewer ? r.name || r.username || 'Member' : '@' + r.username,image:profileAvatar(r.image),
-        following:!!r.following,reason,detail};
+        authorOfficial:Number(r.authorOfficial) === 1,following:!!r.following,reason,detail};
     });
     return res.json({people,settings,relatedTopic,hasMore:!!viewer && rows.length>limit});
   } catch { return res.status(503).json({error:'People discovery is temporarily unavailable. Try again.'}); }

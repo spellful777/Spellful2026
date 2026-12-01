@@ -1399,7 +1399,7 @@ body:has([role='dialog'][data-state='open']) .feed-compose-button { visibility: 
 .feed-discovery p, .feed-discovery small { color:hsl(var(--muted-foreground));font-size:.82rem; }
 .discovery-person { padding-block: .25rem; }
 .discovery-person > .discovery-identity { flex: 1; min-width: 0; min-height: 44px; }
-.discovery-person img { width:36px;height:36px; border-radius:50%; object-fit:cover; flex:none; }
+.discovery-person > .discovery-identity > img { width:36px;height:36px; border-radius:50%; object-fit:cover; flex:none; }
 .discovery-identity > span { min-width:0; }
 .discovery-person strong, .discovery-person small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .discovery-topics { display:flex; flex-wrap:wrap; gap:.4rem; }

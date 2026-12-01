@@ -14,6 +14,6 @@ export type Area = keyof typeof areas;
 export const isArea = (value: unknown): value is Area => typeof value === 'string' && Object.hasOwn(areas, value);
 export interface DiscoverySettings { topics: string[]; personalized: boolean; listedArea: Area | null }
 export const defaults: DiscoverySettings = {topics: [], personalized: true, listedArea: null};
-export interface Person { id: string; name: string; username: string | null; image: string; following: boolean; reason: string; detail: string }
+export interface Person { id: string; name: string; username: string | null; image: string; authorOfficial: boolean; following: boolean; reason: string; detail: string }
 export interface PeopleResult { people: Person[]; settings: DiscoverySettings; hasMore: boolean; relatedTopic?: string }
 export const peoplePath = (topic: string) => '/explore/people?' + new URLSearchParams({tab:'interests',topic});

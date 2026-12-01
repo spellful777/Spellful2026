@@ -65,7 +65,7 @@ it('reloads hosting configuration after a rejected provider key and preserves th
   mount();
   await screen.findByRole('button', { name: 'Select Moon magic' });
   fireEvent.change(screen.getByRole('textbox', { name: 'Search GIPHY' }), { target: { value: '  lunar owl  ' } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   await screen.findByRole('button', { name: 'Select Moon magic' });
   expect(configReads).toBe(2);
   expect(searches).toEqual([{ key: 'fixture-old-key', term: 'lunar owl' }, { key: 'fixture-new-key', term: 'lunar owl' }]);
@@ -80,7 +80,7 @@ it('retries a transient provider failure even when the runtime key has not chang
     : ++providerReads === 1 ? new Response('', { status: 502 }) : providerPage());
   vi.stubGlobal('fetch', fetcher);
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   await screen.findByRole('button', { name: 'Select Moon magic' });
   expect(fetcher.mock.calls.filter(([url]) => url === configUrl)).toHaveLength(2);
   expect(providerReads).toBe(2);
