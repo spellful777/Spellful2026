@@ -196,11 +196,14 @@ export async function upsertPlusSettings(
  * the supporter badge in community posts, profiles, etc.
  */
 export async function shouldShowSupporterBadge(userId: string): Promise<boolean> {
-  const [ent, settings] = await Promise.all([
-    getEntitlement(userId),
-    getPlusSettings(userId),
-  ]);
-  return ent.isPlus && settings.showSupporterBadge;
+  try {
+    const settings = await getPlusSettings(userId);
+    if (!settings.showSupporterBadge) return false;
+    return (await getEntitlement(userId)).isPlus;
+  } catch {
+    console.warn('plus.supporter_badge.unavailable');
+    return false;
+  }
 }
 
 // ── Upsert subscription record ─────────────────────────────────────────────────

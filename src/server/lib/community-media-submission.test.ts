@@ -151,13 +151,9 @@ function draft(kind: 'photo' | 'video', extra: Partial<Upload> = {}) {
 }
 
 describe.each(['post', 'reply'] as const)('%s media and messages', where => {
-  it.each([caption, ''])('saves a GIPHY selection with its exact message %j', async body => {
-    const result = await submit(where, { body, gifUrl: gif }).expect(201);
-    expect(stored(where, result.body.id)).toMatchObject({
-      body: body.replace('<', '&lt;'), [where === 'post' ? 'imageUrl' : 'gifUrl']: gif,
-      ...(where === 'post' ? { title: body } : {}),
-    });
-    if (where === 'reply') expect(result.body.reply).toMatchObject({ body: body.replace('<', '&lt;'), gifUrl: gif });
+  it.each([caption, ''])('rejects a retired GIF attachment with any caption %j', async body => {
+    await submit(where, { body, gifUrl: gif }).expect(400);
+    expect(boundary.insert).not.toHaveBeenCalled();
   });
 
   it.each(['javascript:alert(1)', 'http://media.giphy.com/media/test/giphy.gif',
@@ -219,12 +215,9 @@ describe('post GIF attachment compatibility', () => {
     expect(boundary.insert).not.toHaveBeenCalled();
   });
 
-  it('preserves the selected GIF when editing or removing its message', async () => {
-    const created = await submit('post', { body: caption, gifUrl: gif }).expect(201);
-    for (const title of ['A revised caption.', '']) {
-      await request(app).put('/posts/' + created.body.id).set('x-test-member', member).send({ title }).expect(200);
-      expect(posts.get(created.body.id)).toMatchObject({ title, body: title, imageUrl: gif });
-    }
+  it('rejects a GIF submitted through the old image URL field', async () => {
+    await submit('post', { body: caption, imageUrl: gif }).expect(400);
+    expect(boundary.insert).not.toHaveBeenCalled();
   });
 
   it('does not treat an arbitrary image URL as a valid GIF when removing a message', async () => {

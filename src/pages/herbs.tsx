@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { herbs as herbsContent } from 'virtual:content';
 import { useState, useEffect, useRef } from 'react';
@@ -1327,6 +1328,7 @@ export default function HerbsPage() {
             <ComparePanel ids={compareIds} onClose={() => setShowCompare(false)} />
           )}
         </AnimatePresence>
+      <FolkloreLink query="herbs" description="Explore historical plant folklore and traditional household charms." />
       </main>
     </>
   );

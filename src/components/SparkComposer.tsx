@@ -11,11 +11,7 @@ import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { usePostDetail, useReplies } from '@/hooks/useCommunityPost';
 import { OriginalSparkCard } from '@/components/SparkMediaGallery';
 import { SparkAttachments, useSparkAttachments } from '@/components/SparkAttachments';
-import { CommentGifPicker } from '@/components/CommentGifPicker';
-import { ReplyGif } from '@/components/ReplyGif';
-import { useCommentGifsEnabled } from '@/hooks/useCommentGifsEnabled';
-import { commentGifUrl } from '@/lib/spark-comments';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { FeedQuote } from '@/lib/feed-composer';
@@ -33,11 +29,6 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const { session, isPending } = useSession();
   const navigate = useNavigate();
   const [text, setText] = useState('');
-  const [gifUrl, setGifUrl] = useState<string | null>(null);
-  const [gifOpen, setGifOpen] = useState(false);
-  const gifPickerId = useId();
-  const gifButton = useRef<HTMLButtonElement>(null);
-  const gifsEnabled = useCommentGifsEnabled(session?.user.id);
   const [postLocation, setPostLocation] = useState('');
   const [addingLocation, setAddingLocation] = useState(false);
   const [params] = useSearchParams();
@@ -67,8 +58,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const quoteUnavailable = !!quotedPostId && !quoteLoading && (!original || original.allowReshares !== true || (!!quotedReplyId && !quotedReply));
   const attachments = useSparkAttachments(Boolean(session && !quotedPostId && !readingId));
   const canPublish = !attachments.busy && !attachments.replacement &&
-    (!!text.trim() || attachments.uploads.length > 0 || !!reading || !!gifUrl) &&
-    !(gifUrl && (attachments.uploads.length > 0 || readingId || quotedPostId)) &&
+    (!!text.trim() || attachments.uploads.length > 0 || !!reading) &&
     !quoteLoading && !quoteUnavailable && (!quotedReplyId || !!quotedReply) && (!readingId || !!reading) && (!quotedPostId || original?.allowReshares === true) && attachments.uploads.every(upload => upload.state === 'ready');
   const [audience, setAudience] = useState<'public' | 'coven'>(readingId ? 'coven' : 'public');
   const [policy,setPolicy] = useState<ReplyPolicy>('everyone');
@@ -81,8 +71,6 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     restored.current = draftKey;
     try {
       const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
-      setGifUrl(!readingId && !quotedPostId ? commentGifUrl(draft?.gifUrl) : null);
-      setGifOpen(false);
       if (!draft && readingId && session?.user.id) {
         setAudience(localStorage.getItem('spellful:reading-audience:' + session.user.id) === 'public' ? 'public' : 'coven');
       }
@@ -92,9 +80,9 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     } catch { /* Editing remains available if storage is disabled. */ }
   }, [draftKey, params, isPending, session?.user.id, readingId]);
   function saveDraft() {
-    if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,gifUrl,postLocation,audience,policy,reshareChoice,destination,topic,includeMeanings,media:attachments.uploads.filter(u=>u.state==='ready').map(u=>({id:u.id,kind:u.kind,name:u.file.name}))})); } catch { /* optional storage */ }
+    if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,postLocation,audience,policy,reshareChoice,destination,topic,includeMeanings,media:attachments.uploads.filter(u=>u.state==='ready').map(u=>({id:u.id,kind:u.kind,name:u.file.name}))})); } catch { /* optional storage */ }
   }
-  useEffect(() => { window.addEventListener('pagehide',saveDraft); return () => window.removeEventListener('pagehide',saveDraft); }, [draftKey,text,gifUrl,postLocation,audience,policy,reshareChoice,destination,topic,includeMeanings,attachments.uploads]);
+  useEffect(() => { window.addEventListener('pagehide',saveDraft); return () => window.removeEventListener('pagehide',saveDraft); }, [draftKey,text,postLocation,audience,policy,reshareChoice,destination,topic,includeMeanings,attachments.uploads]);
   // Router links can leave the feed without a pagehide (or an explicit close).
   const latestSave = useRef(saveDraft);
   latestSave.current = saveDraft;
@@ -164,7 +152,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       const response = await fetch('/api/community/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, gifUrl: gifUrl ?? undefined, postLocation: postLocation.trim() || undefined, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
+        body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, postLocation: postLocation.trim() || undefined, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
       });
       const result = await response.json() as { id?: number; error?: string; privateReport?: boolean };
       if (response.ok && result.privateReport) {
@@ -204,7 +192,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
               const fallback = profileAvatar(null, member?.avatarPreset);
               if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback;
             }} />);
-  const forumLink = !submitting && !attachments.uploads.some(u => u.state !== 'ready') && <Link onClick={saveDraft} to={'/community/new' + (selectedForum ? '?category=' + selectedForum.id : '')} state={{ discussionBody: text, discussionAudience: audience, handoff: true, attachmentNote: (attachments.uploads.length || gifUrl || reading || quotedPostId) ? 'Your attachment or quoted source stays in the original draft.' : '', returnTo: inline ? window.location.pathname + window.location.search : '/community/new?' + params.toString() }} className="spark-draft-discussion"><MessageSquareText size={17}/><span>Continue in Forums{inline && <small>Start a longer discussion</small>}</span></Link>;
+  const forumLink = !submitting && !attachments.uploads.some(u => u.state !== 'ready') && <Link onClick={saveDraft} to={'/community/new' + (selectedForum ? '?category=' + selectedForum.id : '')} state={{ discussionBody: text, discussionAudience: audience, handoff: true, attachmentNote: (attachments.uploads.length || reading || quotedPostId) ? 'Your attachment or quoted source stays in the original draft.' : '', returnTo: inline ? window.location.pathname + window.location.search : '/community/new?' + params.toString() }} className="spark-draft-discussion"><MessageSquareText size={17}/><span>Continue in Forums{inline && <small>Start a longer discussion</small>}</span></Link>;
   const needsAudienceChange = Boolean(destination) && audience === 'coven';
   const communityPicker = <label className="feed-community-picker">
     <span aria-hidden="true">›</span>
@@ -245,7 +233,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           </div> : <p className="community-audience">{selectedForum.membersOnly ? 'Members only' : 'Public'} · Also shared to {selectedForum.name}</p>)}
           <label htmlFor="spark-text" className="sr-only">Your Post</label>
           <textarea ref={field} id="spark-text" value={text} readOnly={submitting}
-            onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading || gifUrl || attachments.uploads.length ? "Add a message (optional)…" : "What’s on your mind?"}
+            onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading || attachments.uploads.length ? "Add a message (optional)…" : "What’s on your mind?"}
             aria-describedby={inline ? count ? 'inline-spark-count' : undefined : 'spark-count'} aria-invalid={overLimit} />
           {privateReport ? <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>
             : !text && !readingId && !quotedPostId && <p className="text-xs text-muted-foreground">Need a hand? Tag <Link to={OWL_PROFILE} className="text-primary underline">{OWL_NAME} ({OWL_TAG})</Link>.</p>}
@@ -269,30 +257,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           : <OriginalSparkCard spark={original?.audience === 'public' && quotedReply ? {id: original.id, title: '', authorName: quotedReply.authorName, authorUsername: quotedReply.authorUsername, authorOfficial: quotedReply.authorOfficial, replyId: quotedReply.id, replyBody: quotedReply.body, recipient, gifUrl: quotedReply.gifUrl, sparkMedia: quotedReply.sparkMedia ?? null, imageUrl: null} : original?.audience === 'public' && !quotedReplyId ? {
             id: original.id, title: original.title, authorName: original.authorName, authorUsername: original.authorUsername, authorOfficial: original.authorOfficial, imageUrl: original.imageUrl,
             sparkMedia: original.sparkMedia ?? null, sparkReading: original.sparkReading,
-          } : null} /> : <>
-            <SparkAttachments attachments={attachments} disabled={submitting || !!gifUrl} actions={gifsEnabled && <button
-              ref={gifButton} type="button" aria-label={gifUrl ? 'Change GIF' : 'Choose a GIF'} data-selected={!!gifUrl}
-              aria-expanded={gifOpen} aria-controls={gifOpen ? gifPickerId : undefined}
-              disabled={submitting || attachments.busy || !!attachments.replacement || attachments.uploads.length > 0}
-              onClick={() => setGifOpen(open => !open)}>
-              <span aria-hidden="true" className="rounded border border-current px-1 text-xs font-semibold">GIF</span>
-            </button>} />
-            {gifUrl && <div>
-              <ReplyGif url={gifUrl} className="post-gif" />
-              <button type="button" className="min-h-11 text-sm text-primary" disabled={submitting}
-                onClick={() => { setGifUrl(null); field.current?.focus({ preventScroll: true }); }}>Remove GIF</button>
-              <p className="text-xs text-muted-foreground">Remove the GIF to add photos or a video. Your message stays.</p>
-            </div>}
-            {attachments.uploads.length > 0 && gifsEnabled && <p className="text-xs text-muted-foreground">Remove your photos or video to choose a GIF. Your message stays.</p>}
-            {gifsEnabled && gifOpen && !attachments.uploads.length && <div onKeyDown={event => {
-              if (event.key === 'Escape') { event.stopPropagation(); setGifOpen(false); gifButton.current?.focus(); }
-            }}><CommentGifPicker id={gifPickerId} onPick={url => {
-              if (submitting || attachments.uploads.length) return;
-              const selected = commentGifUrl(url);
-              if (!selected) return;
-              setGifUrl(selected); setGifOpen(false); field.current?.focus({ preventScroll: true });
-            }} /></div>}
-          </>}
+          } : null} /> : <SparkAttachments attachments={attachments} disabled={submitting} />}
           {addingLocation ? <div className="flex flex-wrap items-center gap-2 text-sm">
             <label className="flex min-w-0 flex-1 flex-col gap-1">Post location
               <input autoFocus value={postLocation} onChange={event => setPostLocation(event.target.value)}

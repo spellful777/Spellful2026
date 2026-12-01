@@ -87,13 +87,13 @@ function MemberRow({
         className="flex items-center gap-3 p-3 rounded-xl"
         style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
       >
-        <Link to={member.otherUsername ? `/u/${member.otherUsername}` : '#'} className="flex-shrink-0">
+        <Link to={`/u/${encodeURIComponent(member.otherUsername || '~' + otherId)}`} className="flex-shrink-0">
           <MemberAvatar name={member.otherName} image={member.otherImage} userId={otherId} />
         </Link>
 
         <div className="flex-1 min-w-0">
           <Link
-            to={member.otherUsername ? `/u/${member.otherUsername}` : '#'}
+            to={`/u/${encodeURIComponent(member.otherUsername || '~' + otherId)}`}
             className="font-medium text-sm leading-tight hover:underline block truncate"
             style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}
           >
@@ -115,7 +115,7 @@ function MemberRow({
           {member.status === 'accepted' && (
             <>
               <Link
-                to={member.otherUsername ? `/u/${member.otherUsername}` : '#'}
+                to={`/u/${encodeURIComponent(member.otherUsername || '~' + otherId)}`}
                 className="text-xs px-2.5 py-1 rounded-full transition-opacity hover:opacity-80"
                 style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))' }}
               >

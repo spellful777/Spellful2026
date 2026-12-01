@@ -47,6 +47,19 @@ interface OccasionRow {
   plus_cta_count: number;
 }
 
+interface VariantRow {
+  occasion: string;
+  template_variant: string;
+  sent: number;
+  failed: number;
+}
+
+function acceptanceRate(sent: number, failed: number): number | null {
+  const accepted = Number(sent) || 0;
+  const attempts = accepted + (Number(failed) || 0);
+  return attempts > 0 ? Math.round(accepted / attempts * 1000) / 10 : null;
+}
+
 interface DayRow {
   day: string;
   total: number;
@@ -71,6 +84,8 @@ export default async function handler(req: Request, res: Response) {
     return res.status(403).json({ error: 'Forbidden' });
   }
 
+  if (!db) return res.status(503).json({ error: 'Database unavailable' });
+
   const days = Math.min(Math.max(parseInt((req.query.days as string) ?? '30', 10) || 30, 1), 365);
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   const sinceIso = since.toISOString().slice(0, 10); // YYYY-MM-DD
@@ -83,6 +98,7 @@ export default async function handler(req: Request, res: Response) {
       dayRows,
       consentRows,
       consentTotalRows,
+      variantRows,
     ] = await Promise.all([
       // Scheduler state
       db.execute(sql`
@@ -160,6 +176,16 @@ export default async function handler(req: Request, res: Response) {
           GROUP BY user_id
         ) sub
       `),
+
+      // Aggregate variant outcomes only; no recipient identifiers or opens.
+      db.execute(sql`
+        SELECT occasion, template_variant,
+               SUM(status = 'sent') AS sent, SUM(status = 'failed') AS failed
+        FROM moments_email_sends
+        WHERE scheduled_for >= ${sinceIso} AND status IN ('sent','failed')
+        GROUP BY occasion, template_variant
+        ORDER BY occasion, template_variant
+      `),
     ]);
 
     const scheduler = (selectRows<SchedulerRow>(schedulerRows[0]))[0] ?? null;
@@ -169,8 +195,10 @@ export default async function handler(req: Request, res: Response) {
     const consent = (selectRows<ConsentRow>(consentRows[0]));
     const consentTotal = ((selectRows<ConsentTotalRow>(consentTotalRows[0]))[0]) ?? { total_with_any_consent: 0, total_all_opted_in: 0 };
 
-    // Delivery rate: sent / total (avoid div-by-zero)
-    const deliveryRate = kpi.total > 0 ? Math.round((Number(kpi.sent) / Number(kpi.total)) * 1000) / 10 : null;
+    // Preserve the existing API field for compatibility. This measures gateway
+    // acceptance among completed attempts, never verified inbox delivery.
+    const deliveryRate = acceptanceRate(kpi.sent, kpi.failed);
+    const variants = selectRows<VariantRow>(variantRows[0]);
 
     return res.json({
       days,
@@ -202,9 +230,14 @@ export default async function handler(req: Request, res: Response) {
         skipped: Number(o.skipped),
         uniqueRecipients: Number(o.unique_recipients),
         plusCtaCount: Number(o.plus_cta_count),
-        deliveryRate: Number(o.total) > 0
-          ? Math.round((Number(o.sent) / Number(o.total)) * 1000) / 10
-          : null,
+        deliveryRate: acceptanceRate(o.sent, o.failed),
+      })),
+      variants: variants.map(v => ({
+        occasion: v.occasion,
+        variant: v.template_variant,
+        sent: Number(v.sent),
+        failed: Number(v.failed),
+        acceptanceRate: acceptanceRate(v.sent, v.failed),
       })),
       trend: days_series.map(d => ({
         day: d.day,

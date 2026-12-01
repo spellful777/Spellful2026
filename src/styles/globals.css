@@ -909,9 +909,6 @@ html.high-contrast {
 .spark-comment-actions button[aria-pressed=true] svg { fill: currentColor; }
 .spark-comment-actions button:disabled { opacity: .55; }
 .spark-comments :is(button, a):focus-visible { outline: 2px solid var(--thread-gold); outline-offset: -2px; border-radius: .35rem; }
-.spark-thread-gif { position: relative; display: table; max-width: 100%; margin-top: .35rem; }
-.spark-thread-gif img, .spark-comment-gif { max-width: min(100%, 11rem); max-height: 9rem; border-radius: .55rem; border: 1px solid var(--thread-rule); }
-.spark-thread-gif figcaption { position: absolute; bottom: .3rem; left: .35rem; border-radius: .25rem; padding: .08rem .3rem; background: hsl(var(--card) / .93); color: white; font-size: .7rem; font-weight: 700; }
 .spark-comment-link { display: flex; gap: .4rem; min-width: 0; margin-block: .3rem; padding: .25rem .45rem; border-left: 2px solid var(--thread-line); font-size: .8rem; color: var(--thread-muted); }
 .spark-comment-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spark-thread-dock { max-height: min(calc(var(--thread-height, 100dvh) * .52), 24rem); overflow-y: auto; border-top: 1px solid var(--thread-rule); padding: .55rem 0 max(.55rem, env(safe-area-inset-bottom)); }
@@ -928,8 +925,6 @@ html.high-contrast {
 }
 .spark-comment-input textarea::placeholder { color: hsl(var(--muted-foreground)); }
 .spark-comment-input button { min-height: 44px; color: var(--thread-muted); }
-.spark-comment-input button[aria-label="Choose a GIF"] { border: 0; padding: 0 .25rem; background: transparent; }
-.spark-comment-input button[aria-label="Choose a GIF"] span { padding: .12rem .25rem; border: 1.5px solid currentColor; border-radius: .3rem; font-size: .8rem; }
 .spark-comment-input button:disabled { opacity: .73; }
 .spark-comment-input button:last-child:not([aria-label]) { min-width: 3.4rem; border-radius: 999px; background: var(--thread-gold); color: hsl(var(--primary-foreground)); font-weight: 700; }
 body:has(.spark-comments) nav[aria-label="Breadcrumb"] { display: none; }
@@ -1280,7 +1275,6 @@ body:has(.community-social) { background:hsl(var(--background)); }
 .feed-replies strong, .feed-replies button, .sent-reply { color:hsl(var(--accent)); }
 .post-excerpt { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; }
 .feed-replies button, .sent-reply { font-size:.75rem; min-height:2rem; }
-.reply-preview-gif { width:auto; max-width:100%; height:4.5rem; border-radius:.5rem; margin-top:.25rem; }
 .inline-reply { background:hsl(var(--card)); color:hsl(var(--foreground)); border:1px solid hsl(var(--border)); border-radius:.6rem; padding:.5rem; position:relative; }
 .reply-close { float:right; min-width:2.2rem; }
 .feed-status { padding:1.25rem; text-align:center; color:hsl(var(--muted-foreground)); font-size:.85rem; }
@@ -1328,11 +1322,6 @@ body:has(.community-social) { background:hsl(var(--background)); }
 .reply-share-link { display:inline-grid; place-items:center; min-width:44px; min-height:44px; }
 .reply-compose-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; font-size:.75rem; }
 .reply-compose-meta a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; }
-.reply-gif { position:relative; display:block; width:min(100%,160px); min-height:90px; overflow:hidden; border-radius:8px; margin:4px 0; }
-.reply-gif img { display:block; width:100%; height:auto; object-fit:contain; }
-.reply-gif.post-gif { width:min(100%,30rem); max-width:100%; }
-.reply-gif.post-gif img { max-height:28rem; }
-.reply-gif button { position:absolute; right:0; bottom:0; min-height:44px; min-width:44px; background:#161323df; color:hsl(var(--foreground)); font-size:.7rem; border-radius:5px; padding:3px 5px; }
 
 .reading-share-dialog { max-height: min(90dvh,800px); padding:0; overflow-y:auto; }
 .reading-share-dialog .spark-draft { min-height:0; }
@@ -1720,4 +1709,120 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
   html:not(.reduce-motion) :where(main h1:not(.rich-text h1, .profile-identity h1, .studio-topbar h1, .spark-comments-header h1, .spark-draft-header h1), #home-universe, .spellful-starlit-heading)::after {
     animation: spellful-title-starlight 10.2s ease-in-out -3.6s infinite;
   }
+}
+
+/* Profile appearance is scoped to the selected member, including Studio's
+   unsaved preview. Never alter the application's root theme or navigation. */
+.member-profile {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border-radius: 16px;
+  padding-top: 12px;
+}
+.member-profile .profile-hero,
+.member-profile .profile-about-section,
+.member-profile .profile-about-feature,
+.member-profile .profile-reply,
+.studio-preview {
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+}
+.member-profile :is(.profile-handle, .profile-stat, .profile-feature-label, .profile-empty),
+.studio-preview :is(.studio-preview-identity span, .studio-preview-fields > summary) {
+  color: hsl(var(--muted-foreground));
+}
+.member-profile .profile-stat strong,
+.member-profile .profile-tabs [aria-current] { color: hsl(var(--foreground)); }
+.member-profile :is(.profile-stat + .profile-stat, .profile-tabs) { border-color: hsl(var(--border)); }
+.member-profile .profile-tabs [aria-current] { border-bottom-color: var(--profile-accent); }
+.member-profile :is(.profile-more, .profile-social, .profile-about-feature > a) { color: var(--profile-accent); }
+.member-profile :is(.profile-owner-actions a, .profile-visitor-actions a, .profile-share) { border-color: hsl(var(--border)); }
+.member-profile .profile-gold,
+.member-profile .profile-identity [data-coven-controls] > button:first-child:not([aria-label="Unfollow"]),
+.member-profile .profile-request-badge {
+  background: var(--profile-accent);
+  color: hsl(var(--primary-foreground));
+  border-color: transparent;
+}
+.member-profile .profile-about-feature > a { border-color: var(--profile-accent); }
+.member-profile :is(.profile-playlist-art, .profile-media-grid a) { background: hsl(var(--muted)); }
+.member-profile .profile-visitor-actions { flex-wrap: wrap; }
+.member-profile .profile-identity [data-coven-controls] > :not(.profile-share) { white-space: normal; }
+.member-profile :is(a, button):focus-visible,
+.studio-preview :is(a, button, summary):focus-visible { outline: 2px solid var(--profile-accent); outline-offset: 2px; }
+
+/* Real layout variants, not just a different cover height. */
+.member-profile[data-layout="compact"] {
+  width: min(100%, 36rem);
+  padding-inline: 8px;
+}
+.member-profile[data-layout="compact"] .profile-cover { height: clamp(76px, 16vw, 110px); }
+.member-profile[data-layout="compact"] .profile-identity { margin-top: -29px; padding: 0 10px 8px; }
+.member-profile[data-layout="compact"] .profile-about-inner { grid-template-columns: minmax(0, 1fr); }
+.member-profile[data-layout="compact"] .profile-about { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.member-profile[data-layout="compact"] .profile-media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.member-profile[data-layout="classic"] .profile-cover { height: clamp(112px, 22vw, 168px); }
+.member-profile[data-layout="classic"] .profile-identity { padding-bottom: 12px; }
+
+.member-profile[data-layout="immersive"] {
+  width: min(100%, 64rem);
+  padding-inline: 12px;
+}
+.member-profile[data-layout="immersive"] .profile-cover { height: clamp(188px, 40vw, 340px); }
+.member-profile[data-layout="immersive"] .profile-identity {
+  margin-top: -48px;
+  padding: 0 16px 18px;
+  text-align: center;
+}
+.member-profile[data-layout="immersive"] .profile-identity h1 { font-size: clamp(1.65rem, 4vw, 2.3rem); }
+.member-profile[data-layout="immersive"] :is(.profile-owner-actions, .profile-stats, .profile-social, .profile-visitor-actions, .profile-identity [data-coven-controls]) {
+  width: min(100%, 30rem);
+  margin-inline: auto;
+  justify-content: center;
+}
+.member-profile[data-layout="immersive"] .profile-bio { max-width: 38rem; margin-inline: auto; }
+.member-profile[data-layout="immersive"] > :is(.profile-tabs, .profile-about, .profile-activity) {
+  width: min(100%, 46rem);
+  margin-inline: auto;
+}
+@media (min-width: 768px) {
+  .member-profile[data-layout="classic"] {
+    width: min(100%, 66rem);
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto auto;
+    gap: 12px 16px;
+    align-items: start;
+    align-content: start;
+  }
+  .member-profile[data-layout="classic"] > .profile-hero { grid-column: 1; grid-row: 1 / span 2; min-width: 0; }
+  .member-profile[data-layout="classic"] > .profile-tabs { grid-column: 2; grid-row: 1; min-width: 0; }
+  .member-profile[data-layout="classic"] > :is(.profile-activity, .profile-about) { grid-column: 2; grid-row: 2; min-width: 0; }
+  .member-profile[data-layout="classic"] .profile-about-inner { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The live Studio preview shares the exact palette and layout IDs. */
+.studio-preview { container-type: inline-size; }
+.studio-preview-cover { height: 82px; }
+.studio-preview-detail-grid {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  background: hsl(var(--background));
+}
+.studio-preview-detail-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.studio-preview[data-layout="compact"] .studio-preview-cover { height: 48px; }
+.studio-preview[data-layout="compact"] .studio-preview-identity { padding: 4px 8px; }
+.studio-preview[data-layout="compact"] .studio-preview-detail-grid { gap: 4px; }
+.studio-preview[data-layout="immersive"] .studio-preview-cover { height: 148px; }
+.studio-preview[data-layout="immersive"] .studio-preview-identity {
+  display: flex; flex-direction: column; gap: 3px; text-align: center; padding: 0 12px 10px;
+}
+.studio-preview[data-layout="immersive"] .studio-preview-identity > :first-child { margin-top: -34px; }
+.studio-preview[data-layout="immersive"] .studio-preview-identity > div:nth-child(2) { max-width: 100%; }
+.studio-preview[data-layout="immersive"] .studio-preview-identity > .studio-preview-link { position: absolute; right: 12px; bottom: 10px; }
+@container (min-width: 400px) {
+  .studio-preview[data-layout="classic"] .studio-preview-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

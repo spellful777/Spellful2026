@@ -24,6 +24,7 @@ export function shortSparkAge(date: Date) {
 
 export function SparkThreadAuthor({ author, edited }: { author: Author; edited?: boolean }) {
   const name = author.authorName || author.authorUsername || 'Member';
+  const slug = author.authorUsername || (author.userId && '~' + author.userId);
   const date = new Date(author.createdAt);
   const identity = <>
     <div aria-hidden="true" className="spark-thread-avatar">
@@ -37,8 +38,8 @@ export function SparkThreadAuthor({ author, edited }: { author: Author; edited?:
     {author.authorUsername && <span className="spark-thread-handle">@{author.authorUsername}</span>}
   </>;
   return <div className="spark-thread-byline">
-    {author.authorUsername
-      ? <FeedProfilePreview className="spark-thread-identity" slug={author.authorUsername} name={name} official={author.authorOfficial}>{identity}</FeedProfilePreview>
+    {slug
+      ? <FeedProfilePreview className="spark-thread-identity" slug={slug} name={name} official={author.authorOfficial}>{identity}</FeedProfilePreview>
       : <span className="spark-thread-identity">{identity}</span>}
     <span aria-hidden="true">·</span>
     <time dateTime={author.createdAt} title={date.toLocaleString()}>{shortSparkAge(date)}</time>

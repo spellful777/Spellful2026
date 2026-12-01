@@ -95,26 +95,10 @@ describe.skipIf(!process.env.SPELLFUL_MEDIA_TEST_PORT)('media captions through r
   });
   afterAll(async () => { await fixture.pool?.end(); });
 
-  it.each(['post', 'reply'] as const)('creates and retrieves a %s with a GIF and its exact caption', async target => {
-    const result = await submit(target, { body: caption, gifUrl: gif }).expect(201);
-    expect(await read(target, result.body.id)).toMatchObject({
-      body: escaped, [target === 'post' ? 'imageUrl' : 'gifUrl']: gif,
-      ...(target === 'post' ? { title: caption } : {}),
-    });
-  });
-
-  it('creates a GIF-only post, adds text, and clears text while retaining the GIF', async () => {
-    const created = await submit('post', { body: '', gifUrl: gif }).expect(201);
-    expect(await read('post', created.body.id)).toMatchObject({ title: '', body: '', imageUrl: gif });
-    await request(app).put(`/posts/${created.body.id}`).set('x-test-member', owner).send({ title: caption }).expect(200);
-    expect(await read('post', created.body.id)).toMatchObject({ title: caption, body: escaped, imageUrl: gif });
-    await request(app).put(`/posts/${created.body.id}`).set('x-test-member', owner).send({ title: '' }).expect(200);
-    expect(await read('post', created.body.id)).toMatchObject({ title: '', body: '', imageUrl: gif });
-  });
-
-  it('creates and retrieves a GIF-only reply', async () => {
-    const result = await submit('reply', { body: '', gifUrl: gif }).expect(201);
-    expect(await read('reply', result.body.id)).toMatchObject({ body: '', gifUrl: gif });
+  it.each(['post', 'reply'] as const)('rejects both captioned and standalone GIFs for a %s', async target => {
+    for (const body of [caption, '']) {
+      await submit(target, { body, gifUrl: gif }).expect(400);
+    }
   });
 
   describe.each(['post', 'reply'] as const)('%s upload association', target => {
@@ -150,8 +134,8 @@ describe.skipIf(!process.env.SPELLFUL_MEDIA_TEST_PORT)('media captions through r
     });
   });
 
-  it('keeps a Coven-only GIF post and its video reply inaccessible to unrelated members', async () => {
-    const created = await submit('post', { body: caption, gifUrl: gif, audience: 'coven' }).expect(201);
+  it('keeps a Coven-only post and its video reply inaccessible to unrelated members', async () => {
+    const created = await submit('post', { body: caption, audience: 'coven' }).expect(201);
     const video = await draft('video');
     await request(app).post(`/posts/${created.body.id}/replies`).set('x-test-member', owner)
       .send({ body: caption, mediaIds: [video], draftToken: randomUUID() }).expect(201);

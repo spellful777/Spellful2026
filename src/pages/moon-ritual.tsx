@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { moon_ritual } from 'virtual:content';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -1068,6 +1069,7 @@ export default function MoonRitualPage() {
 
           {/* ── Gate F1: Folklore Library ── */}
           <FolkloreLibrary />
+          <FolkloreLink query="moon" description="Explore sourced lunar folklore, deities and living calendar traditions." />
 
           {/* ── Saved Rituals ── */}
           {isAuthenticated && (

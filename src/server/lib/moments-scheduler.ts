@@ -8,6 +8,7 @@ import { selectRows } from '@/server/db/select-rows';
 import { sendEmail } from '@/server/email.js';
 import { getEntitlement } from './plus-entitlement.js';
 import { createMomentsToken } from './moments-tokens.js';
+import { chooseOnboardingStage, maySendOnboarding, type OnboardingStage } from './moments-campaign-policy.js';
 import { gatewayFailure } from './email-failure.js';
 import { retryWelcomeEmails } from './welcome-email.js';
 import {
@@ -16,7 +17,7 @@ import {
 } from './moments-calendar.js';
 import {
   buildAnniversaryEmail, buildBirthdayEmail, buildDiscoveryEmail, buildFullMoonEmail,
-  buildNewMoonEmail, buildCommunityInvitation, buildSabbatEmail, type MomentsEmailResult,
+  buildNewMoonEmail, buildCommunityInvitation, buildOnboardingEmail, buildSabbatEmail, type MomentsEmailResult,
 } from './moments-templates.js';
 
 interface Member {
@@ -34,6 +35,8 @@ interface Occasion {
   key: string;
   type: string;
   category: string;
+  onboardingStage?: OnboardingStage;
+  variant?: string;
   render: (options: TemplateOptions) => MomentsEmailResult | Promise<MomentsEmailResult>;
 }
 interface SendRecord { dedup_key: string; scheduled_for: string; occasion: string; status: string }
@@ -78,8 +81,18 @@ function occasionsFor(member: Member, date: string, now: Date): Occasion[] {
     result.push({ key: moonDedupKey(moon.type, moon.date), type: moon.type, category: 'moon_seasonal',
       render: opts => (moon.type === 'new_moon' ? buildNewMoonEmail : buildFullMoonEmail)({ ...opts, moonName: moon.name }) });
   }
-  if (joined && now.getTime() - joined.getTime() > 7 * DAY) {
-    result.push({ key: discoveryDedupKey(year, quarter), type: 'discovery', category: 'discovery', render: buildDiscoveryEmail });
+  const daysSinceJoin = joined ? Math.floor((now.getTime() - joined.getTime()) / DAY) : -1;
+  const onboardingStage = chooseOnboardingStage(daysSinceJoin);
+  if (onboardingStage) {
+    const type = onboardingStage === 'first_practice' ? 'onboarding_practice' : 'onboarding_coven';
+    result.push({ key: 'onboarding:' + onboardingStage, type, category: 'discovery', onboardingStage, variant: 'a',
+      render: ({ name, token }) => buildOnboardingEmail({ name, token, stage: onboardingStage }) });
+  }
+  if (daysSinceJoin > 35) {
+    const topics = ['a', 'b', 'c', 'd'] as const;
+    const variant = topics[(topics.indexOf(variantFor(member.id, topics)) + quarter - 1) % topics.length]!;
+    result.push({ key: discoveryDedupKey(year, quarter), type: 'discovery', category: 'discovery', variant,
+      render: opts => buildDiscoveryEmail({ ...opts, variant }) });
   }
   if (joined && now.getTime() - joined.getTime() >= 30 * DAY) {
     // Spread the quarterly invitations across the first four weeks using the original join date.
@@ -128,13 +141,18 @@ async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
     WHERE u.id = ${member.id} AND u.email = ${member.email} AND u.email_verified = 1
       AND u.deletion_requested_at IS NULL AND mc.consented = 1`);
   const consent = new Set(selectRows<{ category: string }>(prefs).map(row => row.category));
+  const quietCutoff = new Date(Date.parse(date) - 7 * DAY).toISOString().slice(0, 10);
+  const recentlyMailed = history.some(row => row.status !== 'failed' && row.scheduled_for >= quietCutoff);
   const occasion = occasions.find(item => consent.has(item.category) &&
     (PERSONAL.has(item.type) || promotions < 2) && respectsInvitationSpacing(item.type, date, history)
+    && (item.type !== 'discovery' || !recentlyMailed)
+    && (!item.onboardingStage || maySendOnboarding({ stage: item.onboardingStage, recentlyMailed,
+      discoveryConsent: consent.has('discovery'), communityConsent: consent.has('community') }))
     && !history.some(row => row.dedup_key === item.key));
   if (!occasion) return false;
 
   const token = await createMomentsToken(member.id, 'unsubscribe');
-  const wantsOffers = occasion.type !== 'community_check_in' && consent.has('plus_offers');
+  const wantsOffers = !occasion.onboardingStage && occasion.type !== 'community_check_in' && consent.has('plus_offers');
   // If entitlement lookup fails, withhold the promotion and keep the occasion mail.
   let includeOffer = false;
   if (wantsOffers) {
@@ -142,7 +160,7 @@ async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
     catch { console.error(JSON.stringify({ event: 'moments.plus_lookup_failed' })); }
   }
   const variant = variantFor(member.id, ['a', 'b'] as const);
-  const templateVariant = occasion.type === 'birthday' ? variantFor(member.id, ['a', 'b', 'c'] as const) : variant;
+  const templateVariant = occasion.type === 'birthday' ? variantFor(member.id, ['a', 'b', 'c'] as const) : (occasion.variant ?? variant);
   const name = member.name?.replace(/[\r\n\t]+/g, ' ').trim() || 'friend';
   const template = await occasion.render({ name, variant, token,
     isPlus: !includeOffer, plusCtaConsented: includeOffer });
@@ -157,11 +175,13 @@ async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
     WHERE user_id = ${member.id} AND dedup_key = ${occasion.key} AND status IN ('pending','failed') AND attempts < 3
       AND (last_attempt_at IS NULL OR last_attempt_at <= DATE_SUB(NOW(), INTERVAL 10 MINUTE))
       AND EXISTS (SELECT 1 FROM marketing_consent WHERE user_id = ${member.id}
-        AND category = ${occasion.category} AND consented = 1)`);
+        AND category = ${occasion.category} AND consented = 1)
+      AND (${occasion.onboardingStage !== 'find_your_people'} OR EXISTS (
+        SELECT 1 FROM marketing_consent WHERE user_id = ${member.id} AND category = 'community' AND consented = 1))`);
   if (claim.affectedRows !== 1) return false;
   let messageId: string;
   try {
-    ({ messageId } = await sendEmail({ to: member.email, ...template, fromName: 'Spellful Team' }));
+    ({ messageId } = await sendEmail({ to: member.email, ...template, fromName: 'The High Coven' }));
   } catch (err) {
     const failure = gatewayFailure(err);
     await db.execute(sql`UPDATE moments_email_sends SET status = ${failure.status}, error_message = ${failure.detail}

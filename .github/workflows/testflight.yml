@@ -1,7 +1,7 @@
 name: Upload Spellful to TestFlight
 on:
   push:
-    branches: [release/spellful-8, release/app-store-20261130]
+    branches: [release/spellful-8, release/app-store-20261130, qa/reviewer-verification-20261201]
     paths: ['.github/workflows/testflight.yml']
   workflow_dispatch:
     inputs:
@@ -24,14 +24,16 @@ jobs:
       (github.event_name == 'workflow_dispatch' &&
         (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/spellful-8' || github.ref == 'refs/heads/codex/godaddy-production-start' || github.ref == 'refs/heads/release/app-store-20261130')) ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/release/spellful-8' || github.ref == 'refs/heads/release/app-store-20261130') &&
-        contains(github.event.head_commit.message, '[testflight]'))
+        contains(github.event.head_commit.message, '[testflight]')) ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/qa/reviewer-verification-20261201' &&
+        contains(github.event.head_commit.message, '[testflight-17]'))
     environment: testflight
     runs-on: macos-26-intel
     timeout-minutes: 90
     env:
-      BUILD_NUMBER: ${{ inputs.build_number || '13' }}
+      BUILD_NUMBER: ${{ inputs.build_number || (github.ref == 'refs/heads/qa/reviewer-verification-20261201' && '17' || '13') }}
       IOS_RELEASE_TARGET: ${{ inputs.backend || 'production' }}
-      VITE_IOS_API_ORIGIN: ${{ inputs.backend == 'staging' && 'https://avh0nx8j7l.c39.airoapp.ai' || 'https://spellful.com' }}
+      VITE_IOS_API_ORIGIN: ${{ inputs.backend == 'staging' && 'https://staging.spellful.com' || 'https://spellful.com' }}
     steps:
       - name: Check distribution signing inputs
         env:
@@ -76,6 +78,18 @@ jobs:
           src/lib/__tests__/native-api.test.ts
           src/components/TwoFactorSettings.test.tsx
           src/pages/login.two-factor.test.tsx
+      - name: Verify member discovery regressions
+        run: npx vitest run src/components/PeopleDiscovery.test.tsx src/server/lib/people-suggestions.test.ts
+      # Keep the Owl Mail rendering regression gate ahead of signing and upload.
+      - name: Verify profile preferences, starter profiles, Hexley and email regressions
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/lib/profile-appearance.test.ts
+          src/server/lib/starter-profile.test.ts
+          src/components/MemberWalkthrough.test.tsx
+          src/server/lib/community-invitation.test.ts
+          src/server/lib/email-rendering.test.ts
+          src/lib/folklore-data.test.ts
       - run: npm run cap:sync:ios
       - name: Record the bundled source and backend
         run: node scripts/ios-release-manifest.mjs

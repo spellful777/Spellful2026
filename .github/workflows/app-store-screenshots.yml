@@ -7,24 +7,32 @@ on:
     paths:
       - '.github/workflows/app-store-screenshots.yml'
       - 'qa/ios/screenshots/**'
+  pull_request:
+    branches: [release/app-store-20261130]
+    paths: ['qa/ios/screenshots/**', '.github/workflows/app-store-screenshots.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: spellful-app-store-screenshots
-  cancel-in-progress: false
+  group: spellful-app-store-screenshots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   screenshots:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' ||
       (github.ref == 'refs/heads/release/app-store-20261130' &&
        contains(github.event.head_commit.message, '[screenshots]'))
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, ipad]
     runs-on: macos-26-intel
     timeout-minutes: 120
     env:
+      CAPTURE_DEVICE: ${{ matrix.device }}
       VITE_IOS_API_ORIGIN: https://spellful.com
       IOS_RELEASE_TARGET: production
       BUILD_NUMBER: '13'
@@ -80,7 +88,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Spellful-App-Store-Screenshots
+          name: Spellful-App-Store-Screenshots-${{ matrix.device }}
           path: ${{ runner.temp }}/Spellful-App-Store-Screenshots
           if-no-files-found: error
           retention-days: 14
@@ -88,7 +96,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Spellful-App-Store-Screenshot-Test-Results
+          name: Spellful-App-Store-Screenshot-Test-Results-${{ matrix.device }}
           path: ${{ runner.temp }}/Spellful-Screenshot-Results
           if-no-files-found: ignore
           retention-days: 7

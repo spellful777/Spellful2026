@@ -1,6 +1,6 @@
 /**
  * Spellful branded email template
- * Black & white, logo centered in header, clean minimal layout.
+ * Deep purple and antique gold, with a centered brand header.
  * Used for all transactional emails sent from spellful.com
  */
 
@@ -21,7 +21,7 @@ export interface EmailTemplateOptions {
 
 /**
  * Returns a complete HTML email string with the Spellful brand header.
- * Inline styles only — email clients strip <style> blocks.
+ * Inline fallback styles plus optional mobile refinements.
  */
 export function buildEmailHtml(opts: EmailTemplateOptions): string {
   const { heading, paragraphs, cta, footerNote } = opts;
@@ -29,16 +29,16 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
   const paraHtml = paragraphs
     .map(
       (p) =>
-        `<p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;color:#c8bfe8;font-family:Arial,Helvetica,sans-serif;">${p}</p>`,
+        `<p style="margin:0 0 16px 0;font-size:16px;line-height:1.65;color:#c8bfe8;font-family:Arial,Helvetica,sans-serif;">${p}</p>`,
     )
     .join('');
 
   const ctaHtml = cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px auto 0;">
+    ? `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:24px auto 0;">
         <tr>
           <td style="border-radius:6px;background:#D9B85C;">
             <a href="${cta.url}"
-               style="display:inline-block;padding:13px 32px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;color:#0B0614;text-decoration:none;letter-spacing:0.04em;min-height:44px;line-height:18px;">
+               style="display:inline-block;padding:13px 20px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;color:#0B0614;text-decoration:none;letter-spacing:0.04em;line-height:20px;">
               ${cta.label}
             </a>
           </td>
@@ -47,7 +47,7 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
     : '';
 
   const footerNoteHtml = footerNote
-    ? `<p style="margin:24px 0 0 0;font-size:12px;line-height:1.5;color:#888888;">${footerNote}</p>`
+    ? `<p style="margin:24px 0 0 0;font-size:12px;line-height:1.5;color:#b8a9d9;">${footerNote}</p>`
     : '';
 
   return `<!DOCTYPE html>
@@ -55,17 +55,25 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    @media only screen and (max-width: 480px) {
+      .email-outer { padding: 12px 8px !important; }
+      .email-body { padding: 24px 20px !important; }
+      .email-footer { padding: 16px 12px 20px !important; }
+    }
+  </style>
   <title>${heading}</title>
 </head>
 <body style="margin:0;padding:0;background:#0B0614;font-family:Arial,Helvetica,sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-         style="background:#0B0614;padding:32px 16px;">
+         style="background:#0B0614;" bgcolor="#0B0614">
     <tr>
-      <td align="center">
+      <td align="center" class="email-outer" style="padding:24px 12px;">
+        <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
         <!-- Card -->
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
                style="max-width:600px;background:#1a1528;border-radius:12px;overflow:hidden;
-                      border:1px solid #3d2f6e;">
+                      border:1px solid #3d2f6e;" bgcolor="#1a1528">
 
           <!-- Header banner -->
           <tr>
@@ -79,7 +87,7 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
 
           <!-- Body -->
           <tr>
-            <td style="padding:32px 40px 28px;">
+            <td class="email-body" style="padding:32px 24px 28px;overflow-wrap:anywhere;word-wrap:break-word;">
               <h1 style="margin:0 0 20px 0;font-size:26px;font-weight:700;
                          color:#f0eaff;line-height:1.3;text-align:center;
                          font-family:Georgia,'Times New Roman',serif;">
@@ -100,18 +108,19 @@ export function buildEmailHtml(opts: EmailTemplateOptions): string {
           </tr>
           <!-- Legal footer -->
           <tr>
-            <td align="center" style="padding:16px 32px 24px;background:#0B0614;">
-              <p style="margin:0 0 6px 0;font-size:12px;color:#7a6fa0;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
+            <td align="center" class="email-footer" bgcolor="#0B0614" style="padding:16px 20px 24px;background:#0B0614;">
+              <p style="margin:0 0 6px 0;font-size:12px;color:#b8a9d9;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
                 &copy; ${new Date().getFullYear()} Spellful &nbsp;&middot;&nbsp;
-                <a href="${BASE_URL}" style="color:#7a6fa0;text-decoration:underline;">spellful.com</a>
+                <a href="${BASE_URL}" style="color:#b8a9d9;text-decoration:underline;">spellful.com</a>
               </p>
-              <p style="margin:0;font-size:11px;color:#4a4060;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
+              <p style="margin:0;font-size:11px;color:#a99ac5;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
                 Cast. Create. Explore.
               </p>
             </td>
           </tr>
 
         </table>
+        <!--[if mso]></td></tr></table><![endif]-->
       </td>
     </tr>
   </table>
@@ -128,13 +137,13 @@ export function buildEmailText(opts: EmailTemplateOptions): string {
     '',
     opts.heading,
     '',
-    ...opts.paragraphs,
+     ...opts.paragraphs.flatMap((paragraph) => [paragraph, '']),
   ];
   if (opts.cta) {
-    lines.push('', opts.cta.label + ': ' + opts.cta.url);
+    lines.push(opts.cta.label + ': ' + opts.cta.url, '');
   }
   if (opts.footerNote) {
-    lines.push('', opts.footerNote);
+    lines.push(opts.footerNote);
   }
-  return lines.join('\n');
+  return lines.join('\n').trimEnd();
 }

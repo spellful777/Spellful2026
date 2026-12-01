@@ -39,7 +39,7 @@ The canonical listing files now match the current submission package. A [detaile
 
 ## Community moderation evidence
 
-Report, block and moderator hide/unhide paths exist. Submitted spells use a pending-review state. The current direct community post/reply/media publishing paths do not establish a general server-side objectionable-content filter. GIPHY's browser picker rating is not equivalent to server enforcement of every submitted image or GIF URL. This remains a concrete App Review readiness gap under Guideline 1.2; the report/block controls should not be represented as a complete filtering system.
+Report, block and moderator hide/unhide paths exist. Submitted spells use a pending-review state. The current direct community post/reply/media publishing paths do not establish a general server-side objectionable-content filter. This remains a concrete App Review readiness gap under Guideline 1.2; the report/block controls should not be represented as a complete filtering system.
 
 ## Owner review and verification
 

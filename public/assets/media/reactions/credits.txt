@@ -1,4 +1,0 @@
-Animated Noto Emoji by Google. Licensed under the Creative Commons Attribution 4.0 International license.
-Source: https://googlefonts.github.io/noto-emoji-files/
-License: https://creativecommons.org/licenses/by/4.0/
-Spellful resized these animations for mobile and created still frames for reduced-motion viewing.

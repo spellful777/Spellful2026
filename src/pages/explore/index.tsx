@@ -1,3 +1,4 @@
+import { dailyFolklore, folkloreEntries, folklorePath } from '@/lib/folklore-data';
 import ExploreSocial from '@/components/ExploreSocial';
 import { useSession } from '@/lib/auth/auth-client';
 /**
@@ -83,6 +84,7 @@ const CATEGORIES: ExploreCategory[] = [
     color: 'hsl(var(--accent))',
     items: [
       { label: 'Spellful Academy', href: '/learn', icon: <GraduationCap className="w-5 h-5" />, desc: '25 free guided lessons', tags: ['learn', 'academy', 'lessons', 'beginner'] },
+      { label: 'Folklore Library', href: '/folklore', icon: <BookOpen className="w-5 h-5" />, desc: 'Mythology, folk magic & seasonal traditions', tags: ['folklore', 'witchcraft', 'mythology', 'deities', 'folk magic', 'history', 'witchtok'] },
       { label: 'Resources', href: '/resources', icon: <BookOpen className="w-5 h-5" />, desc: 'Guides, spreads & references', tags: ['resources', 'guides', 'reference'] },
     ],
   },
@@ -113,7 +115,8 @@ function addRecent(key: string, href: string) {
 
 function SearchResults({ query, onNavigate }: { query: string; onNavigate: (href: string) => void }) {
   const q = query.toLowerCase().trim();
-  const results = ALL_ITEMS.filter(
+  const folkloreItems: ExploreItem[] = folkloreEntries.map(entry => ({ label: entry.title, href: folklorePath(entry.slug), icon: <BookOpen className="w-5 h-5" />, desc: entry.culture + ' · ' + entry.category, tags: [...entry.tags, entry.category.toLowerCase(), entry.culture.toLowerCase()] }));
+  const results = [...ALL_ITEMS, ...folkloreItems].filter(
     (item) =>
       item.label.toLowerCase().includes(q) ||
       item.desc.toLowerCase().includes(q) ||
@@ -303,10 +306,10 @@ export default function ExplorePage() {
             borderBottom: '1px solid hsl(var(--border))',
           }}
         >
-          <h2 className="explore-heading">
+          <h1 className="explore-heading">
             <img className="explore-compass" src={exploreCompass} width={672} height={226} alt="Explore" />
             <span className="explore-starlight" aria-hidden="true" />
-          </h2>
+          </h1>
 
           {/* Search bar */}
           <div className="relative">
@@ -361,6 +364,13 @@ export default function ExplorePage() {
                 </div>
               </section>
 
+              <section aria-label="Folklore of the day">
+                <Link to={folklorePath(dailyFolklore().slug)} className="block rounded-xl border border-primary/30 bg-card p-4" onClick={() => handleNavigate(folklorePath(dailyFolklore().slug))}>
+                  <span className="text-xs uppercase tracking-widest text-primary">Folklore of the day</span>
+                  <h2 className="mt-1 font-heading text-xl">{dailyFolklore().title}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">{dailyFolklore().culture}</p>
+                </Link>
+              </section>
               {/* All categories */}
               {CATEGORIES.map((cat) => (
                 <CategorySection key={cat.id} category={cat} onNavigate={handleNavigate} />

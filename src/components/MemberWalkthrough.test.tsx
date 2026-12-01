@@ -27,8 +27,10 @@ it('takes a new member through all five stops and preserves their sign-in destin
   vi.stubGlobal('fetch', save);
   renderTour(true);
   expect(screen.getByText('Hexley')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Official Spellful Account' })).toBeInTheDocument();
   const stops = ['Home', 'Explore', 'Coven', 'Grimoire', 'You'];
   for (const label of stops) {
+    expect(screen.getByRole('img', { name: 'Official Spellful Account' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tour ' + label })).toHaveAttribute('aria-current', 'step');
     if (label === 'Coven') {
       expect(screen.getByText(/@spellbot or @spellful/)).toBeInTheDocument();
