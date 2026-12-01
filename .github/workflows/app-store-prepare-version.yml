@@ -31,18 +31,18 @@ jobs:
           node-version: '24'
       - name: Verify build selection safeguards
         run: node --test scripts/app-store-select-build.test.mjs
-      - name: Inspect the existing draft and verified build 12
+      - name: Inspect the existing draft and verified build 13
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-        run: node scripts/app-store-select-build.mjs 12
-      - name: Attach build 12 to the existing version 1.0 draft
+        run: node scripts/app-store-select-build.mjs 13
+      - name: Attach build 13 to the existing version 1.0 draft
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-        run: node scripts/app-store-select-build.mjs 12 --apply
+        run: node scripts/app-store-select-build.mjs 13 --apply
       - name: Read back the public submission state
         if: always()
         env:

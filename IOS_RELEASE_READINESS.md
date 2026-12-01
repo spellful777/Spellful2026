@@ -4,7 +4,7 @@ Updated November 30, 2026 (America/Phoenix).
 
 ## Current candidate: build 13 is in internal TestFlight
 
-[The build 13 workflow](https://github.com/spellful777/Spellful2026/actions/runs/46557290647) completed successfully. Apple confirmed `VALID` at 7:12 p.m. Phoenix on November 30. The en-US What to Test text was read back and assignment to the existing `Spellful Internal QA` group was verified. This is an internal testing candidate; it is not a public App Review submission.
+[The build 13 workflow](https://github.com/spellful777/Spellful2026/actions/runs/46557290647) completed successfully. Apple confirmed `VALID` at 7:12 p.m. Phoenix on November 30. The en-US What to Test text was read back and assignment to the existing `Spellful Internal QA` group was verified. The [10:10 p.m. read-only refresh](https://github.com/spellful777/Spellful2026/actions/runs/46580988454) reconfirmed `VALID`, `APP_STORE_ELIGIBLE`, `IN_BETA_TESTING` and `usesNonExemptEncryption=false`. This is an internal testing candidate; it is not a public App Review submission.
 
 | Release identity | Verified value |
 | --- | --- |
@@ -27,7 +27,7 @@ The app bundles its client through Capacitor. Website changes do not update an a
 - Local focused authenticator/moderation/advertising checks also passed 60 tests. These overlap the cloud suites and are not an additional independent test total.
 - The TLS fixtures exercise real mysql2 TLS handshakes: matching trusted certificates authenticate; untrusted and wrong-host certificates fail before authentication. They do not establish a successful connection to the GoDaddy database.
 - The moderator tests exercise real route handlers and MySQL-generated SQL against a disposable SQLite fixture. They verify scoping, pagination, expiry, failure and rollback behavior; production MySQL concurrency remains a separate live check.
-- The separate [simulator run 46557297594](https://github.com/spellful777/Spellful2026/actions/runs/46557297594) ended with an overall failure, but its only job was cancelled with no runner assigned and no recorded steps. This supplies no new simulator/StoreKit evidence and no observed failing code assertion. Its exact infrastructure cause is unverified. The later package-commit run is `action_required` with no jobs; that gate was not bypassed.
+- The separate [simulator run 46557297594](https://github.com/spellful777/Spellful2026/actions/runs/46557297594) ended with an overall failure, but its only job was cancelled with no runner assigned and no recorded steps. This supplies no new simulator/StoreKit evidence and no observed failing code assertion. Its exact infrastructure cause is unverified. The later package-commit run is `action_required` with no jobs; that gate was not bypassed. The fresh [simulator run 46580996866](https://github.com/spellful777/Spellful2026/actions/runs/46580996866) acquired a runner and is progressing through the native checks; its result is still pending.
 
 ## Changes included in the release source
 
@@ -58,15 +58,17 @@ The app bundles its client through Capacitor. Website changes do not update an a
 
 The iPhone app rendered the expected Home screen, but repeated expensive accessibility queries prevented the required four readiness polls from fitting within the deadline. All feature tests failed during shared setup. Four recovered PNGs show the same Home screen and are diagnostic evidence only. The overall xcodebuild timeout interrupted result finalization. The iPad simulator separately exceeded its first-boot data-migration budget before app tests began.
 
-The bounded repair combines error queries and uses elapsed stable time while preserving heading, loading, error, keyboard and alert checks. A new build-13-source capture still needs successful execution, exported readiness evidence and visual review. No diagnostic screenshot has been labeled as a submission asset or uploaded to Apple.
+The bounded repair combines error queries and uses elapsed stable time while preserving heading, loading, error, keyboard and alert checks. The fresh [build-13-source capture run 46580988466](https://github.com/spellful777/Spellful2026/actions/runs/46580988466), from `6903bb927920f124df3f3f2df922901434441af3`, is running and still needs successful execution, exported readiness evidence and visual review. No diagnostic screenshot has been labeled as a submission asset or uploaded to Apple.
 
 The repaired harness passed nine local Python checks, including real graceful-interruption and forced-termination cases. Timed-out commands remain failures even if diagnostics finalize with exit zero. The workflow will compile/run five focused Swift timing scenarios before native capture. Application-source paths are unchanged from signed build 13; only capture tooling and release documents changed for this retry.
 
 ## Last observed Apple draft state and access blocker
 
-The [read-only metadata inspection](https://github.com/spellful777/Spellful2026/actions/runs/46551816619) at 6:15 p.m. Phoenix found zero screenshot assets, no App Review details record, missing en-US privacy-policy URL/subtitle and primary category, unset inspected age declarations, and zero subscription groups. A secondary category is optional. The pre-upload check in the build-13 workflow at 6:57 p.m. still showed version 1.0 in `PREPARE_FOR_SUBMISSION` with no selected build. A new read-only refresh is prepared to verify the post-upload state.
+The latest [read-only status and metadata inspection](https://github.com/spellful777/Spellful2026/actions/runs/46580988454) completed successfully at 10:10 p.m. Phoenix on November 30. Build 13 is `VALID`, `APP_STORE_ELIGIBLE` and `IN_BETA_TESTING`, with no export-compliance blocker. Version 1.0 remains `PREPARE_FOR_SUBMISSION`, release type `AFTER_APPROVAL`, and selected build `null`. Both screenshot APIs report zero assets. The App Review details record is absent; the en-US privacy-policy URL/subtitle and primary category remain missing; inspected age declarations are unset; and there are zero subscription groups. A secondary category is optional. Description, keywords and support URL remain present.
 
 [Build selection run 46551816821](https://github.com/spellful777/Spellful2026/actions/runs/46551816821) had verified the exact app, draft and valid build 12, then Apple denied the selection PATCH with HTTP 403. [Subscription preparation run 46551816748](https://github.com/spellful777/Spellful2026/actions/runs/46551816748) stopped before any write because availability inspection returned HTTP 403. No subscription group/product was created and neither denied mutation was retried through another endpoint.
+
+The guarded build-selection workflow is now prepared to target the verified build 13. Its action trigger is unchanged; updating the candidate number does not authorize or execute another denied write. Resolve the Apple access issue before deliberately running it.
 
 The configured credentials can upload and manage internal TestFlight. The precise reason for the App Store preparation denial is not established by the sanitized response. Authorized account access is needed to inspect the role/app permissions and resolve the blocker. The browser currently shows the normal Apple Account sign-in page; a secure sign-in request timed out without a verified signed-in session.
 
