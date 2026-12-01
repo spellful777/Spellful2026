@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-// Read-only metadata inspection. Never request reviewer credentials or review
-// notes; never print raw API responses, asset URLs, filenames or private keys.
+// Read-only metadata inspection. Review access/contact values are reduced to
+// presence flags in memory. Never print those values, review notes, raw API
+// responses, asset URLs, filenames, or private keys.
 // Official endpoints:
 // https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversionlocalizations-_id_-appscreenshotsets
 // https://developer.apple.com/documentation/appstoreconnectapi/placing-assets-on-your-app-store-surfaces
 // https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appinfos-_id_-ageratingdeclaration
 // https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-subscriptiongroups
+// https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appstoreversions-_id_-appstorereviewdetail
+// https://developer.apple.com/documentation/appstoreconnectapi/get-v1-appinfos-_id_-appinfolocalizations
+// https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appinfos
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createAppStoreClient } from './app-store-status.mjs';
@@ -16,6 +20,9 @@ const AGE_FIELDS = ['socialMedia', 'socialMediaAgeRestricted', 'messagingAndChat
   'userGeneratedContent', 'parentalControls', 'ageAssurance', 'unrestrictedWebAccess',
   'advertising', 'sharedLocation'];
 const SUBSCRIPTION_FIELDS = 'productId,state,subscriptionPeriod';
+const REVIEW_PRESENCE_FIELDS = ['contactFirstName', 'contactLastName', 'contactEmail', 'contactPhone',
+  'demoAccountName', 'demoAccountPassword', 'notes'];
+const present = value => typeof value === 'string' && value.trim().length > 0;
 const scalar = value => typeof value === 'string' && /^[A-Za-z0-9._-]{1,150}$/.test(value) ? value : null;
 const resourcePath = (type, id, relationship) => `/v1/${type}/${encodeURIComponent(id)}/${relationship}`;
 
@@ -27,6 +34,50 @@ function unavailable(error) {
 async function inspect(fn) {
   try { return { status: 'available', ...await fn() }; }
   catch (error) { return unavailable(error); }
+}
+
+async function inspectOptionalRelationship(fn) {
+  try {
+    const value = await fn();
+    return { status: value.present === false ? 'absent' : 'available', ...value };
+  } catch (error) {
+    const failure = unavailable(error);
+    return failure.httpStatus === 404 ? { status: 'absent', present: false, httpStatus: 404 } : failure;
+  }
+}
+
+async function reviewDetail(get, versionId) {
+  return inspectOptionalRelationship(async () => {
+    const response = await get(resourcePath('appStoreVersions', versionId, 'appStoreReviewDetail'), {
+      'fields[appStoreReviewDetails]': [...REVIEW_PRESENCE_FIELDS, 'demoAccountRequired'].join(','),
+    });
+    if (response.data === null) return { present: false };
+    if (!response.data?.attributes || Array.isArray(response.data)) throw new Error('Unexpected review detail response.');
+    const attributes = response.data.attributes;
+    return { present: true,
+      ...Object.fromEntries(REVIEW_PRESENCE_FIELDS.map(field => [`${field}Present`, present(attributes[field])])),
+      demoAccountRequired: typeof attributes.demoAccountRequired === 'boolean' ? attributes.demoAccountRequired : null };
+  });
+}
+
+async function appInfoLocalizations(get, infoId) {
+  return inspectOptionalRelationship(async () => {
+    const result = await collection(get, resourcePath('appInfos', infoId, 'appInfoLocalizations'), {
+      'fields[appInfoLocalizations]': 'locale,privacyPolicyUrl,subtitle', limit: 200,
+    });
+    return { localizations: result.data.map(row => ({ locale: scalar(row.attributes?.locale),
+      privacyPolicyUrlPresent: present(row.attributes?.privacyPolicyUrl), subtitlePresent: present(row.attributes?.subtitle) })) };
+  });
+}
+
+async function categoryId(get, infoId, category) {
+  return inspectOptionalRelationship(async () => {
+    const response = await get(resourcePath('appInfos', infoId, `relationships/${category}`));
+    if (response.data === null) return { present: false, categoryId: null };
+    const id = scalar(response.data?.id);
+    if (!id || response.data.type !== 'appCategories') throw new Error('Unexpected app category relationship.');
+    return { present: true, categoryId: id };
+  });
 }
 
 // Follow only server-issued pagination for the same collection at Apple's
@@ -109,9 +160,9 @@ async function versionMetadata(get, appId) {
     const result = await collection(get, resourcePath('apps', appId, 'appStoreVersions'), {
       'filter[platform]': 'IOS', 'fields[appStoreVersions]': 'versionString,appStoreState', limit: 200,
     });
-    const versions = await Promise.all(result.data.map(async version => ({
-      version: scalar(version.attributes?.versionString), state: scalar(version.attributes?.appStoreState),
-      ...await inspect(async () => {
+    const versions = await Promise.all(result.data.map(async version => {
+      const [review, screenshots] = await Promise.all([
+        reviewDetail(get, version.id), inspect(async () => {
         const locales = await collection(get, resourcePath('appStoreVersions', version.id, 'appStoreVersionLocalizations'), {
           'fields[appStoreVersionLocalizations]': 'locale', limit: 200,
         });
@@ -123,8 +174,11 @@ async function versionMetadata(get, appId) {
             assetLibraryScreenshots: placements };
         }));
         return { localizations };
-      }),
-    })));
+        }),
+      ]);
+      return { version: scalar(version.attributes?.versionString), state: scalar(version.attributes?.appStoreState),
+        reviewDetail: review, ...screenshots };
+    }));
     return { versions };
   });
 }
@@ -134,9 +188,9 @@ async function ageMetadata(get, appId) {
     const result = await collection(get, resourcePath('apps', appId, 'appInfos'), {
       'fields[appInfos]': 'appStoreState,appStoreAgeRating', limit: 200,
     });
-    const appInfos = await Promise.all(result.data.map(async info => ({
-      appStoreState: scalar(info.attributes?.appStoreState), appStoreAgeRating: scalar(info.attributes?.appStoreAgeRating),
-      declaration: await inspect(async () => {
+    const appInfos = await Promise.all(result.data.map(async info => {
+      const [declaration, localizations, primaryCategory, secondaryCategory] = await Promise.all([
+        inspect(async () => {
         const response = await get(resourcePath('appInfos', info.id, 'ageRatingDeclaration'), {
           'fields[ageRatingDeclarations]': [...AGE_FIELDS, 'ageRatingOverrideV2'].join(','),
         });
@@ -145,8 +199,12 @@ async function ageMetadata(get, appId) {
         return { present: true, answers: Object.fromEntries(AGE_FIELDS.map(field => [field,
           typeof attributes[field] === 'boolean' ? attributes[field] : null])),
           ageRatingOverrideV2: scalar(attributes.ageRatingOverrideV2) };
-      }),
-    })));
+        }),
+        appInfoLocalizations(get, info.id), categoryId(get, info.id, 'primaryCategory'), categoryId(get, info.id, 'secondaryCategory'),
+      ]);
+      return { appStoreState: scalar(info.attributes?.appStoreState), appStoreAgeRating: scalar(info.attributes?.appStoreAgeRating),
+        declaration, localizations, categories: { primary: primaryCategory, secondary: secondaryCategory } };
+    }));
     return { appInfos };
   });
 }

@@ -1,0 +1,52 @@
+name: Select the verified Spellful review build
+
+on:
+  push:
+    branches: [release/app-store-20261130]
+    paths:
+      - '.github/workflows/app-store-prepare-version.yml'
+      - 'scripts/app-store-select-build*.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spellful-app-store-build-selection
+  cancel-in-progress: false
+
+jobs:
+  select-build:
+    if: >-
+      github.ref == 'refs/heads/release/app-store-20261130' &&
+      (github.event_name == 'workflow_dispatch' ||
+       contains(github.event.head_commit.message, '[prepare-version]'))
+    environment: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify build selection safeguards
+        run: node --test scripts/app-store-select-build.test.mjs
+      - name: Inspect the existing draft and verified build 12
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/app-store-select-build.mjs 12
+      - name: Attach build 12 to the existing version 1.0 draft
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/app-store-select-build.mjs 12 --apply
+      - name: Read back the public submission state
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/app-store-status.mjs

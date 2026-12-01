@@ -11,14 +11,20 @@ The read-only [Apple status workflow](https://github.com/spellful777/Spellful202
 | Public app version | 1.0, `PREPARE_FOR_SUBMISSION` |
 | Selected build | None |
 | Public release setting | `AFTER_APPROVAL` |
-| Latest uploaded build | 11, `VALID`, `APP_STORE_ELIGIBLE` |
+| Latest uploaded build | 12, `VALID`; verified archive is App Store eligible |
+| Build 12 TestFlight | What to Test verified and assigned to existing `Spellful Internal QA`; export-compliance blocker cleared |
 | Builds 10 and 11 | Missing export-compliance response |
 | Build 9 | Internal TestFlight available; no nonexempt encryption declared |
 | en-US listing | Description, keywords and support URL present; content accuracy and remaining metadata require review |
+| Native screenshots | Zero in both legacy sets and Asset Library, verified in [the metadata run](https://github.com/spellful777/Spellful2026/actions/runs/46548826456) |
+| Age declarations | Inspected social-media, messaging, UGC and related fields unset |
+| Plus subscription | Zero groups at the metadata check; draft configuration is being prepared |
 
 The latest verified signed upload before this work is [build 11](https://github.com/spellful777/Spellful2026/actions/runs/45905818787), from source `12b3eb5999a499597198be0ec0212e902ba4189b`. Archive, export and upload succeeded. This is distinct from a public App Store submission.
 
 ## Current candidate
+
+[Build 12 workflow](https://github.com/spellful777/Spellful2026/actions/runs/46548826513), source `67a8fba8c04b49fba7d903b6600a00ee14dc4703`, has passed full TypeScript checking, targeted purchase/deletion/native-request tests, web compilation, Capacitor sync and bundled release-identity checks. Archive, export and upload all succeeded. Apple confirmed `VALID`, en-US What to Test was read back, and membership in the existing `Spellful Internal QA` group was verified on November 30 at 6:13 p.m. Phoenix time. The pre-assignment state was `READY_FOR_BETA_TESTING` internally and `READY_FOR_BETA_SUBMISSION` externally. The native web-asset SHA-256 is `eb36baefe9737cb7210a87c848b83f96b11094b8bb8fb2639af04d454e60a94e`.
 
 Branch: `release/app-store-20261130`. Candidate build: **12**, version **1.0**. Source incorporates staging revision `a4fc258383487e76d4adefa9303e82a8cc4ec566`, whose feature source is `7130e16cf2c2cddcb1dd53168df79914e89650a5`, including the latest media-caption and Activity navigation work, plus the release fixes below. The staging revision only refreshes the hosted archive; a new hosted package containing the release server fixes is still required before web deployment. The signed pipeline records its final commit, native web-asset hash, build number and backend in `ios-release.json` inside the app.
 
@@ -32,24 +38,27 @@ The app bundles `dist/client` through Capacitor. Website changes require a new n
 - Explicitly retain `ITSAppUsesNonExemptEncryption=false` based on the unchanged OS WebCrypto implementation and the [encryption inventory](app-store-launch/encryption-inventory.md). The workflow verifies the signed archive; it does not remove encryption.
 - Repair account deletion: run the scheduler in hosted Vite as well as standalone serving; use an atomic, locked purge; remove the invalid nonexistent audit actor; preserve the 30-day cancellation period; verify the existing session's password without creating another session.
 - Add a restricted Apple Sandbox purchase-review path. Ordinary production members cannot gain Plus from Sandbox purchases. Only server-configured dedicated reviewer accounts may do so, after full signature/bundle/account checks. Production entitlements take priority and notifications cannot change an unrelated account/environment.
+- Add idempotent Spark/avatar cleanup in both serving modes after migration. Stop serving unreferenced uploaded avatars, remove only recognized orphan files older than 24 hours after repeat database checks, preserve active/reused files, and retry failures. Correct Vite middleware ordering so generic static media cannot bypass the avatar reference check.
 - Prepare current [listing and reviewer notes](app-store-launch/submission-review-20261130.md) and read-only screenshot/age/subscription inspection.
 
-## Validation recorded before cloud build
+## Validation evidence
 
 - 29 focused purchase-policy, entitlement and notification tests passed.
 - Eight deletion tests passed, including a disposable loopback MariaDB fixture, rollback on failure, cancellation and overlapping workers.
-- Eight release/status metadata tests passed. Tests cover API projection/privacy, origin-restricted pagination, duplicate build prevention and native backend/plugin identity.
+- 42 focused media cleanup/reference/upload tests passed, including real decoder tests on Linux and conservative deletion/failure cases.
+- Eight subscription-plan/draft guard tests and six screenshot-export validation tests passed.
+- Ten release/status metadata tests passed. Tests cover API projection/privacy, origin-restricted pagination, duplicate build prevention and native backend/plugin identity.
 - Workflow YAML, JavaScript syntax, plist parsing and whitespace checks passed.
-- Local TypeScript found two pre-existing query-option errors and unused imports; these are resolved in the integrated source. A later local run was killed by resource limits, so it is not counted as a passing check. The signed workflow requires a successful fresh TypeScript check before archiving.
-- Xcode compilation, signed upload and actual device behavior for build 12 are pending until their workflow results are recorded.
+- The signed build-12 cloud workflow passed the full TypeScript check. A previous local run was killed by resource limits and is not counted as evidence. Later backend cleanup additions require the new screenshot/package cloud checks to pass before deployment.
+- Xcode archive, export, upload, Apple processing, TestFlight notes and internal QA assignment for build 12 passed in the signed workflow. Actual device purchase/restore and the matched live backend still require verification.
 
 ## Backend and submission gates
 
 1. Deploy the matching backend source through the established GoDaddy release process, preserve member data, verify its revision, and confirm real sign-in, media posts/replies, notification destinations and two-account messaging.
 2. Configure the verified numeric `APPLE_APP_ID=6839234489`, `APPLE_STORE_ENVIRONMENT=Production`, and server-only `APPLE_SANDBOX_REVIEW_USER_IDS` for dedicated ordinary-member review/test accounts. Configure Apple's Sandbox notification URL to `/api/plus/apple-notify`. Verify a real signed purchase, restore, renewal and expiration. Xcode's local StoreKit fixture is separate evidence.
-3. Verify deletion across the complete hosted schema, associated uploaded files and any enabled passwordless/provider sign-in. Current fixes cover the credential-account scheduler/database path; they do not prove provider revocation or physical-media cleanup.
+3. Verify deletion across the complete hosted schema, associated uploaded files and any enabled passwordless/provider sign-in. The credential-account scheduler/database path and conservative physical-media cleanup are covered by targeted tests; live-host behavior, passwordless deletion and provider revocation remain separate checks. Old cached avatar copies cannot be retroactively removed by these changes.
 4. Demonstrate objectionable-content filtering and a staffed report/moderation response. Report/block routes exist; their presence alone does not establish the entire social-content requirement. Resolve database TLS verification from the earlier audit before production launch.
-5. Reconcile the privacy policy's legacy advertising/provider language with actual deployed services and Apple privacy labels. Confirm social-media, messaging and UGC age declarations, current native iPhone/iPad screenshots, subscription readiness and durable reviewer access.
+5. Use the [privacy and age source review](app-store-launch/privacy-age-review-20261130.md) and [exact subscription setup plan](app-store-launch/subscription-setup-plan.md). Reconcile the privacy policy's legacy advertising/provider language with actual deployed services and Apple privacy labels. Confirm social-media, messaging and UGC age declarations, current native iPhone/iPad screenshots, subscription readiness and durable reviewer access.
 6. Select the verified current build in the existing App Store version and submit it for public App Review once these gates pass. TestFlight assignment does not perform that submission.
 
 ## Durable evidence and commands

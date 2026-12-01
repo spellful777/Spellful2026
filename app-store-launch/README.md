@@ -2,7 +2,7 @@
 
 ## Current submission preparation
 
-See [the November 30 submission package](submission-review-20261130.md) for updated listing copy, reviewer navigation, Plus scope, required declarations and open release gates. The historical details below describe the original November 25 asset handoff and are not current App Store status.
+See [the November 30 submission package](submission-review-20261130.md) for updated listing copy, reviewer navigation, Plus scope, required declarations and open release gates. See also the [exact Plus draft plan](subscription-setup-plan.md), [privacy and age review](privacy-age-review-20261130.md), and [current release evidence](../IOS_RELEASE_READINESS.md). The historical details below describe the original November 25 asset handoff and are not current App Store status.
 
 Prepared 2026-11-25. Latest centered purple/gold icon supersedes earlier icons. This is an asset and metadata package, not an app build.
 

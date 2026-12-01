@@ -30,6 +30,9 @@ function apiDevPlugin(): Plugin {
   return {
     name: "api-dev",
     apply: "serve",
+    // Run the reference-checked avatar route before the generic media plugin,
+    // which also uses enforce: 'pre' and can resolve legacy public upload files.
+    enforce: "pre",
     configureServer(server: ViteDevServer) {
       // Prepare once in hosted previews without delaying their health check.
       if (process.env.NODE_ENV === 'production') {
@@ -43,7 +46,9 @@ function apiDevPlugin(): Plugin {
         let closed = false;
         let stop: (() => void) | undefined;
         let stopDeletion: (() => void) | undefined;
-        server.httpServer?.once('close', () => { closed = true; stop?.(); stopDeletion?.(); });
+        let stopSparkMedia: (() => void) | undefined;
+        let stopAvatars: (() => void) | undefined;
+        server.httpServer?.once('close', () => { closed = true; stop?.(); stopDeletion?.(); stopSparkMedia?.(); stopAvatars?.(); });
         void startupMigration.then(() => server.ssrLoadModule('/src/server/lib/moments-scheduler.ts'))
           .then(mod => {
             if (closed) return;
@@ -56,6 +61,18 @@ function apiDevPlugin(): Plugin {
             stopDeletion = mod.stopAccountDeletionScheduler;
             mod.startAccountDeletionScheduler();
           }).catch(() => console.error('account.deletion.scheduler_start_failed'));
+        void startupMigration.then(() => server.ssrLoadModule('/src/server/lib/spark-media.ts'))
+          .then(mod => {
+            if (closed) return;
+            stopSparkMedia = mod.stopSparkMediaCleanup;
+            mod.startSparkMediaCleanup();
+          }).catch(() => console.error('spark.media.cleanup_start_failed'));
+        void startupMigration.then(() => server.ssrLoadModule('/src/server/lib/avatar-upload.ts'))
+          .then(mod => {
+            if (closed) return;
+            stopAvatars = mod.stopAvatarCleanup;
+            mod.startAvatarCleanup();
+          }).catch(() => console.error('avatar.cleanup_start_failed'));
       }
 
       server.middlewares.use(async (req, res, next) => {

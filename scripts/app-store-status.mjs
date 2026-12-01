@@ -16,7 +16,9 @@ export function createAppStoreClient(env = process.env, fetchImpl = fetch) {
     .replace(/\\r\\n|\\n/g, '\n').replace(/\r\n/g, '\n');
   if (!keyId || !issuer || !privateKey) throw new Error('Missing App Store Connect environment credentials.');
   return async function get(path, params = {}) {
-    if (!path.startsWith('/v1/') || path.includes('://')) throw new Error('Invalid App Store Connect endpoint.');
+    const allowedVersion = path.startsWith('/v1/')
+      || /^\/v2\/appAvailabilities\/[A-Za-z0-9-]+(?:\/territoryAvailabilities)?$/.test(path);
+    if (!allowedVersion || path.includes('://')) throw new Error('Invalid App Store Connect endpoint.');
     const url = new URL(path, API_ORIGIN);
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, String(value));
     const now = Math.floor(Date.now() / 1000);

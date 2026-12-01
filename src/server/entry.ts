@@ -6,7 +6,7 @@ import { commentLinkPreview } from './lib/comment-link-preview';
 import { sparkCollections } from './lib/spark-collections';
 import replyReshare from './api/community/replies/[id]/reshare/POST';
 import sparkReshare from './api/community/posts/[id]/reshare/POST';
-import { sparkMediaConfig, uploadSparkMedia, deleteSparkMedia, readSparkMedia, startSparkMediaCleanup } from "./lib/spark-media";
+import { sparkMediaConfig, uploadSparkMedia, deleteSparkMedia, readSparkMedia, startSparkMediaCleanup, stopSparkMediaCleanup } from "./lib/spark-media";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -24,7 +24,7 @@ import account__activity__get from "./api/account/activity/GET";
 import account__astrology__get from "./api/account/astrology/GET";
 import account__astrology__patch from "./api/account/astrology/PATCH";
 import account__avatar__post from "./api/account/avatar/POST";
-import { readAvatar } from "./lib/avatar-upload";
+import { readAvatar, startAvatarCleanup, stopAvatarCleanup } from "./lib/avatar-upload";
 import account__avatar__default__post from "./api/account/avatar/default/POST";
 import account__delete__delete from "./api/account/delete/DELETE";
 import account__delete__post from "./api/account/delete/POST";
@@ -1390,6 +1390,8 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const shutdown = async (signal: string) => {
 		console.log(`Got ${signal}, shutting down gracefully...`);
 		stopAccountDeletionScheduler();
+		stopSparkMediaCleanup();
+		stopAvatarCleanup();
 		// Scope the ERR_MODULE_NOT_FOUND suppression to the import() only.
 		// A closeConnection() failure that happens to carry the same code
 		// (unlikely but possible for wrapped errors) must not be silently
@@ -1445,6 +1447,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	});
 
 	void databaseReady.then(startSparkMediaCleanup).catch(() => console.error('spark.media.cleanup.failed'));
+	void databaseReady.then(startAvatarCleanup).catch(() => console.error('avatar.cleanup.failed'));
 
 	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
 

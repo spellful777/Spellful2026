@@ -9,10 +9,11 @@ The release session's read-only App Store Connect API diagnostic, using the exis
 | Item | Observed status | Meaning |
 | --- | --- | --- |
 | App Store version 1.0 | `PREPARE_FOR_SUBMISSION`; no selected build | The public version has not been submitted for review. |
+| Uploaded build 12 | `VALID`; What to Test saved; existing internal QA group assignment verified | [Signed run 46548826513](https://github.com/spellful777/Spellful2026/actions/runs/46548826513) succeeded; actual device and backend checks remain. |
 | Uploaded build 11 | `VALID`, `APP_STORE_ELIGIBLE`, `MISSING_EXPORT_COMPLIANCE` | Processing succeeded; export-compliance information is outstanding. |
 | Uploaded build 9 | `usesNonExemptEncryption=false`; available for internal testing | An older testable build exists; its declaration is not a new compliance determination or proof it contains the latest changes. |
 
-Current screenshot, age-declaration and subscription metadata are inspected separately by `node scripts/app-store-metadata-status.mjs`. That script is read-only and projects counts/states only; it does not expose reviewer credentials or alter Apple metadata. Its live results must be recorded before those items can be marked complete. A browser login is not needed for these API checks.
+The [November 30 metadata check](https://github.com/spellful777/Spellful2026/actions/runs/46548826456) returned zero screenshots in both legacy sets and Asset Library placements, unset inspected age-declaration answers, and zero subscription groups. The [exact subscription draft plan](subscription-setup-plan.md), [privacy/age source review](privacy-age-review-20261130.md) and native screenshot workflow address these concrete gaps. Readiness changes after this snapshot are recorded in `IOS_RELEASE_READINESS.md`. API reports never expose reviewer credentials.
 
 ## 1. Listing fields
 

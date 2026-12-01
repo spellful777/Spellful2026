@@ -18,7 +18,9 @@ test('the status client signs only GET requests to Apple and does not follow red
     return { ok: true, json: async () => ({ data: [] }) };
   });
   await get('/v1/apps');
+  await get('/v2/appAvailabilities/fixture-availability/territoryAvailabilities');
   await assert.rejects(() => get('https://example.invalid/v1/apps'), /Invalid.*endpoint/);
+  await assert.rejects(() => get('/v2/unrelatedResource'), /Invalid.*endpoint/);
 });
 
 test('reports build and public-submission status without review credentials or metadata text', async () => {
