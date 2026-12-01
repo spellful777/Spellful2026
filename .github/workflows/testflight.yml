@@ -80,6 +80,7 @@ jobs:
           src/pages/login.two-factor.test.tsx
       - name: Verify member discovery regressions
         run: npx vitest run src/components/PeopleDiscovery.test.tsx src/server/lib/people-suggestions.test.ts
+      # Keep the Owl Mail rendering regression gate ahead of signing and upload.
       - name: Verify profile preferences, starter profiles, Hexley and email regressions
         run: >-
           npx vitest run --maxWorkers=2
