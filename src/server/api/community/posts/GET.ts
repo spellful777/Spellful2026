@@ -8,7 +8,7 @@ import { findTopic } from '@/lib/spark-topics';
 import { communityLikePreviews } from '@/server/lib/community-like-previews.js';
 import { sparkReshares } from '@/server/lib/spark-reshares.js';
 import { loadOriginalSparks } from '@/server/lib/original-sparks.js';
-import { covenWithPostAuthor, followingFeedAuthor, followsPostAuthor, postAudienceAllows, readableReplies, visibleReplyCount, forumAllows } from '@/server/lib/community-post-access.js';
+import { covenWithPostAuthor, followingFeedAuthor, followingFeedIncludesOwn, followsPostAuthor, postAudienceAllows, readableReplies, visibleReplyCount, forumAllows } from '@/server/lib/community-post-access.js';
 /**
  * GET /api/community/posts
  * Query params: filter (all|latest|chronological|personalized|popular|trending|unanswered|following|mine), category, kind (spark|discussion), page, limit
@@ -63,7 +63,7 @@ export default async function handler(req: Request, res: Response) {
   if (publicFeed) conditions.push(sql`not exists (select 1 from community_conversation_sources src where src.post_id=${communityPosts.id}
     and (src.source_key=concat('daily:', utc_date()) or ${visibleReplyCount(myId)}=0))`);
   const follows = myId ? followsPostAuthor(myId) : sql`false`;
-  if (filter === 'following' && myId) conditions.push(followingFeedAuthor(myId));
+  if (filter === 'following' && myId) conditions.push(followingFeedIncludesOwn(myId));
   const joinedCommunity = myId ? sql`((${communityPosts.forumPost} = true or ${communityPosts.type} <> 'spark')
     and exists (select 1 from ${forumMemberships} where ${forumMemberships.categoryId} = ${communityPosts.categoryId}
       and ${forumMemberships.userId} = ${myId}))` : sql`false`;

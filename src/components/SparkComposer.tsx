@@ -6,6 +6,7 @@ import { validReplyPolicy, type ReplyPolicy } from '@/lib/conversation-settings'
 import { useCommunitySubmission } from '@/lib/use-community-submission';
 import { profileAvatar } from '@/lib/default-avatars';
 import { SPARK_TOPICS } from '@/lib/spark-topics';
+import { readingTopic } from '@/lib/spark-reading';
 import { loadSparkReadingDraft, clearSparkReadingDraft } from '@/lib/spark-reading-draft';
 import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { usePostDetail, useReplies } from '@/hooks/useCommunityPost';
@@ -45,7 +46,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const [includeMeanings, setIncludeMeanings] = useState(false);
   const reading = sourceReading?.type === 'tarot' ? { ...sourceReading, includeInterpretations: includeMeanings } : sourceReading;
   const [topicChoice, setTopic] = useState<string | null>(null);
-  const topic = topicChoice ?? ((reading?.type === 'natal' || reading?.type === 'synastry') ? 'Astrology' : reading?.type === 'tarot' ? 'Tarot' : '');
+  const topic = topicChoice ?? (reading ? readingTopic(reading) : '');
   const quote = feedQuote?.post ?? Number(params.get('quote'));
   const quotedPostId = Number.isSafeInteger(quote) && quote > 0 ? quote : undefined;
   const { post: original, loading: originalLoading, error: originalError, reload: reloadOriginal } = usePostDetail(quotedPostId ?? null, session?.user.id);
@@ -150,11 +151,19 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     setError('');
     try {
       const response = await fetch('/api/community/posts', {
-        method: 'POST',
+        method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, postLocation: postLocation.trim() || undefined, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
       });
-      const result = await response.json() as { id?: number; error?: string; privateReport?: boolean };
+      const result = await response.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean };
+      if (response.status === 401 && readingId) {
+        saveDraft();
+        submitLock.current = false;
+        setSubmitting(false);
+        if (onSignIn) { onSignIn(); return; }
+        navigate('/login?redirect='+encodeURIComponent(SPARK_COMPOSE + '&reading=' + readingId));
+        return;
+      }
       if (response.ok && result.privateReport) {
         didPublish.current = true;
         markSubmitted();
@@ -162,7 +171,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
         navigate('/community/notifications');
         return;
       }
-      if (!response.ok || !result.id) throw new Error(result.error ?? 'Couldn’t publish your Post.');
+      if (!response.ok || typeof result.id !== 'number' || !Number.isSafeInteger(result.id) || result.id < 1) throw new Error(result.error ?? 'Couldn’t publish your Post.');
       didPublish.current = true;
       markSubmitted();
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }
@@ -250,7 +259,8 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
               : reading.type === 'synastry' ? 'Shares both sets of chart placements and the relationship type. Names and birth details stay private.'
               : reading.type === 'tarot' ? 'Shares the spread and any selected card meanings. Your question and private notes stay out.'
               : reading.type === 'runes' ? 'Shares the selected runes, positions and meanings.' : reading.type === 'planet' ? 'Shares this planet and sign interpretation.' : reading.type === 'numerology' ? 'Shares the calculated number and its meaning.' : 'Shares the sign, forecast date, headline, and horoscope paragraph.'}</p>
-          </> : <p role="status" className="text-sm">This reading draft is unavailable. Open Post from the completed reading again.</p>
+            <p className="text-xs text-muted-foreground">Your profile privacy and the selected audience both apply to this post.</p>
+          </> : <p role="status" className="text-sm">This reading draft is unavailable. Open Share to feed from the completed reading again.</p>
           : quotedPostId ? quoteLoading ? <p role="status">Loading original {quotedReplyId ? 'reply' : 'post'}…</p>
           : originalError || repliesError ? <p role="status" className="text-sm">Couldn’t load the original {quotedReplyId ? 'reply' : 'post'}. <button type="button" className="min-h-11 underline" onClick={() => { reloadOriginal(); reloadReplies(); }}>Retry</button></p>
           : quoteUnavailable ? <p role="status" className="text-sm">{original && (!quotedReplyId || quotedReply) ? 'Quotes and reshares are unavailable for this conversation.' : 'This reply or its conversation is no longer available.'}</p>

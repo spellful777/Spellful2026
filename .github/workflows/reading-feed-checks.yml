@@ -1,0 +1,31 @@
+name: Reading feed sharing checks
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - '.github/workflows/reading-feed-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reading-feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run type-check
+      - name: Verify reading shares, preview and audience safeguards
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/components/SparkComposer.test.tsx
+          src/lib/spark-reading.test.ts
+          src/lib/spark-reading-draft.test.ts
+          src/lib/__tests__/native-api.test.ts
+          src/server/lib/community-media-submission.test.ts
+          src/server/lib/community-post-access.test.ts
+          src/server/lib/spark-sharing.test.ts

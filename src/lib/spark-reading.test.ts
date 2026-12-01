@@ -1,7 +1,8 @@
 import { natalWheelSvg } from './natal-wheel';
 import { describe, expect, it } from 'vitest';
 import { findTopic, topicPath } from './spark-topics';
-import { parseSparkReading } from './spark-reading';
+import { horoscopeSnapshot, parseSparkReading, readingTopic } from './spark-reading';
+import { generateDailyHoroscope } from './horoscope-engine';
 import { projectTarot } from './shared-reading';
 
 const chart = { type: 'natal', ascendant: 22, houses: Array.from({ length: 12 }, (_, index) => index * 30),
@@ -51,4 +52,15 @@ describe('Spark reading projections', () => {
     expect(topicPath('Shadow Work')).toBe('/explore/topics/shadow-work');
     expect(findTopic('Unknown')).toBeUndefined();
   });
+});
+
+it('shares the exact canonical horoscope without personalized birth-chart context', () => {
+  const forecast = generateDailyHoroscope('Aries', '2026-12-01', 'Taurus', 'Gemini');
+  const shared = horoscopeSnapshot(forecast);
+  expect(parseSparkReading(shared)).toEqual(shared);
+  expect(shared).toEqual(horoscopeSnapshot(generateDailyHoroscope('Aries', '2026-12-01')));
+  expect(shared).not.toHaveProperty('moonContext');
+  expect(shared).not.toHaveProperty('risingContext');
+  expect(parseSparkReading({ ...shared, moonContext: 'private' })).toBeNull();
+  expect(readingTopic(shared)).toBe('Astrology');
 });

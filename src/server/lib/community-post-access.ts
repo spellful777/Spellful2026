@@ -15,6 +15,11 @@ export function followingFeedAuthor(viewer: string) {
   return sql`(${followsPostAuthor(viewer)} or ${covenWithPostAuthor(viewer)})`;
 }
 
+/** Include the reader’s own posts without relaxing any audience checks. */
+export function followingFeedIncludesOwn(viewer: string) {
+  return sql`(${communityPosts.userId} = ${viewer} or ${followingFeedAuthor(viewer)})`;
+}
+
 export function acceptedFriend(viewer: string | SQLWrapper, author: SQLWrapper) {
   return sql`exists (select 1 from ${covenConnections}
     where ${covenConnections.status} = 'accepted' and

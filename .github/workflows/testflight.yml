@@ -90,6 +90,16 @@ jobs:
           src/server/lib/community-invitation.test.ts
           src/server/lib/email-rendering.test.ts
           src/lib/folklore-data.test.ts
+      - name: Verify reading shares, preview and audience safeguards
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/components/SparkComposer.test.tsx
+          src/lib/spark-reading.test.ts
+          src/lib/spark-reading-draft.test.ts
+          src/lib/__tests__/native-api.test.ts
+          src/server/lib/community-media-submission.test.ts
+          src/server/lib/community-post-access.test.ts
+          src/server/lib/spark-sharing.test.ts
       - run: npm run cap:sync:ios
       - name: Record the bundled source and backend
         run: node scripts/ios-release-manifest.mjs

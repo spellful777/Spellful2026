@@ -7,6 +7,8 @@ import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import { useSession } from '@/lib/auth/auth-client';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
+import { ReadingFeedShare } from '@/components/ReadingFeedShare';
+import { horoscopeSnapshot } from '@/lib/spark-reading';
 import { horoscope as hc } from 'virtual:content';
 
 // ── Share button ──────────────────────────────────────────────────────────────
@@ -488,6 +490,7 @@ export default function HoroscopePage() {
                       {horoscopeSaved ? '✓ Saved to Grimoire' : horoscopeSaving ? 'Saving…' : '📖 Save to Grimoire'}
                     </button>
                   )}
+                  <ReadingFeedShare reading={horoscopeSnapshot(horoscope)} />
                   <SharePanel horoscope={horoscope} />
                 </div>
               </div>
