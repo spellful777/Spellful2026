@@ -9,6 +9,14 @@
  *  - Optional Plus CTA block (free members who consented to plus_offers)
  */
 
+const SIGNATURE = 'With love, light & a little magic,\nThe High Coven 💜';
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function memberFirstName(name: string): string {
+  return name.trim().split(/\s+/)[0]?.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 50) || 'friend';
+}
+
 const BASE_URL = 'https://spellful.com';
 const EMAIL_HEADER_URL = 'https://spellful.com/airo-assets/images/email/header-banner';
 const EMAIL_FOOTER_URL = 'https://spellful.com/airo-assets/images/email/footer-banner';
@@ -29,19 +37,27 @@ function emailShell(opts: {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${opts.subject}</title>
+  <style>
+    @media only screen and (max-width: 480px) {
+      .email-outer { padding: 12px 8px !important; }
+      .email-body { padding: 24px 20px !important; }
+      .email-footer { padding: 16px 12px 20px !important; }
+    }
+  </style>
+  <title>${escapeHtml(opts.subject)}</title>
 </head>
 <body style="margin:0;padding:0;background:#0d0b14;font-family:Georgia,'Times New Roman',serif;">
   <!-- Preheader (hidden) -->
   <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">
-    ${opts.preheader}&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;
+    ${escapeHtml(opts.preheader)}&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;&nbsp;&#847;
   </div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-         style="background:#0d0b14;padding:32px 16px;">
-    <tr><td align="center">
+         style="background:#0B0614;" bgcolor="#0B0614">
+    <tr><td align="center" class="email-outer" style="padding:24px 12px;">
+        <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-             style="max-width:520px;background:#1a1528;border-radius:12px;overflow:hidden;
-                    border:1px solid #3d2f6e;">
+             style="max-width:600px;background:#1a1528;border-radius:12px;overflow:hidden;
+                    border:1px solid #3d2f6e;" bgcolor="#1a1528">
         <!-- Header banner -->
         <tr>
           <td align="center" style="padding:0;line-height:0;">
@@ -53,8 +69,9 @@ function emailShell(opts: {
         </tr>
         <!-- Body -->
         <tr>
-          <td style="padding:36px 40px 28px;">
+          <td class="email-body" style="padding:32px 24px 28px;overflow-wrap:anywhere;word-wrap:break-word;">
             ${opts.bodyHtml}
+            ${signatureHtml()}
             ${opts.plusCtaHtml}
           </td>
         </tr>
@@ -67,22 +84,23 @@ function emailShell(opts: {
         </tr>
         <!-- Legal footer -->
         <tr>
-          <td align="center" style="padding:16px 32px 24px;background:#0B0614;">
-            <p style="margin:0 0 6px 0;font-size:12px;color:#7a6fa0;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
+          <td align="center" class="email-footer" bgcolor="#0B0614" style="padding:16px 20px 24px;background:#0B0614;">
+            <p style="margin:0 0 6px 0;font-size:12px;color:#b8a9d9;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
               &copy; ${year} Spellful &nbsp;&middot;&nbsp;
-              <a href="${BASE_URL}" style="color:#7a6fa0;text-decoration:underline;">spellful.com</a>
+              <a href="${BASE_URL}" style="color:#b8a9d9;text-decoration:underline;">spellful.com</a>
             </p>
-            <p style="margin:0 0 6px 0;font-size:12px;color:#7a6fa0;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
+            <p style="margin:0 0 6px 0;font-size:12px;color:#b8a9d9;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
               <a href="${opts.preferencesUrl}" style="color:#D9B85C;text-decoration:underline;">Email preferences</a>
               &nbsp;&middot;&nbsp;
-              <a href="${opts.unsubscribeUrl}" style="color:#7a6fa0;text-decoration:underline;">Unsubscribe</a>
+              <a href="${opts.unsubscribeUrl}" style="color:#b8a9d9;text-decoration:underline;">Unsubscribe</a>
             </p>
-            <p style="margin:0;font-size:11px;color:#4a4060;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
+            <p style="margin:0;font-size:11px;color:#a99ac5;font-family:Arial,Helvetica,sans-serif;line-height:1.5;">
               Cast. Create. Explore.
             </p>
           </td>
         </tr>
       </table>
+        <!--[if mso]></td></tr></table><![endif]-->
     </td></tr>
   </table>
 </body>
@@ -90,14 +108,14 @@ function emailShell(opts: {
 }
 
 function goldButton(label: string, url: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto 0;">
+  return `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:24px auto 0;">
     <tr>
       <td style="border-radius:6px;background:#c9a84c;">
         <a href="${url}"
-           style="display:inline-block;padding:12px 28px;font-family:Arial,sans-serif;
+           style="display:inline-block;padding:13px 20px;font-family:Arial,sans-serif;
                   font-size:14px;font-weight:600;color:#1a1528;text-decoration:none;
-                  letter-spacing:0.04em;">
-          ${label}
+                  letter-spacing:0.04em;line-height:20px;text-align:center;">
+          ${escapeHtml(label)}
         </a>
       </td>
     </tr>
@@ -110,8 +128,7 @@ function plusCtaBlock(name: string): string {
     <tr>
       <td style="padding-top:24px;">
         <p style="margin:0 0 8px 0;font-size:13px;color:#b8a9d9;font-family:Arial,sans-serif;line-height:1.6;">
-          Make your Spellful space truly your own, ${name}. Custom profile themes, exclusive rituals,
-          and more await with Spellful Plus.
+          Make your Spellful space truly your own, ${escapeHtml(name)}. Personalize your profile with avatar frames, banners, and accent colors through Spellful Plus.
         </p>
         <a href="${BASE_URL}/plus"
            style="font-size:13px;color:#c9a84c;font-family:Arial,sans-serif;text-decoration:underline;">
@@ -125,13 +142,17 @@ function plusCtaBlock(name: string): string {
 function h1(text: string): string {
   return `<h1 style="margin:0 0 20px 0;font-size:24px;font-weight:700;color:#f0eaff;
                      line-height:1.3;text-align:center;font-family:Georgia,'Times New Roman',serif;">
-    ${text}
+    ${escapeHtml(text)}
   </h1>`;
 }
 
 function p(text: string): string {
-  return `<p style="margin:0 0 16px 0;font-size:15px;line-height:1.7;color:#c8bfe8;
-                    font-family:Arial,sans-serif;">${text}</p>`;
+  return `<p style="margin:0 0 16px 0;font-size:16px;line-height:1.65;color:#c8bfe8;
+                    font-family:Arial,sans-serif;">${escapeHtml(text)}</p>`;
+}
+
+function signatureHtml(): string {
+  return '<p style="margin:24px 0 0;color:#c8bfe8;font:16px/1.65 Arial,sans-serif;">With love, light &amp; a little magic,<br><strong>The High Coven 💜</strong></p>';
 }
 
 function divider(): string {
@@ -166,7 +187,7 @@ export function buildBirthdayEmail(opts: {
   plusCtaConsented: boolean;
 }): MomentsEmailResult {
   const { name, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
+  const firstName = memberFirstName(name);
   const unsub = unsubscribeUrl(token);
   const prefs = preferencesUrl(token);
   const showPlusCta = !isPlus && plusCtaConsented;
@@ -186,8 +207,8 @@ export function buildBirthdayEmail(opts: {
     b: {
       subject: `${firstName}, your birthday magic awaits`,
       preheader: `A new solar return, a new chapter in your magical journey.`,
-      bodyHtml: h1(`Your Solar Return, ${firstName}`) +
-        p(`A solar return is one of the most powerful moments in a witch's year — the sun returns to the exact degree it held when you were born. Today is yours.`) +
+      bodyHtml: h1(`Your Birthday Reflection, ${firstName}`) +
+        p(`A solar return is one of the most powerful moments in a witch's year — a time to reflect on the sun returning to the place it held when you were born. Your birthday is a lovely opportunity to reflect.`) +
         p(`This is a time of intention-setting, of honoring the path you have walked, and of opening yourself to the year ahead.`) +
         divider() +
         p(`We created a space for your magic. Come home to Spellful and write the next chapter.`) +
@@ -195,11 +216,11 @@ export function buildBirthdayEmail(opts: {
       text: `Your Solar Return, ${firstName}!\n\nA solar return is one of the most powerful moments in a witch's year. Today is yours.\n\nThis is a time of intention-setting, of honoring the path you have walked, and of opening yourself to the year ahead.\n\nVisit your Coven: ${BASE_URL}/community`,
     },
     c: {
-      subject: `Blessed birthday, ${firstName} — a gift from Spellful`,
+      subject: `Blessed birthday, ${firstName} — a birthday reflection`,
       preheader: `The coven sends you love and light on your special day.`,
       bodyHtml: h1(`Blessed Birthday, ${firstName}`) +
         p(`From everyone in the Spellful coven — happy birthday. Today we celebrate you: your journey, your wisdom, and the unique magic you bring to this community.`) +
-        p(`As a birthday gift, take a moment to explore your daily horoscope and see what the stars have in store for your new year.`) +
+        p(`For your birthday, take a moment to explore your daily horoscope and see what the stars have in store for your new year.`) +
         goldButton('Read Your Birthday Horoscope', `${BASE_URL}/horoscope`),
       text: `Blessed Birthday, ${firstName}!\n\nFrom everyone in the Spellful coven — happy birthday. Today we celebrate you.\n\nRead your birthday horoscope: ${BASE_URL}/horoscope`,
     },
@@ -212,7 +233,7 @@ export function buildBirthdayEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -227,7 +248,7 @@ export function buildNewMoonEmail(opts: {
   plusCtaConsented: boolean;
 }): MomentsEmailResult {
   const { name, moonName, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
+  const firstName = memberFirstName(name);
   const unsub = unsubscribeUrl(token);
   const prefs = preferencesUrl(token);
   const showPlusCta = !isPlus && plusCtaConsented;
@@ -241,8 +262,8 @@ export function buildNewMoonEmail(opts: {
         p(`This is the moment to write your wishes, set your intentions, and call in what you want to grow over the coming lunar cycle.`) +
         divider() +
         p(`Light a black or white candle, find a quiet moment, and let the new moon hold your dreams.`) +
-        goldButton('Explore Moon Rituals', `${BASE_URL}/moon-rituals`),
-      text: `${moonName}\n\nThe new moon rises tonight, ${firstName}. In the darkness before the light returns, there is extraordinary power for planting seeds of intention.\n\nExplore moon rituals: ${BASE_URL}/moon-rituals`,
+        goldButton('Explore Moon Rituals', `${BASE_URL}/moon-ritual`),
+      text: `${moonName}\n\nThe new moon rises tonight, ${firstName}. In the darkness before the light returns, there is extraordinary power for planting seeds of intention.\n\nExplore moon rituals: ${BASE_URL}/moon-ritual`,
     },
     b: {
       subject: `New moon tonight — set your intentions, ${firstName}`,
@@ -262,7 +283,7 @@ export function buildNewMoonEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -277,7 +298,7 @@ export function buildFullMoonEmail(opts: {
   plusCtaConsented: boolean;
 }): MomentsEmailResult {
   const { name, moonName, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
+  const firstName = memberFirstName(name);
   const unsub = unsubscribeUrl(token);
   const prefs = preferencesUrl(token);
   const showPlusCta = !isPlus && plusCtaConsented;
@@ -291,8 +312,8 @@ export function buildFullMoonEmail(opts: {
         p(`What has been building since the new moon? What are you ready to release? The full moon holds space for both celebration and letting go.`) +
         divider() +
         p(`Try a simple release ritual: write what you wish to release on paper, then safely burn or bury it under the moonlight.`) +
-        goldButton('Explore Full Moon Rituals', `${BASE_URL}/moon-rituals`),
-      text: `${moonName}\n\nThe full moon illuminates the sky tonight, ${firstName}. This is the peak of the lunar cycle — a time of culmination, revelation, and release.\n\nExplore full moon rituals: ${BASE_URL}/moon-rituals`,
+        goldButton('Explore Full Moon Rituals', `${BASE_URL}/moon-ritual`),
+      text: `${moonName}\n\nThe full moon illuminates the sky tonight, ${firstName}. This is the peak of the lunar cycle — a time of culmination, revelation, and release.\n\nExplore full moon rituals: ${BASE_URL}/moon-ritual`,
     },
     b: {
       subject: `Full moon energy is here, ${firstName}`,
@@ -300,8 +321,8 @@ export function buildFullMoonEmail(opts: {
       bodyHtml: h1(`Full Moon Tonight`) +
         p(`${firstName}, the full moon is at its peak. This is the most powerful time for divination, charging your tools, and releasing what no longer serves you.`) +
         p(`Pull a tarot card tonight and ask: what is the full moon illuminating for me right now?`) +
-        goldButton('Open Tarot', `${BASE_URL}/resources/tarot`),
-      text: `Full Moon Tonight\n\n${firstName}, the full moon is at its peak. Pull a tarot card and ask: what is the full moon illuminating for me right now?\n\nOpen Tarot: ${BASE_URL}/resources/tarot`,
+        goldButton('Open Tarot', `${BASE_URL}/tarot`),
+      text: `Full Moon Tonight\n\n${firstName}, the full moon is at its peak. Pull a tarot card and ask: what is the full moon illuminating for me right now?\n\nOpen Tarot: ${BASE_URL}/tarot`,
     },
   };
 
@@ -312,7 +333,7 @@ export function buildFullMoonEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -339,7 +360,7 @@ export function buildSabbatEmail(opts: {
   plusCtaConsented: boolean;
 }): MomentsEmailResult {
   const { name, sabbatName, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
+  const firstName = memberFirstName(name);
   const unsub = unsubscribeUrl(token);
   const prefs = preferencesUrl(token);
   const showPlusCta = !isPlus && plusCtaConsented;
@@ -380,7 +401,7 @@ export function buildSabbatEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -395,7 +416,7 @@ export function buildAnniversaryEmail(opts: {
   plusCtaConsented: boolean;
 }): MomentsEmailResult {
   const { name, years, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
+  const firstName = memberFirstName(name);
   const unsub = unsubscribeUrl(token);
   const prefs = preferencesUrl(token);
   const showPlusCta = !isPlus && plusCtaConsented;
@@ -408,8 +429,8 @@ export function buildAnniversaryEmail(opts: {
       bodyHtml: h1(`We are glad you are here, ${firstName}`) +
         p(`It has been ${yearLabel} since you joined Spellful. Thank you for being part of this community and for bringing your own magic to the coven.`) +
         p(`Your journey here is your own — the Grimoire entries, the moon rituals, the daily check-ins. We hope Spellful has been a meaningful part of your year.`) +
-        goldButton('Visit Your Profile', `${BASE_URL}/profile`),
-      text: `We are glad you are here, ${firstName}\n\nIt has been ${yearLabel} since you joined Spellful. Thank you for being part of this community.\n\nVisit your profile: ${BASE_URL}/profile`,
+        goldButton('Visit Your Profile', `${BASE_URL}/account/profile`),
+      text: `We are glad you are here, ${firstName}\n\nIt has been ${yearLabel} since you joined Spellful. Thank you for being part of this community.\n\nVisit your profile: ${BASE_URL}/account/profile`,
     },
     b: {
       subject: `${yearLabel} of magic — thank you, ${firstName} \u2728`,
@@ -429,7 +450,7 @@ export function buildAnniversaryEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -443,7 +464,7 @@ export function buildDiscoveryEmail(opts: {
   plusCtaConsented: boolean;
 }): MomentsEmailResult {
   const { name, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
+  const firstName = memberFirstName(name);
   const unsub = unsubscribeUrl(token);
   const prefs = preferencesUrl(token);
   const showPlusCta = !isPlus && plusCtaConsented;
@@ -464,8 +485,8 @@ export function buildDiscoveryEmail(opts: {
       bodyHtml: h1(`The Moon Calendar`) +
         p(`${firstName}, each month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year — all in one place.`) +
         p(`You can use the moon calendar to plan rituals, set intentions, and stay connected to the seasonal rhythms that matter to you.`) +
-        goldButton('Explore the Moon Calendar', `${BASE_URL}/moon`),
-      text: `The Moon Calendar, ${firstName}\n\nEach month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year.\n\nExplore the moon calendar: ${BASE_URL}/moon`,
+        goldButton('Explore the Moon Calendar', `${BASE_URL}/moon-calendar`),
+      text: `The Moon Calendar, ${firstName}\n\nEach month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year.\n\nExplore the moon calendar: ${BASE_URL}/moon-calendar`,
     },
   };
 
@@ -476,7 +497,7 @@ export function buildDiscoveryEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
 
@@ -490,7 +511,7 @@ export function buildReEngagementEmail(opts: {
   plusCtaConsented: boolean;
 }): MomentsEmailResult {
   const { name, variant, token, isPlus, plusCtaConsented } = opts;
-  const firstName = name.split(' ')[0] ?? name;
+  const firstName = memberFirstName(name);
   const unsub = unsubscribeUrl(token);
   const prefs = preferencesUrl(token);
   const showPlusCta = !isPlus && plusCtaConsented;
@@ -506,13 +527,13 @@ export function buildReEngagementEmail(opts: {
       text: `We have been thinking of you, ${firstName}\n\nIt has been a while since we have seen you in the coven. Your Grimoire is waiting, the community is here, and the moon keeps turning.\n\nReturn to Spellful: ${BASE_URL}/dashboard`,
     },
     b: {
-      subject: `A lot has happened since you were last here, ${firstName}`,
+      subject: `A little magic awaits, ${firstName}`,
       preheader: `New rituals, new community posts, and the moon has cycled several times.`,
       bodyHtml: h1(`Welcome Back, ${firstName}`) +
         p(`The coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.`) +
-        p(`Your space is exactly as you left it. Come back and see what you have missed.`) +
-        goldButton('See What is New', `${BASE_URL}/community`),
-      text: `Welcome Back, ${firstName}\n\nThe coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.\n\nSee what is new: ${BASE_URL}/community`,
+        p(`Your space is waiting whenever you feel ready to return.`) +
+        goldButton('Explore the Coven', `${BASE_URL}/community`),
+      text: `Welcome Back, ${firstName}\n\nThe coven has been busy. New moon rituals, community discussions, and daily check-ins have been flowing through Spellful since you were last here.\n\nExplore the Coven: ${BASE_URL}/community`,
     },
   };
 
@@ -523,6 +544,6 @@ export function buildReEngagementEmail(opts: {
   return {
     subject: v.subject,
     html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: v.text + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+    text: v.text + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
   };
 }
