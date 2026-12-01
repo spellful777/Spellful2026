@@ -255,7 +255,7 @@ export async function runMomentsScheduler(): Promise<{
         const variant = pickVariant(userId, ['a', 'b', 'c'] as const);
         const tpl = buildBirthdayEmail({ name, variant, token, isPlus, plusCtaConsented });
         try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
           await recordSend({ userId, occasion: 'birthday', dedupKey: birthdayDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
           sent++;
         } catch (err) {
@@ -278,7 +278,7 @@ export async function runMomentsScheduler(): Promise<{
             ? buildNewMoonEmail({ name, moonName: moonEvent.name, variant, token, isPlus, plusCtaConsented })
             : buildFullMoonEmail({ name, moonName: moonEvent.name, variant, token, isPlus, plusCtaConsented });
           try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
             await recordSend({ userId, occasion: moonEvent.type, dedupKey: dedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
             sent++;
           } catch (err) {
@@ -302,7 +302,7 @@ export async function runMomentsScheduler(): Promise<{
           const variant = pickVariant(userId, ['a', 'b'] as const);
           const tpl = buildSabbatEmail({ name, sabbatName: sabbat.name, sabbatDescription: sabbat.description, variant, token, isPlus, plusCtaConsented });
           try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
             await recordSend({ userId, occasion: 'sabbat', dedupKey: dedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
             sent++;
           } catch (err) {
@@ -333,7 +333,7 @@ export async function runMomentsScheduler(): Promise<{
           const variant = pickVariant(userId, ['a', 'b'] as const);
           const tpl = buildAnniversaryEmail({ name, years: yearsAsMember, variant, token, isPlus, plusCtaConsented });
           try {
-            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+            const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
             await recordSend({ userId, occasion: 'anniversary', dedupKey: anniversaryDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
             sent++;
           } catch (err) {
@@ -355,7 +355,7 @@ export async function runMomentsScheduler(): Promise<{
         const variant = pickVariant(userId, ['a', 'b'] as const);
         const tpl = buildDiscoveryEmail({ name, variant, token, isPlus, plusCtaConsented });
         try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
           await recordSend({ userId, occasion: 'discovery', dedupKey: discoveryDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
           sent++;
         } catch (err) {
@@ -379,7 +379,7 @@ export async function runMomentsScheduler(): Promise<{
         const variant = pickVariant(userId, ['a', 'b'] as const);
         const tpl = buildReEngagementEmail({ name, variant, token, isPlus, plusCtaConsented });
         try {
-          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'Spellful' });
+          const result = await sendEmail({ to: email, subject: tpl.subject, html: tpl.html, text: tpl.text, fromName: 'The High Coven' });
           await recordSend({ userId, occasion: 're_engagement', dedupKey: reEngageDedupK, variant, status: 'sent', messageId: result.messageId, includedPlusCta: !isPlus && plusCtaConsented, scheduledFor: today });
           sent++;
         } catch (err) {
