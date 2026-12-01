@@ -1,3 +1,4 @@
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState } from 'react';
 import GlossaryTerm from '@/components/GlossaryTerm';
@@ -228,6 +229,7 @@ export default function AstrologyIndexPage() {
             </div>
           </div>
         </section>
+      <RelatedSeoGuides category="Astrology" />
       </main>
     </>
   );

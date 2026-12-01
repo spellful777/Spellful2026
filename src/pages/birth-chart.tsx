@@ -1,3 +1,4 @@
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { zodiacIconUrl } from '@/lib/zodiac-icon';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
@@ -1683,6 +1684,7 @@ export default function BirthChartPage() {
             </div>
           </div>
         </section>
+      <RelatedSeoGuides category="Astrology" />
       </main>
 
       {/* Share Modal */}

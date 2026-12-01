@@ -98,6 +98,7 @@ const LearnPage = lazy(() => import('./pages/learn/index'));
 const FirstReading = lazy(() => import('./pages/learn/FirstReading'));
 const AcademyTopicPage = lazy(() => import('./pages/learn/[topicSlug]/index'));
 const AcademyLessonPage = lazy(() => import('./pages/learn/[topicSlug]/[lessonSlug]'));
+const SeoGuidesPage = lazy(() => import('./pages/seo-guides/index'));
 const HowToReadYourBirthChartPage = lazy(() => import('./pages/seo-guides/how-to-read-your-birth-chart'));
 const SunMoonRisingSignsPage = lazy(() => import('./pages/seo-guides/sun-moon-rising-signs-explained'));
 const TwelveAstrologicalHousesPage = lazy(() => import('./pages/seo-guides/twelve-astrological-houses'));
@@ -397,6 +398,7 @@ export const routes: RouteObject[] = [
   { path: '/learn/tarot/first-reading', element: <Lazy><FirstReading /></Lazy> },
   { path: '/learn/:topicSlug', element: <Lazy><AcademyTopicPage /></Lazy> },
   { path: '/learn/:topicSlug/:lessonSlug', element: <Lazy><AcademyLessonPage /></Lazy> },
+  { path: '/seo-guides', element: <Lazy><SeoGuidesPage /></Lazy> },
   { path: '/seo-guides/how-to-read-your-birth-chart', element: <Lazy><HowToReadYourBirthChartPage /></Lazy> },
   { path: '/seo-guides/sun-moon-rising-signs-explained', element: <Lazy><SunMoonRisingSignsPage /></Lazy> },
   { path: '/seo-guides/twelve-astrological-houses', element: <Lazy><TwelveAstrologicalHousesPage /></Lazy> },

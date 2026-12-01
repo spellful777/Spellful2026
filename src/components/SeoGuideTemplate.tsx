@@ -11,6 +11,9 @@ import { CovenConversation } from '@/components/CovenConversation';
 
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { seoGuides } from '@/lib/seo-guides';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 
 // ── Deterministic star positions ──────────────────────────────────────────────
 
@@ -327,6 +330,7 @@ const guideConversations: Record<string, string> = {
 };
 
 export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellProps) {
+  const guide = seoGuides.find(item => item.slug === slug);
   return (
     <>
       <Helmet>
@@ -371,6 +375,7 @@ export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellPro
         <main id="main-content">
           {children}
           {guideConversations[slug] && <div className="mx-auto max-w-3xl px-4"><CovenConversation source={guideConversations[slug]} label="Guide discussion" /></div>}
+          {guide && <div className="mx-auto max-w-3xl px-4"><p className="text-center"><Link to={guide.tool} className="text-primary underline underline-offset-4">{guide.toolLabel}</Link></p><RelatedSeoGuides category={guide.category} exclude={slug} /></div>}
           <SeoGuideClosingPanel slug={slug} />
         </main>
 

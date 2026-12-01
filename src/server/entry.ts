@@ -1334,7 +1334,8 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				return;
 			}
 			const status = isUnknownReference(req.path) ? 404 : result.status;
-			const noindex = !isCanonicalHost(req.hostname) || !isPublicContentPath(req.path) || status >= 400;
+			const personalFeed = req.path === "/community" && ["following", "friends", "personal"].includes(String(req.query.view ?? ""));
+			const noindex = !isCanonicalHost(req.hostname) || !isPublicContentPath(req.path) || personalFeed || status >= 400;
 			if (noindex) res.set("X-Robots-Tag", "noindex, nofollow");
 			const head = normalizeSeoHead(result.head, req.path, noindex);
 			// Function replacements disable String.replace's $-special sequences

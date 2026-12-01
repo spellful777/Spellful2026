@@ -1,3 +1,4 @@
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { moon_ritual } from 'virtual:content';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -1108,6 +1109,7 @@ export default function MoonRitualPage() {
             </section>
           )}
         </div>
+      <RelatedSeoGuides category="Moon magic" />
       </main>
     </>
   );

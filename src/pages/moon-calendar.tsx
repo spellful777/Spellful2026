@@ -1,3 +1,4 @@
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 /**
  * /moon-calendar — Lunar Sanctuary redesign
  *
@@ -1396,6 +1397,7 @@ export default function MoonCalendarPage() {
           </div>
         </section>
 
+      <RelatedSeoGuides category="Moon magic" />
       </main>
     </>
   );

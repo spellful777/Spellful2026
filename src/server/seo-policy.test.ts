@@ -9,6 +9,7 @@ describe("Spellful publishing policy", () => {
     expect(paths).toContain("/tarot/cards/the-fool");
     expect(paths).toContain("/astrology/sagittarius");
     expect(paths).toContain("/community");
+    expect(paths).toContain("/seo-guides");
     expect(paths.filter(path => path.startsWith("/seo-guides/"))).toHaveLength(12);
   });
   it.each(["/account", "/account/security", "/admin/dashboard", "/messages", "/dream-journal", "/grimoire", "/profile/seeker", "/u/seeker", "/community/post/123", "/community/bookmarks", "/community/notifications/1", "/community/search", "/spells/submit", "/learn/tarot/private-lesson", "/login", "/unsubscribe", "/app-store-submission"])("keeps %s out of public indexing", path => {
@@ -32,5 +33,7 @@ describe("Spellful publishing policy", () => {
     expect(isUnknownReference("/tarot/cards/no-such-card")).toBe(true);
     expect(isUnknownReference("/astrology/no-such-sign")).toBe(true);
     expect(isUnknownReference("/astrology/planets")).toBe(false);
+    expect(isUnknownReference("/dream-symbols/not-an-existing-symbol")).toBe(true);
+    expect(isUnknownReference("/learn/not-an-existing-topic")).toBe(true);
   });
 });
