@@ -151,6 +151,18 @@ function p(text: string): string {
                     font-family:Arial,sans-serif;">${escapeHtml(text)}</p>`;
 }
 
+// A small character-led note, not a separate campaign or tracking pixel.
+function owlMailHtml(message: string): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;background:#211931;border:1px solid #54436e;border-radius:10px;">
+    <tr><td width="56" valign="top" style="padding:14px 0 12px 14px;"><img src="${BASE_URL}/assets/media/spellful-owl.webp" alt="" width="44" height="44" style="display:block;border:1px solid #a9874b;border-radius:50%;width:44px;height:44px;" /></td>
+    <td valign="top" style="padding:12px 14px 10px 10px;"><p style="margin:0 0 6px;color:#d9b85c;font:600 14px/1.5 Arial,sans-serif;">Owl Mail · Hexley</p>${p(message)}</td></tr>
+  </table>`;
+}
+
+function owlMailText(message: string): string {
+  return 'Owl Mail · Hexley\n' + message;
+}
+
 function signatureHtml(): string {
   return '<p style="margin:24px 0 0;color:#c8bfe8;font:16px/1.65 Arial,sans-serif;">With love, light &amp; a little magic,<br><strong>The High Coven 💜</strong></p>';
 }
@@ -217,6 +229,7 @@ export function buildBirthdayEmail(opts: {
         p(`May this year bring you clarity in your craft, depth in your connections, and magic in the everyday moments.`) +
         divider() +
         p(`Take a moment today to reflect on how far you have come. Light a candle, pull a card, or simply breathe in the magic of being alive.`) +
+        owlMailHtml('Your Grimoire is yours, not homework. Scribble one little thought, or take today off. Even owls need a little rest. — Hexley') +
         goldButton('Open Your Grimoire', `${BASE_URL}/grimoire`),
     },
     b: {
@@ -471,11 +484,12 @@ export function buildOnboardingEmail(opts: {
   const prefs = preferencesUrl(opts.token);
   const v = opts.stage === 'first_practice'
     ? {
-        subject: `A five-minute tarot ritual, ${firstName}`,
-        preheader: 'Begin with one card and one question. No experience needed.',
+        subject: `A five-minute tarot ritual with Hexley, ${firstName}`,
+        preheader: 'A little owl mail: one card, one question, and no experience needed.',
         bodyHtml: h1('Make a little time for yourself') +
           p(`${firstName}, your practice does not have to be elaborate. Choose a quiet moment, take a breath, and draw one card with the question: what deserves my attention today?`) +
           p('Notice what comes to mind without judging it. You can explore the card meaning or save a reflection in your Grimoire whenever you wish. Your practice is yours.') +
+          owlMailHtml('Hoot! A tiny reminder from your resident owl: one card is plenty. A good cup of tea is optional but highly encouraged.') +
           goldButton('Draw a Tarot Card', `${BASE_URL}/tarot`),
       }
     : {
@@ -571,11 +585,12 @@ export function buildReEngagementEmail(opts: {
 
   const variants = {
     a: {
-      subject: `A moment for yourself, ${firstName}`,
-      preheader: `The magic is still here whenever you are ready to return.`,
+      subject: `A little check-in from Hexley, ${firstName}`,
+      preheader: `No pressure, just a little owl mail from Spellful.`,
       bodyHtml: h1(`We have been thinking of you`) +
         p(`${firstName}, life gets busy, and your practice can take whatever shape feels right for you. There is always room for a fresh start.`) +
         p(`Come back whenever you are ready. Your Grimoire is waiting, the community is here, and the moon keeps turning.`) +
+        owlMailHtml('Hoot! Just flying by to remind you to drink some water and be gentle with yourself. No streaks to catch up on, no homework. I’ll be here when you feel like visiting.') +
         goldButton('Return to Spellful', `${BASE_URL}/dashboard`),
     },
     b: {
@@ -601,11 +616,13 @@ export function buildReEngagementEmail(opts: {
 export function buildCommunityInvitation(opts: {
   question: string;
   invitation: string;
+  owlNote?: string;
   forum: { slug: string; name: string } | null;
   horoscope: { sign: string; headline: string } | null;
   token: string;
 }): MomentsEmailResult {
-  const { question, invitation, forum, horoscope, token } = opts;
+  const { question, invitation, owlNote, forum, horoscope, token } = opts;
+  const subject = owlNote ? 'Owl Mail: ' + question : question;
   const url = forum ? BASE_URL + '/community/' + encodeURIComponent(forum.slug) : BASE_URL + '/community?view=forums';
   const label = forum ? 'Visit ' + forum.name : 'Explore the forums';
   const note = horoscope ? 'From your ' + horoscope.sign + ' horoscope' : '';
@@ -613,16 +630,16 @@ export function buildCommunityInvitation(opts: {
   const prefs = preferencesUrl(token);
   const unsub = unsubscribeUrl(token);
   return {
-    subject: question,
+    subject,
     html: emailShell({
-      subject: question, preheader: 'A conversation starter for your Coven.',
-      bodyHtml: h1(question) + p(invitation) + goldButton(escapeHtml(label), url)
+      subject, preheader: owlNote ? 'A little check-in from your resident owl.' : 'A conversation starter for your Coven.',
+      bodyHtml: h1(question) + p(invitation) + (owlNote ? owlMailHtml(owlNote) : '') + goldButton(escapeHtml(label), url)
         + (horoscope ? divider() + p(note) + p(horoscope.headline)
           + '<a href="' + readingUrl + '" style="color:#D9B85C">Read your horoscope</a>' : ''),
       plusCtaHtml: '', preferencesUrl: prefs, unsubscribeUrl: unsub,
     }),
-    text: [question, invitation, label + ' — ' + url,
+    text: [question, invitation, ...(owlNote ? [owlMailText(owlNote)] : []), label + ' — ' + url,
       ...(horoscope ? [note + '\n' + horoscope.headline, 'Read your horoscope — ' + readingUrl] : []),
-      'Email preferences — ' + prefs, 'Unsubscribe — ' + unsub].join('\n\n'),
+      SIGNATURE, 'Email preferences — ' + prefs, 'Unsubscribe — ' + unsub].join('\n\n'),
   };
 }
