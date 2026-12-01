@@ -4,7 +4,7 @@ import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FollowMember from '@/components/FollowMember';
 import { findTopic, topicPath } from '@/lib/spark-topics';
 import { ProfileActivity, type ProfileTab } from '@/components/ProfileActivity';
-import { ACCENTS } from '@/lib/profile-look';
+import { profileAppearance } from '@/lib/profile-appearance';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import { ChevronDown, Bookmark, Bell, Pencil, SlidersHorizontal, CirclePlus, Play } from 'lucide-react';
 /**
@@ -30,7 +30,7 @@ import { ChevronDown, Bookmark, Bell, Pencil, SlidersHorizontal, CirclePlus, Pla
  * Preview mode: ?preview=guest|member|blocked  (owner-only; forwarded to API)
  */
 import { uploadedMediaUrl } from '@/lib/native-api';
-import { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, Link, useLoaderData, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
@@ -197,15 +197,6 @@ const COVER_PRESET_IMAGES: Record<string, string> = {
   void:      DEFAULT_COVER,
 };
 
-// Profile theme CSS variable overrides — must match THEME_OVERRIDES in account/profile.tsx
-const THEME_OVERRIDES: Record<string, CSSProperties> = {
-  celestial: { '--profile-accent': 'hsl(259 39% 76%)',  '--profile-bg': 'hsl(259 39% 10%)' } as CSSProperties,
-  forest:    { '--profile-accent': 'hsl(74 54% 54%)',   '--profile-bg': 'hsl(120 20% 8%)' } as CSSProperties,
-  lunar:     { '--profile-accent': 'hsl(259 20% 64%)',  '--profile-bg': 'hsl(248 30% 8%)' } as CSSProperties,
-  gothic:    { '--profile-accent': 'hsl(0 0% 80%)',     '--profile-bg': 'hsl(0 0% 5%)' } as CSSProperties,
-  cottage:   { '--profile-accent': 'hsl(74 54% 54%)',   '--profile-bg': 'hsl(80 15% 8%)' } as CSSProperties,
-  crystal:   { '--profile-accent': 'hsl(44 54% 54%)',   '--profile-bg': 'hsl(270 30% 9%)' } as CSSProperties,
-};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -663,8 +654,7 @@ export default function UserProfilePage() {
   }) : [];
   const renderSocial = (items: typeof links) => items.map(({ platform, url }) => <a key={platform} href={url}
     target="_blank" rel="noopener noreferrer"><SocialIcon platform={platform} /><span>{platform}</span></a>);
-  const theme = THEME_OVERRIDES[profile.profileTheme ?? ''];
-  const chosenAccent = ACCENTS.find(item => item.key === profile.accentColor)?.color;
+  const appearance = profileAppearance(profile.profileTheme, profile.accentColor, profile.profileLayout);
   const featured = profile.featuredAbout;
   const playlist = featured?.kind === 'playlist' && (isOwn || profile.profileSections?.find(item => item.id === 'soundscapes')?.enabled !== false) ? soundscapes.find(item => Number(item.id) === featured.id && item.url) : null;
   const canInteract = !!viewerId && !previewMode;
@@ -687,8 +677,8 @@ export default function UserProfilePage() {
         <meta name="twitter:card" content="summary" />
       </Helmet>
 
-      <main className="member-profile" data-layout={profile.profileLayout}
-        style={{ ...theme, ...(chosenAccent ? { '--profile-accent': chosenAccent } : {}) } as CSSProperties}>
+      <main className="member-profile" data-theme={appearance.theme} data-layout={appearance.layout}
+        style={appearance.style}>
         <header className="profile-hero">
           <div className="profile-cover" style={coverStyle} />
           <div className="profile-hero-options">
@@ -739,7 +729,7 @@ export default function UserProfilePage() {
           <div className="profile-identity">
             <div className="profile-framed-avatar">
               <AvatarWithFrame src={profile.image} avatarPreset={profile.avatarPreset ?? undefined}
-                frameKey={profile.avatarFrame ?? ''} size={66} isPlus alt={displayName} />
+                frameKey={profile.avatarFrame ?? ''} size={appearance.layout === 'compact' ? 58 : appearance.layout === 'immersive' ? 96 : 66} isPlus alt={displayName} />
               {!profile.hideOnlineStatus && !previewMode && <span className="absolute bottom-1 right-1"><OnlineDot userId={profile.id} /></span>}
             </div>
             <div className="profile-title-row">
@@ -834,7 +824,7 @@ export default function UserProfilePage() {
           )}
 
           {/* ── MODULE 1 + Magical Identity ─────────────────────────────── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="profile-about-inner grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* About My Path */}
             {(showBio || showLocation || profile.profileStatus || profile.witchPath) && (
               <RealmSection title="About My Path ✨" icon={<BookOpen className="w-4 h-4" />} id="about-path">
