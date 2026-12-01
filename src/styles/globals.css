@@ -1664,7 +1664,11 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
   border-radius: .9rem;
   background: linear-gradient(130deg, hsl(var(--primary) / .05), transparent 70%), hsl(var(--card));
 }
-.coven-invitation-byline { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; color: hsl(var(--muted-foreground)); font-size: .8125rem; }
+.coven-invitation-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.coven-invitation-byline { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; min-width: 0; color: hsl(var(--muted-foreground)); font-size: .8125rem; }
+.coven-invitation-dismiss { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 44px; width: 44px; height: 44px; margin: -.45rem -.5rem -.45rem 0; border-radius: 50%; color: hsl(var(--muted-foreground)); }
+.coven-invitation-dismiss:is(:hover, :active) { color: hsl(var(--primary)); background: hsl(var(--primary) / .1); }
+.coven-invitation-dismiss:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
 .coven-invitation-byline svg, .coven-invitation-byline span:first-of-type { color: hsl(var(--primary)); }
 .coven-invitation h2 { margin: .4rem 0 .15rem; font: 1.2rem/1.3 var(--font-heading); color: hsl(var(--foreground)); overflow-wrap: anywhere; }
 .coven-invitation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }

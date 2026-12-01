@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, X } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { useReplies } from '@/hooks/useCommunityPost';
 import { CommunityPostBody } from './CommunityPostBody';
@@ -29,13 +29,27 @@ async function getInvitation(source: string, method: 'GET' | 'POST', signal?: Ab
   return response.json();
 }
 
+// Match the calendar day used by the server's daily question rotation.
+const communityCalendar = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Phoenix', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+const questionDay = () => communityCalendar.format(new Date());
+
+function savedDismissal(key: string) {
+  try { return window.localStorage.getItem(key); }
+  catch { return null; }
+}
+
 export function CovenConversation({ source, label = 'Discuss in Coven', inline = false }: {
   source: string; label?: string; inline?: boolean;
 }) {
   const { session, isPending } = useSession();
   const viewer = session?.user.id;
   const daily = source === 'daily';
-  const [day, setDay] = useState(() => new Date().toISOString().slice(0, 10));
+  const dismissible = daily && inline;
+  const dismissalKey = 'spellful:daily-question:dismissed:' + (viewer ? 'user:' + viewer : 'guest');
+  const [dismissals, setDismissals] = useState<Record<string, string>>({});
+  const [day, setDay] = useState(questionDay);
   const [editing, setEditing] = useState<number | null>(null);
   const [target, setTarget] = useState<ReplyTarget | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -48,12 +62,14 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
     staleTime: 30000,
     queryFn: ({ signal }) => getInvitation(source, 'GET', signal),
   });
-  const expanded = !!data?.id && editing === data.id;
+  const dismissed = dismissible && !!data?.id &&
+    (dismissals[dismissalKey] === String(data.id) || savedDismissal(dismissalKey) === String(data.id));
+  const expanded = !dismissed && !!data?.id && editing === data.id;
   const thread = useReplies(expanded ? editing : null, 'chrono', viewer);
 
   useEffect(() => {
     if (!daily || editing) return;
-    const refresh = () => setDay(new Date().toISOString().slice(0, 10));
+    const refresh = () => setDay(questionDay());
     refresh();
     const timer = window.setInterval(refresh, 60000);
     return () => window.clearInterval(timer);
@@ -61,6 +77,16 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
   useEffect(() => {
     if (expanded) field.current?.focus({ preventScroll: true });
   }, [expanded, target]);
+
+  function dismissQuestion() {
+    if (!data?.id) return;
+    const postId = String(data.id);
+    setDismissals(current => ({ ...current, [dismissalKey]: postId }));
+    setEditing(null);
+    setTarget(null);
+    try { window.localStorage.setItem(dismissalKey, postId); }
+    catch { /* The card still closes when browser storage is unavailable. */ }
+  }
 
   async function openNew() {
     setOpening(true);
@@ -73,14 +99,19 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
     finally { setOpening(false); }
   }
 
+  if (dismissed) return null;
   if (isError) return <p className="coven-invitation-status">Couldn’t load the discussion. <button onClick={() => void refetch()}>Retry</button></p>;
   if (data === null) return <p className="coven-invitation-status">This discussion is unavailable. <Link to="/community?view=forums">Browse forums</Link></p>;
   if (!data) return <p className="coven-invitation-status" role="status">Loading discussion…</p>;
   const path = data.id ? '/community/post/' + data.id : discussionPath(source);
   const canReply = !!viewer && data.canReply !== false;
   return <article className="coven-invitation" id={daily && inline ? 'daily-question' : undefined}>
-    <div className="coven-invitation-byline"><MessageCircle size={16} aria-hidden="true" />
-      <span>{label}</span><span aria-hidden="true">·</span><span>{data.author || 'Member'}</span>
+    <div className="coven-invitation-header">
+      <div className="coven-invitation-byline"><MessageCircle size={16} aria-hidden="true" />
+        <span>{label}</span><span aria-hidden="true">·</span><span>{data.author || 'Member'}</span>
+      </div>
+      {dismissible && <button type="button" className="coven-invitation-dismiss" aria-label="Dismiss daily question"
+        title="Dismiss daily question" onClick={dismissQuestion}><X size={18} aria-hidden="true" /></button>}
     </div>
     <h2>{data.id ? <Link to={path}>{data.title}</Link> : data.title}</h2>
     {!expanded && data.preview && <div className="coven-reply-preview">
