@@ -22,10 +22,20 @@
     "category_action": "Lifestyle is the existing proposal. Secondary category is optional and not selected by this file.",
     "listing_action": "Read current Apple fields, review exact differences, and apply only after authorized access is available. This JSON is not a raw Apple API payload.",
     "private_review_fields": "Enter the review contact and synthetic demo-account credentials privately in App Store Connect. Do not store them in this repository.",
-    "deployment_gate": "Validate the listed flows on the matching deployed backend and signed candidate before submitting.",
+    "deployment_gate": "The matching backend is packaged but not verified live. Confirm deployment identity, public privacy page and hosting/edge behavior, then test the listed flows on signed build 13 before submitting.",
     "legal_gate": "Privacy notice, App Privacy labels, age questionnaire, ownership and EULA remain subject to the verification worksheet.",
     "subscription_gate": "The intended product identifier is com.spellful.plus.monthly. It is not verified configured or purchasable by this file.",
     "base_source_commit": "a3fb160a3d2efe0a063412f7eb665cb2ee7300c5",
-    "candidate_build_status": "prepared; signed upload and live verification pending"
+    "candidate_build_status": "Apple VALID; What to Test verified; assigned to Spellful Internal QA. Public App Review submission, live backend deployment and device-flow verification remain pending.",
+    "candidate_source_commit": "fd0ccf2da05a205ebe5a70c2b78dd063eded36e6",
+    "candidate_signed_run": "https://github.com/spellful777/Spellful2026/actions/runs/46557290647",
+    "candidate_processing_verified_at": "2026-12-01T02:12:13Z",
+    "candidate_internal_qa_verified_at": "2026-12-01T02:12:16Z",
+    "candidate_web_asset_sha256": "5f80748aebe5d3b8f08b1ffb1fcbe5690a0a7b41aa23a2d907c80fcf1b768b27",
+    "backend_package_commit": "902685444f72762c6482955324e5b38da600b241",
+    "backend_verified_run": "https://github.com/spellful777/Spellful2026/actions/runs/46557290940",
+    "backend_status": "TypeScript, 142 tests across 18 files, six TLS tests and 618-file compilation/restoration verification passed; live deployment remains unverified.",
+    "review_notes_status": "editorial_draft_not_upload_ready",
+    "review_notes_gate": "Finalize tested device/OS combinations, live backend details, actual regional restrictions and privately supplied review access. Remove editorial preparation instructions before saving the final review notes in App Store Connect."
   }
 }

@@ -58,22 +58,20 @@ final class SpellfulScreenshots: XCTestCase {
             "Something went wrong", "Application error", "Failed to load",
             "Unable to load", "This page could not be found", "404 Not Found"
         ]
+        // One accessibility query per observation: separate queries for each
+        // message can consume the entire readiness window on a slow simulator.
+        let errorQuery = web.staticTexts.matching(NSCompoundPredicate(orPredicateWithSubpredicates:
+            errors.map { NSPredicate(format: "label CONTAINS[c] %@", $0) }))
         let loading = NSPredicate(format: "label BEGINSWITH[c] %@", "Loading")
-        let deadline = Date().addingTimeInterval(45)
-        var settled = 0
+        var readiness = ScreenshotReadinessWindow(startedAt: ProcessInfo.processInfo.systemUptime)
         repeat {
-            for message in errors {
-                XCTAssertNil(visible(text(message)), "Visible error state: \(message)")
-            }
-            if title.isHittable && visible(web.staticTexts.matching(loading)) == nil {
-                settled += 1
-                if settled >= 4 { return }
-            } else {
-                settled = 0
-            }
+            let error = visible(errorQuery)
+            XCTAssertNil(error, "Visible error state: \(error?.label ?? "unknown")")
+            let isReady = error == nil && title.isHittable && visible(web.staticTexts.matching(loading)) == nil
+            if readiness.observe(isReady, at: ProcessInfo.processInfo.systemUptime) { return }
             // Allow the genuine page's entrance animations and assets to settle.
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        } while Date() < deadline
+        } while !readiness.hasExpired(at: ProcessInfo.processInfo.systemUptime)
         XCTFail("The page remained hidden, loading, or unsettled: \(heading)")
     }
 

@@ -11,8 +11,10 @@ test = project.new_target(:ui_test_bundle, 'SpellfulScreenshots', :ios, '15.0')
 test.add_dependency(app)
 group = project.main_group.new_group('SpellfulScreenshots', 'SpellfulScreenshots')
 FileUtils.mkdir_p('ios/App/SpellfulScreenshots')
-FileUtils.cp(File.join(__dir__, 'SpellfulScreenshots.swift'), 'ios/App/SpellfulScreenshots/SpellfulScreenshots.swift')
-test.source_build_phase.add_file_reference(group.new_file('SpellfulScreenshots.swift'))
+%w[SpellfulScreenshots.swift ReadinessWindow.swift].each do |source|
+  FileUtils.cp(File.join(__dir__, source), File.join('ios/App/SpellfulScreenshots', source))
+  test.source_build_phase.add_file_reference(group.new_file(source))
+end
 test.build_configurations.each do |config|
   config.build_settings.merge!({
     'PRODUCT_NAME' => 'SpellfulScreenshots',

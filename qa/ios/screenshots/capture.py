@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 
+from capture_process import command
 from export_screenshots import collect
 
 
@@ -16,21 +17,6 @@ OUTPUT = Path(os.environ["SCREENSHOT_OUTPUT"])
 RESULTS = Path(os.environ["SCREENSHOT_RESULTS"])
 DERIVED = RESULTS.parent / "SpellfulScreenshotsDerivedData"
 LOGS = OUTPUT / "logs"
-
-
-def command(args: list[str], logfile: Path, timeout: int = 1800) -> int:
-    logfile.parent.mkdir(parents=True, exist_ok=True)
-    print("Running:", " ".join(args), flush=True)
-    with logfile.open("w") as log:
-        try:
-            completed = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
-            code = completed.returncode
-        except subprocess.TimeoutExpired:
-            log.write("\nCapture command exceeded its timeout.\n")
-            code = 124
-    if code:
-        print("\n".join(logfile.read_text(errors="replace").splitlines()[-100:]), flush=True)
-    return code
 
 
 def read(args: list[str]) -> str:
@@ -91,7 +77,7 @@ def main() -> int:
         try:
             device = read(["xcrun", "simctl", "create", "Spellful screenshots " + key, device_type["identifier"], runtime["identifier"]])
             record["simulatorId"] = device
-            if command(["xcrun", "simctl", "bootstatus", device, "-b"], LOGS / (key + "-boot.log"), 300):
+            if command(["xcrun", "simctl", "bootstatus", device, "-b"], LOGS / (key + "-boot.log"), 600):
                 raise RuntimeError("Simulator boot failed")
             subprocess.run(["xcrun", "simctl", "status_bar", device, "override", "--time", "9:41", "--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3", "--batteryState", "charged", "--batteryLevel", "100"], check=True)
             subprocess.run(["xcrun", "simctl", "ui", device, "appearance", "dark"], check=True)
@@ -102,7 +88,8 @@ def main() -> int:
                 "-parallel-testing-enabled", "NO", "-testLanguage", "en", "-testRegion", "US",
                 "-only-testing:SpellfulScreenshots", "CODE_SIGN_IDENTITY=-", "CURRENT_PROJECT_VERSION=" + release["build"],
             ]
-            record["xcodebuildExitCode"] = command(args, LOGS / (key + "-xcodebuild.log"), 2100)
+            record["xcodebuildExitCode"] = command(
+                args, LOGS / (key + "-xcodebuild.log"), 2100, interrupt_grace=120)
             if not bundle.exists():
                 raise RuntimeError("xcodebuild did not produce a native result bundle")
             record["attachmentExportExitCode"] = command(

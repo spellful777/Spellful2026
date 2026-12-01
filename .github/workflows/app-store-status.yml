@@ -1,4 +1,5 @@
 name: Inspect Spellful App Store status
+# Read-only refresh after the verified build 13 upload; no listing mutations.
 on:
   push:
     branches: [release/app-store-20261130]

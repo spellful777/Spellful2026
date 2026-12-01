@@ -1,4 +1,5 @@
 name: Capture Spellful App Store screenshots
+# Capture harness v2: bounded readiness and preserved timeout diagnostics.
 
 on:
   push:
@@ -22,11 +23,11 @@ jobs:
       (github.ref == 'refs/heads/release/app-store-20261130' &&
        contains(github.event.head_commit.message, '[screenshots]'))
     runs-on: macos-26-intel
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       VITE_IOS_API_ORIGIN: https://spellful.com
       IOS_RELEASE_TARGET: production
-      BUILD_NUMBER: '12'
+      BUILD_NUMBER: '13'
     steps:
       - uses: actions/checkout@v4
       - name: Initialize capture evidence
@@ -62,6 +63,8 @@ jobs:
           fi
           npx vitest run "${tests[@]}" 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/media-cleanup-tests.log"
           python3 -m unittest discover -s qa/ios/screenshots -p '*_test.py' 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/screenshot-validator-tests.log"
+          swiftc qa/ios/screenshots/ReadinessWindow.swift qa/ios/screenshots/ReadinessWindowTests.swift -o "$RUNNER_TEMP/spellful-readiness-tests"
+          "$RUNNER_TEMP/spellful-readiness-tests" 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/readiness-window-tests.log"
       - name: Build and sync the real bundled production client
         run: |
           set -euo pipefail
