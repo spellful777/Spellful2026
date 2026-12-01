@@ -1,21 +1,24 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
-function iosApiOrigin(): string {
-  const url = new URL(import.meta.env.VITE_IOS_API_ORIGIN || 'https://spellful.com');
+const platform = Capacitor.getPlatform();
+const native = platform === 'ios' || platform === 'android';
+
+function nativeApiOrigin(): string {
+  const url = new URL(platform === 'ios' ? (import.meta.env.VITE_IOS_API_ORIGIN || 'https://spellful.com') : 'https://spellful.com');
   if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-    throw new Error('VITE_IOS_API_ORIGIN must be an HTTPS origin');
+    throw new Error('Native API URL must be an HTTPS origin');
   }
   return url.origin;
 }
 
-export const apiOrigin = Capacitor.getPlatform() === 'ios'
-  ? iosApiOrigin()
+export const apiOrigin = native
+  ? nativeApiOrigin()
   : typeof window === 'undefined' ? '' : window.location.origin;
 
-/** Resolve saved user-upload URLs against the server on iOS. Bundled images,
+/** Resolve saved user-upload URLs against the server on mobile. Bundled images,
  * external images, and local blob previews keep their original URLs. */
 export function uploadedMediaUrl(url: string): string {
-  if (Capacitor.getPlatform() === 'ios' && /^\/(?:airo-assets\/uploads|assets\/uploads|uploads)\//.test(url)) {
+  if (native && /^\/(?:airo-assets\/uploads|assets\/uploads|uploads)\//.test(url)) {
     return apiOrigin + url;
   }
   return url;
@@ -46,7 +49,7 @@ async function fetchNativeJson(url: string, request: Request): Promise<Response>
   return new Response(content, { status: result.status, headers: responseHeaders });
 }
 
-if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
+if (typeof window !== 'undefined' && native) {
   const nativeFetch = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);

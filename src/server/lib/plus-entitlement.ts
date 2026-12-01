@@ -9,6 +9,7 @@
  *                    ↘ cancelled
  *                    ↘ refunded
  */
+import { getGooglePlayEntitlement } from './google-play-subscriptions';
 import { db } from '@/server/db/client.js';
 import { plusSubscriptions, plusSettings, user as userTable } from '@/server/db/schema.js';
 import { eq, and, or, gt, isNull, lt, desc, sql, inArray } from 'drizzle-orm';
@@ -95,6 +96,10 @@ export async function getEntitlement(userId: string): Promise<EntitlementResult>
     .limit(1);
 
   if (rows.length === 0) {
+    if (process.env.GOOGLE_PLAY_CLIENT_EMAIL) {
+      const google = await getGooglePlayEntitlement(userId);
+      if (google) return google;
+    }
     // No active row — check if there's any row at all for status reporting
     const anyRows = await db
       .select({

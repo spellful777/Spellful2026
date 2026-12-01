@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+
 /**
  * PWA helpers — service worker registration + push subscription.
  * Called once after the user is confirmed signed-in.
@@ -6,7 +8,7 @@
 const VAPID_PUBLIC_KEY = ''; // populated server-side via /api/push/vapid-key
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
-  if (!('serviceWorker' in navigator)) return null;
+  if (Capacitor.getPlatform() === 'android' || !('serviceWorker' in navigator)) return null;
   try {
     const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     return reg;

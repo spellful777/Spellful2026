@@ -1490,6 +1490,15 @@ export const plusSubscriptions = mysqlTable(
   ],
 );
 
+export const googlePlaySubscriptions = mysqlTable('google_play_subscriptions', {
+  tokenHash: varchar('token_hash', { length: 64 }).primaryKey(),
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  isTest: boolean('is_test').notNull(),
+  status: varchar('status', { length: 30 }).notNull(),
+  expiresAt: timestamp('expires_at'),
+  checkedAt: bigint('checked_at', { mode: 'number' }).notNull(),
+}, t => [index('idx_google_play_user').on(t.userId)]);
+
 // ─── Daily Check-Ins ─────────────────────────────────────────────────────────
 // One row per user per calendar date. Stores mood, intention, and streak data.
 export const dailyCheckins = mysqlTable(

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useEffect, type ReactElement } from 'react';
 import { ScrollRestoration, useLocation } from 'react-router';
@@ -36,6 +37,17 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   // Only apply top padding when the header is actually visible.
   const { pathname, search } = useLocation();
   const viewerId = session?.user.id;
+  useEffect(() => {
+    if (!viewerId || Capacitor.getPlatform() !== 'android') return;
+    const recover = () => {
+      if (document.visibilityState === 'visible') {
+        void import('@/lib/storekit').then(({ retryUnfinishedPurchases }) => retryUnfinishedPurchases(viewerId)).catch(() => {});
+      }
+    };
+    recover();
+    document.addEventListener('visibilitychange', recover);
+    return () => document.removeEventListener('visibilitychange', recover);
+  }, [viewerId]);
   const socialPresence = pathname === '/community' || pathname === '/messages';
   useEffect(() => {
     if (!viewerId) return;

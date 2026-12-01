@@ -33,7 +33,7 @@
     "cap:sync:android:standalone": "npm run build:standalone && npx cap sync android",
     "cap:open": "npx cap open ios",
     "cap:open:android": "npx cap open android",
-    "capacitor:copy:after": "node scripts/prepare-ios-media.mjs",
+    "capacitor:copy:after": "node scripts/prepare-native-media.mjs",
     "pack:hosted": "vite build && vite build --ssr src/server/entry.ts && node scripts/hosted-build.mjs --pack-hosted-build"
   },
   "dependencies": {
