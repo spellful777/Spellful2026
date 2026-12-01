@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useMemo, useState } from 'react';
 import { dream_journal } from 'virtual:content';
 import { Link } from 'react-router';
@@ -17,6 +18,7 @@ export function SymbolReading({ symbol }: { symbol: DreamSymbol }) {
   return (
     <div className="space-y-5">
       <p className="leading-relaxed text-foreground">{symbol.reflection}</p>
+      <ResourceFeedShare path={'/dream-symbols/' + symbol.slug} title={symbol.name + ' · Dream Symbol Library'} />
       {symbol.notes.length > 0 && (
         <div className="space-y-4 border-l-2 border-primary/40 pl-4">
           {symbol.notes.map(note => (

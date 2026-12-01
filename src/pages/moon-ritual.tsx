@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import FolkloreLink from '@/components/FolkloreLink';
 import { moon_ritual } from 'virtual:content';
 import { useState } from 'react';
@@ -827,6 +828,7 @@ export default function MoonRitualPage() {
             >
               {moon_ritual.hero.subtitle}
             </p>
+            <div className="mt-4"><ResourceFeedShare path="/moon-ritual" title="Moon Ritual Planner" /></div>
           </motion.div>
         </section>
 
