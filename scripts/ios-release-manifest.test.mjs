@@ -8,7 +8,9 @@ import { releaseIdentity, recordRelease } from './ios-release-manifest.mjs';
 const env = { IOS_RELEASE_TARGET: 'production', VITE_IOS_API_ORIGIN: 'https://spellful.com', GITHUB_SHA: 'a'.repeat(40), BUILD_NUMBER: '12' };
 test('rejects mismatched backend, unknown target and missing provenance', () => {
   assert.equal(releaseIdentity(env).target, 'production');
-  assert.throws(() => releaseIdentity({ ...env, VITE_IOS_API_ORIGIN: 'https://avh0nx8j7l.c39.airoapp.ai' }), /match/);
+  assert.equal(releaseIdentity({ ...env, IOS_RELEASE_TARGET: 'staging', VITE_IOS_API_ORIGIN: 'https://staging.spellful.com' }).target, 'staging');
+  assert.throws(() => releaseIdentity({ ...env, IOS_RELEASE_TARGET: 'staging' }), /match/);
+  assert.throws(() => releaseIdentity({ ...env, VITE_IOS_API_ORIGIN: 'https://staging.spellful.com' }), /match/);
   assert.throws(() => releaseIdentity({ ...env, IOS_RELEASE_TARGET: 'preview' }), /match/);
   assert.throws(() => releaseIdentity({ ...env, GITHUB_SHA: '' }), /source commit/);
 });

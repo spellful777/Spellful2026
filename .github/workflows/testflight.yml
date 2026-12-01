@@ -31,7 +31,7 @@ jobs:
     env:
       BUILD_NUMBER: ${{ inputs.build_number || '13' }}
       IOS_RELEASE_TARGET: ${{ inputs.backend || 'production' }}
-      VITE_IOS_API_ORIGIN: ${{ inputs.backend == 'staging' && 'https://avh0nx8j7l.c39.airoapp.ai' || 'https://spellful.com' }}
+      VITE_IOS_API_ORIGIN: ${{ inputs.backend == 'staging' && 'https://staging.spellful.com' || 'https://spellful.com' }}
     steps:
       - name: Check distribution signing inputs
         env:

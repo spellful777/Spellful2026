@@ -13,7 +13,7 @@ import ProfileLinkShareSheet from '@/components/ProfileLinkShareSheet';
 import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 import { PlusLink } from '@/components/PlusNote';
-import { useEntitlement } from '@/lib/use-plus-entitlement';
+import { updatePlusSettings, useEntitlement } from '@/lib/use-plus-entitlement';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -242,6 +242,21 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const memberSlug = (session?.user as SessionUser | undefined)?.username || (session?.user.id && '~' + session.user.id);
   const ent = useEntitlement();
   const isPlus = ent.data?.isPlus ?? false;
+  const [savingBadge, setSavingBadge] = useState(false);
+  const [badgeError, setBadgeError] = useState('');
+
+  async function changeSupporterBadge(visible: boolean) {
+    setSavingBadge(true);
+    setBadgeError('');
+    try {
+      await updatePlusSettings({ showSupporterBadge: visible });
+      ent.refetch();
+    } catch (error) {
+      setBadgeError(error instanceof Error ? error.message : 'Your badge preference could not be saved.');
+    } finally {
+      setSavingBadge(false);
+    }
+  }
 
   const [form, setForm] = useState<FormState>(DEFAULT_FORM_REAL);
   const [original, setOriginal] = useState<FormState>(DEFAULT_FORM_REAL);
@@ -977,6 +992,17 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
               ════════════════════════════════════════════════════════════ */}
               {activeTab === 'look' && (
                 <>
+                  {isPlus && (
+                    <div className="rounded-lg border border-border p-3">
+                      <label className="flex min-h-11 items-center gap-3 text-sm">
+                        <input type="checkbox" checked={!!ent.data.settings?.showSupporterBadge}
+                          disabled={savingBadge || ent.isLoading}
+                          onChange={event => void changeSupporterBadge(event.target.checked)} />
+                        Show supporter badge on my profile
+                      </label>
+                      {badgeError && <p className="text-sm text-destructive" role="alert">{badgeError}</p>}
+                    </div>
+                  )}
                   {/* Cover */}
                   <Collapsible title="Cover" defaultOpen>
                     <p className="text-sm text-muted-foreground">Choose a profile cover.</p>

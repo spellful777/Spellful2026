@@ -1,4 +1,5 @@
 import BigThreeSummary from '@/components/BigThreeSummary';
+import { SupporterBadge } from '@/components/SupporterBadge';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FollowMember from '@/components/FollowMember';
 import { findTopic, topicPath } from '@/lib/spark-topics';
@@ -56,6 +57,7 @@ import { user_profile as pageContent } from 'virtual:content';
 
 type Profile = {
   authorOfficial?: boolean;
+  showSupporterBadge?: boolean;
   id: string;
   name: string | null;
   username: string | null;
@@ -741,7 +743,7 @@ export default function UserProfilePage() {
               {!profile.hideOnlineStatus && !previewMode && <span className="absolute bottom-1 right-1"><OnlineDot userId={profile.id} /></span>}
             </div>
             <div className="profile-title-row">
-              <h1>{displayName}<OfficialAccountBadge official={profile.authorOfficial} /></h1>
+              <h1>{displayName}<OfficialAccountBadge official={profile.authorOfficial} />{profile.showSupporterBadge && <SupporterBadge size={16} className="ml-1 align-middle" />}</h1>
               {isOwn && <div className="profile-edit-links">
                 <Link to="/account/edit-profile"><Pencil size={15} /> Edit profile</Link>
                 <Link className="profile-gold" to="/account/profile"><SlidersHorizontal size={15} /> Profile Studio</Link>

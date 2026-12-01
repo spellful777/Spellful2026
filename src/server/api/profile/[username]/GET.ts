@@ -1,3 +1,4 @@
+import { shouldShowSupporterBadge } from '@/server/lib/plus-entitlement.js';
 import { authorOfficial } from '@/server/lib/official-author.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { authorVisible, postAudienceAllows, postForumAllows, sharedSourceAllows } from '@/server/lib/community-post-access.js';
@@ -193,6 +194,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
       latestPosts,
       profile: {
         ...publicProfile, featuredAbout,
+        showSupporterBadge: await shouldShowSupporterBadge(profile.id),
         ...(isOwn ? { invitePermission, messagePermission } : {}),
         interestTags: !isOwn && profile.profileSections?.some(section => section.id === 'interests' && !section.enabled) ? null : profile.interestTags,
         bio: access.allows(profile.bioVisibility) ? profile.bio : null,
