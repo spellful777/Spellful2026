@@ -26,6 +26,8 @@ The dream vault encrypts protected dream fields on the device using your journal
 
 **Purchases.** Apple processes purchases made through the iOS App Store. Spellful receives the transaction and subscription information needed to verify purchases, provide Plus access and process subscription updates. This includes product and transaction identifiers, subscription status, relevant dates and the connection to your Spellful account. Apple handles payment-card information for these purchases.
 
+Google Play processes Android purchases and payment details. Spellful sends Google an account identifier when you start a purchase. Our server uses the purchase token to verify the subscription with Google and stores a fingerprint of that token, your Spellful account ID, subscription status, expiry, verification time and whether the purchase was a test. Google sends updates so we can reflect renewals, refunds and other subscription changes.
+
 ## Information used to operate the service
 
 Account sessions and security records can contain your IP address, browser or device information, sign-in times and account identifiers. We use these records to maintain sessions, troubleshoot problems and protect accounts.
@@ -43,7 +45,7 @@ The website and app use local storage and cookies for functions such as authenti
 
 **Fonts and linked media.** Displaying the interface can load fonts from Google's font services. Images, videos, profile links or other content hosted on an external service can cause your device to contact that service when loaded or opened.
 
-**Apple.** App Store billing and subscription management are handled by Apple under its own terms and privacy practices.
+**App stores.** Apple handles App Store billing and Google handles Google Play billing under their respective terms and privacy practices.
 
 An outside service may have its own retention and privacy practices. Review the provider's notice before using a feature or following an external link.
 
@@ -55,13 +57,13 @@ We share information with other members according to the feature and audience yo
 
 Selecting an optional email category allows Spellful to send messages in that category. You can change email preferences in your account or use the unsubscribe controls provided in applicable emails. Essential account and security messages are handled separately.
 
-## Your choices and deletion
+## Your choices and account deletion
 
 Use your account controls to edit profile information, adjust visibility, manage contact and notification preferences, block members and report content. Account settings provide a data-export feature. That export covers the categories shown by the export tool; contact us if you need help with other account information.
 
-You can request account deletion through Account > Privacy > Delete Account. The app explains a 30-day cancellation period. After that period, the account becomes eligible for the scheduled deletion process.
+You can request deletion of your Spellful account from the [account settings on our website](https://spellful.com/account) or in the app. Open the Privacy section and choose Delete Account. If you cannot sign in, [email the privacy team to request account deletion](mailto:legal@spellful.com?subject=Spellful%20account%20deletion). The app explains a 30-day cancellation period. After that period, the account becomes eligible for the scheduled deletion process.
 
-Cancel an App Store subscription in your Apple subscription settings. An account-deletion request and an App Store subscription cancellation are separate actions.
+Cancel a Google Play subscription in [Google Play subscriptions](https://play.google.com/store/account/subscriptions). Cancel an App Store subscription in your Apple subscription settings. Deleting your Spellful account and canceling a store subscription are separate actions.
 
 ## Security
 
@@ -79,7 +81,7 @@ For privacy requests, contact legal@spellful.com. For product support, use https
 
 const components = {
   h1: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h1 className="text-2xl font-bold mt-8 mb-4" {...props} />,
-  h2: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="text-xl font-bold mt-8 mb-3" {...props} />,
+  h2: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h2 id={props.children === 'Your choices and account deletion' ? 'delete-account' : undefined} className="text-xl font-bold mt-8 mb-3" {...props} />,
   h3: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h3 className="text-lg font-bold mt-6 mb-2" {...props} />,
   p: (props: React.HTMLAttributes<HTMLParagraphElement>) => <p className="my-4 leading-relaxed" {...props} />,
   ul: (props: React.HTMLAttributes<HTMLUListElement>) => <ul className="my-4 ml-6 list-disc" {...props} />,
