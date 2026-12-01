@@ -413,7 +413,7 @@ export function buildAnniversaryEmail(opts: {
     },
     b: {
       subject: `${yearLabel} of magic — thank you, ${firstName} \u2728`,
-      preheader: `A small note of gratitude from the Spellful Team.`,
+      preheader: `A small note of gratitude from The High Coven.`,
       bodyHtml: h1(`${yearLabel.charAt(0).toUpperCase() + yearLabel.slice(1)} of Spellful`) +
         p(`${firstName}, we wanted to take a moment to say thank you. ${yearLabel.charAt(0).toUpperCase() + yearLabel.slice(1)} ago you joined our coven, and we are so glad you did.`) +
         p(`The community is richer for having you in it. May the year ahead bring you wonder, connection, and moments of magic that feel entirely your own.`) +
