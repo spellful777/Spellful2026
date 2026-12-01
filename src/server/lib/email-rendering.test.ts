@@ -64,6 +64,32 @@ describe('scheduled email rendering', () => {
     expect(buildDiscoveryEmail({ ...base, variant: 'c' }).text).toContain('https://spellful.com/learn');
     expect(buildDiscoveryEmail({ ...base, variant: 'd' }).text).toContain('https://spellful.com/birth-chart');
   });
+  it('uses Hexley only in selected lifecycle variants, with matching text and HTML', () => {
+    const owl = [
+      buildOnboardingEmail({ ...base, stage: 'first_practice' }),
+      buildDiscoveryEmail({ ...base, variant: 'a' }),
+      buildReEngagementEmail({ ...base, variant: 'a' }),
+    ];
+    const regular = [
+      buildOnboardingEmail({ ...base, stage: 'find_your_people' }),
+      buildDiscoveryEmail({ ...base, variant: 'b' }),
+      buildDiscoveryEmail({ ...base, variant: 'c' }),
+      buildDiscoveryEmail({ ...base, variant: 'd' }),
+      buildReEngagementEmail({ ...base, variant: 'b' }),
+    ];
+    for (const mail of owl) {
+      expect(mail.html).toContain('Owl Mail · Hexley');
+      expect(mail.html).toContain('https://spellful.com/assets/media/spellful-owl.webp');
+      expect(mail.text).toContain('Owl Mail · Hexley');
+      expect(mail.text).toContain('The High Coven');
+      expect(mail.html).toContain('/unsubscribe?token=');
+    }
+    for (const mail of regular) {
+      expect(mail.html).not.toContain('Owl Mail · Hexley');
+      expect(mail.text).not.toContain('Owl Mail · Hexley');
+    }
+  });
+
   it('escapes markup in names and uses a friendly fallback', () => {
     const mail = buildBirthdayEmail({ ...base, variant: 'a', name: '<img>' });
     expect(mail.html).toContain('&lt;img&gt;');
