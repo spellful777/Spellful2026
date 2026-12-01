@@ -351,7 +351,8 @@ import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
-import { seoRoutes } from "../lib/seo-routes";
+import { isUtilityPage, publicSitemapRoutes } from "./public-sitemap";
+import { canonicalSiteOrigin } from "../lib/og-meta";
 import {
 	loadAdSenseRuntimeConfig,
 	resolveAdSenseTextFile,
@@ -1131,7 +1132,7 @@ app.get("/robots.txt", (req, res) => {
 			.send("User-agent: *\nDisallow: /\n");
 		return;
 	}
-	const base = baseUrl(req);
+	const base = canonicalSiteOrigin(baseUrl(req));
 	const body = [
 		"User-agent: *",
 		"Allow: /",
@@ -1166,15 +1167,8 @@ app.get("/sitemap.xml", async (req, res) => {
 		res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(empty);
 		return;
 	}
-	const base = baseUrl(req);
-	const { dreamSymbols } = await import("../lib/dream-symbols");
-	const symbolRoutes = dreamSymbols.map(symbol => ({ path: "/dream-symbols/" + symbol.slug }));
-	const libraryRoutes = seoRoutes.some(route => route.path === "/dream-symbols") ? symbolRoutes : [{ path: "/dream-symbols" }, ...symbolRoutes];
-	const { ACADEMY_TOPICS } = await import("../lib/academy-data");
-	const academyRoutes = [...ACADEMY_TOPICS.map(topic => "/learn/" + topic.slug), "/learn/tarot/first-reading"]
-		.filter(path => !seoRoutes.some(route => route.path === path)).map(path => ({ path }));
-	const urls = seoRoutes.concat(libraryRoutes, academyRoutes)
-		.filter((r) => typeof r.path === "string" && r.path.startsWith("/"))
+	const base = canonicalSiteOrigin(baseUrl(req));
+	const urls = publicSitemapRoutes
 		.map((r) => {
 			const loc = `${base}${r.path}`;
 			const parts = [`    <loc>${escapeXml(loc)}</loc>`];
@@ -1317,7 +1311,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			const socialPreviewImage: string | undefined = socialPreviewImageUrl(req);
 			const result = await renderFn(
 				req.url,
-				`${req.protocol}://${req.get("host")}`,
+				canonicalSiteOrigin(`${req.protocol}://${req.get("host")}`),
 				socialPreviewImage,
 			);
 			if (result.redirect) {
@@ -1347,19 +1341,15 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				return;
 			}
 			preferredOrigin(req);
-			// Per-host SEO injection. System URLs get a noindex meta so
-			// crawlers drop them from the index over time; customer-attached
-			// hosts get a self-canonical link so search engines treat them
-			// as authoritative for the rendered content.
-			const seoHead = /^\/community\/post\/\d+\/?$/.test(req.path) ? '' : isSystemHost(req)
-				? `<meta name="robots" content="noindex,nofollow">`
-				: `<link rel="canonical" href="${escapeXml(`${req.protocol}://${req.hostname}${req.path}`)}">`;
+			if (isSystemHost(req)) res.set("X-Robots-Tag", "noindex, nofollow");
+			else if (isUtilityPage(req.path)) res.set("X-Robots-Tag", "noindex");
+
 			// Function replacements disable String.replace's $-special sequences
 			// ($&, $', $`, $$) so user-authored titles / JSON-LD like
 			// "Save $& today" insert literally instead of being interpolated.
 			const out = renderSsrDocument(
 				template,
-				{ ...result, head: seoHead + result.head },
+				result,
 				adSenseRuntimeConfig,
 			);
 			res

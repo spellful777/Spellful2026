@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import type { SeoRoute } from "../lib/seo-routes";
-import { seoRoutes } from "../lib/seo-routes";
+import { publicSitemapRoutes } from "./public-sitemap";
+import { canonicalSiteOrigin } from "../lib/og-meta";
 import { siteMeta } from "../lib/site-meta";
 import { isSystemHost } from "./seo-host";
 
@@ -133,7 +134,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Spellful Academy",
 		"",
-		`The Spellful Academy (${base}/learn) is a free learning program with public syllabi, an open tarot sample, and guided lessons for members. It covers 9 topics across 25 lessons with quizzes and bookmarks:`,
+		`The Spellful Academy (${base}/learn) is a free learning program with public syllabi, an open tarot sample, and guided lessons for members. Topics include:`,
 		"",
 		"- Astrology fundamentals (signs, planets, houses, aspects)",
 		"- Tarot reading techniques and card meanings",
@@ -150,8 +151,9 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 	lines.push(
 		"",
 		"## Community",
+		`- **WitchTok beginner’s guide** (${base}/witchtok): A free introduction to tarot, moon rituals, keeping a grimoire, and finding other practitioners.`,
 		"",
-		`Spellful has an authenticated community forum (${base}/community) where members share posts, ask questions, run polls, and connect with other practitioners. Features include Q&A threads, bookmarks, notifications, and direct private messaging with client-side encryption (ECDH P-256 + AES-GCM-256).`,
+		`Spellful has a public witchcraft community (${base}/community) where members share posts, ask questions, run polls, and connect with other practitioners. Visitors can read public conversations. A free account lets members post, reply, and build their Coven.`,
 	);
 
 	// --- Access & account ---
@@ -159,7 +161,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Access",
 		"",
-		"- Most tools (tarot, moon calendar, horoscope, numerology, runes, compatibility, herb guide, spell library) are accessible without an account.",
+		"- Guests can browse the moon calendar, spell library, herb guide, and public Academy guides, and try a one-card tarot reading.",
 		"- A free account unlocks the full dashboard, Grimoire, Dream Journal, Spellful Academy, community forum, personalized horoscope, birth chart saving, and push reminders.",
 		`- Sign up free at ${base}/signup`,
 		`- Sign in at ${base}/login`,
@@ -202,11 +204,11 @@ export function llmsTxtHandler(req: Request, res: Response): void {
 		return;
 	}
 	const body = renderLlmsTxt({
-		baseUrl: `${req.protocol}://${req.hostname}`,
+		baseUrl: canonicalSiteOrigin(`${req.protocol}://${req.hostname}`),
 		hostname: req.hostname,
 		name: siteMeta.name,
 		summary: siteMeta.summary,
-		routes: seoRoutes,
+		routes: publicSitemapRoutes,
 	});
 	res
 		.type("text/plain")
