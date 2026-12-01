@@ -68,12 +68,15 @@ const QOTD_BANK: { question: string; prompt?: string; emoji: string }[] = [
 ];
 
 export async function dailyCovenQuestion(now = new Date()) {
-  const date = now.toISOString().slice(0, 10);
+  // Use the community's Arizona calendar day, not UTC midnight.
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Phoenix', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const part = (type: string) => parts.find(p => p.type === type)?.value;
+  const date = `${part('year')}-${part('month')}-${part('day')}`;
   const fields = { question: covenHearthQotd.question, prompt: covenHearthQotd.prompt, emoji: covenHearthQotd.emoji };
   const load = () => db.select(fields).from(covenHearthQotd).where(eq(covenHearthQotd.date, date)).limit(1);
   let [row] = await load();
   if (!row) {
-    const day = Math.floor((Date.parse(date) - Date.UTC(now.getUTCFullYear(), 0, 0)) / 86400000);
+    const day = Math.floor((Date.parse(date) - Date.UTC(Number(date.slice(0, 4)), 0, 0)) / 86400000);
     await db.insert(covenHearthQotd).values({ date, ...QOTD_BANK[day % QOTD_BANK.length] })
       .onDuplicateKeyUpdate({ set: { date: sql`date` } });
     [row] = await load();
