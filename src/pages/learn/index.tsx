@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -97,6 +98,7 @@ export default function LearnPage() {
             </Link>)}</div>
         </section>}
         {!isPending && !isSignedIn && <p className="mt-6 text-sm text-muted-foreground">A free account saves your progress and unlocks every lesson. <Link to="/login?redirect=%2Flearn" className="text-primary underline">Sign in</Link></p>}
+      <FolkloreLink query="" description="Explore the cultural history behind your Academy lessons, from folk magic to tarot." />
       </main>
     </>
   );
