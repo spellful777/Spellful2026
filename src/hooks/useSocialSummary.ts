@@ -32,10 +32,12 @@ export function useSocialSummary(enabled = true) {
     void refresh();
     const timer = setInterval(() => { void refresh(); }, 15_000);
     window.addEventListener('focus', refresh);
+    window.addEventListener('spellful:coven-changed', refresh);
     return () => {
       controller.abort();
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('spellful:coven-changed', refresh);
     };
   }, [enabled]);
   return summary;
