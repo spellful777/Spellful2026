@@ -17,3 +17,12 @@ mkdir -p play-screens
 for screen in 01-welcome 02-academy; do
   adb exec-out run-as com.spellful.app cat "files/play-screens/$screen.png" > "play-screens/$screen.png"
 done
+python3 - <<'PY'
+from pathlib import Path
+from PIL import Image
+
+for name in ("01-welcome", "02-academy"):
+    with Image.open(Path("play-screens") / (name + ".png")) as image:
+        assert image.format == "PNG" and image.size == (1080, 1920), name
+        image.verify()
+PY
