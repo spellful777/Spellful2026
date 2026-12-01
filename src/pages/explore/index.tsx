@@ -6,14 +6,14 @@ import { useSession } from '@/lib/auth/auth-client';
  * Search first, then categories, recently visited, favorites, recommended topics.
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { Fragment, useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import {
   Search, Star, Moon, Sparkles, Leaf, GraduationCap,
   Globe, BookOpen, Scroll, Heart, CalendarDays, Layers, Eclipse,
-  ChevronRight, ChevronDown, X,
+  ChevronRight, ChevronDown, X, ArrowRight, Library,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import exploreCompass from '@/assets/explore-compass.webp';
@@ -32,6 +32,8 @@ interface ExploreCategory {
   id: string;
   label: string;
   color: string;
+  icon: React.ReactNode;
+  preview: string;
   items: ExploreItem[];
 }
 
@@ -39,6 +41,8 @@ const CATEGORIES: ExploreCategory[] = [
   {
     id: 'divination',
     label: 'Divination',
+    icon: <Star />,
+    preview: 'Tarot · Runes · Numerology',
     color: 'hsl(var(--primary))',
     items: [
       { label: 'Tarot', href: '/tarot', icon: <Star className="w-5 h-5" />, desc: '78-card readings & spreads', tags: ['tarot', 'cards', 'reading', 'spread'] },
@@ -49,6 +53,8 @@ const CATEGORIES: ExploreCategory[] = [
   {
     id: 'moon',
     label: 'Moon & Sky',
+    icon: <Moon />,
+    preview: 'Astrology · Birth charts · Moon rituals',
     color: 'hsl(var(--accent))',
     items: [
       { label: 'Moon Rituals', href: '/moon-ritual', icon: <Moon className="w-5 h-5" />, desc: '48 rituals across 8 phases', tags: ['moon', 'ritual', 'lunar', 'phase'] },
@@ -61,6 +67,8 @@ const CATEGORIES: ExploreCategory[] = [
   {
     id: 'spellcraft',
     label: 'Spellcraft',
+    icon: <Sparkles />,
+    preview: 'Spells · Herbs & crystals',
     color: 'hsl(var(--primary))',
     items: [
       { label: 'Spell Library', href: '/spells', icon: <Sparkles className="w-5 h-5" />, desc: 'Curated spells by intention', tags: ['spells', 'magic', 'ritual', 'intention'] },
@@ -70,6 +78,8 @@ const CATEGORIES: ExploreCategory[] = [
   {
     id: 'inner',
     label: 'Inner Work',
+    icon: <Eclipse />,
+    preview: 'Dreams · Shadow Work · Compatibility',
     color: 'hsl(var(--secondary))',
     items: [
       { label: 'Dream Symbol Library', href: '/dream-symbols', icon: <BookOpen className="w-5 h-5" />, desc: 'Dream meanings across cultures', tags: ['dream', 'symbol', 'dictionary', 'sleep', 'interpretation', 'animals', 'death'] },
@@ -81,10 +91,21 @@ const CATEGORIES: ExploreCategory[] = [
   {
     id: 'learn',
     label: 'Learn',
+    icon: <GraduationCap />,
+    preview: 'Academy · Folklore',
     color: 'hsl(var(--accent))',
     items: [
       { label: 'Spellful Academy', href: '/learn', icon: <GraduationCap className="w-5 h-5" />, desc: '25 free guided lessons', tags: ['learn', 'academy', 'lessons', 'beginner'] },
       { label: 'Folklore Library', href: '/folklore', icon: <BookOpen className="w-5 h-5" />, desc: 'Mythology, folk magic & seasonal traditions', tags: ['folklore', 'witchcraft', 'mythology', 'deities', 'folk magic', 'history', 'witchtok'] },
+    ],
+  },
+  {
+    id: 'resources',
+    label: 'Resources',
+    color: 'hsl(var(--primary))',
+    icon: <Library />,
+    preview: 'Guides · Spreads · References',
+    items: [
       { label: 'Resources', href: '/resources', icon: <BookOpen className="w-5 h-5" />, desc: 'Guides, spreads & references', tags: ['resources', 'guides', 'reference'] },
     ],
   },
@@ -178,45 +199,68 @@ function SearchResults({ query, onNavigate }: { query: string; onNavigate: (href
 
 // ─── Category section ─────────────────────────────────────────────────────────
 
-function CategorySection({ category, onNavigate }: { category: ExploreCategory; onNavigate: (href: string) => void }) {
+function CategoryGrid({ onNavigate }: { onNavigate: (href: string) => void }) {
+  const [expanded, setExpanded] = useState<string | null>(null);
   return (
-    <details className="explore-directory-group">
-      <summary>{category.label}<ChevronDown size={17} aria-hidden="true"/></summary>
-      <div className="explore-directory-grid grid grid-cols-1 gap-2">
-        {category.items.map((item, i) => (
-          <motion.div
-            key={item.href}
-            initial={{ opacity: 0, x: -8 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.18, delay: i * 0.04 }}
-          >
-            <Link
-              to={item.href}
-              onClick={() => onNavigate(item.href)}
-              className="explore-tool flex items-center gap-3 px-4 py-3 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-            >
-              <span
-                className="explore-tool-icon w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-                style={{ background: `${category.color.replace(')', ' / 0.12)')}`, color: category.color }}
-              >
-                {item.icon}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
-                  {item.label}
-                </p>
-                <p className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                  {item.desc}
-                </p>
-              </div>
-              <ChevronRight aria-hidden="true" className="explore-tool-chevron w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />
-            </Link>
-          </motion.div>
-        ))}
+    <section aria-labelledby="explore-craft-title">
+      <h2 id="explore-craft-title" className="explore-section-title">Explore the Craft</h2>
+      <div className="explore-category-grid">
+        {Array.from({ length: Math.ceil(CATEGORIES.length / 2) }, (_, row) => {
+          const categories = CATEGORIES.slice(row * 2, row * 2 + 2);
+          return (
+            <Fragment key={categories[0].id}>
+              {categories.map(category => {
+                const isOpen = expanded === category.id;
+                const contents = <>
+                  <span className="explore-category-icon" aria-hidden="true">{category.icon}</span>
+                  <span className="explore-category-name">{category.label}</span>
+                  <span className="explore-category-preview">{category.preview}</span>
+                  {category.items.length === 1
+                    ? <ArrowRight className="explore-category-chevron" size={16} aria-hidden="true" />
+                    : <ChevronDown className="explore-category-chevron" size={16} aria-hidden="true" />}
+                </>;
+                return category.items.length === 1
+                  ? <Link key={category.id} className="explore-category-card" to={category.items[0].href}
+                      onClick={() => onNavigate(category.items[0].href)}>{contents}</Link>
+                  : <button key={category.id} type="button" className="explore-category-card"
+                      aria-expanded={isOpen} aria-controls={'explore-category-' + category.id}
+                      onClick={() => setExpanded(isOpen ? null : category.id)}>{contents}</button>;
+              })}
+              {categories.filter(category => category.items.length > 1).map(category => (
+                <div key={category.id} id={'explore-category-' + category.id} className="explore-category-panel"
+                  hidden={expanded !== category.id}>
+                  <h3 className="explore-panel-title">{category.label}</h3>
+                  <div className="explore-panel-tools">
+                    {category.items.map(item => (
+                      <Link key={item.href} to={item.href} onClick={() => onNavigate(item.href)}
+                        className="explore-panel-tool">
+                        <span className="explore-tool-symbol" aria-hidden="true">{item.icon}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="explore-tool-name">{item.label}</span>
+                          <span className="explore-tool-description">{item.desc}</span>
+                        </span>
+                        <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </Fragment>
+          );
+        })}
       </div>
-    </details>
+    </section>
   );
+}
+
+function FolkloreArt({ category }: { category: string }) {
+  const Symbol = /seasonal|moon/i.test(category) ? Moon : /symbols|omens/i.test(category) ? Star :
+    /magic|deities|spirits/i.test(category) ? Sparkles : BookOpen;
+  return <span className="explore-folklore-art" aria-hidden="true">
+    <span className="explore-folklore-card explore-folklore-card-back"><Star size={23} /></span>
+    <span className="explore-folklore-card explore-folklore-card-front"><Symbol size={31} /></span>
+    <Sparkles className="explore-folklore-stars" size={22} />
+  </span>;
 }
 
 // ─── Main page ────────────────────────────────────────────────────────────────
@@ -226,7 +270,7 @@ export default function ExplorePage() {
   const viewer = session?.user.id;
   const recentKey = viewer ? RECENT_KEY + ':member:' + viewer : RECENT_KEY + ':guest';
   const [query, setQuery] = useState('');
-  const [recent, setRecent] = useState<string[]>([]);
+  const [recent, setRecent] = useState<{ key: string; paths: string[] }>({ key: '', paths: [] });
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Touch browsers can defer :active until release while distinguishing taps from scrolls.
@@ -259,24 +303,27 @@ export default function ExplorePage() {
   }, []);
 
   useEffect(() => {
-    setRecent(getRecent(recentKey));
-  }, [recentKey]);
+    if (!isPending) setRecent({ key: recentKey, paths: getRecent(recentKey) });
+  }, [recentKey, isPending]);
 
   const handleNavigate = useCallback((href: string) => {
-    addRecent(recentKey,href);
-    setRecent(getRecent(recentKey));
-  }, [recentKey]);
+    if (isPending) return;
+    addRecent(recentKey, href);
+    setRecent({ key: recentKey, paths: getRecent(recentKey) });
+  }, [recentKey, isPending]);
 
   const clearQuery = useCallback(() => {
     setQuery('');
     inputRef.current?.focus();
   }, []);
 
-  const recentItems = recent
+  const recentItems = (!isPending && recent.key === recentKey ? recent.paths : [])
     .map((href) => ALL_ITEMS.find((item) => item.href === href))
     .filter((item): item is ExploreItem => item !== undefined);
 
   const isSearching = query.trim().length > 0;
+  const shortcuts = recentItems.length ? recentItems : ALL_ITEMS.filter(item => ['/tarot', '/moon-calendar', '/spells'].includes(item.href));
+  const folklore = dailyFolklore();
 
   return (
     <>
@@ -295,15 +342,13 @@ export default function ExplorePage() {
       </Helmet>
 
       <main className="explore-page min-h-screen" style={{ background: 'hsl(var(--background))' }}>
-        {!isPending && <ExploreSocial key={viewer ?? 'guest'} viewer={viewer}/>}
         {/* Header */}
         <div
-          className="explore-resource-header px-4 pt-4 pb-3"
+          className="explore-resource-header explore-redesign-header"
           style={{
             background: 'hsl(var(--background) / 0.96)',
             backdropFilter: 'blur(12px)',
             WebkitBackdropFilter: 'blur(12px)',
-            borderBottom: '1px solid hsl(var(--border))',
           }}
         >
           <h1 className="explore-heading">
@@ -321,10 +366,10 @@ export default function ExplorePage() {
             <Input
               ref={inputRef}
               type="search"
-              placeholder="Search Spellful"
+              placeholder="Search your magical world..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="min-h-11 pl-9 pr-9 text-base"
+              className="min-h-11 pl-9 pr-14 text-base"
               style={{
                 background: 'hsl(var(--card))',
                 border: '1px solid hsl(var(--border))',
@@ -337,7 +382,7 @@ export default function ExplorePage() {
               <button
                 onClick={clearQuery}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))' }}
               >
                 <X className="w-3 h-3" />
@@ -346,35 +391,37 @@ export default function ExplorePage() {
           </div>
         </div>
 
-        <div className="explore-resources px-4 pt-5 flex flex-col gap-8">
+        {!isPending && <div hidden={isSearching}><ExploreSocial key={viewer ?? 'guest'} viewer={viewer} /></div>}
+        <div className="explore-resources explore-redesign-content flex flex-col">
           {isSearching ? (
             <SearchResults query={query} onNavigate={handleNavigate} />
           ) : (
             <>
               <section aria-labelledby="explore-shortcut-title">
-                <h3 id="explore-shortcut-title" className="text-sm text-muted-foreground">
-                  {recentItems.length ? 'Recently used' : 'Popular'}
-                </h3>
-                <div className="flex flex-wrap gap-x-5">
-                  {(recentItems.length ? recentItems.slice(0, 3) : [
-                    { label: 'Tarot', href: '/tarot' }, { label: 'Moon Calendar', href: '/moon-calendar' },
-                    { label: 'Spell Library', href: '/spells' },
-                  ]).map(item => <Link key={item.href} className="resource-chip" to={item.href}
-                    onClick={() => handleNavigate(item.href)}>{item.label}</Link>)}
+                <h2 id="explore-shortcut-title" className="explore-section-title">
+                  {recentItems.length ? 'Continue your journey' : 'Popular tools'}
+                </h2>
+                <div className="explore-shortcut-rail" aria-label={recentItems.length ? 'Recently used tools' : 'Popular tools'}>
+                  {shortcuts.map(item => <Link key={item.href} className="explore-shortcut-card" to={item.href}
+                    onClick={() => handleNavigate(item.href)}>
+                    <span aria-hidden="true">{item.icon}</span>{item.label}
+                  </Link>)}
                 </div>
               </section>
 
               <section aria-label="Folklore of the day">
-                <Link to={folklorePath(dailyFolklore().slug)} className="block rounded-xl border border-primary/30 bg-card p-4" onClick={() => handleNavigate(folklorePath(dailyFolklore().slug))}>
-                  <span className="text-xs uppercase tracking-widest text-primary">Folklore of the day</span>
-                  <h2 className="mt-1 font-heading text-xl">{dailyFolklore().title}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{dailyFolklore().culture}</p>
+                <Link to={folklorePath(folklore.slug)} className="explore-folklore-feature" onClick={() => handleNavigate(folklorePath(folklore.slug))}>
+                  <span className="explore-folklore-copy">
+                    <span className="explore-folklore-eyebrow">Folklore of the day</span>
+                    <span className="explore-folklore-title">{folklore.title}</span>
+                    <span className="explore-folklore-culture">{folklore.culture}</span>
+                    <span className="explore-folklore-cta">Discover the story <ArrowRight size={15} aria-hidden="true" /></span>
+                  </span>
+                  <FolkloreArt category={folklore.category} />
                 </Link>
               </section>
-              {/* All categories */}
-              {CATEGORIES.map((cat) => (
-                <CategorySection key={cat.id} category={cat} onNavigate={handleNavigate} />
-              ))}
+
+              <CategoryGrid onNavigate={handleNavigate} />
             </>
           )}
         </div>
