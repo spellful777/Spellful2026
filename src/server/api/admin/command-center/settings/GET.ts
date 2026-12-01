@@ -102,7 +102,7 @@ const EMAIL_PREVIEWS: Record<string, Parameters<typeof buildEmailHtml>[0]> = {
   welcome: {
     heading: "Welcome to Spellful! ✨",
     paragraphs: [
-      "We are so glad you are here! From all of us on the Spellful Team, thank you for joining our community.",
+      "We are so glad you are here! From all of us in The High Coven, thank you for joining our community.",
       "Explore your daily horoscope, moon calendar, tarot readings, and more.",
     ],
     cta: { label: "Explore Spellful", url: "https://spellful.com" },
