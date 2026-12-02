@@ -1,0 +1,100 @@
+name: Capture Spellful App Store screenshots
+# Capture harness v2: bounded readiness and preserved timeout diagnostics.
+
+on:
+  push:
+    branches: [release/ios-live-20261202]
+    paths: ['.github/workflows/app-store-screenshots.yml', 'qa/ios/screenshots/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spellful-app-store-screenshots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  screenshots:
+    if: github.ref == 'refs/heads/release/ios-live-20261202'
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, ipad]
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    env:
+      CAPTURE_DEVICE: ${{ matrix.device }}
+      VITE_IOS_API_ORIGIN: https://spellful.com
+      IOS_RELEASE_TARGET: production
+      BUILD_NUMBER: '18'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize capture evidence
+        run: |
+          SCREENSHOT_OUTPUT="$RUNNER_TEMP/Spellful-App-Store-Screenshots"
+          SCREENSHOT_RESULTS="$RUNNER_TEMP/Spellful-Screenshot-Results"
+          echo "SCREENSHOT_OUTPUT=$SCREENSHOT_OUTPUT" >> "$GITHUB_ENV"
+          echo "SCREENSHOT_RESULTS=$SCREENSHOT_RESULTS" >> "$GITHUB_ENV"
+          mkdir -p "$SCREENSHOT_OUTPUT/logs" "$SCREENSHOT_RESULTS"
+          git rev-parse HEAD > "$SCREENSHOT_OUTPUT/source-sha.txt"
+          xcodebuild -version | tee "$SCREENSHOT_OUTPUT/logs/xcode-version.txt"
+          xcrun --sdk iphonesimulator --show-sdk-version | tee "$SCREENSHOT_OUTPUT/logs/simulator-sdk.txt"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: |
+          set -euo pipefail
+          npm ci 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/npm-ci.log"
+      - name: Check current TypeScript source
+        run: |
+          set -euo pipefail
+          npm run type-check 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/type-check.log"
+      - name: Verify screenshot capture and validation
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s qa/ios/screenshots -p '*_test.py' 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/screenshot-validator-tests.log"
+          swiftc qa/ios/screenshots/ReadinessWindow.swift qa/ios/screenshots/ReadinessWindowTests.swift -o "$RUNNER_TEMP/spellful-readiness-tests"
+          "$RUNNER_TEMP/spellful-readiness-tests" 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/readiness-window-tests.log"
+      - name: Restore the verified public web package and sync its client to iOS
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const saved = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          const expected = {
+            revision: '97ac9cf15dd51cac57629bb765f47eefe8c0f70e',
+            packageSha256: 'abb257fe9d126d7fb16b491fb5fb29a3d986b32283a1dbcdbe11576650de1b95'
+          };
+          assert.deepEqual({ revision: saved.sourceRevision, packageSha256: saved.sha256 }, expected);
+          assert.equal(restoreHostedBuild(), true);
+          writeFileSync('dist/client/spellful-build.json', JSON.stringify(expected) + '\n');
+          JS
+          npx cap sync ios
+          cmp dist/client/spellful-build.json ios/App/App/public/spellful-build.json
+          node scripts/ios-release-manifest.mjs | tee "$SCREENSHOT_OUTPUT/ios-release.json"
+      - name: Install Xcode project tooling
+        run: ruby -e "require 'xcodeproj'" || gem install --user-install xcodeproj -v 1.27.0 --no-document
+      - name: Add the separate screenshot UI test target
+        run: ruby qa/ios/screenshots/add-target.rb
+      - name: Capture iPhone and iPad through the actual app UI
+        run: python3 qa/ios/screenshots/capture.py
+      - name: Upload PNGs, manifest and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spellful-App-Store-Screenshots-${{ matrix.device }}
+          path: ${{ runner.temp }}/Spellful-App-Store-Screenshots
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload native test result bundles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spellful-App-Store-Screenshot-Test-Results-${{ matrix.device }}
+          path: ${{ runner.temp }}/Spellful-Screenshot-Results
+          if-no-files-found: ignore
+          retention-days: 7
