@@ -233,7 +233,7 @@ function CategoryGrid({ onNavigate }: { onNavigate: (href: string) => void }) {
                   <div className="explore-panel-tools">
                     {category.items.map(item => (
                       <Link key={item.href} to={item.href} onClick={() => onNavigate(item.href)}
-                        className="explore-panel-tool">
+                        aria-label={`${item.label} ${item.desc}`} className="explore-panel-tool">
                         <span className="explore-tool-symbol" aria-hidden="true">{item.icon}</span>
                         <span className="min-w-0 flex-1">
                           <span className="explore-tool-name">{item.label}</span>
