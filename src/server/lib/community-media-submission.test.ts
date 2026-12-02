@@ -26,6 +26,8 @@ import createPost from '../api/community/posts/POST';
 import editPost from '../api/community/posts/[id]/PUT';
 import createReply from '../api/community/posts/[id]/replies/POST';
 import { communityCategories, communityPosts, communityReplies, sparkMediaUploads } from '@/server/db/schema';
+import { horoscopeSnapshot } from '@/lib/spark-reading';
+import { generateDailyHoroscope } from '@/lib/horoscope-engine';
 
 type Row = Record<string, unknown>;
 type Upload = { id: string; userId: string; kind: 'photo' | 'video'; postId: number | null; replyId: number | null };
@@ -151,9 +153,13 @@ function draft(kind: 'photo' | 'video', extra: Partial<Upload> = {}) {
 }
 
 describe.each(['post', 'reply'] as const)('%s media and messages', where => {
-  it.each([caption, ''])('rejects a retired GIF attachment with any caption %j', async body => {
-    await submit(where, { body, gifUrl: gif }).expect(400);
-    expect(boundary.insert).not.toHaveBeenCalled();
+  it.each([caption, ''])('saves a GIPHY selection with its exact message %j', async body => {
+    const result = await submit(where, { body, gifUrl: gif }).expect(201);
+    expect(stored(where, result.body.id)).toMatchObject({
+      body: body.replace('<', '&lt;'), [where === 'post' ? 'imageUrl' : 'gifUrl']: gif,
+      ...(where === 'post' ? { title: body } : {}),
+    });
+    if (where === 'reply') expect(result.body.reply).toMatchObject({ body: body.replace('<', '&lt;'), gifUrl: gif });
   });
 
   it.each(['javascript:alert(1)', 'http://media.giphy.com/media/test/giphy.gif',
@@ -215,14 +221,52 @@ describe('post GIF attachment compatibility', () => {
     expect(boundary.insert).not.toHaveBeenCalled();
   });
 
-  it('rejects a GIF submitted through the old image URL field', async () => {
-    await submit('post', { body: caption, imageUrl: gif }).expect(400);
-    expect(boundary.insert).not.toHaveBeenCalled();
+  it('preserves the selected GIF when editing or removing its message', async () => {
+    const created = await submit('post', { body: caption, gifUrl: gif }).expect(201);
+    for (const title of ['A revised caption.', '']) {
+      await request(app).put('/posts/' + created.body.id).set('x-test-member', member).send({ title }).expect(200);
+      expect(posts.get(created.body.id)).toMatchObject({ title, body: title, imageUrl: gif });
+    }
   });
 
   it('does not treat an arbitrary image URL as a valid GIF when removing a message', async () => {
     const created = await submit('post', { body: caption, imageUrl: 'https://example.test/photo.jpg' }).expect(201);
     await request(app).put('/posts/' + created.body.id).set('x-test-member', member).send({ title: '' }).expect(400);
     expect(posts.get(created.body.id)).toMatchObject({ title: caption, imageUrl: 'https://example.test/photo.jpg' });
+  });
+});
+
+const canonicalHoroscope = horoscopeSnapshot(generateDailyHoroscope('Sagittarius', '2026-12-01', 'Leo', 'Virgo'));
+const shareCases = [
+  { reading: canonicalHoroscope, topic: 'Astrology' },
+  { reading: { type: 'tarot', spreadType: 'one-card', includePositions: true, includeInterpretations: false,
+      cards: [{ cardId: 'the-hermit', displayOrder: 0, reversed: true }] }, topic: 'Tarot' },
+  { reading: { type: 'natal', ascendant: 22, houses: Array.from({ length: 12 }, (_, i) => i * 30),
+      planets: Array.from({ length: 10 }, (_, i) => i * 32) }, topic: 'Astrology' },
+];
+
+describe('reading shares through the real create-post handler', () => {
+  it.each(shareCases)('stores an actual $reading.type attachment on the feed for both audience choices', async ({ reading, topic }) => {
+    for (const audience of ['public', 'coven']) {
+      const created = await submit('post', { body: '', sparkReading: reading, sparkTopic: topic, audience }).expect(201);
+      expect(stored('post', created.body.id)).toMatchObject({
+        type: 'spark', forumPost: false, userId: member, audience, sparkReading: reading, sparkTopic: topic, title: '',
+      });
+    }
+  });
+
+  it('rejects malformed or forged readings and never stores private inputs', async () => {
+    for (const reading of [
+      { ...canonicalHoroscope, body: 'Forged forecast' },
+      { ...canonicalHoroscope, risingContext: 'private' },
+      { ...shareCases[1].reading, question: 'private' },
+      { ...shareCases[2].reading, birthTime: '00:00', birthLocation: 'private' },
+    ]) await submit('post', { body: '', sparkReading: reading, audience: 'coven' }).expect(400);
+    expect(boundary.insert).not.toHaveBeenCalled();
+  });
+
+  it('does not create a reading post without an authenticated member', async () => {
+    await request(app).post('/posts').send({ type: 'spark', sparkReading: canonicalHoroscope, audience: 'coven' }).expect(401);
+    expect(boundary.insert).not.toHaveBeenCalled();
   });
 });

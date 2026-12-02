@@ -1,5 +1,5 @@
 import { constants, createWriteStream } from 'node:fs';
-import { access, lstat, mkdir, readdir, rm } from 'node:fs/promises';
+import { access, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -12,7 +12,6 @@ import { getAuthSession } from './auth-session.js';
 import { processSparkMedia, sparkMediaFilename, InvalidMedia } from './spark-media-processing.js';
 import { getSparkMediaReadiness, getSparkMediaStorageRoots, type SparkMediaReadinessStatus } from './spark-media-readiness.js';
 import { postAudienceAllows, readableReplies } from './community-post-access.js';
-import { createMediaCleanupScheduler } from './media-cleanup.js';
 
 const setting = (key: string, fallback: number, ceiling: number) => {
   const value = Number(process.env[key]);
@@ -173,7 +172,7 @@ export async function readSparkMedia(req: Request, res: Response) {
   });
 }
 
-export async function cleanSparkMedia(root: string) {
+async function cleanSparkMedia(root: string) {
   const ids = await readdir(root).catch(error => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
@@ -181,12 +180,12 @@ export async function cleanSparkMedia(root: string) {
   for (const id of ids) {
     if (!isSparkMediaId(id) || active.has(id)) continue;
     const directory = join(root, id);
-    const details = await lstat(directory).catch(() => null);
-    if (!details?.isDirectory() || Date.now() - details.mtimeMs < uploadLifetime) continue;
+    const details = await stat(directory).catch(() => null);
+    if (!details || Date.now() - details.mtimeMs < uploadLifetime) continue;
     const removable = await db.transaction(async tx => {
-      const [upload] = await tx.select({ postId: sparkMediaUploads.postId, replyId: sparkMediaUploads.replyId }).from(sparkMediaUploads)
+      const [upload] = await tx.select({ postId: sparkMediaUploads.postId }).from(sparkMediaUploads)
         .where(eq(sparkMediaUploads.id, id)).limit(1).for('update');
-      if (upload?.postId || upload?.replyId) return false;
+      if (upload?.postId) return false;
       if (upload) await tx.delete(sparkMediaUploads).where(eq(sparkMediaUploads.id, id));
       return true;
     });
@@ -194,10 +193,18 @@ export async function cleanSparkMedia(root: string) {
   }
 }
 
-const sparkCleanup = createMediaCleanupScheduler(async () => {
-  const results = await Promise.allSettled(getSparkMediaStorageRoots().map(cleanSparkMedia));
-  if (results.some(result => result.status === 'rejected')) throw new Error('Spark media cleanup could not complete');
-}, 'spark.media.cleanup.failed');
-
-export const startSparkMediaCleanup = () => sparkCleanup.start();
-export const stopSparkMediaCleanup = () => sparkCleanup.stop();
+export function startSparkMediaCleanup() {
+  if (!getSparkMediaStorageRoots().length) return;
+  let running = false;
+  const sweep = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const results = await Promise.allSettled(getSparkMediaStorageRoots().map(cleanSparkMedia));
+      if (results.some(result => result.status === 'rejected')) console.error('spark.media.cleanup.failed');
+    }
+    finally { running = false; }
+  };
+  void sweep();
+  setInterval(sweep, 3600000).unref();
+}

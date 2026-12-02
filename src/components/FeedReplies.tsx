@@ -6,6 +6,7 @@ import { CommunityPostBody } from './CommunityPostBody';
 import { ReplyComposer, type ReplyTarget } from './CommunityReplyComposer';
 import { SparkCommentActions } from './SparkCommentActions';
 import { SparkThreadAuthor } from './SparkThreadAuthor';
+import { ReplyGif } from './ReplyGif';
 import { useReplies, type CommunityReply } from '@/hooks/useCommunityPost';
 import type { CommunityPost, FeedReply } from '@/hooks/useCommunity';
 
@@ -52,7 +53,7 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
       <SparkThreadAuthor author={item}/>
       <div className="panel-reply-body"><CommunityPostBody html={item.body} autoLink/>
         <SparkMediaGallery media={item.sparkMedia} reply />
-        {item.gifUrl && !item.body && <small>Attachment removed</small>}
+        {item.gifUrl && <ReplyGif url={item.gifUrl}/>}
       </div>
       <SparkCommentActions compact reply={item} locked={locked} audience={post.audience ?? null}
         allowReshares={post.allowReshares} canInteract={!!viewer}

@@ -1,5 +1,4 @@
 import { createMediaAssetsMiddleware } from "../../export-plugins/media-assets-plugin";
-import { rejectAdvertisingFiles } from "../../export-plugins/no-advertising-plugin";
 import { sparkShareMeta, postLinkPreview, postLinkImage } from './lib/spark-share-meta';
 import { topicMembers } from './lib/topic-members';
 import sparkChartImage from './api/community/posts/[id]/chart/GET';
@@ -7,7 +6,8 @@ import { commentLinkPreview } from './lib/comment-link-preview';
 import { sparkCollections } from './lib/spark-collections';
 import replyReshare from './api/community/replies/[id]/reshare/POST';
 import sparkReshare from './api/community/posts/[id]/reshare/POST';
-import { sparkMediaConfig, uploadSparkMedia, deleteSparkMedia, readSparkMedia, startSparkMediaCleanup, stopSparkMediaCleanup } from "./lib/spark-media";
+import { sparkMediaConfig, uploadSparkMedia, deleteSparkMedia, readSparkMedia, startSparkMediaCleanup } from "./lib/spark-media";
+import { selectRows } from '@/server/db/select-rows';
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -25,7 +25,7 @@ import account__activity__get from "./api/account/activity/GET";
 import account__astrology__get from "./api/account/astrology/GET";
 import account__astrology__patch from "./api/account/astrology/PATCH";
 import account__avatar__post from "./api/account/avatar/POST";
-import { readAvatar, startAvatarCleanup, stopAvatarCleanup } from "./lib/avatar-upload";
+import { readAvatar } from "./lib/avatar-upload";
 import account__avatar__default__post from "./api/account/avatar/default/POST";
 import account__delete__delete from "./api/account/delete/DELETE";
 import account__delete__post from "./api/account/delete/POST";
@@ -116,6 +116,7 @@ import checkin__today__get from "./api/checkin/today/GET";
 import checkin__today__post from "./api/checkin/today/POST";
 import circles__get from "./api/circles/GET";
 import circles__id__join__post from "./api/circles/[id]/join/POST";
+import community__gif_gallery__get from "./api/community/gif-gallery/GET";
 import community__announcements__get from "./api/community/announcements/GET";
 import community__appeals__post from "./api/community/appeals/POST";
 import community__blocks__post from "./api/community/blocks/POST";
@@ -352,9 +353,13 @@ import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
-import { startAccountDeletionScheduler, stopAccountDeletionScheduler } from "./lib/account-deletion";
-import { seoRoutes } from "../lib/seo-routes";
-import type { AdSenseRuntimeConfig } from "./adsense-manifest";
+import { isUtilityPage, publicSitemapRoutes } from "./public-sitemap";
+import { canonicalSiteOrigin } from "../lib/og-meta";
+import {
+	loadAdSenseRuntimeConfig,
+	resolveAdSenseTextFile,
+	type AdSenseRuntimeConfig,
+} from "./adsense-manifest";
 import { loadIndexNowKey } from "./indexnow-key";
 import { isSystemHost } from "./seo-host";
 import { llmsTxtHandler } from "./llms-txt";
@@ -537,17 +542,42 @@ export const finalErrorHandler = (
 	res.status(status).type("text/plain").send("Internal Server Error");
 };
 
-export function registerAdSenseTextRoutes(app: Express, _legacyConfig?: AdSenseRuntimeConfig): void {
-	app.use(rejectAdvertisingFiles);
+export function registerAdSenseTextRoutes(app: Express, config: AdSenseRuntimeConfig): void {
+	app.get("/ads.txt", (_req, res) => {
+		const content = resolveAdSenseTextFile(config, "adsTxt");
+		if (content === null) {
+			res
+				.status(404)
+				.type("text/plain")
+				.set("Cache-Control", "no-cache")
+				.send("Not found\n");
+			return;
+		}
+		res.type("text/plain").set("Cache-Control", "no-cache").send(content);
+	});
+
+	app.get("/app-ads.txt", (_req, res) => {
+		const content = resolveAdSenseTextFile(config, "appAdsTxt");
+		if (content === null) {
+			res
+				.status(404)
+				.type("text/plain")
+				.set("Cache-Control", "no-cache")
+				.send("Not found\n");
+			return;
+		}
+		res.type("text/plain").set("Cache-Control", "no-cache").send(content);
+	});
 }
 
 export function renderSsrDocument(
 	template: string,
 	result: Pick<SsrRenderResult, "head" | "html">,
-	_legacyAdSenseConfig?: Pick<AdSenseRuntimeConfig, "scriptHtml">,
+	adSenseConfig: Pick<AdSenseRuntimeConfig, "scriptHtml">,
 ): string {
+	const head = [result.head, adSenseConfig.scriptHtml].filter(Boolean).join("\n");
 	return template
-		.replace("<!--app-head-->", () => result.head)
+		.replace("<!--app-head-->", () => head)
 		.replace("<!--app-html-->", () => result.html);
 }
 
@@ -586,6 +616,7 @@ app.use(
           "'unsafe-inline'", // required for SSR-injected inline scripts
           "https://img1.wsimg.com",
           "https://img1.test-wsimg.com",
+          "https://pagead2.googlesyndication.com",
         ],
         styleSrc: [
           "'self'",
@@ -597,6 +628,7 @@ app.use(
         mediaSrc: ["'self'", "blob:", "https:"],
         connectSrc: [
           "'self'",
+          "https://api.giphy.com",
           "https://csp.secureserver.net",
           "https://csp.test-secureserver.net",
         ],
@@ -616,9 +648,6 @@ app.use(
 );
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
-// Reserve these paths before static serving in every Express serving mode.
-registerAdSenseTextRoutes(app);
-
 // Strict limit on auth routes to prevent brute-force attacks
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -783,6 +812,7 @@ app.get("/api/checkin/today", checkin__today__get);
 app.post("/api/checkin/today", checkin__today__post);
 app.get("/api/circles", circles__get);
 app.post("/api/circles/:id/join", circles__id__join__post);
+app.get("/api/community/gif-gallery", community__gif_gallery__get);
 app.get("/api/community/announcements", community__announcements__get);
 app.post("/api/community/appeals", community__appeals__post);
 app.post("/api/community/blocks", community__blocks__post);
@@ -1106,7 +1136,7 @@ app.get("/robots.txt", (req, res) => {
 			.send("User-agent: *\nDisallow: /\n");
 		return;
 	}
-	const base = baseUrl(req);
+	const base = canonicalSiteOrigin(baseUrl(req));
 	const body = [
 		"User-agent: *",
 		"Allow: /",
@@ -1141,15 +1171,8 @@ app.get("/sitemap.xml", async (req, res) => {
 		res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(empty);
 		return;
 	}
-	const base = baseUrl(req);
-	const { dreamSymbols } = await import("../lib/dream-symbols");
-	const symbolRoutes = dreamSymbols.map(symbol => ({ path: "/dream-symbols/" + symbol.slug }));
-	const libraryRoutes = seoRoutes.some(route => route.path === "/dream-symbols") ? symbolRoutes : [{ path: "/dream-symbols" }, ...symbolRoutes];
-	const { ACADEMY_TOPICS } = await import("../lib/academy-data");
-	const academyRoutes = [...ACADEMY_TOPICS.map(topic => "/learn/" + topic.slug), "/learn/tarot/first-reading"]
-		.filter(path => !seoRoutes.some(route => route.path === path)).map(path => ({ path }));
-	const urls = seoRoutes.concat(libraryRoutes, academyRoutes)
-		.filter((r) => typeof r.path === "string" && r.path.startsWith("/"))
+	const base = canonicalSiteOrigin(baseUrl(req));
+	const urls = publicSitemapRoutes
 		.map((r) => {
 			const loc = `${base}${r.path}`;
 			const parts = [`    <loc>${escapeXml(loc)}</loc>`];
@@ -1183,7 +1206,10 @@ const _isBuiltBundle = import.meta.url.includes("/dist/");
 if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const __dirname = dirname(fileURLToPath(import.meta.url));
 	const clientDir = join(__dirname, "client");
+	const adSenseRuntimeConfig = loadAdSenseRuntimeConfig(__dirname);
 	const indexNowKey = loadIndexNowKey(__dirname);
+
+	registerAdSenseTextRoutes(app, adSenseRuntimeConfig);
 
 	// Resolve approved artwork before the HTML fallback handles a public image URL.
 	app.get(/^\/airo-assets\/images\//, createMediaAssetsMiddleware(() => dirname(__dirname)));
@@ -1289,7 +1315,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			const socialPreviewImage: string | undefined = socialPreviewImageUrl(req);
 			const result = await renderFn(
 				req.url,
-				`${req.protocol}://${req.get("host")}`,
+				canonicalSiteOrigin(`${req.protocol}://${req.get("host")}`),
 				socialPreviewImage,
 			);
 			if (result.redirect) {
@@ -1319,19 +1345,16 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				return;
 			}
 			preferredOrigin(req);
-			// Per-host SEO injection. System URLs get a noindex meta so
-			// crawlers drop them from the index over time; customer-attached
-			// hosts get a self-canonical link so search engines treat them
-			// as authoritative for the rendered content.
-			const seoHead = /^\/community\/post\/\d+\/?$/.test(req.path) ? '' : isSystemHost(req)
-				? `<meta name="robots" content="noindex,nofollow">`
-				: `<link rel="canonical" href="${escapeXml(`${req.protocol}://${req.hostname}${req.path}`)}">`;
+			if (isSystemHost(req)) res.set("X-Robots-Tag", "noindex, nofollow");
+			else if (isUtilityPage(req.path)) res.set("X-Robots-Tag", "noindex");
+
 			// Function replacements disable String.replace's $-special sequences
 			// ($&, $', $`, $$) so user-authored titles / JSON-LD like
 			// "Save $& today" insert literally instead of being interpolated.
 			const out = renderSsrDocument(
 				template,
-				{ ...result, head: seoHead + result.head },
+				result,
+				adSenseRuntimeConfig,
 			);
 			res
 				.status(result.status)
@@ -1360,9 +1383,6 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 
 	const shutdown = async (signal: string) => {
 		console.log(`Got ${signal}, shutting down gracefully...`);
-		stopAccountDeletionScheduler();
-		stopSparkMediaCleanup();
-		stopAvatarCleanup();
 		// Scope the ERR_MODULE_NOT_FOUND suppression to the import() only.
 		// A closeConnection() failure that happens to carry the same code
 		// (unlikely but possible for wrapped errors) must not be silently
@@ -1418,12 +1438,60 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	});
 
 	void databaseReady.then(startSparkMediaCleanup).catch(() => console.error('spark.media.cleanup.failed'));
-	void databaseReady.then(startAvatarCleanup).catch(() => console.error('avatar.cleanup.failed'));
 
 	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
 
-	void databaseReady.then(startAccountDeletionScheduler)
-		.catch(() => console.error('account.deletion.scheduler_start_failed'));
+	// ── Account deletion purge job ────────────────────────────────────────────
+	// Runs every 6 hours. Permanently deletes accounts where deletion was
+	// requested more than 30 days ago. Removes: sessions, push subscriptions,
+	// marketing consent, moments sends, and the user row (cascades to all
+	// foreign-key-linked tables). Writes an audit event before deletion.
+	// SECURITY: This is the only path that performs hard deletion. The POST
+	// /api/account/delete endpoint only schedules it; this job executes it.
+	async function runDeletionPurge(): Promise<void> {
+		try {
+			const { db: purgeDb } = await import('./db/client.js');
+			if (!purgeDb) return;
+			const { sql: purgeSQL } = await import('drizzle-orm');
+			const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+			const [rows] = await purgeDb.execute<{ id: string; email: string }>(
+				purgeSQL`SELECT id, email FROM \`user\` WHERE deletion_requested_at IS NOT NULL AND deletion_requested_at <= ${cutoff}`
+			);
+			const users = selectRows<{ id: string; email: string }>(rows);
+			if (users.length === 0) return;
+			for (const u of users) {
+				try {
+					// Revoke sessions
+					await purgeDb.execute(purgeSQL`DELETE FROM session WHERE user_id = ${u.id}`);
+					// Remove push subscriptions
+					await purgeDb.execute(purgeSQL`DELETE FROM push_subscriptions WHERE user_id = ${u.id}`);
+					// Remove marketing consent
+					await purgeDb.execute(purgeSQL`DELETE FROM marketing_consent WHERE user_id = ${u.id}`);
+					// Remove moments email sends
+					await purgeDb.execute(purgeSQL`DELETE FROM moments_email_sends WHERE user_id = ${u.id}`);
+					// Write audit event before deletion (anonymized — no PII in log)
+					await purgeDb.execute(purgeSQL`
+						INSERT INTO audit_events (actor_id, target_id, action, old_value, new_value, reason, ip_address, created_at)
+						VALUES ('system', ${u.id}, 'account.purged', 'active', 'deleted', 'grace_period_expired', '', NOW())
+					`);
+					// Hard delete the user row — FK cascades handle related tables
+					await purgeDb.execute(purgeSQL`DELETE FROM \`user\` WHERE id = ${u.id}`);
+					console.log(JSON.stringify({ event: 'deletion.purge.completed', userId: u.id }));
+				} catch (e) {
+					const msg = e instanceof Error ? e.message : String(e);
+					console.error(JSON.stringify({ event: 'deletion.purge.error', userId: u.id, msg: msg.slice(0, 200) }));
+				}
+			}
+		} catch (e) {
+			const msg = e instanceof Error ? e.message : String(e);
+			console.error(JSON.stringify({ event: 'deletion.purge.uncaught', msg: msg.slice(0, 200) }));
+		}
+	}
+	// Run 60s after boot, then every 6 hours
+	setTimeout(() => {
+		void runDeletionPurge();
+		setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
+	}, 60_000);
 
 	const server = app.listen(port, host, () => {
 		console.log(`Server listening on http://${host}:${port}`);

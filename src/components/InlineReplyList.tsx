@@ -2,6 +2,7 @@ import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { Link } from 'react-router';
 import { CommunityPostBody } from './CommunityPostBody';
+import { ReplyGif } from './ReplyGif';
 import { CommentLinkPreview } from './CommentLinkPreview';
 import { SparkCommentActions } from './SparkCommentActions';
 import type { CommunityPost } from '@/hooks/useCommunity';
@@ -19,7 +20,7 @@ export default function InlineReplyList({thread, onReply, post, viewer, onQuote}
           <Link to={'/u/'+encodeURIComponent(reply.authorUsername || '~'+reply.userId)}><strong>{reply.authorName || 'Member'}<OfficialAccountBadge official={reply.authorOfficial} /></strong></Link>
           <CommunityPostBody html={reply.body} autoLink/>
           <SparkMediaGallery media={reply.sparkMedia} reply />
-          {reply.gifUrl && !reply.body && <small>Attachment removed</small>}
+          {reply.gifUrl && <ReplyGif url={reply.gifUrl}/>}
           {!reply.suppressLinkPreview && <CommentLinkPreview text={reply.body}/>}
           {post ? <SparkCommentActions reply={reply} canInteract={!!viewer} audience={post.audience ?? null}
             allowReshares={post.allowReshares} locked={!!post.isLocked || post.canReply === false || !onReply}

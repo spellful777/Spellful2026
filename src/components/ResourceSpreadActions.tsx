@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -56,6 +57,7 @@ export function ResourceSpreadActions({ spread }: { spread: string }) {
   return (
     <>
       <div className="resource-actions">
+        <ResourceFeedShare path={'/resources#spread-' + spread} title={'Tarot spread: ' + spread.replaceAll('-', ' ')} />
         {(spread === 'one-card' || spread === 'three-card') && (
           <Link
             className="resource-action primary"

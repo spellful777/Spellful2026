@@ -1,15 +1,14 @@
 /**
  * GET /api/admin/community/reports
- * Returns report details within the caller's forum assignments; admins see all.
+ * Returns reports with reporter info and target content preview. Admin only.
  */
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityReports, communityPosts, communityReplies, user } from '@/server/db/schema.js';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, desc, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { hasRole } from '@/server/lib/require-role.js';
-import { moderationReportScope } from '@/server/lib/moderation-scope.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
@@ -34,9 +33,8 @@ export default async function handler(req: Request, res: Response) {
   })
     .from(communityReports)
     .leftJoin(user, eq(communityReports.reporterId, user.id))
-    .where(and(eq(communityReports.status, status), moderationReportScope(session.user.id,
-      hasRole(session as { user?: Record<string, unknown> }, 'admin'))))
-    .orderBy(desc(communityReports.createdAt), desc(communityReports.id))
+    .where(eq(communityReports.status, status))
+    .orderBy(desc(communityReports.createdAt))
     .limit(100);
 
   if (reports.length === 0) return res.json([]);

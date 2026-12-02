@@ -8,7 +8,7 @@ it('refreshes visible cached member photos and marks inactive avatar caches stal
   const key = ['people', 'member-1', 'directory'];
   client.setQueryData(key, { people: [{ id: 'member-1', image: '/uploads/old.png' }] });
   client.setQueryData(['coven-conversation', 'topic', 'member-1'], { authorImage: '/uploads/old.png' });
-  client.setQueryData(['community-topics', 'moon'], { topics: ['unrelated'] });
+  client.setQueryData(['coven-giphy-gallery', 'moon'], { gifs: ['unrelated'] });
   const load = vi.fn(async () => ({ people: [{ id: 'member-1', image: '/uploads/new.png' }] }));
   const observer = new QueryObserver(client, { queryKey: key, queryFn: load });
   const unsubscribe = observer.subscribe(() => undefined);
@@ -19,7 +19,7 @@ it('refreshes visible cached member photos and marks inactive avatar caches stal
     await waitFor(() => expect(client.getQueryData(key)).toEqual({ people: [{ id: 'member-1', image: '/uploads/new.png' }] }));
     expect(load).toHaveBeenCalledTimes(1);
     expect(client.getQueryState(['coven-conversation', 'topic', 'member-1'])?.isInvalidated).toBe(true);
-    expect(client.getQueryState(['community-topics', 'moon'])?.isInvalidated).toBe(false);
+    expect(client.getQueryState(['coven-giphy-gallery', 'moon'])?.isInvalidated).toBe(false);
   } finally {
     disconnect();
     unsubscribe();

@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useState, useEffect } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
@@ -134,6 +135,7 @@ export default function PlanetsPage() {
             >
               {astrology_planets.hero.title}
             </motion.h1>
+            <div className="mb-4 flex justify-center"><ResourceFeedShare path="/astrology/planets" title="Planetary guide" /></div>
             <motion.p
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}

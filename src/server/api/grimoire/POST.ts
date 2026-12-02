@@ -1,14 +1,9 @@
+import { folkloreEntries, folklorePath } from '../../../lib/folklore-data.js';
 import type { Request, Response } from 'express';
 import { db } from '../../db/client.js';
 import { and, eq, sql } from 'drizzle-orm';
 import { grimoireEntries, user } from '../../db/schema.js';
 import { getAuthSession } from '../../lib/auth-session.js';
-
-function hasEncryptedField(value: unknown): boolean {
-  if (!value || typeof value !== 'object') return false;
-  return 'ciphertext' in value && typeof value.ciphertext === 'string' && value.ciphertext.length > 0
-    && 'iv' in value && typeof value.iv === 'string' && value.iv.length > 0;
-}
 
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -28,10 +23,7 @@ export default async function handler(req: Request, res: Response) {
     metadata?: Record<string, unknown>;
   };
 
-  // The journal sends an empty plaintext column and stores the encrypted fields in metadata.
-  const encryptedDream = type === 'dream' && content === '' && metadata?.enc === true
-    && hasEncryptedField(metadata.title) && hasEncryptedField(metadata.content) && hasEncryptedField(metadata.tags);
-  if (!type || !title || (!content && !encryptedDream)) {
+  if (!type || !title || !content) {
     return res.status(400).json({ error: 'type, title, and content are required' });
   }
 
@@ -46,6 +38,31 @@ export default async function handler(req: Request, res: Response) {
       return entry;
     });
     return result ? res.status(201).json(result) : res.status(409).json({error:'A dream vault already exists.'});
+  }
+  // A public folklore bookmark uses an owner-scoped, idempotent journal entry.
+  if (type === 'journal' && metadata?.folkloreSlug !== undefined) {
+    const entry = folkloreEntries.find(item => item.slug === metadata.folkloreSlug);
+    if (!entry) return res.status(400).json({ error: 'Unknown folklore entry' });
+    try {
+      const result = await db.transaction(async tx => {
+        await tx.select({ id: user.id }).from(user).where(eq(user.id, session.user.id)).for('update');
+        const [existing] = await tx.select({ id: grimoireEntries.id }).from(grimoireEntries).where(and(
+          eq(grimoireEntries.userId, session.user.id), eq(grimoireEntries.type, 'journal'),
+          sql`JSON_UNQUOTE(JSON_EXTRACT(${grimoireEntries.metadata}, '$.folkloreSlug')) = ${entry.slug}`,
+        )).limit(1);
+        if (existing) return { id: existing.id, status: 200 };
+        const [created] = await tx.insert(grimoireEntries).values({
+          userId: session.user.id, type: 'journal', title: entry.title,
+          content: entry.summary + '\n\nSource: https://spellful.com' + folklorePath(entry.slug),
+          category: 'Folklore Library', tags: ['folklore', ...entry.tags].join(', '),
+          entryDate: new Date().toISOString().slice(0, 10), metadata: { folkloreSlug: entry.slug },
+        }).$returningId();
+        return { id: created.id, status: 201 };
+      });
+      return res.status(result.status).json({ id: result.id });
+    } catch {
+      return res.status(500).json({ error: 'Could not save folklore entry' });
+    }
   }
   // Guided reflections carry a client request ID so retrying a lost response
   // does not create a second entry. Ordinary Grimoire edits still use the same row.

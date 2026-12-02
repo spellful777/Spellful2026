@@ -12,8 +12,7 @@
 import { getGooglePlayEntitlement } from './google-play-subscriptions';
 import { db } from '@/server/db/client.js';
 import { plusSubscriptions, plusSettings, user as userTable } from '@/server/db/schema.js';
-import { eq, and, or, gt, isNull, lt, desc, sql, inArray } from 'drizzle-orm';
-import { allowedAppleEnvironments, ApplePurchasePolicyError, assertAppleEnvironmentAllowed, normalizeAppleEnvironment } from './apple-store-policy';
+import { eq, and, or, gt, isNull, lt, desc, sql } from 'drizzle-orm';
 
 // Platform roles that receive full Plus access without a subscription
 const ADMIN_ROLES = new Set(['owner', 'admin', 'moderator']);
@@ -67,11 +66,6 @@ export async function getEntitlement(userId: string): Promise<EntitlementResult>
   }
 
   const now = new Date();
-  const environmentFilter = inArray(
-    sql<string>`lower(${plusSubscriptions.environment})`,
-    allowedAppleEnvironments(userId).map(environment => environment.toLowerCase()),
-  );
-  const productionFirst = sql`case when lower(${plusSubscriptions.environment}) = 'production' then 0 else 1 end`;
 
   const rows = await db
     .select()
@@ -79,7 +73,6 @@ export async function getEntitlement(userId: string): Promise<EntitlementResult>
     .where(
       and(
         eq(plusSubscriptions.userId, userId),
-        environmentFilter,
         or(
           and(
             eq(plusSubscriptions.status, 'active'),
@@ -92,7 +85,6 @@ export async function getEntitlement(userId: string): Promise<EntitlementResult>
         ),
       ),
     )
-    .orderBy(productionFirst, desc(plusSubscriptions.expiresAt), desc(plusSubscriptions.updatedAt))
     .limit(1);
 
   if (rows.length === 0) {
@@ -109,8 +101,8 @@ export async function getEntitlement(userId: string): Promise<EntitlementResult>
         environment: plusSubscriptions.environment,
       })
       .from(plusSubscriptions)
-      .where(and(eq(plusSubscriptions.userId, userId), environmentFilter))
-      .orderBy(productionFirst, desc(plusSubscriptions.updatedAt))
+      .where(eq(plusSubscriptions.userId, userId))
+      .orderBy(desc(plusSubscriptions.updatedAt))
       .limit(1);
 
     const latest = anyRows[0] ?? null;
@@ -201,14 +193,11 @@ export async function upsertPlusSettings(
  * the supporter badge in community posts, profiles, etc.
  */
 export async function shouldShowSupporterBadge(userId: string): Promise<boolean> {
-  try {
-    const settings = await getPlusSettings(userId);
-    if (!settings.showSupporterBadge) return false;
-    return (await getEntitlement(userId)).isPlus;
-  } catch {
-    console.warn('plus.supporter_badge.unavailable');
-    return false;
-  }
+  const [ent, settings] = await Promise.all([
+    getEntitlement(userId),
+    getPlusSettings(userId),
+  ]);
+  return ent.isPlus && settings.showSupporterBadge;
 }
 
 // ── Upsert subscription record ─────────────────────────────────────────────────
@@ -227,7 +216,6 @@ export interface UpsertSubscriptionInput {
 }
 
 export async function upsertSubscription(input: UpsertSubscriptionInput): Promise<void> {
-  const environment = assertAppleEnvironmentAllowed(input.userId, input.environment);
   const state = {
     status: input.status,
     expiresAt: input.expiresAt,
@@ -243,20 +231,12 @@ export async function upsertSubscription(input: UpsertSubscriptionInput): Promis
       userId: input.userId,
       appleOriginalTransactionId: input.appleOriginalTransactionId,
       appleProductId: input.appleProductId,
-      environment,
+      environment: input.environment,
       ...state,
     }).onDuplicateKeyUpdate({ set: { id: sql`id` } });
-    const [bound] = await tx.select({ userId: plusSubscriptions.userId, environment: plusSubscriptions.environment })
-      .from(plusSubscriptions)
-      .where(eq(plusSubscriptions.appleOriginalTransactionId, input.appleOriginalTransactionId))
-      .limit(1).for('update');
-    if (!bound || bound.userId !== input.userId || normalizeAppleEnvironment(bound.environment) !== environment) {
-      throw new ApplePurchasePolicyError('APPLE_TRANSACTION_BINDING_MISMATCH');
-    }
     await tx.update(plusSubscriptions).set(state).where(and(
       eq(plusSubscriptions.appleOriginalTransactionId, input.appleOriginalTransactionId),
       eq(plusSubscriptions.userId, input.userId),
-      eq(sql<string>`lower(${plusSubscriptions.environment})`, environment.toLowerCase()),
       or(isNull(plusSubscriptions.appleSignedDate), lt(plusSubscriptions.appleSignedDate, input.signedDate)),
     ));
   });

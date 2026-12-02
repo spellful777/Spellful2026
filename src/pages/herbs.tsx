@@ -1,3 +1,6 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import { useSearchParams } from 'react-router';
+import FolkloreLink from '@/components/FolkloreLink';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { herbs as herbsContent } from 'virtual:content';
 import { useState, useEffect, useRef } from 'react';
@@ -405,6 +408,7 @@ function HerbDetailModal({ herb, onClose, onSpellTypeClick }: {
                 <SourceBadge label={herb.sourceLabel || 'TRADITIONAL CORRESPONDENCE'} />
               </div>
               <h2 className="text-4xl mt-2 mb-1" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{herb.name}</h2>
+              <div className="my-3"><ResourceFeedShare path={'/herbs?' + new URLSearchParams({tab:'herbs',q:herb.name})} title={herb.name + ' · Herb library'} /></div>
               {herb.aliases && <p className="text-sm italic" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{herb.aliases}</p>}
             </div>
 
@@ -587,6 +591,7 @@ function CandleDetailModal({ candle, onClose, onSpellTypeClick }: {
             style={{ background: candle.hex, boxShadow: `0 0 32px ${candle.hex}88` }}>🕯</div>
           <div>
             <h2 className="text-4xl" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{candle.color}</h2>
+            <div className="my-3"><ResourceFeedShare path={'/herbs?' + new URLSearchParams({tab:'candles',q:candle.color})} title={candle.color + ' · Candle magic'} /></div>
             {candle.element && <p className="text-sm" style={{ color: elementColor(candle.element), fontFamily: 'var(--font-sans)' }}>◈ {candle.element} · {candle.planet}</p>}
           </div>
         </div>
@@ -735,13 +740,19 @@ function ComparePanel({ ids, onClose }: { ids: number[]; onClose: () => void }) 
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function HerbsPage() {
-  const [activeTab, setActiveTab] = useState<'herbs' | 'candles'>('herbs');
+  const [shareParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'herbs' | 'candles'>(shareParams.get('tab') === 'candles' ? 'candles' : 'herbs');
   const [herbs, setHerbs] = useState<Herb[]>([]);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [herbQuery, setHerbQuery] = useState('');
-  const [candleQuery, setCandleQuery] = useState('');
+  const [herbQuery, setHerbQuery] = useState(() => shareParams.get('tab') !== 'candles' ? (shareParams.get('q') ?? '').slice(0,100) : '');
+  const [candleQuery, setCandleQuery] = useState(() => shareParams.get('tab') === 'candles' ? (shareParams.get('q') ?? '').slice(0,100) : '');
+  useEffect(() => {
+    const tab = shareParams.get('tab');
+    const q = shareParams.get('q');
+    if (q && (tab === 'herbs' || tab === 'candles')) { setActiveTab(tab); (tab === 'herbs' ? setHerbQuery : setCandleQuery)(q.slice(0,100)); }
+  }, [shareParams]);
   const query = activeTab === 'herbs' ? herbQuery : candleQuery;
   const setQuery = activeTab === 'herbs' ? setHerbQuery : setCandleQuery;
   const [category, setCategory] = useState('');
@@ -1327,6 +1338,7 @@ export default function HerbsPage() {
             <ComparePanel ids={compareIds} onClose={() => setShowCompare(false)} />
           )}
         </AnimatePresence>
+      <FolkloreLink query="herbs" description="Explore historical plant folklore and traditional household charms." />
       </main>
     </>
   );

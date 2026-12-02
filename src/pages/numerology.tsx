@@ -720,8 +720,10 @@ export default function NumerologyPage() {
                       />
                     )}
 
-                    {(lifePathResult || nameResult) && <ReadingFeedShare reading={{type:'numerology',
-                      label:lifePathResult ? 'Life Path' : 'Expression', number:lifePathResult?.result ?? nameResult!.expression}}/>}
+                    {(lifePathResult || nameResult) && <div className="flex flex-wrap gap-2">
+                      {lifePathResult && <ReadingFeedShare reading={{type:'numerology',label:'Life Path',number:lifePathResult.result}} label="Share Life Path to feed"/>}
+                      {nameResult && <ReadingFeedShare reading={{type:'numerology',label:'Expression',number:nameResult.expression}} label="Share Expression to feed"/>}
+                    </div>}
                     {/* Post-results actions */}
                     {(lifePathResult || nameResult) && (
                       <div className="space-y-2 pt-2">

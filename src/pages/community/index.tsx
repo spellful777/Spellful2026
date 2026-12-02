@@ -1,4 +1,3 @@
-import { isGifAttachment } from '@/lib/spark-comments';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { getTrendingTopics } from '@/lib/community-trending-topics';
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 import SparkCard from '@/components/SparkCard';
+import PublicCommunityIntro from '@/components/PublicCommunityIntro';
 import CommunitySocial from '@/components/CommunitySocial';
 import { SocialWordmark } from '@/components/HomeSocialMenu';
 import { SPARK_COMPOSE, COMMUNITY_FAVORITES } from '@/lib/community-navigation';
@@ -239,7 +239,7 @@ export function PostCard({ post }: { post: ReturnType<typeof useCommunityPosts>[
         </div>
       </div>
 
-      {post.imageUrl && !isGifAttachment(post.imageUrl) && /^https:\/\//i.test(post.imageUrl) && (
+      {post.imageUrl && /^https:\/\//i.test(post.imageUrl) && (
         <img
           src={post.imageUrl}
           alt="Image attached to the post"
@@ -376,11 +376,14 @@ const COMMUNITY_VIEWS = [
 export default function CommunityPage() {
   const { session, isPending, sessionCheckFailed } = useSession();
   const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const view = params.get('view');
+  const publicFeed = (!view || view === 'feed') && !['following', 'friends'].includes(params.get('filter') ?? '');
   if (isPending) return <main className="community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <SocialWordmark />
+    {publicFeed && <PublicCommunityIntro />}
     <p role="status" className="text-sm text-muted-foreground">Loading Coven…</p>
   </main>;
-  const view = new URLSearchParams(location.search).get('view');
   if (!view || ['feed', 'forums', 'groups', 'following', 'friends'].includes(view)) {
     if (!session && sessionCheckFailed && ([view, new URLSearchParams(location.search).get('filter')].some(value => value === 'following' || value === 'friends'))) return <SessionCheckRetry />;
     return <CommunitySocial key={(session?.user.id ?? 'guest') + location.key}

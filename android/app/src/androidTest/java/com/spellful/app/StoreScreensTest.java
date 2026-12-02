@@ -30,7 +30,7 @@ public class StoreScreensTest {
             WebView view = activity.getBridge().getWebView();
             capture(view, "/", "Find your magic", "01-welcome");
             capture(view, "/learn", "Spellful Academy", "02-academy");
-            capture(view, "/tarot", "The Cards Are Waiting", "03-tarot");
+            capture(view, "/tarot", "Your free tarot reading", "03-tarot");
         } finally {
             instrumentation.runOnMainSync(activity::finish);
         }

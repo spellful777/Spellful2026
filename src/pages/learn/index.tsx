@@ -1,3 +1,5 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import FolkloreLink from '@/components/FolkloreLink';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -56,6 +58,7 @@ export default function LearnPage() {
 
       <main className="mx-auto max-w-5xl px-4 pb-12 pt-5 sm:px-6 sm:pt-8">
         <h1 className="font-serif text-3xl text-foreground sm:text-5xl">Spellful Academy</h1>
+        <div className="mt-3"><ResourceFeedShare path="/learn" title="Spellful Academy" /></div>
         <p className="mt-1 text-sm text-muted-foreground">{lessonCount} guided lessons across {ACADEMY_TOPICS.length} topics</p>
         <section aria-label="Featured practice" className="relative my-4 overflow-hidden rounded-2xl border border-primary/35 bg-gradient-to-br from-card via-card to-primary/10 p-4 sm:my-6 sm:p-6">
           <div className="flex items-center gap-4 sm:gap-6">
@@ -72,6 +75,7 @@ export default function LearnPage() {
             </div>
           </div>
         </section>
+        <p className="mb-4 text-muted-foreground">Discovered witchcraft on TikTok? <Link className="text-primary underline" to="/witchtok">Start with the WitchTok beginner’s guide</Link>.</p>
         <div role="search" className="relative mb-5">
           <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-3.5 size-5 text-primary" />
           <input type="search" aria-label="Search Academy lessons, topics, and guides" placeholder="Search lessons, topics, and guides"
@@ -96,6 +100,7 @@ export default function LearnPage() {
             </Link>)}</div>
         </section>}
         {!isPending && !isSignedIn && <p className="mt-6 text-sm text-muted-foreground">A free account saves your progress and unlocks every lesson. <Link to="/login?redirect=%2Flearn" className="text-primary underline">Sign in</Link></p>}
+      <FolkloreLink query="" description="Explore the cultural history behind your Academy lessons, from folk magic to tarot." />
       </main>
     </>
   );

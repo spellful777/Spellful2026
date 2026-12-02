@@ -2,16 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
   <key>NSLocationWhenInUseUsageDescription</key>
 	<string>Spellful uses your location when you request a sky chart for your current position.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Spellful uses your camera when you choose to take a photo or video to share in a post or use as your profile photo.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Spellful uses your microphone when you choose to record a video with sound to share in a post.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Spellful uses the photos and videos you select for posts or your profile photo.</string>
 	<key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>

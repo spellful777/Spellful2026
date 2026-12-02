@@ -1,10 +1,10 @@
 # Spellful on Google Play
 
-The Android client bundles the release branch and uses https://spellful.com for account and community services. The package is `com.spellful.app`, version 1.0 (1), targeting Android 16. A new Play listing must use the same package name.
+The Android client bundles the release branch and uses https://spellful.com for account and community services. The package is `com.spellful.app`, version 1.0 (2), targeting Android 16. A new Play listing must use the same package name.
 
 ## Build and test
 
-Use Java 21, Android SDK platform 36, Node 22 and Python 3 with Pillow. Run `npm ci`, `npx vite build`, and `npx cap sync android`. In `android`, run `./gradlew :app:bundleRelease :app:assembleDebug`. The release AAB is unsigned. Sign it with the owner's Google Play upload key, then validate its signature before the first upload. Keep that key and its backup in owner-controlled secure storage. The debug APK is for device testing. The GitHub workflow also captures the fully rendered guest home and Academy on an Android emulator.
+Use Java 21, Android SDK platform 36, Node 22 and Python 3 with Pillow. Run `npm ci`, `npx vite build`, and `npx cap sync android`. In `android`, run `./gradlew :app:bundleRelease :app:assembleDebug`. The release AAB is unsigned. Sign it with the owner's Google Play upload key, then validate its signature before the first upload. Keep that key and its backup in owner-controlled secure storage. The debug APK is for device testing. The GitHub workflow also captures the fully rendered guest home, Academy and tarot on an Android emulator.
 
 ## Plus configuration
 

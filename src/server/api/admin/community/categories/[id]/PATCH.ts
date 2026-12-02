@@ -7,7 +7,7 @@ import { hasRole } from '@/server/lib/require-role.js';
 
 export default async function handler(req: Request<{ id: string }>, res: Response) {
   const session = await getAuthSession(req);
-  if (!session?.user?.id || !hasRole(session as { user?: Record<string, unknown> }, 'admin')) {
+  if (!session?.user?.id || !hasRole(session as { user?: Record<string, unknown> }, 'moderator')) {
     return res.status(403).json({ error: 'Admin only' });
   }
 

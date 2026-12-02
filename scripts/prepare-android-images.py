@@ -16,3 +16,5 @@ for path in (assets / "media").rglob("*.png"):
 # They aren't referenced by the app or needed in a Play download.
 for path in public.rglob("*.docx"):
     path.unlink()
+for filename in ("Updates .pdf", "Spellful_Website_Upgrade_Requirements.pdf"):
+    (public / "data" / filename).unlink(missing_ok=True)

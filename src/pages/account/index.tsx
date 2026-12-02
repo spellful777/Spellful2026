@@ -115,7 +115,7 @@ export default function AccountPage() {
               <p className="text-sm text-muted-foreground truncate">{user.email}</p>
             )}
           </div>
-          {ent.isPlus && ent.settings?.showSupporterBadge && (
+          {ent.isPlus && (
             <div className="ml-auto flex-shrink-0">
               <SupporterBadge size={18} />
             </div>

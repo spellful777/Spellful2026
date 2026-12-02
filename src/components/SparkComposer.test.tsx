@@ -1,3 +1,4 @@
+import { startSparkReadingDraft, loadSparkReadingDraft, clearSparkReadingDraft } from '@/lib/spark-reading-draft';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -11,6 +12,10 @@ vi.mock('@/lib/auth/auth-client', () => ({
 }));
 vi.mock('@dr.pogodin/react-helmet', () => ({
   Helmet: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('./CommentGifPicker', () => ({
+  CommentGifPicker: ({ onPick }: { onPick: (url: string) => void }) => <button type="button"
+    onClick={() => onPick('https://media.giphy.com/media/moon/giphy.gif')}>Select moon GIF</button>,
 }));
 
 import SparkComposer from './SparkComposer';
@@ -148,16 +153,55 @@ it('preserves standalone navigation to the confirmed post', async () => {
   expect(createPost).toHaveBeenCalledTimes(1);
 });
 
-it('restores the caption from a legacy GIF draft without sending the attachment', async () => {
-  sessionStorage.setItem(draftKey, JSON.stringify({ text: 'Keep my message.', gifUrl: 'https://example.test/moon.gif' }));
+it('keeps GIPHY available without upload storage and lets the member edit a caption after selecting a GIF', async () => {
   const createPost = mount(undefined, { onPublished: vi.fn() });
-  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
-  expect(screen.queryByRole('button', { name: /GIF/i })).not.toBeInTheDocument();
+  const field = screen.getByRole('textbox', { name: 'Your Post' });
+  fireEvent.change(field, { target: { value: 'Before choosing.' } });
+  const choose = screen.getByRole('button', { name: 'Choose a GIF' });
+  expect(choose).toBeEnabled();
+  fireEvent.click(choose);
+  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
+  expect(createPost).not.toHaveBeenCalled();
+  expect(field).toHaveValue('Before choosing.');
+  expect(field).not.toHaveAttribute('readonly');
+  expect(field).toHaveFocus();
+  expect(screen.getByRole('button', { name: 'Photos' })).toBeDisabled();
+  fireEvent.change(field, { target: { value: 'My message with the moon GIF.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
-  await waitFor(() => expect(createPost).toHaveBeenCalledOnce());
-  const payload = JSON.parse(createPost.mock.calls[0][0].body as string);
-  expect(payload.body).toBe('Keep my message.');
-  expect(payload).not.toHaveProperty('gifUrl');
+  await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(createPost.mock.calls[0][0].body as string)).toMatchObject({
+    body: 'My message with the moon GIF.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif', mediaIds: [],
+  });
+});
+
+it('keeps text when removing a GIF and restores GIF and text when reopening the draft', async () => {
+  const onClose = vi.fn();
+  const onPublished = vi.fn();
+  mount(undefined, { onClose, onPublished });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'Keep my message.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close composer' }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(JSON.parse(sessionStorage.getItem(draftKey)!)).toMatchObject({ text: 'Keep my message.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' });
+  cleanup();
+  mount(undefined, { onPublished });
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
+  expect(screen.getByRole('img', { name: 'Member-selected animated GIF' })).toHaveAttribute('src', 'https://media.giphy.com/media/moon/giphy.gif');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove GIF' }));
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
+  expect(screen.queryByRole('img', { name: 'Member-selected animated GIF' })).not.toBeInTheDocument();
+});
+
+it('allows a GIF-only post but waits for an explicit Post action', async () => {
+  const createPost = mount(undefined, { onPublished: vi.fn() });
+  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
+  expect(createPost).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(createPost.mock.calls[0][0].body as string)).toMatchObject({ body: '', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' });
 });
 
 class UploadedRequest {
@@ -187,7 +231,7 @@ it.each([
   await waitFor(() => expect(screen.getByRole('button', { name: 'Remove ' + name })).toBeEnabled());
   expect(createPost).not.toHaveBeenCalled();
   expect(field).toHaveValue('Words before attaching.');
-  expect(screen.queryByRole('button', { name: /GIF/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Choose a GIF' })).toBeDisabled();
   fireEvent.change(field, { target: { value: 'Words with my ' + kind + '.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
   await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
@@ -195,4 +239,37 @@ it.each([
   expect(payload.body).toBe('Words with my ' + kind + '.');
   expect(payload.mediaIds).toHaveLength(1);
   expect(payload.gifUrl).toBeUndefined();
+});
+
+const readingCases: import('@/lib/spark-reading').SparkReading[] = [
+  { type:'horoscope', sign:'Aries', date:'2026-12-01', headline:'A new day', body:'Reflect and begin again.' },
+  { type:'tarot', spreadType:'one-card', includePositions:true, includeInterpretations:false, cards:[{cardId:'the-fool',reversed:false,displayOrder:0}] },
+  { type:'runes', spread:'daily', stones:[{symbol:'ᚠ',reversed:false}] },
+  { type:'natal', ascendant:22, houses:Array.from({length:12},(_,i)=>i*30), planets:Array.from({length:10},(_,i)=>i*30) },
+  { type:'synastry', mode:'romantic', inner:Array.from({length:11},(_,i)=>i*30), outer:Array.from({length:11},(_,i)=>i*31) },
+  { type:'planet', planet:'venus', sign:'Aries' },
+  { type:'numerology', label:'Expression', number:11 },
+  { type:'resource', path:'/spells/candle-ritual', title:'Candle ritual' },
+];
+it.each(readingCases)('publishes a $type result without requiring a caption', async reading => {
+  const id = new URL(startSparkReadingDraft(reading), 'https://spellful.com').searchParams.get('reading')!;
+  const onPublished = vi.fn();
+  const post = mount(undefined, {readingDraft:id, inline:false, onPublished});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Post'})).toBeEnabled());
+  fireEvent.click(screen.getByRole('button',{name:'Post'}));
+  await waitFor(()=>expect(onPublished).toHaveBeenCalledTimes(1));
+  const body = JSON.parse(post.mock.calls[0][0].body as string);
+  expect(body).toMatchObject({type:'spark',body:'',sparkReading:reading});
+  expect(body.audience).toBe(reading.type==='resource'||reading.type==='horoscope'?'public':'coven');
+  expect(loadSparkReadingDraft(id)).toBeNull();
+});
+
+it('keeps a share draft usable if the webview denies session storage', () => {
+  const spy = vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw Error('storage unavailable');});
+  const reading = {type:'resource',title:'Moon Calendar',path:'/moon-calendar'} as const;
+  const id = new URL(startSparkReadingDraft(reading),'https://spellful.com').searchParams.get('reading')!;
+  expect(loadSparkReadingDraft(id)).toEqual(reading);
+  spy.mockRestore();
+  clearSparkReadingDraft(id);
+  expect(loadSparkReadingDraft(id)).toBeNull();
 });

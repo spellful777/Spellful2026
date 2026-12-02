@@ -10,7 +10,6 @@ import { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/lib/team-identity';
  * without touching the live database, leaving the two out of sync.
  */
 import mysql from 'mysql2/promise';
-import { insertMissingHerbs } from './herb-catalog.mjs';
 import categories from './community-categories.json';
 import { getDatabaseCredentials } from './config.js';
 
@@ -2037,21 +2036,6 @@ export async function runStartupMigration(): Promise<void> {
       SELECT SHA2(LOWER(REGEXP_SUBSTR(answer,'^[^.!?]+[.!?]')),256) FROM owl_interactions
       WHERE kind='welcome' OR answer LIKE 'Welcome to the Coven!%'`);
     await conn.commit();
-    // Populate an empty catalog once. Existing moderation decisions take precedence.
-    await conn.beginTransaction();
-    try {
-      const [migration] = await conn.execute<mysql.ResultSetHeader>(
-        "INSERT IGNORE INTO spellful_data_migrations (name) VALUES ('initial_herb_catalog')"
-      );
-      if (migration.affectedRows) {
-        const [herbs] = await conn.execute<mysql.RowDataPacket[]>('SELECT id FROM herbs LIMIT 1 FOR UPDATE');
-        if (!herbs.length) await insertMissingHerbs(conn);
-      }
-      await conn.commit();
-    } catch (error) {
-      await conn.rollback();
-      console.error('Herb catalog initialization failed', (error as Error).message);
-    }
     // Preserve the owl's ID so its existing conversations, cases and friendships stay linked.
     // Only the system row may be renamed. A collision with a member must fail visibly.
     const [owlRows] = await conn.execute<mysql.RowDataPacket[]>('SELECT id FROM user WHERE id = ?', [OWL_ID]);

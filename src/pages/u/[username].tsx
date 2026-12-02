@@ -1,10 +1,9 @@
 import BigThreeSummary from '@/components/BigThreeSummary';
-import { SupporterBadge } from '@/components/SupporterBadge';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FollowMember from '@/components/FollowMember';
 import { findTopic, topicPath } from '@/lib/spark-topics';
 import { ProfileActivity, type ProfileTab } from '@/components/ProfileActivity';
-import { ACCENTS } from '@/lib/profile-look';
+import { profileAppearance } from '@/lib/profile-appearance';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import { ChevronDown, Bookmark, Bell, Pencil, SlidersHorizontal, CirclePlus, Play } from 'lucide-react';
 /**
@@ -30,7 +29,7 @@ import { ChevronDown, Bookmark, Bell, Pencil, SlidersHorizontal, CirclePlus, Pla
  * Preview mode: ?preview=guest|member|blocked  (owner-only; forwarded to API)
  */
 import { uploadedMediaUrl } from '@/lib/native-api';
-import { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, Link, useLoaderData, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
@@ -57,7 +56,6 @@ import { user_profile as pageContent } from 'virtual:content';
 
 type Profile = {
   authorOfficial?: boolean;
-  showSupporterBadge?: boolean;
   id: string;
   name: string | null;
   username: string | null;
@@ -92,6 +90,7 @@ type Profile = {
 };
 
 type ProfileData = {
+  starterProfile?: boolean;
   latestPosts?: FeaturedPost[];
   profile: Profile;
   connectionStatus: string | null;
@@ -197,15 +196,6 @@ const COVER_PRESET_IMAGES: Record<string, string> = {
   void:      DEFAULT_COVER,
 };
 
-// Profile theme CSS variable overrides — must match THEME_OVERRIDES in account/profile.tsx
-const THEME_OVERRIDES: Record<string, CSSProperties> = {
-  celestial: { '--profile-accent': 'hsl(259 39% 76%)',  '--profile-bg': 'hsl(259 39% 10%)' } as CSSProperties,
-  forest:    { '--profile-accent': 'hsl(74 54% 54%)',   '--profile-bg': 'hsl(120 20% 8%)' } as CSSProperties,
-  lunar:     { '--profile-accent': 'hsl(259 20% 64%)',  '--profile-bg': 'hsl(248 30% 8%)' } as CSSProperties,
-  gothic:    { '--profile-accent': 'hsl(0 0% 80%)',     '--profile-bg': 'hsl(0 0% 5%)' } as CSSProperties,
-  cottage:   { '--profile-accent': 'hsl(74 54% 54%)',   '--profile-bg': 'hsl(80 15% 8%)' } as CSSProperties,
-  crystal:   { '--profile-accent': 'hsl(44 54% 54%)',   '--profile-bg': 'hsl(270 30% 9%)' } as CSSProperties,
-};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -447,22 +437,32 @@ export default function UserProfilePage() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
-  // Fetch all profile data in parallel
+  // Resolve the member first; only customized profiles need section requests.
   useEffect(() => {
     if (!username) return;
     setLoading(true);
     setError(null);
+    setProfileData(null);
     setCovenError('');
     const controller = new AbortController();
     const { signal } = controller;
-    const u = encodeURIComponent(username);
     const pq = previewMode ? `?preview=${encodeURIComponent(previewMode)}` : '';
 
-    Promise.all([
-      fetch(`/api/profile/${u}${pq}`, { signal }).then(response => {
-        if (!response.ok && response.status !== 403 && response.status !== 404) throw Error('Profile service unavailable');
-        return response.json();
-      }),
+    fetch(`/api/profile/${encodeURIComponent(username)}${pq}`, { signal }).then(response => {
+      if (!response.ok && response.status !== 403 && response.status !== 404) throw Error('Profile service unavailable');
+      return response.json();
+    }).then(async pd => {
+      if (signal.aborted) return;
+      if (pd?.error) { setError(pd.error); setLoading(false); return; }
+      if (!pd?.profile) throw Error('Invalid profile response');
+      if (pd.starterProfile) {
+        setProfileData(pd);
+        setLoading(false);
+        return;
+      }
+      // Old links containing account IDs must use the resolved username for sections.
+      const u = encodeURIComponent(pd.profile.username || username);
+      const [id, gal, feat, col, mil, snd, gb] = await Promise.all([
       fetch(`/api/profile/${u}/identity${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/gallery${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/featured${pq}`, { signal }).then(r => r.ok ? r.json() : null),
@@ -470,9 +470,8 @@ export default function UserProfilePage() {
       fetch(`/api/profile/${u}/milestones${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/soundscapes${pq}`, { signal }).then(r => r.ok ? r.json() : null),
       fetch(`/api/profile/${u}/guestbook${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-    ]).then(([pd, id, gal, feat, col, mil, snd, gb]) => {
+      ]);
       if (signal.aborted) return;
-      if (pd?.error) { setError(pd.error); setLoading(false); return; }
       setProfileData(pd);
       const identityFields = Object.fromEntries((id?.fields ?? []).map((field: { fieldKey: string; value: string }) => [field.fieldKey, field.value]));
       setIdentity(id?.identity ?? {
@@ -497,6 +496,7 @@ export default function UserProfilePage() {
   }, [username, previewMode, viewerId, audienceVersion]);
 
   const acceptedConnection = profileData?.connectionStatus === 'accepted';
+  const starterProfile = !!profileData?.starterProfile;
 
   useEffect(() => {
     if (!profileUrl || loading || error || covenActionLoading || previewMode) return;
@@ -510,7 +510,7 @@ export default function UserProfilePage() {
         const updated = response.ok ? await response.json() as ProfileData : null;
         if (controller.signal.aborted) return;
         if (updated) {
-          if ((updated.connectionStatus === 'accepted') !== acceptedConnection) {
+          if (!!updated.starterProfile !== starterProfile || (updated.connectionStatus === 'accepted') !== acceptedConnection) {
             setLoading(true);
             setAudienceVersion(version => version + 1);
           } else {
@@ -533,7 +533,7 @@ export default function UserProfilePage() {
       clearInterval(timer);
       window.removeEventListener('focus', updateRelationships);
     };
-  }, [profileUrl, viewerId, loading, error, covenActionLoading, previewMode, acceptedConnection]);
+  }, [profileUrl, viewerId, loading, error, covenActionLoading, previewMode, acceptedConnection, starterProfile]);
 
   async function handleCovenAction() {
     if (!profileData || covenActionLoading) return;
@@ -585,7 +585,7 @@ export default function UserProfilePage() {
     if (!guestbookText.trim() || !username) return;
     setGuestbookSubmitting(true);
     try {
-      const r = await fetch(`/api/profile/${encodeURIComponent(username)}/guestbook`, {
+      const r = await fetch(`/api/profile/${encodeURIComponent(profileData?.profile.username || username)}/guestbook`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: guestbookText.trim() }),
@@ -632,6 +632,33 @@ export default function UserProfilePage() {
     );
   }
 
+  if (profileData.starterProfile) {
+    const basic = profileData.profile;
+    const name = basic.name || 'Spellful member';
+    return (
+      <main className="min-h-screen bg-background px-4 pt-12">
+        <Helmet>
+          <title>Member profile — Spellful</title>
+          <meta name="robots" content="noindex,nofollow" />
+        </Helmet>
+        <section className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+          <div className="mb-4 flex justify-center"><AvatarWithFrame src={basic.image} size={88} alt="" /></div>
+          <h1 className="break-words font-heading text-2xl text-foreground">{name}</h1>
+          {profileData.isOwn && <Button asChild className="mt-6"><Link to="/account/edit-profile">Edit profile</Link></Button>}
+          {!profileData.isOwn && viewerId && <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setShowReportModal(true)}>Report</Button>
+            <Button variant="ghost" size="sm" onClick={() => setShowBlockSheet(true)}>Block</Button>
+          </div>}
+          <div className="mt-4"><Button variant="outline" onClick={() => navigate(-1)}>Go Back</Button></div>
+        </section>
+        {showBlockSheet && <BlockUserSheet open={showBlockSheet} onOpenChange={setShowBlockSheet}
+          userId={basic.id} displayName={name} onBlocked={() => navigate('/')} />}
+        {showReportModal && <ReportModal open={showReportModal} onClose={() => setShowReportModal(false)}
+          targetType="profile" targetId={basic.id} />}
+      </main>
+    );
+  }
+
   const { profile, connectionStatus, isOwn, covenCount, followerCount, followingCount, isFollowing, canViewFollowing, canRequestCoven } = profileData;
   const isCovenMember = connectionStatus === 'accepted';
 
@@ -663,8 +690,7 @@ export default function UserProfilePage() {
   }) : [];
   const renderSocial = (items: typeof links) => items.map(({ platform, url }) => <a key={platform} href={url}
     target="_blank" rel="noopener noreferrer"><SocialIcon platform={platform} /><span>{platform}</span></a>);
-  const theme = THEME_OVERRIDES[profile.profileTheme ?? ''];
-  const chosenAccent = ACCENTS.find(item => item.key === profile.accentColor)?.color;
+  const appearance = profileAppearance(profile.profileTheme, profile.accentColor, profile.profileLayout);
   const featured = profile.featuredAbout;
   const playlist = featured?.kind === 'playlist' && (isOwn || profile.profileSections?.find(item => item.id === 'soundscapes')?.enabled !== false) ? soundscapes.find(item => Number(item.id) === featured.id && item.url) : null;
   const canInteract = !!viewerId && !previewMode;
@@ -687,8 +713,8 @@ export default function UserProfilePage() {
         <meta name="twitter:card" content="summary" />
       </Helmet>
 
-      <main className="member-profile" data-layout={profile.profileLayout}
-        style={{ ...theme, ...(chosenAccent ? { '--profile-accent': chosenAccent } : {}) } as CSSProperties}>
+      <main className="member-profile" data-theme={appearance.theme} data-layout={appearance.layout}
+        style={appearance.style}>
         <header className="profile-hero">
           <div className="profile-cover" style={coverStyle} />
           <div className="profile-hero-options">
@@ -739,11 +765,11 @@ export default function UserProfilePage() {
           <div className="profile-identity">
             <div className="profile-framed-avatar">
               <AvatarWithFrame src={profile.image} avatarPreset={profile.avatarPreset ?? undefined}
-                frameKey={profile.avatarFrame ?? ''} size={66} isPlus alt={displayName} />
+                frameKey={profile.avatarFrame ?? ''} size={appearance.layout === 'compact' ? 58 : appearance.layout === 'immersive' ? 96 : 66} isPlus alt={displayName} />
               {!profile.hideOnlineStatus && !previewMode && <span className="absolute bottom-1 right-1"><OnlineDot userId={profile.id} /></span>}
             </div>
             <div className="profile-title-row">
-              <h1>{displayName}<OfficialAccountBadge official={profile.authorOfficial} />{profile.showSupporterBadge && <SupporterBadge size={16} className="ml-1 align-middle" />}</h1>
+              <h1>{displayName}<OfficialAccountBadge official={profile.authorOfficial} /></h1>
               {isOwn && <div className="profile-edit-links">
                 <Link to="/account/edit-profile"><Pencil size={15} /> Edit profile</Link>
                 <Link className="profile-gold" to="/account/profile"><SlidersHorizontal size={15} /> Profile Studio</Link>
@@ -834,7 +860,7 @@ export default function UserProfilePage() {
           )}
 
           {/* ── MODULE 1 + Magical Identity ─────────────────────────────── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="profile-about-inner grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* About My Path */}
             {(showBio || showLocation || profile.profileStatus || profile.witchPath) && (
               <RealmSection title="About My Path ✨" icon={<BookOpen className="w-4 h-4" />} id="about-path">

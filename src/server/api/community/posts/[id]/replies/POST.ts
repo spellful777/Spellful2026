@@ -8,7 +8,7 @@ import { replyPreviewFields } from '@/server/lib/reply-preview.js';
 import { replyPermission } from '@/server/lib/conversation-settings.js';
 import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
 import { notifyConversationReply } from '@/server/lib/community-conversation-notification.js';
-import { SPARK_COMMENT_LIMIT } from '@/lib/spark-comments';
+import { SPARK_COMMENT_LIMIT, commentGifUrl } from '@/lib/spark-comments';
 import { countSparkCharacters, sparkBodyHtml } from '@/lib/sparks';
 import { renderSharedReading, sharedReadingSchema } from '@/lib/shared-reading';
 import { notifyCommunityFollowUp } from '@/server/lib/community-follow-up.js';
@@ -50,8 +50,10 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       !mediaIds.every(isSparkMediaId) || new Set(mediaIds).size !== mediaIds.length) {
     return res.status(400).json({ error: 'Invalid reply attachments.' });
   }
-  if (rawGif != null) return res.status(400).json({ error: 'GIF attachments are no longer supported.' });
-  if (typeof body !== 'string' || (!body.trim() && !mediaIds.length && sharedReading === undefined)) {
+  const gifUrl = commentGifUrl(rawGif);
+  if (rawGif != null && !gifUrl) return res.status(400).json({ error: 'Invalid GIF link' });
+  if (gifUrl && mediaIds.length) return res.status(400).json({ error: 'Choose one GIF, photos, or one video.' });
+  if (typeof body !== 'string' || (!body.trim() && !gifUrl && !mediaIds.length && sharedReading === undefined)) {
     return res.status(400).json({ error: 'body is required' });
   }
   if (spark && countSparkCharacters(body) > SPARK_COMMENT_LIMIT) {
@@ -112,6 +114,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       userId: session.user.id,
       parentId: parentId ?? null,
       body: followUp ? `<p><strong>Author follow-up</strong></p>${replyBody}${readingHtml}` : replyBody,
+      gifUrl,
       sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
       suppressLinkPreview: suppressLinkPreview === true,
       depth,

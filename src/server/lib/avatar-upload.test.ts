@@ -10,10 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ session: vi.fn(), entitlement: vi.fn(), set: vi.fn(), where: vi.fn() }));
 vi.mock('./auth-session.js', () => ({ getAuthSession: mocks.session }));
 vi.mock('./plus-entitlement.js', () => ({ getEntitlement: mocks.entitlement }));
-vi.mock('@/server/db/client.js', () => ({ db: {
-  update: () => ({ set: mocks.set }),
-  execute: async () => [[{ referenced: 1 }]],
-} }));
+vi.mock('@/server/db/client.js', () => ({ db: { update: () => ({ set: mocks.set }) } }));
 import uploadAvatar from '../api/account/avatar/POST';
 import { MAX_AVATAR_BYTES, readAvatar } from './avatar-upload';
 
@@ -69,7 +66,7 @@ describe('device avatar uploads', { timeout: 20_000 }, () => {
     expect(image.status).toBe(200);
     expect(image.headers['content-type']).toContain('image/png');
     expect(image.headers['x-content-type-options']).toBe('nosniff');
-    expect(image.headers['cache-control']).toBe('private, no-store');
+    expect(image.headers['cache-control']).toContain('immutable');
     expect(image.body.subarray(1, 4).toString()).toBe('PNG');
     expect(image.body.readUInt32BE(16)).toBe(512);
     expect(image.body.readUInt32BE(20)).toBe(512);
@@ -104,7 +101,7 @@ describe('device avatar uploads', { timeout: 20_000 }, () => {
     expect(upload.headers['access-control-allow-origin']).toBeUndefined();
   });
 
-  it.each(otherPhotos.filter(photo => photo.extension !== 'gif'))('decodes a genuine $extension photo into a browser-compatible avatar', async ({ extension, data }) => {
+  it.each(otherPhotos)('decodes a genuine $extension photo into a browser-compatible avatar', async ({ extension, data }) => {
     const result = await request(app).post('/api/account/avatar')
       .attach('avatar', Buffer.from(data, 'base64'), 'device-photo.' + extension);
     expect(result.status, JSON.stringify(result.body)).toBe(200);
@@ -112,13 +109,6 @@ describe('device avatar uploads', { timeout: 20_000 }, () => {
     expect(image.headers['content-type']).toContain('image/png');
     expect(image.body.readUInt32BE(16)).toBe(512);
     expect(image.body.readUInt32BE(20)).toBe(512);
-  });
-
-  it('rejects GIF bytes even if the upload uses a PNG filename', async () => {
-    const gif = otherPhotos.find(photo => photo.extension === 'gif')!;
-    const result = await request(app).post('/api/account/avatar')
-      .attach('avatar', Buffer.from(gif.data, 'base64'), 'device-photo.png');
-    expect(result.status).toBe(415);
   });
 
   it('rejects forged image data and does not silently rename HEIC bytes to JPEG', async () => {
