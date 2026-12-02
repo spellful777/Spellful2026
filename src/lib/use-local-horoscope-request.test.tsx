@@ -18,18 +18,14 @@ describe('horoscope refresh', () => {
   it('refreshes on focus after the device day or time zone changes', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-02T00:03:00Z'));
-    const original = Intl.DateTimeFormat.prototype.resolvedOptions;
-    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
-      .mockImplementation(function (this: Intl.DateTimeFormat) {
-        return { ...original.call(this), timeZone: 'America/Phoenix' };
-      });
-    const { result } = renderHook(() => useLocalHoroscopeRequest());
+    let zone = 'America/Phoenix';
+    const read = (now = new Date()) => deviceHoroscopeRequest(now, zone);
+    const { result } = renderHook(() => useLocalHoroscopeRequest(read));
     expect(result.current.date).toBe('2026-12-01');
-    spy.mockImplementation(function (this: Intl.DateTimeFormat) {
-      return { ...original.call(this), timeZone: 'Asia/Tokyo' };
-    });
+    zone = 'Asia/Tokyo';
     act(() => { window.dispatchEvent(new Event('focus')); });
     expect(result.current.date).toBe('2026-12-02');
-    expect(result.current.url).toBe(deviceHoroscopeRequest().url);
+    expect(result.current.timeZone).toBe('Asia/Tokyo');
+    expect(result.current.url).toBe(read().url);
   });
 });
