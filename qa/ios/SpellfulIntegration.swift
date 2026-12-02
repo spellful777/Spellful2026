@@ -70,16 +70,17 @@ final class SpellfulIntegration: XCTestCase {
             XCTFail("The native Plus page must show the localized monthly subscription price.")
             return
         }
-        let screenshot = XCUIScreen.main.screenshot()
-        let pixels = try XCTUnwrap(screenshot.image.cgImage)
+        let window = try XCTUnwrap(web.window)
+        let scene = try XCTUnwrap(window.windowScene)
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
+        format.scale = scene.screen.scale
         format.opaque = true
         format.preferredRange = .standard
-        let size = CGSize(width: pixels.width, height: pixels.height)
-        let bytes = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
-            screenshot.image.draw(in: CGRect(origin: .zero, size: size))
+        var rendered = false
+        let bytes = UIGraphicsImageRenderer(bounds: window.bounds, format: format).pngData { _ in
+            rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
+        XCTAssertTrue(rendered, "The app window must finish rendering its purchase screen.")
         let attachment = XCTAttachment(data: bytes, uniformTypeIdentifier: "public.png")
         attachment.name = "Spellful-Plus-monthly-review"
         attachment.lifetime = .keepAlways
