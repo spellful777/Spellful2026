@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-02T00:03:00Z'));
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); });
 
 describe('daily horoscope API local calendar day', () => {
   it('generates the actual December 1 content for Phoenix while Tokyo receives December 2', async () => {
