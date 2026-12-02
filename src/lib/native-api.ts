@@ -58,7 +58,10 @@ if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
       /^\/api\/(conversations|messages|groups|presence|profile|keys|message-requests)(?:\/|$)/.test(url.pathname);
     const gifConfigRead = method === 'GET' && url.pathname === '/api/community/gif-gallery';
     const tourWrite = method === 'PUT' && url.pathname === '/api/account/member-tour';
-    if ((authPath || sessionRead || gifConfigRead || tourWrite) && (local || url.origin === apiOrigin)) {
+    // Keep JSON-only horoscope and feed requests on the native session transport.
+    const feedJson = (method === 'GET' && (/^\/api\/community\/posts(?:\/\d+)?$/.test(url.pathname) || url.pathname === '/api/horoscope/today'))
+      || (method === 'POST' && url.pathname === '/api/community/posts');
+    if ((authPath || sessionRead || gifConfigRead || tourWrite || feedJson) && (local || url.origin === apiOrigin)) {
       const target = apiOrigin + url.pathname + url.search;
       const request = input instanceof Request ? new Request(input, init) : new Request(target, init);
       return fetchNativeJson(target, request);
