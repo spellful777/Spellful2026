@@ -1,3 +1,4 @@
+import { startSparkReadingDraft, loadSparkReadingDraft, clearSparkReadingDraft } from '@/lib/spark-reading-draft';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -238,4 +239,37 @@ it.each([
   expect(payload.body).toBe('Words with my ' + kind + '.');
   expect(payload.mediaIds).toHaveLength(1);
   expect(payload.gifUrl).toBeUndefined();
+});
+
+const readingCases: import('@/lib/spark-reading').SparkReading[] = [
+  { type:'horoscope', sign:'Aries', date:'2026-12-01', headline:'A new day', body:'Reflect and begin again.' },
+  { type:'tarot', spreadType:'one-card', includePositions:true, includeInterpretations:false, cards:[{cardId:'the-fool',reversed:false,displayOrder:0}] },
+  { type:'runes', spread:'daily', stones:[{symbol:'ᚠ',reversed:false}] },
+  { type:'natal', ascendant:22, houses:Array.from({length:12},(_,i)=>i*30), planets:Array.from({length:10},(_,i)=>i*30) },
+  { type:'synastry', mode:'romantic', inner:Array.from({length:11},(_,i)=>i*30), outer:Array.from({length:11},(_,i)=>i*31) },
+  { type:'planet', planet:'venus', sign:'Aries' },
+  { type:'numerology', label:'Expression', number:11 },
+  { type:'resource', path:'/spells/candle-ritual', title:'Candle ritual' },
+];
+it.each(readingCases)('publishes a $type result without requiring a caption', async reading => {
+  const id = new URL(startSparkReadingDraft(reading), 'https://spellful.com').searchParams.get('reading')!;
+  const onPublished = vi.fn();
+  const post = mount(undefined, {readingDraft:id, inline:false, onPublished});
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Post'})).toBeEnabled());
+  fireEvent.click(screen.getByRole('button',{name:'Post'}));
+  await waitFor(()=>expect(onPublished).toHaveBeenCalledTimes(1));
+  const body = JSON.parse(post.mock.calls[0][0].body as string);
+  expect(body).toMatchObject({type:'spark',body:'',sparkReading:reading});
+  expect(body.audience).toBe(reading.type==='resource'||reading.type==='horoscope'?'public':'coven');
+  expect(loadSparkReadingDraft(id)).toBeNull();
+});
+
+it('keeps a share draft usable if the webview denies session storage', () => {
+  const spy = vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw Error('storage unavailable');});
+  const reading = {type:'resource',title:'Moon Calendar',path:'/moon-calendar'} as const;
+  const id = new URL(startSparkReadingDraft(reading),'https://spellful.com').searchParams.get('reading')!;
+  expect(loadSparkReadingDraft(id)).toEqual(reading);
+  spy.mockRestore();
+  clearSparkReadingDraft(id);
+  expect(loadSparkReadingDraft(id)).toBeNull();
 });
