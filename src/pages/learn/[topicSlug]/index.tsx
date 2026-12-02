@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { samplePath, sampleTitle } from '@/lib/academy-catalog';
 import { Link, useParams } from 'react-router';
@@ -64,6 +65,7 @@ export default function AcademyTopicPage() {
                 <h1 className="text-4xl md:text-5xl mb-2" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
                   {topic.title}
                 </h1>
+                <div className="mb-3"><ResourceFeedShare path={'/learn/' + topic.slug} title={topic.title} /></div>
                 <p className="text-base mb-3" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
                   {topic.subtitle}
                 </p>

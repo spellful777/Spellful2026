@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import shadowWorkWordmark from "@/assets/shadow-work-wordmark.png";
@@ -380,6 +381,7 @@ export default function ShadowWorkPage() {
           Get curious about the parts of yourself you tend to tuck away. Start
           with one small moment from your day.
         </p>
+        <ResourceFeedShare path="/shadow-work" title="Shadow Work guide" />
       </header>
       <Guide />
       {isPending && !user ? (

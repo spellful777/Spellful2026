@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import FolkloreLink from '@/components/FolkloreLink';
 import { CovenConversation } from '@/components/CovenConversation';
 import { useEffect } from 'react';
@@ -111,6 +112,7 @@ export default function ResourcesPage() {
             <p className="resource-kicker">Spellful Resources</p>
             <h1>{resources.hero.title}</h1>
             <p>{resources.hero.subtitle}</p>
+            <ResourceFeedShare path="/resources" title="Spellful Resources" />
             <nav aria-label="Resource topics">
               {topics.map(([id, name]) => (
                 <Link

@@ -1,0 +1,39 @@
+name: Spellful feed-sharing regression checks
+on:
+  push:
+    branches: [fix/unified-feed-sharing-20261201]
+  pull_request:
+    paths:
+      - 'src/lib/spark-reading*'
+      - 'src/lib/feed-resource.ts'
+      - 'src/lib/community-draft-token.ts'
+      - 'src/components/*FeedShare.tsx'
+      - 'src/components/SparkComposer*'
+      - 'src/server/api/community/posts/POST*'
+      - '.github/workflows/feed-sharing-regression.yml'
+permissions:
+  contents: read
+concurrency:
+  group: feed-sharing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check
+      - name: Verify feed sharing, post creation and privacy
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/lib/spark-reading.test.ts
+          src/components/SparkComposer.test.tsx
+          src/server/api/community/posts/POST.feed-sharing.test.ts
+          src/server/lib/spark-sharing.test.ts
+          src/server/lib/spark-privacy.test.ts
+      - run: npm run build

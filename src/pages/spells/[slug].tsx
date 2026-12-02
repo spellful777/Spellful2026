@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -668,6 +669,7 @@ export default function SpellDetailPage() {
                   </p>
                 )}
 
+                <div className="mb-4"><ResourceFeedShare path={'/spells/' + spell.slug} title={spell.title} /></div>
                 {/* Meta row */}
                 <div className="flex flex-wrap gap-4 mb-4">
                   <span className="flex items-center gap-1.5 text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>

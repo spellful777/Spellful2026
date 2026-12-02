@@ -1,3 +1,4 @@
+import { feedResourceSchema, resourceTopic, type FeedResource } from './feed-resource';
 import { z } from 'zod';
 import { ALL_RUNES } from './rune-data';
 import { SPREADS } from './tarot-data';
@@ -45,9 +46,11 @@ const numerology = z.object({
   type: z.literal('numerology'), label: z.enum(['Life Path', 'Expression']),
   number: z.number().int().refine(n => (n >= 1 && n <= 9) || [11,22,33].includes(n)),
 }).strict();
-export type SparkReading = z.infer<typeof synastry> | z.infer<typeof runes> | z.infer<typeof planetReading> | z.infer<typeof numerology> | z.infer<typeof natal> | z.infer<typeof sharedReadingSchema> | SharedHoroscope;
+export type SparkReading = z.infer<typeof synastry> | z.infer<typeof runes> | z.infer<typeof planetReading> | z.infer<typeof numerology> | z.infer<typeof natal> | z.infer<typeof sharedReadingSchema> | SharedHoroscope | FeedResource;
 
 export function parseSparkReading(value: unknown): SparkReading | null {
+  const resource = feedResourceSchema.safeParse(value);
+  if (resource.success) return resource.data;
   const rune = runes.safeParse(value);
   if (rune.success) {
     const {spread,stones}=rune.data;
@@ -72,4 +75,18 @@ export function parseSparkReading(value: unknown): SparkReading | null {
   if (!spread || !tarot.data.includePositions || tarot.data.cards.length !== spread.positions.length ||
     tarot.data.cards.some(card => card.displayOrder >= spread.positions.length)) return null;
   return projectTarot(tarot.data) ? tarot.data : null;
+}
+
+export function readingTopic(reading: SparkReading | null | undefined): string {
+  if (!reading) return '';
+  switch (reading.type) {
+    case 'resource': return resourceTopic(reading.path) ?? '';
+    case 'tarot': return 'Tarot';
+    case 'runes': return 'Runes';
+    case 'numerology': return 'Numerology';
+    default: return 'Astrology';
+  }
+}
+export function defaultReadingAudience(reading: SparkReading | null | undefined): 'public' | 'coven' {
+  return reading?.type === 'resource' || reading?.type === 'horoscope' ? 'public' : 'coven';
 }

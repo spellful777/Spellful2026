@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { CovenConversation } from '@/components/CovenConversation';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -156,6 +157,7 @@ function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?:
                 <p className="text-base mt-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                   {lesson.subtitle}
                 </p>
+                <div className="mt-3"><ResourceFeedShare path={'/learn/' + topic.slug + '/' + lesson.slug} title={lesson.title} /></div>
               </div>
 
               <button
