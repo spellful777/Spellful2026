@@ -6,7 +6,6 @@ import { readPeople } from './PeopleDiscovery';
 import { AvatarBubble, type ActiveUser } from './ActiveNowStrip';
 import type { CommunityPost } from '@/hooks/useCommunity';
 import { SPARK_TOPICS, topicPath } from '@/lib/spark-topics';
-import socialLogo from '@/assets/spellful-social.webp';
 import '@/styles/explore-social.css';
 
 interface Friend extends ActiveUser { online: boolean }
@@ -46,7 +45,7 @@ function Friends({ viewer }: { viewer: string }) {
 
   if (friends.isError) return <button className="social-text-link" onClick={() => void friends.refetch()}>Retry loading friends</button>;
   if (friends.isPending) return <p className="social-message" role="status">Loading your Coven…</p>;
-  if (!friends.data.friends.length) return <Link className="social-text-link" to="/explore/people"><UsersRound size={17}/> Find Coven friends</Link>;
+  if (!friends.data.friends.length) return null;
 
   return <nav className="social-friends" aria-label="Coven friends">
     {friends.data.friends.map(friend => <AvatarBubble key={friend.id} user={friend} online={friend.online}/>)}
@@ -91,7 +90,7 @@ export default function ExploreSocial({ viewer }: { viewer?: string }) {
   if (params.get('tab') === 'people') return <Navigate replace to="/explore/people"/>;
   return <section className="explore-social" aria-labelledby="explore-social-title">
     <header className="explore-social-header">
-      <h1 id="explore-social-title"><img src={socialLogo} alt="Spellful Social" width="146" height="65"/></h1>
+      <h2 id="explore-social-title" className="explore-community-title">Discover your Coven</h2>
       <div className="social-utilities">
         <button ref={searchButton} aria-expanded={searchOpen} aria-controls="explore-social-search" aria-label="Search the community"
           onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}>{searchOpen ? <X size={19}/> : <Search size={19}/>}</button>
@@ -108,12 +107,31 @@ export default function ExploreSocial({ viewer }: { viewer?: string }) {
         <Link className="social-text-link" to="/explore/people">Discover people</Link>}
     </div>}
 
-    {viewer ? <Friends viewer={viewer}/> : <Link className="social-text-link" to="/explore/people"><UsersRound size={17}/> Discover people</Link>}
-
-    {leading && <Link className="social-trend-link" to={leading.href}><TrendingUp size={16} aria-hidden="true"/>
-      <span>Trending in Coven · {leading.label}</span></Link>}
-    {trends.isError && <button className="social-text-link" onClick={() => void trends.refetch()}>Retry trending topic</button>}
-    {(searchOpen || showTopics) && (<button className="social-topics-toggle" aria-expanded={showTopics} onClick={toggleTopics}>Topics <ChevronDown size={14}/></button>)}
+    <div className="explore-community-grid">
+      <Link className="explore-community-card" to="/explore/people">
+        <UsersRound size={23} aria-hidden="true" />
+        <span className="explore-community-name">Discover People</span>
+        <span className="explore-community-caption">Grow your Coven</span>
+      </Link>
+      {leading ? (
+        <Link className="explore-community-card" to={leading.href}>
+          <TrendingUp size={23} aria-hidden="true" />
+          <span className="explore-community-name">Cosmic Pulse</span>
+          <span className="explore-community-caption">{leading.label}</span>
+        </Link>
+      ) : (
+        <button type="button" className="explore-community-card"
+          aria-expanded={trends.isError ? undefined : showTopics}
+          onClick={() => trends.isError ? void trends.refetch() : toggleTopics()}>
+          <TrendingUp size={23} aria-hidden="true" />
+          <span className="explore-community-name">Cosmic Pulse</span>
+          <span className="explore-community-caption">{trends.isError ? 'Retry trending topics' : trends.isPending ? 'Browse community topics' : 'Explore conversations'}</span>
+        </button>
+      )}
+    </div>
+    {viewer && <Friends viewer={viewer}/>}
+    <button type="button" className="social-topics-toggle explore-browse-topics" aria-expanded={showTopics}
+      onClick={toggleTopics}>Browse topics <ChevronDown size={14} aria-hidden="true" /></button>
     {showTopics && <nav aria-label="All community topics" className="explore-topic-list">
       {SPARK_TOPICS.map(topic => <Link key={topic} to={topicPath(topic)}><Hash size={14}/>{topic}</Link>)}
     </nav>}
