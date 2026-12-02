@@ -14,8 +14,7 @@ export function horoscopeDate(now: Date, timeZone: unknown): string {
   }
 }
 
-export function deviceHoroscopeRequest(now = new Date()) {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+export function deviceHoroscopeRequest(now = new Date(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC') {
   return {
     timeZone,
     date: horoscopeDate(now, timeZone),
