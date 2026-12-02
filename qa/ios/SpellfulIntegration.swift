@@ -40,6 +40,52 @@ final class SpellfulIntegration: XCTestCase {
         XCTAssertEqual(result as? String, "passed")
     }
 
+    func testCapturePlusReviewScreen() async throws {
+        let catalog = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Spellful", withExtension: "storekit"))
+        let store = try SKTestSession(contentsOf: catalog)
+        store.resetToDefaultState()
+        store.disableDialogs = true
+        let web = try await appWebView()
+        defer { withExtendedLifetime(store) {} }
+        let ready = try await web.callAsyncJavaScript("""
+            const wait = () => new Promise(resolve => setTimeout(resolve, 250));
+            for (let attempt = 0; attempt < 200; attempt++) {
+              const link = document.querySelector('a[href="/plus"]');
+              if (link) { link.click(); break; }
+              await wait();
+            }
+            for (let attempt = 0; attempt < 200; attempt++) {
+              const button = document.querySelector('button[aria-label="Subscribe to Spellful Plus"]');
+              if (location.pathname === '/plus' && button && !button.disabled &&
+                  button.textContent.includes('4.99') && button.textContent.includes('/month')) {
+                button.scrollIntoView({ block: 'center', behavior: 'instant' });
+                await new Promise(resolve => setTimeout(resolve, 1200));
+                return true;
+              }
+              await wait();
+            }
+            return false;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        guard ready as? Bool == true else {
+            XCTFail("The native Plus page must show the localized monthly subscription price.")
+            return
+        }
+        let screenshot = XCUIScreen.main.screenshot()
+        let pixels = try XCTUnwrap(screenshot.image.cgImage)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        let size = CGSize(width: pixels.width, height: pixels.height)
+        let bytes = UIGraphicsImageRenderer(size: size, format: format).pngData { _ in
+            screenshot.image.draw(in: CGRect(origin: .zero, size: size))
+        }
+        let attachment = XCTAttachment(data: bytes, uniformTypeIdentifier: "public.png")
+        attachment.name = "Spellful-Plus-monthly-review"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func testAuthenticatedMessaging() async throws {
         let fixtures = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "accounts", withExtension: "json"))
         let accounts = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures))

@@ -1,0 +1,69 @@
+name: Check Spellful Plus and capture its review screenshot
+on:
+  push:
+    branches: [release/ios-live-20261202]
+    paths: ['.github/workflows/plus-review.yml', 'qa/ios/SpellfulIntegration.swift']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plus:
+    runs-on: macos-26-intel
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Restore the verified public web package and sync its client to iOS
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const saved = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          const expected = {
+            revision: '97ac9cf15dd51cac57629bb765f47eefe8c0f70e',
+            packageSha256: 'abb257fe9d126d7fb16b491fb5fb29a3d986b32283a1dbcdbe11576650de1b95'
+          };
+          assert.deepEqual({ revision: saved.sourceRevision, packageSha256: saved.sha256 }, expected);
+          assert.equal(restoreHostedBuild(), true);
+          writeFileSync('dist/client/spellful-build.json', JSON.stringify(expected) + '\n');
+          JS
+          npx cap sync ios
+          cmp dist/client/spellful-build.json ios/App/App/public/spellful-build.json
+      - name: Verify the monthly product and capture its actual purchase screen
+        run: |
+          set -euo pipefail
+          ruby -e "require 'xcodeproj'" || gem install --user-install xcodeproj -v 1.27.0 --no-document
+          ruby qa/ios/add-test-target.rb
+          runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+          if ! xcrun simctl list runtimes available | grep -Fq "$runtime"; then
+            xcodebuild -downloadPlatform iOS -buildVersion 26.2
+          fi
+          device=$(xcrun simctl create Spellful-Plus-Review com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max "$runtime")
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
+          xcodebuild test -project ios/App/App.xcodeproj -scheme SpellfulIntegration -destination "id=$device" -configuration Release -parallel-testing-enabled NO -skip-testing:SpellfulIntegration/SpellfulIntegration/testAuthenticatedMessaging -resultBundlePath "$RUNNER_TEMP/plus.xcresult" CODE_SIGN_IDENTITY=-
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/plus.xcresult" --output-path "$RUNNER_TEMP/plus-attachments"
+          python3 - <<'PY'
+          import json, os, shutil, sys
+          from pathlib import Path
+          sys.path.insert(0, 'qa/ios/screenshots')
+          from export_screenshots import attachment_path, inspect_png
+          root = Path(os.environ['RUNNER_TEMP']) / 'plus-attachments'
+          matches = [a for test in json.loads((root / 'manifest.json').read_text()) for a in test['attachments'] if a.get('suggestedHumanReadableName', '').startswith('Spellful-Plus-monthly-review')]
+          if len(matches) != 1:
+              raise ValueError('Expected a single native subscription review screenshot')
+          src = attachment_path(root, matches[0])
+          inspect_png(src, (1320, 2868))
+          shutil.copyfile(src, root.parent / 'Spellful_Plus_Review.png')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spellful-Plus-native-review
+          path: ${{ runner.temp }}/Spellful_Plus_Review.png
+          if-no-files-found: error
+          retention-days: 14
