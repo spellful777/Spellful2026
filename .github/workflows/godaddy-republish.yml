@@ -75,7 +75,7 @@ jobs:
           set -euo pipefail
           mapfile -t tests < <(git ls-files '*test.ts' '*test.tsx' | grep -E '(account-deletion|apple-verification|plus-entitlement-environment|moderation-scope|TwoFactorSettings|login.two-factor|avatar-upload|avatar-cleanup|spark-media-upload|spark-media-cleanup|media-cleanup|database-tls|email-failure|MemberWalkthrough).*\.test\.(ts|tsx)$' || true)
           if (( ${#tests[@]} )); then npx vitest run --maxWorkers=2 "${tests[@]}"; fi
-          node --test scripts/hosted-build.test.mjs scripts/media-runtime.test.mjs
+          npx vitest run --maxWorkers=2 scripts/hosted-build.test.mjs scripts/media-runtime.test.mjs
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
       - name: Build fresh client and server and package the exact source
