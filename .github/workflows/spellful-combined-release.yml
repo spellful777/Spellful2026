@@ -1,0 +1,243 @@
+name: Verify and package combined Spellful candidate
+on:
+  push:
+    branches: [release/spellful-combined-20261201]
+    paths:
+      - 'src/**'
+      - 'package*.json'
+      - '.github/workflows/spellful-combined-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: spellful-combined-release
+  cancel-in-progress: true
+jobs:
+  package:
+    if: github.ref == 'refs/heads/release/spellful-combined-20261201'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run type-check
+      - name: Verify strict database TLS preflight
+        run: node --test scripts/database-tls-preflight.test.mjs
+      - name: Verify the locked Linux media tools
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { createRequire } from 'node:module';
+          import { readFileSync } from 'node:fs';
+          import { MEDIA_PACKAGES } from './scripts/media-runtime.mjs';
+          const require = createRequire(import.meta.url);
+          assert.equal(process.platform, 'linux');
+          assert.equal(process.arch, 'x64');
+          for (const [name, version] of Object.entries(MEDIA_PACKAGES)) {
+            const installed = JSON.parse(readFileSync(require.resolve(name + '/package.json'), 'utf8'));
+            assert.equal(installed.version, version);
+            const command = name.includes('ffprobe') ? 'ffprobe' : 'ffmpeg';
+            execFileSync(require.resolve(name + '/' + command), ['-version'], { stdio: 'pipe', timeout: 10000 });
+            console.log(`Verified locked Linux ${command} package ${version}.`);
+          }
+          JS
+      - name: Check purchases, deletion, media cleanup, authorization, advertising removal and restoration
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/server/lib/apple-verification.test.ts
+          src/server/lib/plus-entitlement-environment.test.ts
+          src/server/api/plus/apple-notify/POST.test.ts
+          src/server/lib/account-deletion.test.ts
+          src/server/lib/media-cleanup.test.ts
+          src/server/lib/avatar-references.test.ts
+          src/server/lib/avatar-cleanup.test.ts
+          src/server/lib/spark-media-cleanup.test.ts
+          src/server/lib/avatar-upload.test.ts
+          src/server/lib/spark-media-upload.test.ts
+          src/server/lib/moderation-scope.test.ts
+          src/components/TwoFactorSettings.test.tsx
+          src/pages/login.two-factor.test.tsx
+          src/server/entry.test.ts
+          src/server/adsense-manifest.test.ts
+          export-plugins/no-advertising-plugin.test.ts
+          scripts/hosted-build.test.mjs
+          scripts/media-runtime.test.mjs
+      - name: Check latest profile, onboarding and email regressions
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/lib/profile-appearance.test.ts
+          src/server/lib/starter-profile.test.ts
+          src/components/MemberWalkthrough.test.tsx
+          src/server/lib/community-invitation.test.ts
+          src/server/lib/email-rendering.test.ts
+          src/components/PeopleDiscovery.test.tsx
+          src/server/lib/people-suggestions.test.ts
+          src/lib/folklore-data.test.ts
+      - name: Verify Explore, local-day, sharing, native session and feed permissions together
+        env:
+          TZ: America/Phoenix
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/pages/explore/explore-layout.test.tsx
+          src/lib/horoscope-date.test.ts
+          src/lib/use-local-horoscope-request.test.tsx
+          src/server/api/horoscope/today/GET.test.ts
+          src/lib/spark-reading.test.ts
+          src/lib/spark-reading-draft.test.ts
+          src/components/SparkComposer.test.tsx
+          src/server/api/community/posts/POST.feed-sharing.test.ts
+          src/server/lib/spark-sharing.test.ts
+          src/server/lib/spark-privacy.test.ts
+          src/lib/__tests__/native-api.test.ts
+          src/server/lib/community-media-submission.test.ts
+          src/server/lib/community-post-access.test.ts
+          src/server/lib/moments-campaign-policy.test.ts
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build and package the checked-out source
+        run: |
+          node --input-type=module -e "import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true });"
+          npm run pack:hosted
+      - name: Verify provenance, archive bytes and clean restoration
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, re, tarfile
+          from pathlib import Path, PurePosixPath
+          root = Path('scripts/hosted-build')
+          release = json.loads((root / 'manifest.json').read_text())
+          assert re.fullmatch(r'[a-f0-9]{40}', os.environ['GITHUB_SHA'])
+          assert release['sourceRevision'] == os.environ['GITHUB_SHA'], 'Package source differs from the checked-out commit'
+          assert re.fullmatch(r'[a-f0-9]{64}', release['sha256'])
+          assert re.fullmatch(r'[a-f0-9]{64}', release['inputs'])
+          parts = release.get('parts')
+          if parts is not None:
+              assert isinstance(parts, list) and 1 <= len(parts) <= 999
+              assert parts == [f'app.tar.gz.part-{index + 1:03d}' for index in range(len(parts))]
+              assert not (root / 'app.tar.gz').exists(), 'Stale single archive remains'
+          else:
+              parts = ['app.tar.gz']
+          assert {path.name for path in root.iterdir() if path.name.startswith('app.tar.gz')} == set(parts), 'Stale archive part remains'
+          archive = Path(os.environ['RUNNER_TEMP']) / 'spellful-backend.tar.gz'
+          digest = hashlib.sha256()
+          with archive.open('wb') as output:
+              for name in parts:
+                  path = root / name
+                  assert path.is_file() and not path.is_symlink() and path.stat().st_size > 0
+                  if release.get('parts') is not None:
+                      assert path.stat().st_size <= 8 * 1024 * 1024
+                  with path.open('rb') as source:
+                      for chunk in iter(lambda: source.read(1024 * 1024), b''):
+                          digest.update(chunk)
+                          output.write(chunk)
+          assert digest.hexdigest() == release['sha256'], 'Archive checksum mismatch'
+          fingerprints = {}
+          with tarfile.open(archive, 'r:gz') as packed:
+              for item in packed:
+                  name = PurePosixPath(item.name)
+                  assert item.isfile() and not name.is_absolute() and '..' not in name.parts
+                  assert item.name == 'server.bundle.mjs' or name.parts[0] in ('client', 'bin')
+                  assert item.name not in fingerprints, 'Duplicate archive member'
+                  packed_hash = hashlib.file_digest(packed.extractfile(item), 'sha256').hexdigest()
+                  with (Path('dist') / item.name).open('rb') as built:
+                      assert hashlib.file_digest(built, 'sha256').hexdigest() == packed_hash, 'Archive differs from compiler output'
+                  fingerprints[item.name] = packed_hash
+          assert {'server.bundle.mjs', 'client/index.html'} <= fingerprints.keys()
+          assert any(name.startswith('bin/') and name.endswith('.js') for name in fingerprints), 'Missing SSR chunks'
+          (Path(os.environ['RUNNER_TEMP']) / 'spellful-backend-files.json').write_text(json.dumps(fingerprints))
+          print(f'Verified {len(fingerprints)} compiled files from {release["sourceRevision"]}.')
+          print(f'Archive SHA-256: {release["sha256"]}')
+          PY
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync, rmSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const release = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          const expected = JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, 'spellful-backend-files.json'), 'utf8'));
+          rmSync('dist', { recursive: true, force: true });
+          assert.equal(restoreHostedBuild(), true, 'Clean restore must accept the current compiler inputs');
+          for (const [name, hash] of Object.entries(expected)) {
+            assert.equal(createHash('sha256').update(readFileSync(join('dist', name))).digest('hex'), hash, name);
+          }
+          assert.deepEqual(JSON.parse(readFileSync('dist/client/spellful-build.json', 'utf8')),
+            { revision: process.env.GITHUB_SHA, packageSha256: release.sha256 });
+          assert.equal(restoreHostedBuild({ complete: true }), true, 'Warm restore must accept the verified package');
+          console.log('Verified clean and warm restoration without starting a server or connecting to member data.');
+          JS
+          node --check dist/server.bundle.mjs
+      - name: Preserve the verified package for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: spellful-app-store-backend-${{ github.sha }}
+          path: |
+            scripts/hosted-build/manifest.json
+            scripts/hosted-build/app.tar.gz*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: Commit only the package if the release source is unchanged
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_ref="$GITHUB_REF"
+          case "$release_ref" in
+            refs/heads/release/spellful-combined-20261201) ;;
+            *) echo 'Unexpected package branch'; exit 1 ;;
+          esac
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          remote_head=$(git ls-remote --exit-code origin "$release_ref" | cut -f1)
+          if [ "$remote_head" != "$GITHUB_SHA" ]; then
+            echo '::notice::The release branch moved. The verified package is preserved as an artifact; no branch was changed.'
+            echo 'The release branch moved during packaging. Review the artifact for this run; no package commit was pushed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git add --all -- scripts/hosted-build
+          python3 - <<'PY'
+          import re, subprocess
+          paths = subprocess.check_output(['git', 'diff', '--cached', '--name-only', '-z']).decode().split('\0')
+          assert all(re.fullmatch(r'scripts/hosted-build/(manifest\.json|app\.tar\.gz(?:\.part-\d{3,})?)', path) for path in paths if path), 'Refusing unrelated staged files'
+          PY
+          if git diff --cached --quiet; then
+            echo 'The verified package already matches the release branch.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Package combined Spellful candidate for ${GITHUB_SHA:0:12}"
+          remote_head=$(git ls-remote --exit-code origin "$release_ref" | cut -f1)
+          if [ "$remote_head" != "$GITHUB_SHA" ]; then
+            echo '::notice::The release branch moved before persistence. The package remains available as an artifact.'
+            echo 'The release branch moved before persistence; no package commit was pushed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # A normal fast-forward push rejects a concurrent new commit. Never force.
+          if git push origin "HEAD:$release_ref"; then
+            package_commit=$(git rev-parse HEAD)
+            echo "Verified package source: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+            echo "Package persisted on the release branch: $package_commit" >> "$GITHUB_STEP_SUMMARY"
+            echo 'No hosting deployment or App Store submission was performed.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            remote_head=$(git ls-remote --exit-code origin "$release_ref" | cut -f1)
+            if [ "$remote_head" != "$GITHUB_SHA" ]; then
+              echo '::notice::A concurrent branch change prevented persistence. The verified artifact is available.'
+              echo 'A concurrent branch change prevented persistence; use the verified artifact from this run.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo '::error::The verified package could not be committed to the release branch. Inspect repository write permissions or branch rules.'
+            exit 1
+          fi
