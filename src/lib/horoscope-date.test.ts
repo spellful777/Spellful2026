@@ -17,8 +17,10 @@ describe('local horoscope calendar day', () => {
   ])('uses the correct day for %s in %s', (instant, zone, expected) => {
     expect(horoscopeDate(new Date(instant), zone)).toBe(expected);
   });
-  it.each([undefined, null, 'invalid/zone', ['America/Phoenix'], 'x'.repeat(101)])('safely falls back to UTC for invalid or missing zones', zone => {
-    expect(horoscopeDate(new Date('2026-12-02T00:00:00Z'), zone)).toBe('2026-12-02');
+  it('safely falls back to UTC for invalid or missing zones', () => {
+    for (const zone of [undefined, null, 'invalid/zone', ['America/Phoenix'], 'x'.repeat(101)]) {
+      expect(horoscopeDate(new Date('2026-12-02T00:00:00Z'), zone)).toBe('2026-12-02');
+    }
   });
   it('sends the device zone and formats the returned date without shifting it', () => {
     const request = deviceHoroscopeRequest(new Date('2026-12-02T00:03:00Z'));
