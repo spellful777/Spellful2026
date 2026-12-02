@@ -8,14 +8,20 @@ import { authorOfficial } from '@/server/lib/official-author.js';
 import { profileAvatar } from '@/lib/default-avatars.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
+import { freshSuggestionFilter } from '@/server/lib/people-suggestions.js';
 import { areas, defaults, interests, isArea, type DiscoverySettings } from '@/lib/people-discovery.js';
 
 const publicTags = sql`case when json_contains(coalesce(${user.profileSections},'[]'),
   '{"id":"interests","enabled":false}') then '[]' else coalesce(${user.interestTags},'[]') end`;
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 function topics(value: unknown): string[] {
-  const data = typeof value === 'string' ? JSON.parse(value) : value;
-  return Array.isArray(data) ? interests.filter(t => data.includes(t)) : [];
+  let data: unknown = value;
+  if (typeof value === 'string') {
+    try { data = JSON.parse(value); } catch { return []; }
+  }
+  if (!Array.isArray(data)) return [];
+  const normalized = new Set(data.filter((tag): tag is string => typeof tag === 'string').map(tag => tag.trim().toLowerCase()));
+  return interests.filter(t => normalized.has(t.toLowerCase()));
 }
 interface Row { id:string; username:string|null; name:string|null; image:string; tags:unknown; authorOfficial:number|string|boolean|null;
   following:number; connected:number; recent:number; newcomer:number }
@@ -52,25 +58,29 @@ export default async function handler(req: Request, res: Response) {
         .where(and(eq(user.id,source),eligible(viewer))).limit(1);
       relatedTopic = topics(profile?.tags)[0];
     }
-    if ((source && !relatedTopic) || (tab === 'area' && !area) || (tab === 'interests' && !topic && !q)) {
+    if ((source && !relatedTopic) || (tab === 'area' && !area && !q) || (tab === 'interests' && !topic && !q)) {
       return res.json({people:[],hasMore:false,settings});
     }
     const selectedTopic = relatedTopic || topic;
-    const searchTopic = !q.startsWith('@') && interests.find(t => t.toLowerCase() === q);
-    const matches = (tag: string) => sql`json_contains(${publicTags},${JSON.stringify(tag)})`;
+    const searchTopics = q && !q.startsWith('@') ? interests.filter(t => t.toLowerCase().includes(q)) : [];
+    const matches = (tag: string) => sql`json_contains(lower(${publicTags}),${JSON.stringify(tag.toLowerCase())})`;
+    const rotation = !q && !topic && !source && tab === 'suggested';
     const conditions = [eligible(viewer)!];
     if (viewer) conditions.push(sql`${user.id} <> ${viewer}`);
     else conditions.push(sql`${user.username} is not null and ${user.username} <> ''`);
     if (source) conditions.push(sql`${user.id} <> ${source}`);
     if (selectedTopic) conditions.push(matches(selectedTopic));
-    if (tab === 'area') conditions.push(sql`p.listed_area=${area}`);
+    if (tab === 'area' && area) conditions.push(sql`p.listed_area=${area}`);
     const follows = viewer ? sql`exists(select 1 from user_follows f where f.follower_id=${viewer} and f.following_id=${user.id})` : sql`0`;
     if (q) {
-      conditions.push(eq(user.searchIndexed,true), sql`(locate(${handle},lower(${user.username})) > 0
-        or locate(${handle},lower(${user.name})) > 0 or ${searchTopic ? matches(searchTopic) : sql`false`})`);
+      const topicMatches = searchTopics.length ? sql.join(searchTopics.map(matches), sql` or `) : sql`false`;
+      conditions.push(eq(user.searchIndexed,true), sql`(${handle ? sql`locate(${handle},lower(${user.username})) > 0 or locate(${handle},lower(${user.name})) > 0` : sql`false`}
+        or ${topicMatches})`);
     } else if (viewer) {
-      conditions.push(sql`(not ${follows} or ${user.id}=${resume})`,
-        sql`not exists(select 1 from people_dismissals d where d.viewer_id=${viewer} and d.member_id=${user.id})`);
+      // A dismissal hides a recommendation; it must not broaden privacy or block rules.
+      conditions.push(sql`not exists(select 1 from people_dismissals d where d.viewer_id=${viewer} and d.member_id=${user.id})`);
+      // Related accounts remain recommendations; intentional topic/area browsing can include followed members.
+      if (source) conditions.push(sql`(not ${follows} or ${user.id}=${resume})`);
     }
     const prefs = settings.personalized ? settings.topics : [];
     const shared = prefs.length ? sql`least(2,${sql.join(prefs.map(t=>sql`coalesce(${matches(t)},0)`),sql` + `)})` : sql`0`;
@@ -85,7 +95,6 @@ export default async function handler(req: Request, res: Response) {
     const recent = sql`(select max(s.created_at) from community_posts s join community_categories c on c.id=s.category_id
       where s.user_id=${user.id} and s.is_hidden=false and s.audience='public' and s.original_spark_id is null
       and c.is_active=true and c.members_only=false)`;
-    const rotation = !q && !topic && !source && tab === 'suggested';
     const order = rotation ? sql`case when newcomer_slot=1 then place*5 else place+floor((place-1)/4) end`
       : sql`place`;
     // Retain the previous page as anchors if its final member is followed or hidden.
@@ -99,6 +108,7 @@ export default async function handler(req: Request, res: Response) {
     ), scored as (
       select candidates.*, 2*shared+connected score,
         case when ${rotation} and newcomer and shared=0 and connected=0 then 1 else 0 end newcomer_slot from candidates
+      where ${viewer && rotation ? freshSuggestionFilter(resume) : sql`true`}
     ), ranked as (
       select scored.*, row_number() over(partition by newcomer_slot order by priority,score desc,last_post desc,id) place from scored
     ), ordered as (
@@ -110,16 +120,18 @@ export default async function handler(req: Request, res: Response) {
     const people = rows.slice(0, limit).map(r => {
       const tags = topics(r.tags);
       const common = prefs.find(t => tags.includes(t));
+      const searchTopic = searchTopics.find(t => tags.includes(t));
       let reason = 'Discoverable on Spellful', detail = 'This member chose a public, discoverable profile.';
-      if (tab === 'area' && isArea(area)) { reason='Listed in '+areas[area]; detail='This member chose to list their profile in this broad area.'; }
+      if (tab === 'area' && area && isArea(area)) { reason='Listed in '+areas[area]; detail='This member chose to list their profile in this broad area.'; }
       else if (selectedTopic || (searchTopic && tags.includes(searchTopic))) {reason='Shares about '+(selectedTopic || searchTopic); detail='This topic appears among the member’s public interests.';}
       else if (common) {reason='You both chose '+common;detail=common+' is in your discovery interests and on this member’s public profile.';}
       else if (r.connected) {reason='Followed by someone you follow';detail='Someone you follow has a public following list that includes this member.';}
       else if (r.recent) {reason='Recently shared a public post';detail='This member contributed to a public conversation in the last 30 days.';}
       else if (r.newcomer) {reason='New to Spellful';detail='This member joined in the last 30 days.';}
       return {id:r.id,username:r.username,name:viewer ? r.name || r.username || 'Member' : '@' + r.username,image:profileAvatar(r.image),
-        authorOfficial:Number(r.authorOfficial) === 1,following:!!r.following,reason,detail};
+        authorOfficial:Number(r.authorOfficial) === 1,following:Number(r.following) === 1,reason,detail};
     });
-    return res.json({people,settings,relatedTopic,hasMore:!!viewer && rows.length>limit});
+    const showingExisting = !!viewer && rotation && !resume && people.length > 0 && people.every(p => p.following);
+    return res.json({people,settings,relatedTopic,showingExisting,hasMore:!!viewer && rows.length>limit});
   } catch { return res.status(503).json({error:'People discovery is temporarily unavailable. Try again.'}); }
 }
