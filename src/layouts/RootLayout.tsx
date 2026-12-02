@@ -1,5 +1,6 @@
 import { canonicalSiteOrigin } from '@/lib/og-meta';
 import { useJsonLdSiteUrl } from '@/lib/json-ld-site-url-context';
+import { Capacitor } from '@capacitor/core';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useEffect, type ReactElement } from 'react';
 import { ScrollRestoration, useLocation } from 'react-router';
@@ -42,6 +43,17 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   // Public post previews only become canonical when their visibility check succeeds.
   const defaultCanonical = !path.startsWith('/community/post/') && /^https?:/.test(origin);
   const viewerId = session?.user.id;
+  useEffect(() => {
+    if (!viewerId || Capacitor.getPlatform() !== 'android') return;
+    const recover = () => {
+      if (document.visibilityState === 'visible') {
+        void import('@/lib/storekit').then(({ retryUnfinishedPurchases }) => retryUnfinishedPurchases(viewerId)).catch(() => {});
+      }
+    };
+    recover();
+    document.addEventListener('visibilitychange', recover);
+    return () => document.removeEventListener('visibilitychange', recover);
+  }, [viewerId]);
   const socialPresence = pathname === '/community' || pathname === '/messages';
   useEffect(() => {
     if (!viewerId) return;

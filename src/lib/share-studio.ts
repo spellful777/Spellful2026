@@ -86,7 +86,7 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
 /** Translate a bundled app route into a link recipients can open. */
 export function publicShareUrl(value: string): string {
   const url = new URL(value, 'https://spellful.com');
-  if (url.protocol === 'capacitor:' || url.protocol === 'ionic:') {
+  if (url.protocol === 'capacitor:' || url.protocol === 'ionic:' || url.origin === 'https://localhost') {
     return 'https://spellful.com' + url.pathname + url.search + url.hash;
   }
   return url.href;

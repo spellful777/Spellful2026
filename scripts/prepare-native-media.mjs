@@ -4,8 +4,9 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseSlotPath, resolveSlotTargetUrl } from '../export-plugins/media-slot-selection.js';
 
-if (process.env.CAPACITOR_PLATFORM_NAME === 'ios') {
-  const root = 'ios/App/App/public';
+const roots = { ios: 'ios/App/App/public', android: 'android/app/src/main/assets/public' };
+const root = roots[process.env.CAPACITOR_PLATFORM_NAME];
+if (root) {
   const manifest = JSON.parse(await readFile(join(root, 'airo-media.json'), 'utf8'));
   const uploads = new Map();
   for (const subdir of ['assets', 'assets/media', 'assets/images', 'assets/uploads']) {
@@ -37,4 +38,9 @@ if (process.env.CAPACITOR_PLATFORM_NAME === 'ios') {
       (_, delimiter, path) => delimiter + resolveNativeUrl(path));
     if (updated !== original) await writeFile(absolute, updated);
   }
+}
+
+if (process.env.CAPACITOR_PLATFORM_NAME === 'android') {
+  const { execFileSync } = await import('node:child_process');
+  execFileSync('python3', ['scripts/prepare-android-images.py'], { stdio: 'inherit' });
 }

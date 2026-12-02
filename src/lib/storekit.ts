@@ -2,7 +2,10 @@ import { Capacitor } from '@capacitor/core';
 import { NativePurchases, PURCHASE_TYPE, type Transaction } from '@capgo/native-purchases';
 import { purchaseAccountToken } from './purchase-account';
 
-export const PLUS_PRODUCT_ID = 'com.spellful.plus.monthly';
+import { PLAY_BASE_PLAN, PLAY_PRODUCT } from './google-play';
+
+export const PLUS_PRODUCT_ID = PLAY_PRODUCT;
+const supported = () => ['ios', 'android'].includes(Capacitor.getPlatform());
 
 export interface PlusProduct {
   productId: string;
@@ -25,12 +28,14 @@ function failure(error: string): PurchaseResult {
 }
 
 export async function fetchPlusProduct(): Promise<PlusProduct | null> {
-  if (Capacitor.getPlatform() !== 'ios') return null;
+  if (!supported()) return null;
   try {
     const { products } = await NativePurchases.getProducts({ productIdentifiers: [PLUS_PRODUCT_ID], productType: PURCHASE_TYPE.SUBS });
-    const product = products.find(p => p.identifier === PLUS_PRODUCT_ID);
+    const product = products.find(p => Capacitor.getPlatform() === 'android'
+      ? p.planIdentifier === PLAY_PRODUCT && p.identifier === PLAY_BASE_PLAN && !p.offerId
+      : p.identifier === PLUS_PRODUCT_ID);
     return product?.priceString ? {
-      productId: product.identifier, displayPrice: product.priceString,
+      productId: PLUS_PRODUCT_ID, displayPrice: product.priceString,
       displayName: product.title, description: product.description,
     } : null;
   } catch {
@@ -39,8 +44,13 @@ export async function fetchPlusProduct(): Promise<PlusProduct | null> {
 }
 
 async function deliver(transaction: Transaction): Promise<PurchaseResult> {
+  if (Capacitor.getPlatform() === 'android') {
+    if (transaction.productIdentifier !== PLAY_PRODUCT || !transaction.purchaseToken) return failure('NO_TRANSACTIONS');
+    if (String(transaction.purchaseState) !== '1') return failure('PAYMENT_PENDING');
+    return verifyWithServer('/api/plus/verify-google', { purchaseToken: transaction.purchaseToken });
+  }
   if (!transaction.jwsRepresentation) return failure('NO_SIGNED_TRANSACTION');
-  const result = await verifyWithServer(transaction.jwsRepresentation);
+  const result = await verifyWithServer('/api/plus/verify-purchase', { signedTransaction: transaction.jwsRepresentation });
   if (result.ok && transaction.needsFinish) {
     await NativePurchases.finishTransaction({ transactionId: transaction.transactionId });
   }
@@ -48,10 +58,11 @@ async function deliver(transaction: Transaction): Promise<PurchaseResult> {
 }
 
 export async function purchasePlus(userId: string): Promise<PurchaseResult> {
-  if (Capacitor.getPlatform() !== 'ios') return failure('NOT_NATIVE');
+  if (!supported()) return failure('NOT_NATIVE');
   try {
     const transaction = await NativePurchases.purchaseProduct({
       productIdentifier: PLUS_PRODUCT_ID, productType: PURCHASE_TYPE.SUBS,
+      ...(Capacitor.getPlatform() === 'android' ? { planIdentifier: PLAY_BASE_PLAN } : {}),
       appAccountToken: await purchaseAccountToken(userId), autoAcknowledgePurchases: false,
     });
     return await deliver(transaction);
@@ -62,7 +73,7 @@ export async function purchasePlus(userId: string): Promise<PurchaseResult> {
 }
 
 export async function restorePurchases(): Promise<PurchaseResult> {
-  if (Capacitor.getPlatform() !== 'ios') return failure('NOT_NATIVE');
+  if (!supported()) return failure('NOT_NATIVE');
   try {
     await NativePurchases.restorePurchases();
     const { purchases } = await NativePurchases.getPurchases({ productType: PURCHASE_TYPE.SUBS, onlyCurrentEntitlements: true });
@@ -79,7 +90,7 @@ export async function restorePurchases(): Promise<PurchaseResult> {
 }
 
 export async function retryUnfinishedPurchases(userId: string): Promise<void> {
-  if (Capacitor.getPlatform() !== 'ios') return;
+  if (!supported()) return;
   const token = await purchaseAccountToken(userId);
   const { transactions } = await NativePurchases.getUnfinishedTransactions();
   for (const transaction of transactions) {
@@ -89,13 +100,13 @@ export async function retryUnfinishedPurchases(userId: string): Promise<void> {
   }
 }
 
-async function verifyWithServer(signedTransaction: string): Promise<PurchaseResult> {
+async function verifyWithServer(path: string, payload: Record<string, string>): Promise<PurchaseResult> {
   try {
-    const res = await fetch('/api/plus/verify-purchase', {
+    const res = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ signedTransaction }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json() as PurchaseResult & { error?: string };
     if (!res.ok) {

@@ -1155,6 +1155,13 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.friend_feed_hidden.error', msg: msg.slice(0, 120) }));
     }
 
+    await conn.execute(`CREATE TABLE IF NOT EXISTS google_play_subscriptions (
+      token_hash VARCHAR(64) PRIMARY KEY, user_id VARCHAR(36) NOT NULL,
+      is_test BOOLEAN NOT NULL, status VARCHAR(30) NOT NULL, expires_at TIMESTAMP NULL,
+      checked_at BIGINT NOT NULL, INDEX idx_google_play_user (user_id),
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB`);
+
     // ── plus_subscriptions table ──────────────────────────────────────────────
     try {
       await conn.execute(`

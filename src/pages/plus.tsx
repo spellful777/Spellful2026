@@ -347,7 +347,7 @@ export function ProfileStudioPreview({ isSubscribed, isSignedIn, membershipLoadi
 
 function PurchaseCta({
   isSubscribed, isNative, purchasing, restoring, purchaseError,
-  displayPrice, onPurchase, onRestore,
+  displayPrice, onPurchase, onRestore, playMembership,
 }: {
   isSubscribed: boolean;
   isNative: boolean;
@@ -357,6 +357,7 @@ function PurchaseCta({
   displayPrice: string;
   onPurchase: () => void;
   onRestore: () => void;
+  playMembership: boolean;
 }) {
   if (isSubscribed) {
     return (
@@ -368,11 +369,15 @@ function PurchaseCta({
             You're a Plus member
           </span>
         </div>
+        {playMembership ? (
+          <a className="text-sm underline" href="https://play.google.com/store/account/subscriptions?sku=com.spellful.plus.monthly&package=com.spellful.app">Manage in Google Play</a>
+        ) : (
         <Link to="/account">
           <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
             Manage subscription
           </Button>
         </Link>
+        )}
       </div>
     );
   }
@@ -396,12 +401,12 @@ function PurchaseCta({
             disabled
             className="px-10 py-3 text-base font-semibold rounded-full opacity-60 cursor-not-allowed"
             style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
-            aria-label="Spellful Plus available in the iOS app"
+            aria-label="Spellful Plus is available in the mobile app"
           >
             <Sparkles className="w-4 h-4 mr-2" />
             {pricing.primaryCta}
           </Button>
-          <span className="text-xs text-muted-foreground">Available in the iOS app</span>
+          <span className="text-xs text-muted-foreground">Available in the mobile app</span>
         </div>
       )}
 
@@ -435,12 +440,12 @@ export default function PlusPage() {
   const { session } = useSession();
   const { data: entitlement, isLoading: membershipLoading, canExplorePlus, refetch: refetchEntitlement } = useEntitlement();
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
-  const [displayPrice, setDisplayPrice] = useState<string>(Capacitor.getPlatform() === 'ios' ? '' : pricing.price);
+  const [displayPrice, setDisplayPrice] = useState<string>(['ios', 'android'].includes(Capacitor.getPlatform()) ? '' : pricing.price);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [activeFeature, setActiveFeature] = useState<string>('profile');
-  const isNative = Capacitor.getPlatform() === 'ios';
+  const isNative = ['ios', 'android'].includes(Capacitor.getPlatform());
 
   useEffect(() => {
     if (!session?.user?.id) return;
@@ -466,6 +471,8 @@ export default function PlusPage() {
       const result = await purchasePlus(session.user.id);
       if (result.ok && result.isPlus) {
         refetchEntitlement();
+      } else if (result.error === 'PAYMENT_PENDING') {
+        setPurchaseError('Google Play is processing your payment. Plus will unlock after confirmation.');
       } else if (result.error && result.error !== 'USER_CANCELLED') {
         setPurchaseError('Purchase could not be completed. Please try again.');
       }
@@ -543,6 +550,7 @@ export default function PlusPage() {
 
             <PurchaseCta
               isSubscribed={isSubscribed}
+              playMembership={entitlement?.environment?.startsWith('GooglePlay') === true}
               isNative={isNative}
               purchasing={purchasing}
               restoring={restoring}
@@ -779,6 +787,7 @@ export default function PlusPage() {
               <div className="mt-6">
                 <PurchaseCta
                   isSubscribed={isSubscribed}
+              playMembership={entitlement?.environment?.startsWith('GooglePlay') === true}
                   isNative={isNative}
                   purchasing={purchasing}
                   restoring={restoring}
@@ -863,6 +872,7 @@ export default function PlusPage() {
             </p>
             <PurchaseCta
               isSubscribed={isSubscribed}
+              playMembership={entitlement?.environment?.startsWith('GooglePlay') === true}
               isNative={isNative}
               purchasing={purchasing}
               restoring={restoring}
