@@ -1,0 +1,48 @@
+name: Finish TestFlight metadata for the uploaded Spellful build
+on:
+  push:
+    branches: [release/ios-live-20261202]
+    paths: ['.github/workflows/testflight-metadata.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: spellful-build-18-metadata
+jobs:
+  metadata:
+    if: github.ref == 'refs/heads/release/ios-live-20261202'
+    runs-on: ubuntu-latest
+    environment: testflight
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Wait for the existing upload to finish Apple processing
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout as delay } from 'node:timers/promises';
+          import { createAppStoreClient } from './scripts/app-store-status.mjs';
+          const get = createAppStoreClient();
+          const deadline = Date.now() + 45 * 60_000;
+          for (;;) {
+            const { data } = await get('/v1/builds', { 'filter[app]': '6839234489', 'filter[version]': '18', limit: 2 });
+            if (data.length > 1) throw new Error('Build 18 could not be uniquely resolved.');
+            const state = data[0]?.attributes.processingState;
+            if (state === 'VALID') break;
+            if (state && state !== 'PROCESSING') throw new Error('Apple processing ended with ' + state);
+            if (Date.now() >= deadline) throw new Error('Apple is still processing build 18.');
+            await delay(45000);
+          }
+          JS
+      - name: Verify What to Test and internal QA access for build 18
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_INTERNAL_BETA_GROUP: Spellful Internal QA
+        run: node scripts/testflight-notes.mjs 18 app-store-launch/testflight-what-to-test.txt
