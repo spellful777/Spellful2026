@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react';
 import { deviceHoroscopeRequest } from './horoscope-date';
 
 /** Refresh the request at local midnight, after travel, and when returning to the app. */
-export function useLocalHoroscopeRequest() {
-  const [request, setRequest] = useState(() => deviceHoroscopeRequest());
+export function useLocalHoroscopeRequest(read = deviceHoroscopeRequest) {
+  const [request, setRequest] = useState(() => read());
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const check = () => {
       clearTimeout(timer);
       const now = new Date();
-      const next = deviceHoroscopeRequest(now);
+      const next = read(now);
       setRequest(previous => previous.date === next.date && previous.timeZone === next.timeZone
         ? previous : next);
       const midnight = new Date(now);
@@ -24,6 +24,6 @@ export function useLocalHoroscopeRequest() {
       window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', check);
     };
-  }, []);
+  }, [read]);
   return request;
 }
