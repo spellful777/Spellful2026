@@ -1,0 +1,132 @@
+name: Verify GoDaddy republish candidate
+on:
+  pull_request:
+    branches: [codex/godaddy-production-start]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: spellful-godaddy-republish
+  cancel-in-progress: true
+jobs:
+  verify-and-package:
+    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/godaddy-publish-reconcile-20261201' && github.event.pull_request.base.sha == 'fbff07ce714a9f96a3b0368a3fbd79c5e7742b9d'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      CANDIDATE: fix/godaddy-publish-reconcile-20261201
+      PRODUCTION: codex/godaddy-production-start
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 40
+      - name: Confirm the original production base and exact candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run type-check
+      - name: Verify local-day regressions in Arizona
+        env:
+          TZ: America/Phoenix
+        run: |
+          npx vitest run --maxWorkers=2 src/lib/horoscope-date.test.ts src/lib/use-local-horoscope-request.test.tsx src/server/api/horoscope/today/GET.test.ts
+      - name: Verify the reconciled application and privacy safeguards
+        run: |
+          set -euo pipefail
+          tests=(
+            src/pages/explore/explore-layout.test.tsx
+            src/lib/spark-reading.test.ts
+            src/lib/spark-reading-draft.test.ts
+            src/components/SparkComposer.test.tsx
+            src/server/api/community/posts/POST.feed-sharing.test.ts
+            src/server/lib/spark-sharing.test.ts
+            src/server/lib/spark-privacy.test.ts
+            src/lib/__tests__/native-api.test.ts
+            src/server/lib/community-media-submission.test.ts
+            src/server/lib/community-post-access.test.ts
+            src/components/PeopleDiscovery.test.tsx
+            src/server/lib/people-suggestions.test.ts
+            src/lib/profile-appearance.test.ts
+            src/server/lib/starter-profile.test.ts
+            src/server/lib/moments-campaign-policy.test.ts
+            src/server/lib/email-rendering.test.ts
+            src/server/lib/community-invitation.test.ts
+            src/lib/folklore-data.test.ts
+            src/server/public-sitemap.test.ts
+          )
+          for test_file in "${tests[@]}"; do test -f "$test_file" || { echo "Missing required regression: $test_file"; exit 1; }; done
+          npx vitest run --maxWorkers=2 "${tests[@]}"
+      - name: Verify existing security and hosting checks
+        run: |
+          set -euo pipefail
+          mapfile -t tests < <(git ls-files '*test.ts' '*test.tsx' | grep -E '(account-deletion|apple-verification|plus-entitlement-environment|moderation-scope|TwoFactorSettings|login.two-factor|avatar-upload|avatar-cleanup|spark-media-upload|spark-media-cleanup|media-cleanup|database-tls|email-failure|MemberWalkthrough).*\.test\.(ts|tsx)$' || true)
+          if (( ${#tests[@]} )); then npx vitest run --maxWorkers=2 "${tests[@]}"; fi
+          node --test scripts/hosted-build.test.mjs scripts/media-runtime.test.mjs
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build fresh client and server and package the exact source
+        run: |
+          rm -rf dist
+          npm run pack:hosted
+      - name: Verify archive integrity, source provenance and clean restoration
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync, rmSync, existsSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const manifest = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          assert.equal(manifest.sourceRevision, process.env.SOURCE_SHA);
+          const names = manifest.parts ?? ['app.tar.gz'];
+          assert(names.length > 0 && names.every((name, i) => name === (manifest.parts ? 'app.tar.gz.part-' + String(i + 1).padStart(3, '0') : 'app.tar.gz')));
+          const archive = Buffer.concat(names.map(name => readFileSync('scripts/hosted-build/' + name)));
+          assert.equal(createHash('sha256').update(archive).digest('hex'), manifest.sha256);
+          rmSync('dist', { recursive: true, force: true });
+          assert.equal(restoreHostedBuild(), true);
+          assert(existsSync('dist/client/index.html'));
+          assert(existsSync('dist/server.bundle.mjs'));
+          assert(existsSync('dist/bin'));
+          const marker = JSON.parse(readFileSync('dist/client/spellful-build.json', 'utf8'));
+          assert.equal(marker.revision, process.env.SOURCE_SHA);
+          assert.equal(marker.packageSha256, manifest.sha256);
+          assert.equal(restoreHostedBuild({ complete: true }), true);
+          console.log('Verified source, archive digest, clean and warm restoration:', marker);
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellful-godaddy-hosting-package
+          path: scripts/hosted-build/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish verified package to candidate and advance original production branch
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+          git diff --quiet -- src export-plugins package.json package-lock.json
+          git add -A -- scripts/hosted-build/
+          test -n "$(git diff --cached --name-only)"
+          test -z "$(git diff --cached --name-only | grep -v '^scripts/hosted-build/' || true)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Package verified Spellful GoDaddy republish"
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+          git push --atomic origin "HEAD:refs/heads/$CANDIDATE" "HEAD:refs/heads/$PRODUCTION"
+          echo "Verified GoDaddy production revision: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "GoDaddy hosting publication is a separate action." >> "$GITHUB_STEP_SUMMARY"
