@@ -17,7 +17,7 @@ import { notifyCommunityMentions } from '@/server/lib/community-mention-notifica
  */
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityPosts, communityReplies, communityCategories, communityPolls, sparkMediaUploads } from '@/server/db/schema.js';
+import { communityPosts, communityReplies, communityCategories, communityPolls, sparkMediaUploads, spells } from '@/server/db/schema.js';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { visiblePostForMember, forumAllows, readableReplies } from '@/server/lib/community-post-access.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
@@ -73,9 +73,16 @@ export default async function handler(req: Request, res: Response) {
     }
     const location = typeof postLocation === 'string' ? postLocation.trim() || null : null;
     const topic = findTopic(sparkTopic);
-    const reading = parseSparkReading(sparkReading);
+    let reading = parseSparkReading(sparkReading);
     if ((sparkTopic != null && !topic) || (sparkReading != null && !reading))
       return res.status(400).json({ error: 'Choose a valid topic or share attachment.' });
+    if (reading?.type === 'resource' && reading.path.startsWith('/spells/')) {
+      const slug = reading.path.slice('/spells/'.length);
+      const [spell] = await db.select({ title: spells.title }).from(spells)
+        .where(and(eq(spells.slug, slug), eq(spells.status, 'approved'))).limit(1);
+      if (!spell) return res.status(404).json({error:'This spell is not available to share.'});
+      reading = { ...reading, title: spell.title.trim().slice(0,160) };
+    }
     if (reading?.type === 'horoscope') {
       const canonical = generateDailyHoroscope(reading.sign, reading.date);
       if (canonical.headline !== reading.headline || canonical.body !== reading.body)
