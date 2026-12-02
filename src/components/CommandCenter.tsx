@@ -8,6 +8,8 @@ import { motion } from 'motion/react';
 import { Bell, Mail, Stars, Moon, BookOpen, Orbit, PenLine, CircleDot, ChevronRight, Sparkles } from 'lucide-react';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
+import { formatHoroscopeDate } from '@/lib/horoscope-date';
+import { useLocalHoroscopeRequest } from '@/lib/use-local-horoscope-request';
 import { getUpcomingEvents, formatEventDate, formatEventDay } from '@/lib/astro-feed';
 import type { AstroEvent } from '@/lib/astro-feed';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
@@ -77,23 +79,30 @@ function CompactCard({
 // ─── Tonight's Moon card ──────────────────────────────────────────────────────
 // ─── Your Daily Guidance card — full inline layout, no extra click ────────────
 function useDailyGuidance() {
+  const request = useLocalHoroscopeRequest();
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
   const [noBirthDate, setNoBirthDate] = useState(false);
 
-  const fetchHoroscope = useCallback(async () => {
+  const fetchHoroscope = useCallback(async (signal: AbortSignal) => {
     try {
-      const res = await fetch('/api/horoscope/today');
+      const res = await fetch(request.url, { signal, cache: 'no-store' });
+      if (signal.aborted) return;
       if (res.status === 400) {
         const data = await res.json() as { error: string };
-        if (data.error === 'no_birth_date') { setNoBirthDate(true); return; }
+        if (signal.aborted) return;
+        if (data.error === 'no_birth_date') { setNoBirthDate(true); setHoroscope(null); return; }
       }
       if (!res.ok) return;
       const data = await res.json() as DailyHoroscope;
-      setHoroscope(data);
+      if (!signal.aborted) { setNoBirthDate(false); setHoroscope(data); }
     } catch { /* silent */ }
-  }, []);
+  }, [request]);
 
-  useEffect(() => { void fetchHoroscope(); }, [fetchHoroscope]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchHoroscope(controller.signal);
+    return () => controller.abort();
+  }, [fetchHoroscope]);
 
   return { horoscope, noBirthDate };
 }
@@ -148,8 +157,7 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
     );
   }
 
-  const dateLabel = new Date(horoscope.date + 'T12:00:00Z').toLocaleDateString('en-US',
-    { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const dateLabel = formatHoroscopeDate(horoscope.date);
 
   return (
     <motion.div
@@ -301,7 +309,7 @@ function DailyGuidanceCard({ horoscope, noBirthDate }: ReturnType<typeof useDail
         className="text-xs text-center"
         style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}
       >
-        Updates at midnight · Returns tomorrow
+        Updates at local midnight · Returns tomorrow
       </p>
       </div>
       <div role="group" aria-label="Share your forecast" className="mt-2 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
