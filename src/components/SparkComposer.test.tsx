@@ -212,8 +212,8 @@ it.each(readingCases)('publishes a $type result without requiring a caption', as
   const id = new URL(startSparkReadingDraft(reading), 'https://spellful.com').searchParams.get('reading')!;
   const onPublished = vi.fn();
   const post = mount(undefined, {readingDraft:id, inline:false, onPublished});
-  await waitFor(()=>expect(screen.getByRole('button',{name:'Post',exact:true})).toBeEnabled());
-  fireEvent.click(screen.getByRole('button',{name:'Post',exact:true}));
+  await waitFor(()=>expect(screen.getByRole('button',{name:'Post'})).toBeEnabled());
+  fireEvent.click(screen.getByRole('button',{name:'Post'}));
   await waitFor(()=>expect(onPublished).toHaveBeenCalledTimes(1));
   const body = JSON.parse(post.mock.calls[0][0].body as string);
   expect(body).toMatchObject({type:'spark',body:'',sparkReading:reading});
