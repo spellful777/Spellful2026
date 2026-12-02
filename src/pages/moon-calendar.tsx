@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 /**
  * /moon-calendar — Lunar Sanctuary redesign
  *
@@ -470,6 +471,7 @@ export default function MoonCalendarPage() {
             >
               {moon_calendar.hero.title}
             </motion.h1>
+            <div className="mb-4 flex justify-center"><ResourceFeedShare path="/moon-calendar" title="Moon Calendar" /></div>
 
             {/* Moon card */}
             <motion.div

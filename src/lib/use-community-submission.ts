@@ -1,3 +1,4 @@
+import { communityDraftToken } from './community-draft-token';
 import { useRef } from 'react';
 
 export function useCommunitySubmission() {
@@ -6,7 +7,7 @@ export function useCommunitySubmission() {
   function submitBody(payload: object) {
     const body = JSON.stringify(payload);
     if (prior.current?.payload !== body) {
-      prior.current = { payload: body, token: crypto.randomUUID() };
+      prior.current = { payload: body, token: communityDraftToken() };
     }
     return JSON.stringify({ ...payload, draftToken: prior.current.token });
   }

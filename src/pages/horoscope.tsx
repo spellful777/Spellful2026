@@ -1,3 +1,5 @@
+import { ReadingFeedShare } from '@/components/ReadingFeedShare';
+import { horoscopeSnapshot } from '@/lib/spark-reading';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
@@ -488,6 +490,7 @@ export default function HoroscopePage() {
                       {horoscopeSaved ? '✓ Saved to Grimoire' : horoscopeSaving ? 'Saving…' : '📖 Save to Grimoire'}
                     </button>
                   )}
+                  <ReadingFeedShare reading={horoscopeSnapshot(horoscope)} />
                   <SharePanel horoscope={horoscope} />
                 </div>
               </div>
