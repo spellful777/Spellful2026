@@ -1,0 +1,1 @@
+This build uses the web release published at spellful.com. Check sign-in, local horoscope dates, sharing readings to the feed, Explore, member discovery, and sending and opening media. Verify Spellful Plus purchase and restoration in the Apple Sandbox, and check account settings and deletion using a designated test account.
