@@ -144,7 +144,7 @@ export default function AccessibilityPage() {
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4">
-          <Label htmlFor="comment-gifs">Show the GIF picker in posts and replies</Label>
+          <Label htmlFor="comment-gifs">Attach pasted GIFs in replies</Label>
           <Switch id="comment-gifs" checked={commentGifs} onCheckedChange={enabled => void updateCommentGifs(enabled)} />
           {gifSettingError && <p role="alert">Couldn’t save the GIF setting.</p>}
         </div>
