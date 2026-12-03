@@ -6,7 +6,7 @@ function localPreference() {
   catch { return true; }
 }
 
-/** Keep post and reply GIF controls aligned with the member's privacy preference. */
+/** Honor the member’s preference when a GIF is pasted into a reply. */
 export function useCommentGifsEnabled(memberId: string | undefined) {
   const [allowed, setAllowed] = useState(localPreference);
   useEffect(() => {

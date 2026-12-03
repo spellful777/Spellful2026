@@ -12,11 +12,9 @@ import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { usePostDetail, useReplies } from '@/hooks/useCommunityPost';
 import { OriginalSparkCard } from '@/components/SparkMediaGallery';
 import { SparkAttachments, useSparkAttachments } from '@/components/SparkAttachments';
-import { CommentGifPicker } from '@/components/CommentGifPicker';
 import { ReplyGif } from '@/components/ReplyGif';
-import { useCommentGifsEnabled } from '@/hooks/useCommentGifsEnabled';
 import { commentGifUrl } from '@/lib/spark-comments';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { FeedQuote } from '@/lib/feed-composer';
@@ -35,10 +33,6 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const navigate = useNavigate();
   const [text, setText] = useState('');
   const [gifUrl, setGifUrl] = useState<string | null>(null);
-  const [gifOpen, setGifOpen] = useState(false);
-  const gifPickerId = useId();
-  const gifButton = useRef<HTMLButtonElement>(null);
-  const gifsEnabled = useCommentGifsEnabled(session?.user.id);
   const [postLocation, setPostLocation] = useState('');
   const [addingLocation, setAddingLocation] = useState(false);
   const [params] = useSearchParams();
@@ -89,7 +83,6 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     try {
       const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
       setGifUrl(!readingId && !quotedPostId ? commentGifUrl(draft?.gifUrl) : null);
-      setGifOpen(false);
       if (draft) { if (validReplyPolicy(draft.policy)) setPolicy(draft.policy); setReshareChoice(typeof draft.reshareChoice === 'boolean' ? draft.reshareChoice : null); setIncludeMeanings(draft.includeMeanings === true); attachments.restoreReady(draft.media); setText(draft.text || '');
         if (typeof draft.postLocation === 'string' && draft.postLocation) { setPostLocation(draft.postLocation); setAddingLocation(true); } setAudience(draft.audience === 'public' ? 'public' : draft.audience === 'coven' ? 'coven' : readingId ? defaultReadingAudience(sourceReading) : 'public');
         setDestination((readingDraft ? '' : params.get('forum')) || draft.destination || ''); setTopic(draft.topic ?? null); }
@@ -283,28 +276,13 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             id: original.id, title: original.title, authorName: original.authorName, authorUsername: original.authorUsername, authorOfficial: original.authorOfficial, imageUrl: original.imageUrl,
             sparkMedia: original.sparkMedia ?? null, sparkReading: original.sparkReading,
           } : null} /> : <>
-            <SparkAttachments attachments={attachments} disabled={submitting || !!gifUrl} actions={gifsEnabled && <button
-              ref={gifButton} type="button" aria-label={gifUrl ? 'Change GIF' : 'Choose a GIF'} data-selected={!!gifUrl}
-              aria-expanded={gifOpen} aria-controls={gifOpen ? gifPickerId : undefined}
-              disabled={submitting || attachments.busy || !!attachments.replacement || attachments.uploads.length > 0}
-              onClick={() => setGifOpen(open => !open)}>
-              <span aria-hidden="true" className="rounded border border-current px-1 text-xs font-semibold">GIF</span>
-            </button>} />
+            <SparkAttachments attachments={attachments} disabled={submitting || !!gifUrl} />
             {gifUrl && <div>
               <ReplyGif url={gifUrl} className="post-gif" />
               <button type="button" className="min-h-11 text-sm text-primary" disabled={submitting}
                 onClick={() => { setGifUrl(null); field.current?.focus({ preventScroll: true }); }}>Remove GIF</button>
               <p className="text-xs text-muted-foreground">Remove the GIF to add photos or a video. Your message stays.</p>
             </div>}
-            {attachments.uploads.length > 0 && gifsEnabled && <p className="text-xs text-muted-foreground">Remove your photos or video to choose a GIF. Your message stays.</p>}
-            {gifsEnabled && gifOpen && !attachments.uploads.length && <div onKeyDown={event => {
-              if (event.key === 'Escape') { event.stopPropagation(); setGifOpen(false); gifButton.current?.focus(); }
-            }}><CommentGifPicker id={gifPickerId} onPick={url => {
-              if (submitting || attachments.uploads.length) return;
-              const selected = commentGifUrl(url);
-              if (!selected) return;
-              setGifUrl(selected); setGifOpen(false); field.current?.focus({ preventScroll: true });
-            }} /></div>}
           </>}
           {addingLocation ? <div className="flex flex-wrap items-center gap-2 text-sm">
             <label className="flex min-w-0 flex-1 flex-col gap-1">Post location
