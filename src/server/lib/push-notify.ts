@@ -42,35 +42,33 @@ export interface PushPayload {
   url?: string;
 }
 
-export async function sendPushToUser(userId: string, payload: PushPayload): Promise<void> {
+export type PushSendResult = 'unconfigured' | 'no-subscriptions' | 'accepted' | 'failed';
+
+export async function sendPushToUser(userId: string, payload: PushPayload): Promise<PushSendResult> {
   const wp = await ensureConfigured();
-  if (!wp) return;
+  if (!wp) return 'unconfigured';
 
   // Respect notif_preview_private — if the user has opted for lock-screen privacy,
   // replace the message body with a generic placeholder so the content is not
   // visible on the lock screen. The title is also genericised for sensitive payloads.
-  let finalPayload = payload;
+  let finalPayload: PushPayload = { title: 'Spellful', body: 'You have a new notification', url: '/messages' };
   try {
     const [privRow] = await db
       .select({ notifPreviewPrivate: userTable.notifPreviewPrivate })
       .from(userTable)
       .where(eq(userTable.id, userId))
       .limit(1);
-    if (privRow?.notifPreviewPrivate) {
-      finalPayload = {
-        title: 'Spellful',
-        body: 'You have a new notification',
-        url: payload.url,
-      };
-    }
+    if (privRow?.notifPreviewPrivate === false) finalPayload = payload;
   } catch {
-    // If the privacy check fails, use the original payload — do not block the notification
+    // Fail closed: never reveal message previews when privacy settings are unavailable.
   }
 
   const subs = await db
     .select()
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.userId, userId));
+
+  if (subs.length === 0) return 'no-subscriptions';
 
   const results = await Promise.allSettled(
     subs.map(sub =>
@@ -93,4 +91,5 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
       }
     }
   }
+  return results.some(result => result.status === 'fulfilled') ? 'accepted' : 'failed';
 }

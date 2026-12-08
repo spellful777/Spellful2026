@@ -2050,7 +2050,7 @@ function SettingsTab() {
 
 // ─── Integrations tab ─────────────────────────────────────────────────────────
 
-type IntegrationStatus = 'ok' | 'warning' | 'error' | 'pending';
+type IntegrationStatus = 'ok' | 'warning' | 'error' | 'pending' | 'optional';
 
 interface IntegrationItem {
   id: string;
@@ -2073,6 +2073,7 @@ interface IntegrationSummary {
   warning: number;
   error: number;
   pending: number;
+  optional: number;
 }
 
 interface IntegrationsData {
@@ -2085,6 +2086,11 @@ const INTEGRATION_STATUS_ICON: Record<IntegrationStatus, React.ReactNode> = {
   warning: <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--warning))' }} />,
   error:   <XCircle className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--destructive))' }} />,
   pending: <Clock className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />,
+  optional: <Clock className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} />,
+};
+
+const INTEGRATION_STATUS_LABEL: Record<IntegrationStatus, string> = {
+  ok: 'Configured', warning: 'Check', error: 'Error', pending: 'Unverified', optional: 'Not configured',
 };
 
 function integrationStatusCss(status: IntegrationStatus): React.CSSProperties {
@@ -2142,13 +2148,14 @@ function IntegrationsTab() {
         </div>
       )}
 
+      <p className="text-xs text-muted-foreground">Configuration checks only, not end-to-end tests or App Store approval status. Unverified integrations need external confirmation.</p>
       {/* Summary pills */}
       {(loading || s) && (
         <div className="flex flex-wrap gap-2">
-          {(['ok', 'warning', 'error', 'pending'] as IntegrationStatus[]).map(st => (
+          {(['ok', 'warning', 'error', 'pending', 'optional'] as IntegrationStatus[]).map(st => (
             <div key={st} className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium" style={integrationStatusCss(st)}>
               {loading && !s ? <Skeleton className="h-3 w-8" /> : (
-                <>{INTEGRATION_STATUS_ICON[st]}<span className="capitalize">{st}</span><span className="tabular-nums">{s?.[st] ?? 0}</span></>
+                <>{INTEGRATION_STATUS_ICON[st]}<span>{INTEGRATION_STATUS_LABEL[st]}</span><span className="tabular-nums">{s?.[st] ?? 0}</span></>
               )}
             </div>
           ))}
@@ -2209,7 +2216,7 @@ function IntegrationsTab() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className="px-2 py-0.5 rounded text-xs font-medium capitalize" style={integrationStatusCss(item.status)}>
-                  {item.status}
+                  {INTEGRATION_STATUS_LABEL[item.status]}
                 </span>
                 {item.docUrl && (
                   <a href={item.docUrl} target="_blank" rel="noopener noreferrer" className="opacity-50 hover:opacity-100 transition-opacity">
@@ -2508,15 +2515,17 @@ function HelpTab() {
     { label: 'GitHub repository', value: 'github.com/spellful',    href: 'https://github.com/spellful' },
   ];
 
-  const blockers = [
-    'Populate app-store-connect env group in Codemagic',
-    'Add APPLE_CLIENT_ID + APPLE_CLIENT_SECRET to Secrets',
-    'Add APPLE_ROOT_CA_G3_FINGERPRINT to Secrets',
-    'Complete Apple portal tasks A–E (certs, provisioning, IAP)',
-    'Create com.spellful.plus.monthly IAP product in App Store Connect',
-    'Retry Facebook Business Page OAuth',
-    'Fix Airo → GitHub sync (iPhone Safari → revoke & reconnect)',
-  ];
+  const [integrationChecks, setIntegrationChecks] = useState<IntegrationsData | null>(null);
+  const [checksError, setChecksError] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/admin/command-center/integrations', { cache: 'no-store' })
+      .then(async r => { if (!r.ok) throw new Error('Status unavailable'); return r.json() as Promise<IntegrationsData>; })
+      .then(d => { if (!Array.isArray(d.grouped)) throw new Error('Invalid status'); if (!cancelled) setIntegrationChecks(d); })
+      .catch(() => { if (!cancelled) setChecksError(true); });
+    return () => { cancelled = true; };
+  }, []);
+  const blockers = integrationChecks?.grouped.flatMap(group => group.items).filter(item => item.status === 'error' || item.status === 'warning') ?? [];
 
   const changelog: { version: string; date: string; tag: string; tagColor: string; notes: string[] }[] = [
     {
@@ -2604,18 +2613,19 @@ function HelpTab() {
         Help & Documentation
       </h2>
 
-      {/* Blockers */}
-      <div className="rounded-lg px-4 py-4 space-y-2" style={{ background: 'hsl(var(--destructive) / 0.07)', border: '1px solid hsl(var(--destructive) / 0.3)' }}>
-        <p className="text-sm font-semibold flex items-center gap-2" style={{ color: 'hsl(var(--destructive))', fontFamily: 'var(--font-sans)' }}>
+      {/* Live configuration checks, not a release approval checklist */}
+      <div className="rounded-lg px-4 py-4 space-y-2" style={{ background: 'hsl(var(--muted) / 0.35)', border: '1px solid hsl(var(--border))' }}>
+        <p className="text-sm font-semibold flex items-center gap-2" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          Open blockers
+          Configuration checks
         </p>
-        {blockers.map(item => (
-          <div key={item} className="flex items-start gap-2">
-            <div className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" style={{ background: 'hsl(var(--warning))' }} />
-            <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{item}</p>
+        {checksError ? <p className="text-xs text-muted-foreground">Status unavailable. Open Integrations and refresh to retry.</p> : !integrationChecks ? <p className="text-xs text-muted-foreground">Checking configuration…</p> : blockers.length === 0 ? <p className="text-xs text-muted-foreground">No local configuration warnings detected. External services still require verification.</p> : blockers.map(item => (
+          <div key={item.id} className="flex items-start gap-2">
+            <div className="mt-0.5">{INTEGRATION_STATUS_ICON[item.status]}</div>
+            <p className="text-xs text-muted-foreground">{item.name}: {item.note}</p>
           </div>
         ))}
+        <p className="text-xs text-muted-foreground">See Integrations for optional and externally unverified services. App Store submission, signing, product registration and CI status must be checked in their respective portals.</p>
       </div>
 
       {/* Docs */}
@@ -3248,17 +3258,17 @@ function SecurityTrustTab() {
         <div className="flex items-center gap-2 mb-3">
           <AlertTriangle className="w-4 h-4" style={{ color: 'hsl(var(--warning))' }} />
           <p style={{ ...labelStyle, textTransform: 'none', fontSize: '0.8rem', fontWeight: 700, color: 'hsl(var(--warning))' }}>
-            Owner Action Required — App Store Preflight
+            App Store Preflight — External verification checklist
           </p>
         </div>
         <div className="space-y-2">
           {[
-            { item: 'A. Build / Distribution', note: 'Populate app-store-connect env group in Codemagic; trigger clean CI build; install signed IPA via TestFlight on physical devices.' },
-            { item: 'B. Apple Sign-In (SIWA)', note: 'Add APPLE_CLIENT_ID, APPLE_CLIENT_SECRET, APPLE_ROOT_CA_G3_FINGERPRINT to Settings → Secrets.' },
-            { item: 'C. In-App Purchase', note: 'Create com.spellful.plus.monthly product in App Store Connect; complete Apple portal tasks A–E.' },
-            { item: 'D. Privacy Policy', note: 'Replace draft with legally reviewed policy at spellful.com/privacy. Verify live URL before submission.' },
+            { item: 'A. Build / Distribution', note: 'Verify signing and TestFlight installation for the submitted build using the actual CI provider.' },
+            { item: 'B. Apple Sign-In (SIWA)', note: 'Verify any offered social sign-in methods; configure Apple credentials if required. The transaction verifier uses the bundled Apple root certificate.' },
+            { item: 'C. In-App Purchase', note: 'Confirm the existing com.spellful.plus.monthly product, purchase and restoration in App Store Connect.' },
+            { item: 'D. Privacy Policy', note: 'Verify the live privacy policy at spellful.com/privacy and its accuracy.' },
             { item: 'E. App Store Connect declarations', note: 'Complete privacy nutrition label accurately. Do not claim "no data collected" — the app collects account, usage, and purchase data.' },
-            { item: 'F. GitHub sync (iPhone)', note: 'Safari → github.com → Settings → Authorized OAuth Apps → revoke Airo → reconnect.' },
+            { item: 'F. GitHub sync (iPhone)', note: 'Verify source synchronization if using Airo; not an App Store approval requirement.' },
           ].map(({ item, note }) => (
             <div key={item} className="flex gap-2">
               <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: 'hsl(var(--warning))' }} />
