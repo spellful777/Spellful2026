@@ -5,6 +5,9 @@ import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { birth_chart } from 'virtual:content';
+import CovenChartSharing from '@/components/CovenChartSharing';
+import type { CovenChart } from '@/lib/coven-reading';
+import { SIGN_NAMES } from '@/lib/horoscope-engine';
 import { calculateChart } from '@/lib/astro-calculator';
 import { calculateSynastry } from '@/lib/synastry';
 import type { SynastryResult } from '@/lib/synastry';
@@ -210,6 +213,7 @@ export default function BirthChartPage() {
     name: '', year: '', month: '', day: '',
     hour: '12', minute: '0', city: '', lat: '', lon: '', utcOffset: -7,
   });
+  const [covenChart, setCovenChart] = useState<CovenChart | null>(null);
   const [chart, setChart] = useState<ChartData | null>(null);
   const [geocoding, setGeocoding] = useState(false);
   const [geocodeError, setGeocodeError] = useState('');
@@ -231,7 +235,7 @@ export default function BirthChartPage() {
   const [synastry, setSynastry] = useState<SynastryResult | null>(null);
 
   // Saved partners
-  const { isAuthenticated } = useSession();
+  const { session, isAuthenticated } = useSession();
   const [savedPartners, setSavedPartners] = useState<SavedPartner[]>([]);
   const [savingPartner, setSavingPartner] = useState(false);
   const [partnerSaved, setPartnerSaved] = useState(false);
@@ -242,6 +246,8 @@ export default function BirthChartPage() {
   // Birth Chart 2.0 — mode selector, unknown time, chapter nav, layered interpretations
   const [chartMode, setChartMode] = useState<'natal' | 'synastry' | 'transit' | 'composite'>('natal');
   const [unknownTime, setUnknownTime] = useState(false);
+  const inputsKey = [form.year, form.month, form.day, form.hour, form.minute, form.city, form.utcOffset, unknownTime].join('|');
+  const [calculatedInputs, setCalculatedInputs] = useState('');
   const [activeChapter, setActiveChapter] = useState<string>('overview');
   const [expandedAspectLayer, setExpandedAspectLayer] = useState<number | null>(null);
   const chapterRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -433,6 +439,17 @@ export default function BirthChartPage() {
     setGeocoding(false);
     try {
       const result = calculateChart(year, month, day, hour, minute, lat, lon, Number(form.utcOffset));
+      setCalculatedInputs(inputsKey);
+      if (unknownTime) {
+        // Use a sign only if it is unchanged across the entire local birth date.
+        const first = calculateChart(year, month, day, 0, 0, lat, lon, Number(form.utcOffset));
+        const last = calculateChart(year, month, day, 23, 59, lat, lon, Number(form.utcOffset));
+        const sign = SIGN_NAMES[first.sun.signIndex];
+        setCovenChart(sign && first.sun.signIndex === last.sun.signIndex ? { kind: 'sign', sign } : null);
+      } else {
+        setCovenChart({ kind: 'timed', Sun: result.sun.longitude, Moon: result.moon.longitude,
+          Mercury: result.mercury.longitude, Venus: result.venus.longitude });
+      }
       setChart(result);
       setActiveTab('planets');
       setExpandedPlanet(null);
@@ -779,6 +796,9 @@ export default function BirthChartPage() {
                 >
                   How we calculate this →
                 </a>
+                {session && chartMode === 'natal' && calculatedInputs === inputsKey && (covenChart
+                  ? <div className="mx-auto mb-4 max-w-lg"><CovenChartSharing key={session.user.id + JSON.stringify(covenChart)} chart={covenChart} /></div>
+                  : <p className="mb-4 text-sm">The Sun changed signs on this date. A birth time is needed to use this chart for Coven Updates.</p>)}
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <button type="button" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground"
                     onClick={() => {

@@ -6,7 +6,7 @@ import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import {
   user, communityPosts, communityReplies, covenConnections,
-  communityBlocks,
+  communityBlocks, covenReadingCharts,
 } from '@/server/db/schema.js';
 import { eq, or } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
@@ -32,7 +32,7 @@ export default async function handler(req: Request, res: Response) {
     createdAt: user.createdAt,
   }).from(user).where(eq(user.id, userId)).limit(1);
 
-  const [posts, replies, connections, blocks] = await Promise.all([
+  const [posts, replies, connections, blocks, charts] = await Promise.all([
     db.select({
       id: communityPosts.id,
       title: communityPosts.title,
@@ -61,6 +61,7 @@ export default async function handler(req: Request, res: Response) {
       id: communityBlocks.id,
       createdAt: communityBlocks.createdAt,
     }).from(communityBlocks).where(eq(communityBlocks.blockerId, userId)),
+    db.select({ placements: covenReadingCharts.placements }).from(covenReadingCharts).where(eq(covenReadingCharts.userId, userId)),
   ]);
 
   const exportData = {
@@ -69,6 +70,7 @@ export default async function handler(req: Request, res: Response) {
     posts,
     replies,
     covenConnections: connections,
+    covenReadingChart: charts[0]?.placements ?? null,
     blockedCount: blocks.length,
   };
 

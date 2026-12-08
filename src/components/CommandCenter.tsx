@@ -20,6 +20,7 @@ import { useSession } from '@/lib/auth/auth-client';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import { getUpcomingEvents, formatEventDate, formatEventDay } from '@/lib/astro-feed';
 import type { AstroEvent } from '@/lib/astro-feed';
+import CovenUpdates from '@/components/CovenUpdates';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
 import { getMoonPhase } from '@/lib/moon-phase-engine';
 import TwinkleStars from '@/components/TwinkleStars';
@@ -820,6 +821,7 @@ export default function CommandCenter() {
       <div className="px-4 pb-8 flex flex-col gap-3">
         <MoonCard moon={moon} />
         <DailyGuidanceCard {...guidance} />
+        <CovenUpdates key={user.id} />
         <HomeActivity />
         <InnerUniverseGrid />
         <CosmicWeatherStrip forecast={guidance.horoscope} />

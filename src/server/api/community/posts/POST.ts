@@ -1,3 +1,4 @@
+import { localReadingDay } from '@/lib/coven-reading';
 import { generateDailyHoroscope } from '@/lib/horoscope-engine';
 import { findTopic } from '@/lib/spark-topics';
 import { parseSparkReading } from '@/lib/spark-reading';
@@ -37,6 +38,11 @@ export default async function handler(req: Request, res: Response) {
   };
 
   if (type === 'spark') {
+    const answerDay = req.body.covenAnswerDay;
+    if (answerDay !== undefined && (audience !== 'coven' || answerDay !== localReadingDay(new Date(), req.body.timeZone).day ||
+      typeof body !== 'string' || !body.trim() || body.trim().length > 160)) {
+      return res.status(400).json({ error: 'Refresh today’s question and share up to 160 characters with your Coven.' });
+    }
     const topic = findTopic(sparkTopic);
     const reading = parseSparkReading(sparkReading);
     if ((sparkTopic != null && !topic) || (sparkReading != null && !reading))
@@ -99,6 +105,7 @@ export default async function handler(req: Request, res: Response) {
       const byId = new Map(uploads.map(upload => [upload.id, upload]));
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, type, title: text, body: sparkBodyHtml(text),
+        ...(answerDay ? { tags: `hexley-daily-${answerDay}` } : {}),
         audience, imageUrl: imageUrl ?? null, originalSparkId, sparkTopic: topic, sparkReading: reading,
         sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
       }).$returningId();
