@@ -38,3 +38,16 @@ it('uses the same native transport for email sign-in and session lookup', async 
   expect(uploadedMediaUrl('/assets/media/bundled.png')).toBe('/assets/media/bundled.png');
   expect(originalFetch).not.toHaveBeenCalled();
 });
+
+it('routes chart sharing, daily readings and Coven answers through the signed-in iOS connection', async () => {
+  const webFetch = vi.fn();
+  vi.stubGlobal('fetch', webFetch);
+  nativeRequest.mockResolvedValue({ status: 200, headers: { 'content-type': 'application/json' }, data: {} });
+  await import('../native-api');
+  await fetch('/api/coven/chart', { method: 'PUT', body: '{"kind":"sign","sign":"Libra"}' });
+  await fetch('/api/coven/reading?tz=America%2FPhoenix');
+  await fetch('/api/community/posts?from=coven-question', { method: 'POST', body: '{}' });
+  await fetch('/api/coven/chart', { method: 'DELETE' });
+  expect(nativeRequest.mock.calls.map(([r]) => r.method)).toEqual(['PUT', 'GET', 'POST', 'DELETE']);
+  expect(webFetch).not.toHaveBeenCalled();
+});

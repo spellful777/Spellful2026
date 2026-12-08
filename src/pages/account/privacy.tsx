@@ -1,3 +1,4 @@
+import CovenChartSharing from '@/components/CovenChartSharing';
 import { useState, useEffect, useCallback } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useSession } from '@/lib/auth/auth-client';
@@ -152,6 +153,8 @@ export default function PrivacySanctuaryPage() {
           </div>
         ) : (
           <div className="space-y-5">
+
+            <CovenChartSharing key={session.user.id} />
 
             {/* ── Profile visibility ── */}
             <Card className="bg-card border-border">

@@ -1,3 +1,4 @@
+import type { CovenChart } from '@/lib/coven-reading';
 import type { SparkReading } from '@/lib/spark-reading';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import type { SparkMedia } from '@/lib/spark-media';
@@ -232,6 +233,12 @@ export const loginActivity = mysqlTable('login_activity', {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Coven Connections ────────────────────────────────────────────────────────
+// A row exists only while the owner explicitly shares a chart for Coven Updates.
+export const covenReadingCharts = mysqlTable('coven_reading_charts', {
+  userId: varchar('user_id', { length: 36 }).primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  placements: json('placements').$type<CovenChart>().notNull(),
+});
+
 export const covenConnections = mysqlTable('coven_connections', {
   id: int('id').primaryKey().autoincrement(),
   requesterId: varchar('requester_id', { length: 36 })

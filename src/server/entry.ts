@@ -171,6 +171,8 @@ import conversations__id__typing__post from "./api/conversations/[id]/typing/POS
 import conversations__id__wallpaper__get from "./api/conversations/[id]/wallpaper/GET";
 import conversations__id__wallpaper__put from "./api/conversations/[id]/wallpaper/PUT";
 import coven__get from "./api/coven/GET";
+import covenChart from "./api/coven/chart/settings";
+import covenReading from "./api/coven/reading/GET";
 import coven__check__get from "./api/coven/check/GET";
 import coven__request__post from "./api/coven/request/POST";
 import coven__respond__post from "./api/coven/respond/POST";
@@ -852,6 +854,8 @@ app.post("/api/conversations/:id/typing", conversations__id__typing__post);
 app.get("/api/conversations/:id/wallpaper", conversations__id__wallpaper__get);
 app.put("/api/conversations/:id/wallpaper", conversations__id__wallpaper__put);
 app.get("/api/coven", coven__get);
+app.route("/api/coven/chart").get(covenChart).put(covenChart).delete(covenChart);
+app.get("/api/coven/reading", covenReading);
 app.get("/api/coven/check", coven__check__get);
 app.post("/api/coven/request", coven__request__post);
 app.post("/api/coven/respond", coven__respond__post);

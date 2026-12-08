@@ -905,6 +905,14 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.user_follows.error', msg: msg.slice(0, 120) }));
     }
 
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS coven_reading_charts (
+        user_id VARCHAR(36) PRIMARY KEY,
+        placements JSON NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB
+    `);
+
     // Merge legacy follows once so restarting cannot restore an unfollowed account.
     try {
       await conn.execute(`
