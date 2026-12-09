@@ -20,6 +20,7 @@ import { sql } from 'drizzle-orm';
 import { welcomeSpellbotMember } from '@/server/lib/spellbot-signup.js';
 import { user, session, account, verification, twoFactorTable } from '@/server/db/schema';
 import { getSecret } from '#airo/secrets';
+import { getTrustedAuthOrigins } from './trusted-origins';
 
 let _auth: ReturnType<typeof createAuth> | null = null;
 
@@ -77,21 +78,7 @@ function createAuth() {
       },
     },
 
-    trustedOrigins: (request?: Request) => {
-      if (!request) return [];
-      const origin = request.headers.get('origin');
-      if (!origin) return [];
-      try {
-        const originUrl = new URL(origin);
-        const hostname = originUrl.hostname;
-        if (hostname.endsWith('.airoapp.ai') || hostname.endsWith('.test-airoapp.ai')) return [origin];
-        if (hostname === 'localhost' || hostname === '127.0.0.1') return [origin];
-        if (hostname === 'spellful.com' || hostname === 'www.spellful.com') return [origin];
-        return [];
-      } catch {
-        return [];
-      }
-    },
+    trustedOrigins: getTrustedAuthOrigins(process.env),
 
     advanced: {
       defaultCookieAttributes: process.env.AIRO_PREVIEW === 'true'
