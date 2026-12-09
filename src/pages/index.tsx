@@ -164,10 +164,10 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
       <div className="relative">
         <p className="mb-3 text-xs uppercase tracking-[0.2em] text-primary">Your magic. Your community.</p>
         <h1 id="guest-hero" className="font-heading text-4xl leading-tight text-foreground sm:text-5xl">Find your magic. Find your people.</h1>
-        <p className="mx-auto my-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Spellful is a free witchcraft app where you can draw tarot cards, explore your birth chart, and find people to practice with.</p>
+        <p className="mx-auto my-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Spellful is a free spiritual social network and learning space. Share your practice in Sparks, build your Coven, explore astrology and tarot, and save what inspires you in your Grimoire.</p>
         <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}><Sparkles size={16} aria-hidden="true" /> Create your free account</Link>
         <p className="mt-3 text-xs text-muted-foreground">No ads · No credit card required</p>
-        <a href="#explore" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">Explore without an account</a>
+        <div className="mt-2 flex flex-wrap justify-center gap-x-4"><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">Explore public Sparks</Link><a href="#explore" className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">Explore free tools</a></div>
       </div>
     </section>
     <Link to="/moon-calendar" className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-card p-4 focus-visible:ring-2 focus-visible:ring-primary">
@@ -239,7 +239,7 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
 }
 
 const homeTitle = 'Spellful | Free Witchcraft App for Tarot & Astrology';
-const homeDescription = 'Try a free tarot reading, explore your birth chart, and learn witchcraft with Spellful. Join a spiritual community where you can share readings and build your Coven.';
+const homeDescription = 'Join Spellful, a free spiritual social network. Share Sparks, build your Coven, learn witchcraft, and explore astrology, tarot and your personal Grimoire.';
 
 function SpellfulHome() {
   const { session } = useSession();
