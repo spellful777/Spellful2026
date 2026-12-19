@@ -154,9 +154,9 @@ describe("llmsTxtHandler", () => {
 		expect(calls.body).toBe("Not found\n");
 	});
 
-	it("serves a well-formed file with the right headers on a customer host", () => {
+	it("serves a well-formed file with the right headers on a production alias", () => {
 		const { res, calls } = mockRes();
-		llmsTxtHandler(reqFor("acme.com"), res);
+		llmsTxtHandler(reqFor("www.spellful.com"), res);
 		expect(calls.status).toBeUndefined(); // no explicit status => Express 200
 		expect(calls.contentType).toBe("text/plain");
 		expect(calls.headers["Cache-Control"]).toBe(
@@ -165,6 +165,8 @@ describe("llmsTxtHandler", () => {
 		expect(calls.headers["Vary"]).toBe("Host");
 		expect(calls.body).toContain("# Spellful");
 		expect(calls.body).toContain("## All Public Pages");
-		expect(calls.body).toContain("- [Home](https://acme.com/)");
+		expect(calls.body).toContain("- [Home](https://spellful.com/)");
+		expect(calls.body).not.toContain("https://spellful.com/dream-journal");
+		expect(calls.body).not.toContain("https://spellful.com/grimoire");
 	});
 });

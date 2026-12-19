@@ -351,15 +351,15 @@ import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
-import { isUtilityPage, publicSitemapRoutes } from "./public-sitemap";
-import { canonicalSiteOrigin } from "../lib/og-meta";
+import { isUtilityPage, isUnknownPublicReference, publicSitemapRoutes } from "./public-sitemap";
+import { canonicalSiteOrigin, SITE_URL } from "../lib/og-meta";
 import {
 	loadAdSenseRuntimeConfig,
 	resolveAdSenseTextFile,
 	type AdSenseRuntimeConfig,
 } from "./adsense-manifest";
 import { loadIndexNowKey } from "./indexnow-key";
-import { isSystemHost } from "./seo-host";
+import { isSystemHost, isSpellfulSeoHost } from "./seo-host";
 import { llmsTxtHandler } from "./llms-txt";
 
 export interface SsrRenderResult {
@@ -1125,49 +1125,26 @@ function escapeXml(s: string): string {
 }
 
 app.get("/robots.txt", (req, res) => {
-	if (isSystemHost(req)) {
+	if (!isSpellfulSeoHost(req)) {
 		res
 			.type("text/plain")
 			.set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host")
 			.send("User-agent: *\nDisallow: /\n");
 		return;
 	}
-	const base = canonicalSiteOrigin(baseUrl(req));
-	const body = [
-		"User-agent: *",
-		"Allow: /",
-		"",
-		"# Auth-only and private pages",
-		"Disallow: /account",
-		"Disallow: /sanctuary",
-		"Disallow: /dashboard",
-		"Disallow: /grimoire",
-		"Disallow: /messages",
-		"Disallow: /dream-journal",
-		"Disallow: /timeline",
-		"Disallow: /reminders",
-		"Disallow: /community/new",
-		"Disallow: /community/bookmarks",
-		"Disallow: /community/notifications",
-		"Disallow: /admin/",
-		"Disallow: /spells/submit",
-		"Disallow: /app-store-submission",
-		"Disallow: /app-store-screenshots",
-		"Disallow: /app-launch-kit",
-		"",
-		`Sitemap: ${base}/sitemap.xml`,
-		"",
-	].join("\n");
+	// Let compliant search crawlers read noindex on non-public HTML. Actual
+	// member data remains protected by existing authentication, never robots.txt.
+	const body = `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`;
 	res.type("text/plain").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(body);
 });
 
 app.get("/sitemap.xml", async (req, res) => {
-	if (isSystemHost(req)) {
+	if (!isSpellfulSeoHost(req)) {
 		const empty = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>\n`;
 		res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(empty);
 		return;
 	}
-	const base = canonicalSiteOrigin(baseUrl(req));
+	const base = SITE_URL;
 	const urls = publicSitemapRoutes
 		.map((r) => {
 			const loc = `${base}${r.path}`;
@@ -1294,6 +1271,8 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 		if (req.method !== "GET") return next();
 		if (req.path.startsWith("/api")) return next();
 		if (extname(req.path)) return next();
+		if (!isSpellfulSeoHost(req)) res.set("X-Robots-Tag", "noindex, nofollow");
+		else if (isUtilityPage(req.path)) res.set("X-Robots-Tag", "noindex");
 		const sendFallback = () =>
 			res
 				.status(503)
@@ -1341,8 +1320,8 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				return;
 			}
 			preferredOrigin(req);
-			if (isSystemHost(req)) res.set("X-Robots-Tag", "noindex, nofollow");
-			else if (isUtilityPage(req.path)) res.set("X-Robots-Tag", "noindex");
+			const status = isUnknownPublicReference(req.path) && result.status === 200 ? 404 : result.status;
+			if (status === 404) res.set("X-Robots-Tag", "noindex");
 
 			// Function replacements disable String.replace's $-special sequences
 			// ($&, $', $`, $$) so user-authored titles / JSON-LD like
@@ -1353,7 +1332,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				adSenseRuntimeConfig,
 			);
 			res
-				.status(result.status)
+				.status(status)
 				.set("Content-Type", "text/html; charset=utf-8")
 				.set("Cache-Control", /^\/community\/post\//.test(req.path) ? "private, no-store" : "no-cache")
 				.send(out);

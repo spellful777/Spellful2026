@@ -5,5 +5,5 @@ export interface SiteMeta {
 
 export const siteMeta: SiteMeta = {
 	name: "Spellful",
-	summary: "Spellful is a witchcraft and intuitive resources platform at spellful.com offering interactive tarot readings, personalized birth chart and synastry calculations, daily horoscopes, moon phase tracking, spell libraries, moon rituals, herb guides, rune readings, numerology tools, and the Spellful Academy — free guided lessons in astrology, tarot, numerology, witchcraft, herbs, dreams, and history for modern seekers and witches.",
+	summary: "Spellful is a free witchcraft learning and reflection platform with tarot, astrology, lunar calendars, spellcraft, folklore, dream symbolism and an educational academy. Spiritual interpretations are symbolic; personal member features require an account.",
 };

@@ -298,8 +298,8 @@ export default function CalendarPage() {
   return (
     <>
       <Helmet>
-        <title>Free Moon Phase Calendar 2026 — Eclipses, Retrogrades & Sabbats | Spellful</title>
-        <meta name="description" content="Free moon phase calendar with full moons, new moons, eclipses, planetary retrogrades, and pagan sabbats. No signup needed. Better than Co-Star for witches and pagans." />
+        <title>Free Moon Phase Calendar — Eclipses, Retrogrades & Sabbats | Spellful</title>
+        <meta name="description" content="Free moon phase calendar with full moons, new moons, eclipses, planetary retrogrades, and pagan sabbats. No signup needed." />
         <link rel="canonical" href="https://spellful.com/calendar" />
         <meta property="og:title" content="Free Moon Phase Calendar — Eclipses, Retrogrades & Sabbats | Spellful" />
         <meta property="og:description" content="Free moon phase calendar with full moons, new moons, eclipses, retrogrades, and sabbats. No signup, no ads." />

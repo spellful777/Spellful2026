@@ -1,3 +1,4 @@
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import FolkloreLink from '@/components/FolkloreLink';
 import { moon_ritual } from 'virtual:content';
@@ -1112,6 +1113,7 @@ export default function MoonRitualPage() {
             </section>
           )}
         </div>
+      <RelatedSeoGuides category="Moon magic" />
       </main>
     </>
   );

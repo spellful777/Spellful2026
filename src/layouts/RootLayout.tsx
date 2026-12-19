@@ -38,7 +38,8 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   // Only apply top padding when the header is actually visible.
   const { pathname, search } = useLocation();
   const origin = canonicalSiteOrigin(useJsonLdSiteUrl());
-  const path = pathname.replace(/\/+$/, '') || '/';
+  const cleanPath = pathname.replace(/\/+$/, '') || '/';
+  const path = cleanPath.startsWith('/seo-guides/') ? cleanPath + '/' : cleanPath;
   // Public post previews only become canonical when their visibility check succeeds.
   const defaultCanonical = !path.startsWith('/community/post/') && /^https?:/.test(origin);
   const viewerId = session?.user.id;

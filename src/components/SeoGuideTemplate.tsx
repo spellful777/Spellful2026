@@ -1,3 +1,4 @@
+import { guidePath, seoGuides } from '@/lib/seo-guides';
 import { CovenConversation } from '@/components/CovenConversation';
 /**
  * Chrome pieces for the 12 standalone SEO guide pages at /seo-guides/*.
@@ -376,6 +377,15 @@ export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellPro
             </p>
           )}
           {guideConversations[slug] && <div className="mx-auto max-w-3xl px-4"><CovenConversation source={guideConversations[slug]} label="Guide discussion" /></div>}
+          <aside aria-label="Related spiritual guides" className="mx-auto my-6 max-w-3xl rounded-xl border border-border bg-card p-5">
+            <h2 className="font-heading text-xl">Continue learning</h2>
+            <ul className="mt-3 space-y-2">
+              {seoGuides.filter(guide => guide.category === seoGuides.find(item => item.slug === slug)?.category && guide.slug !== slug).map(guide => (
+                <li key={guide.slug}><a className="text-primary underline" href={guidePath(guide.slug)}>{guide.title}</a></li>
+              ))}
+            </ul>
+            <a href="/seo-guides" className="mt-3 inline-block text-primary underline">Browse all free guides</a>
+          </aside>
           <SeoGuideClosingPanel slug={slug} />
         </main>
 

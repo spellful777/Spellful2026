@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isSystemHost } from "./seo-host";
+import { isSystemHost, isSpellfulSeoHost } from "./seo-host";
 
 describe("isSystemHost", () => {
 	it("flags Airo subdomains as system hosts", () => {
@@ -39,4 +39,12 @@ describe("isSystemHost", () => {
 		expect(isSystemHost({ hostname: "shop.acme.co.uk" })).toBe(false);
 		expect(isSystemHost({ hostname: "example.org" })).toBe(false);
 	});
+});
+
+describe('production indexing host', () => {
+  it.each(['spellful.com', 'www.spellful.com', 'SPELLFUL.COM'])('allows %s', hostname => {
+    expect(isSpellfulSeoHost({ hostname })).toBe(true);
+  });
+  it.each(['staging.spellful.com', 'preview.airoapp.ai', 'localhost', 'spellful.com.example.com'])
+  ('excludes %s', hostname => expect(isSpellfulSeoHost({ hostname })).toBe(false));
 });

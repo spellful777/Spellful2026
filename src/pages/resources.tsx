@@ -1,3 +1,4 @@
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import FolkloreLink from '@/components/FolkloreLink';
 import { CovenConversation } from '@/components/CovenConversation';
@@ -295,6 +296,7 @@ export default function ResourcesPage() {
             </Link>
           </footer>
         </div>
+      <RelatedSeoGuides />
       </main>
     </>
   );

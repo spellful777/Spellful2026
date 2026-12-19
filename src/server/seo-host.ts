@@ -16,3 +16,9 @@ export function isSystemHost(req: { hostname?: string | null }): boolean {
 		(s) => h === s.replace(/^\./, "") || h.endsWith(s),
 	);
 }
+
+/** The two production aliases are the only hosts permitted to advertise indexing. */
+export function isSpellfulSeoHost(req: { hostname?: string | null }): boolean {
+  const host = (req.hostname ?? '').toLowerCase().replace(/\.$/, '');
+  return host === 'spellful.com' || host === 'www.spellful.com';
+}
