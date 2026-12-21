@@ -49,9 +49,16 @@ final class SpellfulIntegration: XCTestCase {
         defer { withExtendedLifetime(store) {} }
         let ready = try await web.callAsyncJavaScript("""
             const wait = () => new Promise(resolve => setTimeout(resolve, 250));
+            // Visitors reach Plus through the Command Center on the social Home.
+            let openedCenter = false;
             for (let attempt = 0; attempt < 200; attempt++) {
               const link = document.querySelector('a[href="/plus"]');
               if (link) { link.click(); break; }
+              const center = document.querySelector('a[href="/command-center"]');
+              if (center && !openedCenter) {
+                openedCenter = true;
+                center.click();
+              }
               await wait();
             }
             for (let attempt = 0; attempt < 200; attempt++) {
