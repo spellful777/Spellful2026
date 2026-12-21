@@ -30,7 +30,7 @@ function HomeMoonLink({ community = false }: { community?: boolean }) {
         <span className="shrink-0 text-2xl" aria-hidden="true">{moonGlyph(phase)}</span>
         <span className="sr-only">Tonight’s moon, </span>
         <span className="min-w-0 font-heading text-base">{phase ?? 'Moon calendar'}</span>
-        {moon && <span className="ml-auto text-xs text-accent">{moon.illumination}% illuminated</span>}
+        {moon && <span className="ml-auto hidden text-xs text-accent sm:inline">{moon.illumination}% illuminated</span>}
         <span className="sr-only">Open Cosmic Pulse</span>
         <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
       </button>
@@ -90,6 +90,8 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
               <AvatarWithFrame size={30} src={image} alt="" />
             </button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="home-social-menu [&_[role=menuitem]]:min-h-11">
+              <DropdownMenuItem asChild><Link to="/grimoire">My Grimoire</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/horoscope">Daily horoscope</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={profile}><User aria-hidden="true" />View my profile</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to="/account/edit-profile"><Pencil aria-hidden="true" />Edit my profile</Link></DropdownMenuItem>
             </DropdownMenuContent>
@@ -97,7 +99,12 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
         </>}
       </div>
     </div>
-    <HomeMoonLink community />
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1"><HomeMoonLink community /></div>
+      <Link className="home-social-surface coven-press inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-medium text-primary" to="/command-center">
+        <Compass size={16} aria-hidden="true" />Command Center
+      </Link>
+    </div>
   </header>;
   return (
     <header className="space-y-2">

@@ -321,6 +321,10 @@ export const routes: RouteObject[] = [
     element: <Lazy><HerbsPage /></Lazy>,
   },
   {
+    path: '/command-center',
+    element: <Lazy><HomePage /></Lazy>,
+  },
+  {
     path: '/',
     element: <Lazy><HomePage /></Lazy>,
   },

@@ -1,3 +1,4 @@
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { communityQuestionText } from '@/lib/community-mentions';
 import { OWL_ID, isOwlReport } from '@/lib/spellful-owl';
 import { owlConversation } from '@/server/lib/community-owl.js';
@@ -40,6 +41,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return receiveOwlReport(res,{member:session.user.id,postId,replyId:req.body.parentId ?? undefined,
       details:questionText,token:req.body.draftToken});
   }
+  if (blockedText(req.body.body)) return res.status(422).json({ error: filterMessage });
   if (post.isLocked) return res.status(403).json({ error: 'Post is locked' });
 
   const { suppressLinkPreview, body = '', parentId, followUp = false, sharedReading, gifUrl: rawGif, mediaIds = [] } = req.body as {

@@ -6,7 +6,7 @@ import MobileBottomNav from './MobileBottomNav';
 import CovenAlertToast from './CovenAlertToast';
 import { useCommunityNotifications } from '@/hooks/useCommunity';
 import { useNotificationCounts } from '@/hooks/useNotificationCounts';
-import { COMMUNITY_FEED, COMMUNITY_REQUESTS } from '@/lib/community-navigation';
+import { COMMUNITY_CONNECTIONS, COMMUNITY_REQUESTS } from '@/lib/community-navigation';
 import {
   markCommunityNotificationsRead,
   notificationCountsKey,
@@ -82,7 +82,7 @@ describe('notification read state shared by navigation', () => {
     vi.stubGlobal('fetch', request);
     const { client } = mount(counts(4));
     expect(screen.getByLabelText('Unread community notifications')).toHaveTextContent('4');
-    expect(screen.getByRole('link', { name: 'Coven' })).toHaveAttribute('href', COMMUNITY_FEED);
+    expect(screen.getByRole('link', { name: 'Coven' })).toHaveAttribute('href', COMMUNITY_CONNECTIONS);
     expect(screen.queryByRole('link', { name: /pending Coven requests/ })).toBeNull();
     let mutation!: Promise<unknown>;
     act(() => { mutation = markCommunityNotificationsRead(client, 'reader'); });
@@ -105,7 +105,7 @@ describe('notification read state shared by navigation', () => {
     const { client } = mount(counts(4, 2, 1, 7));
     expect(screen.getByLabelText('Unread community notifications')).toHaveTextContent('4');
     expect(screen.getByRole('link', { name: '2 pending Coven requests' })).toHaveAttribute('href', COMMUNITY_REQUESTS);
-    expect(screen.getByRole('link', { name: 'Coven' })).toHaveAttribute('href', COMMUNITY_FEED);
+    expect(screen.getByRole('link', { name: 'Coven' })).toHaveAttribute('href', COMMUNITY_CONNECTIONS);
 
     await act(async () => { await markCommunityNotificationsRead(client, 'reader'); });
     await waitFor(() => expect(screen.getByLabelText('Unread community notifications')).toHaveTextContent('0'));

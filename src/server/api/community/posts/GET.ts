@@ -61,7 +61,7 @@ export default async function handler(req: Request, res: Response) {
   if (filter === 'friends' && myId) conditions.push(covenWithPostAuthor(myId));
   // The daily invitation has its own feed slot. Keep unused prompts out of discovery.
   if (publicFeed) conditions.push(sql`not exists (select 1 from community_conversation_sources src where src.post_id=${communityPosts.id}
-    and (src.source_key=concat('daily:', utc_date()) or ${visibleReplyCount(myId)}=0))`);
+    and src.source_key not like 'circle:%' and (src.source_key=concat('daily:', utc_date()) or ${visibleReplyCount(myId)}=0))`);
   const follows = myId ? followsPostAuthor(myId) : sql`false`;
   if (filter === 'following' && myId) conditions.push(followingFeedIncludesOwn(myId));
   const joinedCommunity = myId ? sql`((${communityPosts.forumPost} = true or ${communityPosts.type} <> 'spark')

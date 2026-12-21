@@ -814,6 +814,16 @@ export default function AccountPage() {
               </div>
             </div>
 
+            <nav aria-label="Profile and practice" className="mb-6 grid grid-cols-2 gap-2 text-sm">
+              {[
+                ['View my profile', '/u/' + encodeURIComponent(username || '~' + user.id)],
+                ['Command Center', '/command-center'],
+                ['Daily horoscope', '/horoscope'],
+                ['My Grimoire', '/grimoire'],
+              ].map(([label, path]) =>
+                <Link key={path} to={path} className="flex min-h-12 items-center justify-center rounded-xl border border-primary/25 bg-card px-2 text-center text-primary hover:border-primary">{label}</Link>)}
+            </nav>
+
             {/* ── Tabs ── */}
             <Tabs defaultValue="profile">
               <div className="mb-6 rounded-xl border border-border bg-muted p-1">

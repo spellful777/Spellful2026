@@ -231,6 +231,12 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       </Link>
     </nav>
     {!viewer && !forums && !personal && <PublicCommunityIntro />}
+    {!forums && !personal && !draft && <nav aria-label="Practice together" className="flex flex-wrap items-center justify-around gap-x-3 text-sm font-medium text-primary">
+      <Link className="inline-flex min-h-11 items-center" to="/circles">Coven Circles</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/circles?view=practice">Weekly ritual</Link>
+      {viewer && <Link className="inline-flex min-h-11 items-center" to="/community/discover?settings=interests">Interests</Link>}
+      {!viewer && <Link className="inline-flex min-h-11 items-center" to="/community/help/safety">Safety</Link>}
+    </nav>}
     {!anchorPresent && editorCard}
     {published && published !== dismissedReceipt && <PostPublishedNotice postId={published} onDismiss={() => setDismissedReceipt(published)} />}
     {published && !following && receipt.post && !posts.some(post => post.id === published) &&
@@ -239,11 +245,12 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=' + (friends ? 'friends' : 'following'))}>Sign in to see your {friends ? 'friends' : 'following'} feed</Link>
       <p><Link to="/community">Browse public posts</Link></p>
     </section> : <>
-      {!personal && <CovenConversation source="daily" label="Daily question" inline />}
+      {!personal && !posts.length && !busy && !error && <CovenConversation source="daily" label="Daily question" inline />}
       {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setEpoch(e => e + 1); }}>New posts</button>}
       {posts.map((post, index) => <Fragment key={post.id}>
         {draft?.before === post.id && editorCard}
         <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer} />
+        {!personal && index === 0 && <CovenConversation source="daily" label="Daily question" inline />}
         {!personal && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
       </Fragment>)}
       <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load()}>Couldn’t load posts. Retry</button>

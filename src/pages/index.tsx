@@ -4,7 +4,8 @@ import { useRef, useEffect } from 'react';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import HomeFeatureButton from '@/components/HomeFeatureButton';
 import { recordHomepageMetric } from '@/lib/academy-metrics';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import CommunityPage from './community/index';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Sparkles, BookOpen, Moon, Star, Leaf, Users, ArrowRight, Lock, CloudMoon } from 'lucide-react';
@@ -144,7 +145,13 @@ export default function HomePage() {
   const [params] = useSearchParams();
   const { session, isPending, sessionCheckFailed } = useSession();
   const feed = params.get('feed');
-  if (feed !== 'following' && feed !== 'explore') return <SpellfulHome />;
+  const { pathname } = useLocation();
+  if (pathname === '/command-center') {
+    if (isPending) return <p role="status" className="p-5">Loading Command Center…</p>;
+    if (sessionCheckFailed && !session) return <SessionCheckRetry />;
+    return <SpellfulHome />;
+  }
+  if (feed !== 'following' && feed !== 'explore') return <CommunityPage />;
   if (isPending) return <p role="status" className="p-5">Loading Coven…</p>;
   if (!session) {
     if (feed === 'explore') return <Navigate replace to="/community" />;
@@ -238,7 +245,7 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
   </main>;
 }
 
-const homeTitle = 'Spellful | Free Witchcraft App for Tarot & Astrology';
+const homeTitle = 'Command Center | Spellful';
 const homeDescription = 'Try a free tarot reading, explore your birth chart, and learn witchcraft with Spellful. Join a spiritual community where you can share readings and build your Coven.';
 
 function SpellfulHome() {
@@ -261,11 +268,11 @@ function SpellfulHome() {
       <Helmet>
         <title>{homeTitle}</title>
         <meta name="description" content={homeDescription} />
-        <link rel="canonical" href={siteUrl + '/'} />
+        <meta name="robots" content="noindex" />
         <meta property="og:title" content={homeTitle} />
         <meta property="og:description" content={homeDescription} />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content={siteUrl} />
+        <meta property="og:url" content={siteUrl + '/command-center'} />
 
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={homeTitle} />

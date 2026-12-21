@@ -1367,6 +1367,8 @@ body:has(.community-social) { background:hsl(var(--background)); }
   --art-scale: calc(84 / 79);
   transform: translateY(-3.5%);
 }
+/* The mobile navigation already exposes Create. Keep the inline editor on desktop. */
+@media (max-width: 767px) { .community-social .feed-compose-button { display: none; } }
 .feed-compose-button {
   z-index: 35; position: fixed; right: max(1rem, calc((100vw - 42rem) / 2 + 1rem));
   bottom: calc(5rem + env(safe-area-inset-bottom));

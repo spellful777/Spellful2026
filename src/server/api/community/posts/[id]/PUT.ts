@@ -1,3 +1,4 @@
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 /**
  * PUT /api/community/posts/:id
  * Edit a community post (author only). Updates title, body, tags, audience.
@@ -31,6 +32,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return res.status(400).json({ error: 'Invalid post text' });
   }
 
+  if (blockedText(title, body, tags)) return res.status(422).json({ error: filterMessage });
   const VALID_AUDIENCES = ['public', 'coven'];
   if (audience !== undefined && !VALID_AUDIENCES.includes(audience)) {
     return res.status(400).json({ error: 'Invalid audience' });

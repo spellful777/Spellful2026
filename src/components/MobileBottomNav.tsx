@@ -11,7 +11,7 @@ export default function MobileBottomNav() {
   const active = mobileDestination(pathname, search);
 
   return <nav aria-label="Mobile bottom navigation" aria-hidden={isPending || undefined}
-    data-home-palette={pathname === '/' && (session || new URLSearchParams(search).get('feed') === 'explore') ? true : undefined}
+    data-home-palette={active === 'Home' || undefined}
     className="fixed inset-x-0 bottom-0 z-50 grid min-h-14 grid-cols-5 border-t border-primary/20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
     {!isPending && MEMBER_TABS.map(({ label, href, Icon, private: authRequired }) => {
       const destination = href;
@@ -23,7 +23,7 @@ export default function MobileBottomNav() {
         className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 focus-visible:outline focus-visible:outline-primary ${selected ? 'text-primary' : 'text-accent'}`}>
         {selected && <span className="absolute left-1/2 top-0 h-0.5 w-8 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true" />}
         <span className="relative">
-          <Icon size={22} strokeWidth={1.6} aria-hidden="true" />
+          <Icon size={22} strokeWidth={1.6} aria-hidden="true" className={label === 'Create' ? 'rounded-md bg-primary p-0.5 text-primary-foreground' : undefined} />
         </span>
         <span className="text-[10px] font-medium leading-none">{label}</span>
       </Link>

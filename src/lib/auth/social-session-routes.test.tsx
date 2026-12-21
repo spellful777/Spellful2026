@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -18,14 +18,15 @@ function CurrentLocation() {
 
 function openPage(path: string) {
   render(
-    <HelmetProvider><MemoryRouter initialEntries={[path]}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><HelmetProvider><MemoryRouter initialEntries={[path]}>
       <CurrentLocation />
       <Routes>
+        <Route path="/command-center" element={<HomePage />} />
         <Route path="/" element={<HomePage />} />
         <Route path="/community" element={<CommunityPage />} />
         <Route path="/login" element={<p>Sign in</p>} />
       </Routes>
-    </MemoryRouter></HelmetProvider>,
+    </MemoryRouter></HelmetProvider></QueryClientProvider>,
   );
 }
 
@@ -46,6 +47,8 @@ it.each(memberRoutes)('retains %s as the return destination for a signed-out vis
 });
 
 it.each([
+  { member: true, startingPath: '/' },
+  { member: false, startingPath: '/' },
   { member: false, startingPath: '/community' },
   { member: false, startingPath: '/?feed=explore' },
   { member: true, startingPath: '/community' },
@@ -62,7 +65,9 @@ it.each([
   const tabs = within(await screen.findByRole('navigation', { name: 'Community' }));
   expect(tabs.getByRole('link', { name: member ? 'For You' : 'Public feed' })).toHaveAttribute('aria-current', 'page');
   expect(tabs.getByRole('link', { name: 'Forums' })).toHaveAttribute('href', '/community?view=forums');
-  expect(tabs.getByRole('link', { name: member ? 'Following' : 'People' })).toHaveAttribute('href', member ? '/community?view=following' : '/community/discover');
+  if (member) expect(tabs.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/community?view=following');
+  expect(screen.getByRole('link', { name: 'Command Center' })).toHaveAttribute('href', '/command-center');
+  expect(screen.queryByRole('heading', { name: 'Your Inner Universe' })).toBeNull();
   if (member) expect(screen.getByRole('button', { name: 'New post' })).toBeEnabled();
   else expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
   expect(await screen.findByText('A new moon reading')).toBeVisible();
@@ -88,27 +93,11 @@ it('shows the Social wordmark while the session is loading', () => {
   expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
 });
 
-function homeContent(data: unknown) {
-  lookup.mockReturnValue({ data, isPending: false, error: null });
-  const element = document.createElement('div');
-  element.innerHTML = renderToStaticMarkup(
-    <HelmetProvider><MemoryRouter><HomePage /></MemoryRouter></HelmetProvider>,
-  );
-  return within(element);
-}
-
-it('opens the public feed from the homepage invitation', () => {
-  const home = homeContent(null);
-  expect(home.getByRole('link', { name: 'Explore Spellful' })).toHaveAttribute('href', '#explore');
-  expect(home.getByRole('link', { name: 'Enter the feed' })).toHaveAttribute('href', '/community');
-  expect(home.getByRole('heading', { name: 'Connect with the Spellful community' })).toBeTruthy();
-});
-
 it('takes a member from the homepage dashboard to the Community composer', async () => {
   lookup.mockReturnValue({ data: { user: { id: 'test-member', name: 'Test Member' } }, isPending: false });
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ posts: [], total: 0 })));
-  openPage('/');
+  openPage('/command-center');
 
   expect(screen.getByRole('heading', { name: 'Your Inner Universe' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Explore the Craft' })).toBeInTheDocument();
@@ -160,7 +149,7 @@ it('carries the homepage moon cycle and illumination into the Coven preview and 
   lookup.mockReturnValue({ data: { user: { id: 'reader' } }, isPending: false });
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })));
-  openPage('/');
+  openPage('/command-center');
   const home = screen.getByRole('link', { name: /Tonight.s Moon/ });
   const percent = within(home).getByText(/% illuminated/).textContent!;
   const phase = within(home).getByText(/Moon|Gibbous|Crescent|Quarter/, { selector: '.font-heading' }).textContent!;
@@ -171,7 +160,9 @@ it('carries the homepage moon cycle and illumination into the Coven preview and 
   const preview = await screen.findByRole('button', { name: /Open Cosmic Pulse/ });
   expect(preview).toHaveTextContent(phase);
   expect(preview).toHaveTextContent(percent);
-  expect(preview.querySelector('[aria-hidden="true"]')?.innerHTML).toBe(markers);
+  expect(markers).toBeTruthy();
   fireEvent.click(preview);
-  expect(await screen.findByRole('dialog', { name: 'Cosmic Pulse' })).toBeVisible();
+  const pulse = await screen.findByRole('dialog', { name: 'Cosmic Pulse' });
+  expect(pulse).toBeVisible();
+  expect(pulse.innerHTML).toContain(markers);
 });

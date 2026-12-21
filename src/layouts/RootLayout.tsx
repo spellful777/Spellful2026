@@ -61,16 +61,15 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       document.removeEventListener('visibilitychange', ping);
     };
   }, [viewerId, socialPresence]);
-  const feed = new URLSearchParams(search).get('feed');
-  const communityHome = pathname === '/community' && [null,'feed','following','groups','forums'].includes(new URLSearchParams(search).get('view'));
+  const communityHome = pathname === '/' || (pathname === '/community' && [null,'feed','following','friends','groups','forums'].includes(new URLSearchParams(search).get('view')));
   const exploreHome = pathname === '/explore';
-  const hasFeedHeader = exploreHome || communityHome || (pathname === '/' && (feed === 'following' || feed === 'explore'));
+  const hasFeedHeader = exploreHome || communityHome || pathname === '/circles';
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
     <Website>
       <Helmet>
-        <title>Spellful — Witchcraft, Tarot &amp; Intuitive Resources</title>
-        <meta name="description" content="Spellful is your sacred space for witchcraft wisdom, tarot readings, moon rituals, birth charts, spells, and the Spellful Academy — free guided lessons in astrology, tarot, numerology, and more." />
+        <title>Spellful — A Community for Witches</title>
+        <meta name="description" content="Meet other witches and spiritual seekers. Share Sparks, join a circle and build your Coven." />
         {defaultCanonical && <link rel="canonical" href={origin + path} />}
         {/* Site-wide social defaults — individual pages override with their own <Helmet> */}
         <meta property="og:site_name" content="Spellful" />
@@ -92,7 +91,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
       <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
-        {!communityHome && !exploreHome && <Breadcrumbs />}
+        {!hasFeedHeader && pathname !== '/command-center' && <Breadcrumbs />}
         {children}
       </div>
       {communityHome ? <div className="hidden md:block"><Footer /></div> : <Footer />}

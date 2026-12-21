@@ -395,6 +395,33 @@ export default function CommunityPage() {
     const destination = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?redirect=${destination}`} replace />;
   }
+  if (view === 'coven') return <main key={session.user.id} className="mx-auto min-h-screen max-w-2xl px-4 pb-20 pt-3">
+    <Helmet><title>My Coven | Spellful</title><meta name="robots" content="noindex" /></Helmet>
+    {!(session.user as { username?: string }).username && <UsernameSetupModal onComplete={() => window.location.reload()} />}
+    <div className="flex items-center justify-between">
+      <h1 className="font-heading text-3xl">My Coven</h1>
+      <Link to="/messages" className="social-primary">Messages</Link>
+    </div>
+    <nav aria-label="Coven activities" className="my-3 grid grid-cols-2 gap-2">
+      {[
+        ['/circles', 'Coven Circles', 'Join a gathering or host one'],
+        ['/community/discover', 'Find people', 'Explore shared interests'],
+        ['/community?view=forums', 'Forums', 'Browse discussions'],
+        ['/community/notifications', 'Activity', 'Replies and mentions'],
+      ].map(([path, title, detail]) =>
+        <Link key={path} to={path} className="rounded-xl border border-primary/25 bg-card p-3">
+          <span className="font-heading text-lg text-primary">{title}</span>
+          <span className="block text-xs leading-relaxed text-muted-foreground">{detail}</span>
+        </Link>)}
+    </nav>
+    <MyCoven currentUserId={session.user.id} />
+    <div className="flex flex-wrap items-center justify-center gap-x-4 text-sm text-primary">
+      <Link className="inline-flex min-h-11 items-center" to="/community?view=hearth">Hearth</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/community?view=updates">Friend updates</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/community/help/safety">Safety</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/about#support">Contact support</Link>
+    </div>
+  </main>;
   return <MemberCommunity key={session.user.id} session={session} />;
 }
 

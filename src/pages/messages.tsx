@@ -962,7 +962,7 @@ export default function MessagesPage() {
 
   // ── Inbox search + filter ─────────────────────────────────────────────────
   const [inboxSearch, setInboxSearch] = useState('');
-  const [inboxFilter, setInboxFilter] = useState<'all' | 'unread' | 'read' | 'requests' | 'groups' | 'archived'>('all');
+  const [inboxFilter, setInboxFilter] = useState<'all' | 'unread' | 'read' | 'requests' | 'groups' | 'archived'>(searchParams.get('circle') === 'new' ? 'groups' : 'all');
   const [showPrivacySettings, setShowPrivacySettings] = useState(false);
   const [showBlockedMembers, setShowBlockedMembers] = useState(false);
   const [reportingMsgId, setReportingMsgId] = useState<number | null>(null);
@@ -1030,7 +1030,7 @@ export default function MessagesPage() {
   const [groupDraft, setGroupDraft] = useState('');
   const [sendingGroup, setSendingGroup] = useState(false);
   const [groupSendError, setGroupSendError] = useState<string | null>(null);
-  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [showCreateGroup, setShowCreateGroup] = useState(() => searchParams.get('circle') === 'new');
   const [showGroupInvitations, setShowGroupInvitations] = useState(false);
   const [groupInvitations, setGroupInvitations] = useState<GroupInvitation[]>([]);
   const [loadingGroupInvitations, setLoadingGroupInvitations] = useState(false);

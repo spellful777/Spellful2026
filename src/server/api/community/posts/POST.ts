@@ -1,3 +1,4 @@
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { communityQuestionText } from '@/lib/community-mentions';
 import { claimFirstPost, owlConversation } from '@/server/lib/community-owl.js';
 import { isOwlReport } from '@/lib/spellful-owl';
@@ -61,6 +62,7 @@ export default async function handler(req: Request, res: Response) {
     return receiveOwlReport(res,{member:session.user.id,postId:quotedPostId ?? (link ? Number(link[1]) : undefined),
       replyId:quotedReplyId ?? (link?.[2] ? Number(link[2]) : undefined),details:reportText,token:req.body.draftToken});
   }
+  if (blockedText(title, body, tags, postLocation, poll?.question, ...(Array.isArray(poll?.choices) ? poll.choices.slice(0,6) : []))) return res.status(422).json({ error: filterMessage });
   if (type === 'spark') {
     const gifUrl = commentGifUrl(rawGif);
     if (rawGif != null && !gifUrl) return res.status(400).json({ error: 'Invalid GIF link' });

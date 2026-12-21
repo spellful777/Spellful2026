@@ -1,3 +1,4 @@
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { SPARK_COMMENT_LIMIT } from '@/lib/spark-comments';
 import { countSparkCharacters, sparkBodyHtml } from '@/lib/sparks';
 import type { Request, Response } from 'express';
@@ -22,6 +23,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   if (reply.type === 'spark' && countSparkCharacters(body) > SPARK_COMMENT_LIMIT)
     return res.status(400).json({ error: 'Comments can be up to 280 characters.' });
+  if (blockedText(body)) return res.status(422).json({ error: filterMessage });
   const saved = reply.type === 'spark' ? sparkBodyHtml(body) : body.trim();
   await db.update(communityReplies).set({ body: saved }).where(eq(communityReplies.id, replyId));
   res.json({ ok: true, body: saved });

@@ -64,6 +64,8 @@ function PollBlock({
   onVoted: () => void;
 }) {
   const [voting, setVoting] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { session } = useSession();
   if (!poll) return null;
 
   const isClosed = poll.closeAt ? new Date(poll.closeAt) < new Date() : false;
@@ -73,18 +75,24 @@ function PollBlock({
   const vote = async (choiceIndex: number) => {
     if (voting || hasVoted || isClosed) return;
     setVoting(true);
-    await fetch(`/api/community/posts/${postId}/poll/vote`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ choiceIndex }),
-    });
-    setVoting(false);
-    onVoted();
+    setFailed(false);
+    try {
+      const response = await fetch(`/api/community/posts/${postId}/poll/vote`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ choiceIndex }),
+      });
+      if (!response.ok && response.status !== 409) throw Error();
+      onVoted();
+    } catch { setFailed(true); }
+    finally { setVoting(false); }
   };
 
   return (
     <div className="rounded-xl border border-border bg-[hsl(var(--card-deep))] p-4 mt-4">
       <p className="text-sm font-semibold text-foreground mb-3">{poll.question}</p>
+      {failed && <p role="alert">Couldn’t save your vote. Try again.</p>}
+      {!session && !isClosed && <Link className="text-primary underline" to={'/login?redirect=' + encodeURIComponent('/community/post/' + postId)}>Sign in to vote</Link>}
       <div className="space-y-2">
         {poll.choices.map((choice, i) => {
           // eslint-disable-next-line security/detect-object-injection
@@ -95,7 +103,7 @@ function PollBlock({
             <button
               key={i}
               onClick={() => vote(i)}
-              disabled={showResults || voting}
+              disabled={!session || showResults || voting}
               className={`relative w-full text-left rounded-lg border px-3 py-2.5 text-sm transition-colors overflow-hidden ${
                 isMyVote
                   ? 'border-primary text-primary'

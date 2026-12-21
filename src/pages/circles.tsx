@@ -1,233 +1,187 @@
-import { useState, useEffect } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { motion } from 'motion/react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, ChevronRight, Lock, MessageCircle, MoonStar, Users } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '@/lib/auth/auth-client';
-import { circles as pageContent } from 'virtual:content';
-import { Users, Sparkles, Lock, Globe } from 'lucide-react';
+import { useCommunitySubmission } from '@/lib/use-community-submission';
+import { CommunityPostBody } from '@/components/CommunityPostBody';
+import WeeklyRitual from '@/components/WeeklyRitual';
 
 interface Circle {
   id: number;
   slug: string;
   name: string;
   description: string;
-  icon: string;
-  membership_type: string;
+  post_id?: number | null;
+  starts_at?: string | null;
   member_count: number;
   my_status: string | null;
 }
 
-export default function CirclesPage() {
-  const { session } = useSession();
-  const myId = (session?.user as { id?: string } | undefined)?.id ?? null;
+const forums = new Map([
+  ['herbalists-circle', 'herbs-crystals-nature'], ['tarot-study-circle', 'tarot-divination'],
+  ['lunar-practice-circle', 'moon-magic-rituals'], ['beginners-coven', 'beginner-witchcraft'],
+]);
+const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60';
+const field = 'mt-1 block min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base';
 
-  const [circles, setCircles] = useState<Circle[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [joining, setJoining] = useState<number | null>(null);
+async function directory(signal: AbortSignal): Promise<Circle[]> {
+  const response = await fetch('/api/circles', { signal, credentials: 'include', cache: 'no-store' });
+  if (!response.ok) throw Error();
+  const data = await response.json();
+  if (!Array.isArray(data.circles)) throw Error();
+  return data.circles;
+}
 
-  useEffect(() => {
-    fetch('/api/circles', { credentials: 'include' })
-      .then((r) => r.json())
-      .then((d: { circles?: Circle[] }) => {
-        if (d.circles) setCircles(d.circles);
-      })
-      .catch(() => undefined)
-      .finally(() => setLoading(false));
-  }, []);
-
-  async function handleJoin(circleId: number) {
-    if (!myId) { window.location.href = '/signup'; return; }
-    setJoining(circleId);
+function CreateCircle() {
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const { submitBody, markSubmitted } = useCommunitySubmission();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    const start = fields.get('start');
+    setBusy(true);
+    setError('');
     try {
-      const res = await fetch(`/api/circles/${circleId}/join`, { method: 'POST', credentials: 'include' });
-      if (res.ok) {
-        const data = await res.json() as { joined: boolean };
-        setCircles((prev) =>
-          prev.map((c) =>
-            c.id === circleId
-              ? { ...c, my_status: data.joined ? 'active' : null, member_count: c.member_count + (data.joined ? 1 : -1) }
-              : c,
-          ),
-        );
+      const response = await fetch('/api/circles', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: submitBody({ name: fields.get('name'), description: fields.get('description'),
+          startsAt: start ? new Date(String(start)).toISOString() : null }),
+      });
+      const result = await response.json();
+      if (!response.ok || !Number.isSafeInteger(result.postId)) {
+        setError(result.error || 'Couldn’t open your circle. Please try again.');
+        return;
       }
-    } finally {
-      setJoining(null);
-    }
+      markSubmitted();
+      void client.invalidateQueries({ queryKey: ['circles'] });
+      navigate('/community/post/' + result.postId, { replace: true });
+    } catch { setError('Couldn’t open your circle. Please try again.'); }
+    finally { setBusy(false); }
   }
+  return <section className="space-y-4">
+    <Link className="flex min-h-16 items-center gap-3 rounded-2xl border border-primary/30 bg-card p-4" to="/messages?circle=new">
+      <Lock size={19} className="shrink-0 text-primary" />
+      <div className="flex-1"><strong>Start a private group</strong>
+        <p className="text-sm text-muted-foreground">Choose who to include in Messages. Private groups stay out of the public directory.</p>
+      </div><ChevronRight size={16} />
+    </Link>
+    <form onSubmit={create} className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      <h2 className="font-heading text-2xl">Host a public circle</h2>
+      <p className="text-sm text-muted-foreground">Your invitation opens a public forum thread. Anyone can read it, and members can join the conversation. Hosting requires a public profile.</p>
+      <label className="block">Circle name<input className={field} name="name" maxLength={72} required placeholder="Sunday morning grounding" /></label>
+      <label className="block">Invitation<textarea className={field} name="description" maxLength={500} rows={4} required placeholder="What will you do together? Leave out private addresses and contact details." /></label>
+      <label className="block">Gathering time (optional)<input className={field} type="datetime-local" name="start" />
+        <span className="text-xs text-muted-foreground">Use your local time to add an RSVP poll. It closes when the gathering starts.</span>
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <button className={action} disabled={busy}>{busy ? 'Publishing…' : 'Publish public circle'}</button>
+    </form>
+  </section>;
+}
 
-  return (
-    <>
-      <Helmet>
-        <title>Spellful Circles — Find Your Community</title>
-        <meta name="description" content="Join opt-in interest communities on Spellful — Herbalists' Circle, Tarot Study Circle, Lunar Practice Circle, and more." />
-        <meta property="og:title" content="Spellful Circles" />
-        <meta property="og:description" content="Find your people. Join communities built around shared magical interests." />
-        <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://spellful.com/circles" />
+function CircleCard({ circle, viewer }: { circle: Circle; viewer?: string }) {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const joined = circle.my_status === 'active';
+  const target = circle.post_id ? '/community/post/' + circle.post_id
+    : forums.has(circle.slug) ? '/community/' + forums.get(circle.slug) : '/community?view=forums';
+  async function join() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const response = await fetch('/api/circles/' + circle.id + '/join', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ joined: !joined }),
+      });
+      if (!response.ok || (await response.json()).joined !== !joined) throw Error();
+      await client.invalidateQueries({ queryKey: ['circles', viewer] });
+    } catch { setFailed(true); }
+    finally { setBusy(false); }
+  }
+  return <article className="min-w-0 space-y-2 rounded-2xl border border-primary/20 bg-card p-4 [overflow-wrap:anywhere]">
+    <div className="flex items-center gap-2 text-xs text-primary">
+      <Users size={15} aria-hidden="true" />{circle.member_count} {Number(circle.member_count) === 1 ? 'member' : 'members'}
+      {joined && <span className="ml-auto">Joined</span>}
+    </div>
+    <h3 className="font-heading text-xl"><Link to={target}>{circle.name}</Link></h3>
+    {circle.starts_at && <p className="flex items-center gap-2 text-sm text-primary">
+      <CalendarDays size={16}/><time dateTime={circle.starts_at}>{new Date(circle.starts_at).toLocaleString(undefined, { dateStyle:'medium', timeStyle:'short' })}</time>
+    </p>}
+    <div className="line-clamp-4 text-sm leading-relaxed text-muted-foreground">
+      {circle.post_id ? <CommunityPostBody html={circle.description}/> : circle.description}
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <Link className="inline-flex min-h-11 items-center gap-1 text-sm text-primary" to={target}>
+        <MessageCircle size={15} aria-hidden="true"/>{circle.starts_at && new Date(circle.starts_at) > new Date() ? 'Discuss & RSVP' : 'Open discussion'}
+      </Link>
+      {viewer ? <button className={joined ? 'min-h-11 px-3 text-sm text-muted-foreground underline' : action}
+        aria-label={(joined ? 'Leave ' : 'Join ') + circle.name} disabled={busy} onClick={join}>
+        {busy ? 'Saving…' : joined ? 'Leave' : 'Join'}
+      </button> : <Link className={action} to="/login?redirect=%2Fcircles">Sign in to join</Link>}
+    </div>
+    {failed && <p role="alert" className="text-sm">Couldn’t save this change. Please try again.</p>}
+  </article>;
+}
 
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Spellful Circles" />
-        <meta name="twitter:description" content="Find your people. Join communities built around shared magical interests." />
-        <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/og-image" />
-      </Helmet>
+function Directory({ viewer }: { viewer?: string }) {
+  const [search, setSearch] = useState('');
+  const { data, isError, isPending, refetch } = useQuery({
+    queryKey: ['circles', viewer ?? null], queryFn: ({ signal }) => directory(signal), retry: false,
+  });
+  const matches = data?.filter(c => c.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
+  return <section className="space-y-4">
+    <Link to="/circles?view=practice" className="flex min-h-20 items-center gap-3 rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/15 to-card p-4">
+      <MoonStar className="shrink-0 text-primary" />
+      <div className="flex-1"><h2 className="font-heading text-xl">Join the weekly ritual</h2>
+        <p className="text-sm text-muted-foreground">Seven days of practice and one shared conversation.</p>
+      </div><ChevronRight size={17} />
+    </Link>
+    <input type="search" className={field} aria-label="Search circles" placeholder="Search circles by name" value={search} onChange={e => setSearch(e.target.value)} />
+    {isPending ? <p role="status">Loading circles…</p> : isError ?
+      <button className="min-h-11 text-primary" onClick={() => void refetch()}>Couldn’t load circles. Retry</button> :
+      !matches.length ? <p role="status">{search ? 'No matching circles.' : 'Be the first to host a circle.'}</p> :
+      [true, false].map(joined => {
+        const rows = matches.filter(c => (c.my_status === 'active') === joined);
+        return rows.length > 0 && <section key={String(joined)} className="space-y-3">
+          <h2 className="font-heading text-xl">{joined ? 'My circles' : 'Open circles'}</h2>
+          {rows.map(circle => <CircleCard key={circle.id} circle={circle} viewer={viewer} />)}
+        </section>;
+      })}
+  </section>;
+}
 
-      <main className="min-h-screen py-12 px-4" style={{ background: 'hsl(var(--background))' }}>
-        <div className="max-w-4xl mx-auto">
-
-          {/* Hero */}
-          <motion.div
-            className="text-center mb-12"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <div
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium mb-4"
-              style={{ background: 'hsl(var(--primary) / 0.12)', color: 'hsl(var(--primary))', border: '1px solid hsl(var(--primary) / 0.25)' }}
-            >
-              <Sparkles className="w-3 h-3" />
-              <span>{pageContent.hero.badge}</span>
-            </div>
-            <h1
-              className="text-4xl md:text-5xl font-bold mb-4"
-              style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}
-            >
-              {pageContent.hero.title}
-            </h1>
-            <p className="text-lg max-w-2xl mx-auto" style={{ color: 'hsl(var(--muted-foreground))' }}>
-              {pageContent.hero.subtitle}
-            </p>
-          </motion.div>
-
-          {/* Circles grid */}
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="rounded-2xl p-6 animate-pulse" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-                  <div className="h-8 w-8 rounded-full mb-3" style={{ background: 'hsl(var(--muted))' }} />
-                  <div className="h-5 w-40 rounded mb-2" style={{ background: 'hsl(var(--muted))' }} />
-                  <div className="h-4 w-full rounded" style={{ background: 'hsl(var(--muted))' }} />
-                </div>
-              ))}
-            </div>
-          ) : circles.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {circles.map((circle, idx) => {
-                const isMember = circle.my_status === 'active';
-                const isJoining = joining === circle.id;
-                return (
-                  <motion.div
-                    key={circle.id}
-                    className="rounded-2xl p-6 flex flex-col gap-4"
-                    style={{ background: 'hsl(var(--card))', border: `1px solid ${isMember ? 'hsl(var(--primary) / 0.4)' : 'hsl(var(--border))'}` }}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: idx * 0.05 }}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <span className="text-3xl" role="img" aria-label={circle.name}>{circle.icon}</span>
-                        <div>
-                          <h2 className="text-base font-semibold" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
-                            {circle.name}
-                          </h2>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            {circle.membership_type === 'open' ? (
-                              <Globe className="w-3 h-3" style={{ color: 'hsl(var(--muted-foreground))' }} />
-                            ) : (
-                              <Lock className="w-3 h-3" style={{ color: 'hsl(var(--muted-foreground))' }} />
-                            )}
-                            <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                              {circle.membership_type === 'open' ? 'Open' : 'Invite only'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Users className="w-3.5 h-3.5" style={{ color: 'hsl(var(--muted-foreground))' }} />
-                        <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{circle.member_count}</span>
-                      </div>
-                    </div>
-
-                    <p className="text-sm leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      {circle.description}
-                    </p>
-
-                    <button
-                      onClick={() => void handleJoin(circle.id)}
-                      disabled={isJoining}
-                      className="mt-auto w-full py-2.5 rounded-xl text-sm font-medium transition-all duration-200"
-                      style={{
-                        background: isMember ? 'hsl(var(--muted))' : 'hsl(var(--primary))',
-                        color: isMember ? 'hsl(var(--muted-foreground))' : 'hsl(var(--primary-foreground))',
-                        border: isMember ? '1px solid hsl(var(--border))' : 'none',
-                        opacity: isJoining ? 0.7 : 1,
-                      }}
-                    >
-                      {isJoining ? '...' : isMember ? 'Leave Circle' : 'Join Circle'}
-                    </button>
-                  </motion.div>
-                );
-              })}
-            </div>
-          ) : (
-            // Fallback: show content-layer circles when API not yet available
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {pageContent.circles.map((circle, idx) => (
-                <motion.div
-                  key={circle.id}
-                  className="rounded-2xl p-6 flex flex-col gap-4"
-                  style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: idx * 0.05 }}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <span className="text-3xl" role="img" aria-label={circle.name}>{circle.icon}</span>
-                      <div>
-                        <h2 className="text-base font-semibold" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
-                          {circle.name}
-                        </h2>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <Globe className="w-3 h-3" style={{ color: 'hsl(var(--muted-foreground))' }} />
-                          <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Open</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <p className="text-sm leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                    {circle.description}
-                  </p>
-                  <button
-                    onClick={() => { if (!myId) window.location.href = '/signup'; }}
-                    className="mt-auto w-full py-2.5 rounded-xl text-sm font-medium transition-all duration-200"
-                    style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
-                  >
-                    Join Circle
-                  </button>
-                </motion.div>
-              ))}
-            </div>
-          )}
-
-          {/* CTA */}
-          <motion.div
-            className="mt-12 text-center p-8 rounded-2xl"
-            style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-          >
-            <p className="text-lg font-semibold mb-2" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
-              {pageContent.cta.title}
-            </p>
-            <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-              {pageContent.cta.subtitle}
-            </p>
-          </motion.div>
-
-        </div>
-      </main>
-    </>
-  );
+export default function CirclesPage() {
+  const { session, isPending } = useSession();
+  const viewer = session?.user?.id;
+  const [params] = useSearchParams();
+  const view = params.get('view');
+  const practice = view === 'practice';
+  const create = view === 'create';
+  return <main className="mx-auto min-h-screen max-w-2xl space-y-5 px-4 pb-24 pt-5">
+    <Helmet><title>Coven Circles | Spellful</title><meta name="description" content="Find a group, meet other practitioners and join this week’s community ritual." /></Helmet>
+    <div className="flex items-center justify-between gap-3">
+      <h1 className="font-heading text-3xl">Coven Circles</h1>
+      <Link to="/" className="inline-flex min-h-11 items-center text-sm text-primary">← Home</Link>
+    </div>
+    <nav aria-label="Circles" className="grid grid-cols-3 rounded-xl border border-border bg-card p-1">
+      {([['Circles', '/circles', !practice && !create], ['Weekly ritual', '/circles?view=practice', practice], ['Host', '/circles?view=create', create]] as const).map(([label, path, active]) =>
+        <Link key={path} to={path} aria-current={active ? 'page' : undefined}
+          className="inline-flex min-h-11 items-center justify-center rounded-lg text-center text-sm aria-[current]:bg-primary/15 aria-[current]:text-primary">{label}</Link>)}
+    </nav>
+    {isPending ? <p role="status">Loading circles…</p> : practice ? <WeeklyRitual viewer={viewer} /> :
+      create ? viewer ? <CreateCircle key={viewer}/> : <Link className={action} to="/login?redirect=%2Fcircles%3Fview%3Dcreate">Sign in to host a circle</Link>
+      : <Directory key={viewer ?? 'guest'} viewer={viewer} />}
+    <footer className="flex flex-wrap justify-center gap-4 text-sm text-primary">
+      <Link className="inline-flex min-h-11 items-center" to="/community/help/safety">Community safety</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/about#support">Contact support</Link>
+    </footer>
+  </main>;
 }

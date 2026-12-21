@@ -1,3 +1,4 @@
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { selectRows } from '@/server/db/select-rows';
 // POST /api/groups — create a new group conversation
 import type { Request, Response } from 'express';
@@ -26,6 +27,7 @@ export default async function handler(req: Request, res: Response): Promise<void
     res.status(400).json({ error: 'Groups are limited to 50 members' }); return;
   }
 
+  if (blockedText(name, description)) { res.status(422).json({ error: filterMessage }); return; }
   const allMemberIds = [...new Set(memberIds.filter(id => id !== userId))];
 
   // Check blocks

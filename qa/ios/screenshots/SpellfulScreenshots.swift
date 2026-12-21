@@ -56,7 +56,7 @@ final class SpellfulScreenshots: XCTestCase {
         let errors = [
             "We couldn’t check your session", "Session check timed out",
             "Something went wrong", "Application error", "Failed to load",
-            "Unable to load", "This page could not be found", "404 Not Found"
+            "Couldn’t load posts", "Couldn’t load circles", "Couldn’t load the discussion", "Unable to load", "This page could not be found", "404 Not Found"
         ]
         // One accessibility query per observation: separate queries for each
         // message can consume the entire readiness window on a slow simulator.
@@ -91,16 +91,8 @@ final class SpellfulScreenshots: XCTestCase {
     }
 
     private func navigate(_ label: String, heading: String) throws {
-        // The header can hide its controls when a previous screen has scrolled.
-        web.swipeDown()
-        let open = web.buttons.matching(NSPredicate(format: "label ==[c] %@", "Open navigation"))
-        if let button = visible(open) { button.tap() }
-        let explore = web.descendants(matching: .any).matching(
-            NSPredicate(format: "label ==[c] %@ OR label BEGINSWITH[c] %@", "Explore", "Explore,"))
-        try tapVisible(explore, label: "Explore")
-        // Desktop links have role="menuitem"; mobile links retain link roles.
-        // Match their visible label without assuming one XCUI element subtype.
-        try tapVisible(web.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", label)), label: label, scroll: true)
+        let link = web.links.matching(NSPredicate(format: "label ==[c] %@", label))
+        try tapVisible(link, label: label, scroll: true)
         try ready(heading: heading)
     }
 
@@ -155,15 +147,14 @@ final class SpellfulScreenshots: XCTestCase {
     func testCaptureStoreScreens() throws {
         try capture("01-home", route: "/", heading: homeHeading)
 
-        try navigate("Tarot", heading: "Your free tarot reading")
-        try capture("02-tarot", route: "/tarot", heading: "Your free tarot reading")
+        try navigate("Coven Circles", heading: "Coven Circles")
+        try capture("02-circles", route: "/circles", heading: "Coven Circles")
 
-        try navigate("Moon Calendar", heading: "Discover Your Moon")
-        try capture("03-moon-calendar", route: "/moon-calendar", heading: "Discover Your Moon")
+        try navigate("Weekly ritual", heading: "Try one step a day")
+        try capture("03-practice", route: "/circles?view=practice", heading: "Try one step a day")
 
-
-        let heading = "What Are You Calling Into Your Life?"
-        try navigate("Spell Library", heading: heading)
-        try capture("04-spell-library", route: "/spells", heading: heading)
+        try navigate("← Home", heading: homeHeading)
+        try navigate("Forums", heading: "Discover forums")
+        try capture("04-forums", route: "/community?view=forums", heading: "Discover forums")
     }
 }

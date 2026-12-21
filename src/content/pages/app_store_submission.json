@@ -5,24 +5,24 @@
     "subtitle": "Complete metadata, copy, and checklist for submitting Spellful to the App Store and Google Play."
   },
   "identity": {
-    "appName": "Spellful",
-    "subtitle": "",
+    "appName": "Spellful: Witch Community",
+    "subtitle": "Find Your Coven",
     "bundleId": "com.spellful.app"
   },
   "categories": {
-    "iosPrimary": "Lifestyle",
-    "iosSecondary": "Reference",
+    "iosPrimary": "Social Networking",
+    "iosSecondary": "Lifestyle",
     "googlePrimary": "Lifestyle",
     "contentRating": "Complete the Apple and Google age-rating questionnaires for community content and messaging."
   },
   "descriptions": {
-    "promotional": "Discover your cosmic self with daily horoscopes, birth charts, tarot readings, moon rituals and astrology. Make magic your own with Spellful.",
-    "short": "Personalized horoscopes, 78-card tarot, moon rituals & grimoire journaling. Your witchcraft companion.",
-    "full": "Discover your cosmic self. Awaken your intuition. Make magic your own.\n\nSpellful is your personal sanctuary for astrology, tarot, moon magic, modern witchcraft and spiritual self-discovery.\n\nDAILY HOROSCOPES & ASTROLOGY\n\nExplore personalized daily horoscopes, zodiac insights and planetary movements. Discover what the cosmos reveals about your everyday life.\n\nBIRTH CHART & SELF-DISCOVERY\n\nExplore your astrological identity through your birth chart, sun sign, moon sign and rising sign. Discover deeper perspectives on your personality and spiritual journey.\n\nTAROT & DIVINATION\n\nExplore a complete 78-card tarot deck with five different spreads. Connect with your intuition through tarot readings and personal reflection.\n\nMOON PHASES & RITUALS\n\nFollow lunar cycles, discover upcoming moon phases and receive personalized ritual guidance aligned with your intentions.\n\nCOSMIC CALENDAR\n\nExplore planetary movements, zodiac transitions and upcoming astrological events.\n\nPERSONAL GRIMOIRE\n\nCreate your digital Book of Shadows. Save spells, rituals, herbs, crystals, dreams, tarot readings and journal entries.\n\nFIND YOUR COVEN\n\nConnect with like-minded spiritual seekers, share wisdom, explore magical interests and discover your community.\n\nPERSONALIZE YOUR EXPERIENCE\n\nCreate your spiritual profile and build a sacred space that reflects your unique magical journey.\n\nWhether you are curious about astrology, exploring manifestation or developing your witchcraft practice, Spellful brings your cosmic world together.\n\nYour journey. Your universe. Your magic.\n\nCast. Create. Explore.\n\nAstrology and divination are intended for personal reflection and entertainment.\n\nSpellful is free to download. An optional, auto-renewing monthly Spellful Plus subscription unlocks additional features. The app shows the local price before purchase. Manage or cancel your subscription in your Apple Account settings.",
-    "whatsNew": "Welcome to Spellful! This is our initial release. We've launched with the full 78-card tarot deck, personalized daily horoscopes, moon ritual planner, birth chart calculator, personal grimoire, and Spellful Academy. More features coming soon."
+    "promotional": "Find people who share your practice. Follow friends, post a Spark, join a Coven Circle and try a seven-day ritual together.",
+    "short": "Share Sparks, find friends and practice together in Coven Circles.",
+    "full": "Find your magic. Find your people.\n\nSpellful is a community for witches, pagans and spiritual seekers. Read public conversations, follow people who share your interests and build your own Coven.\n\nSHARE A SPARK\nPost a photo, ask a question or share a practice. Choose a public or Coven audience and decide who can reply. Catch up with friends on Home or browse the forums for deeper discussions.\n\nPRACTICE TOGETHER\nJoin a Coven Circle or host a public discussion. Plan a gathering with an RSVP poll, or start a private group in Messages. Follow seven prompts in the weekly ritual and share a reflection if you choose. Your checklist stays on your device.\n\nKEEP A PERSONAL PRACTICE\nSave favorite posts in your Grimoire. Open Command Center for your daily horoscope and moon cycle. Explore astrology, tarot, folklore and Spellful Academy at your own pace.\n\nYOUR COMMUNITY, YOUR CHOICES\nManage your profile visibility, block accounts and report posts or replies. Contact support@spellful.com for help.\n\nSpellful Plus is an optional monthly subscription. Payment is charged to your Apple Account at confirmation. The subscription renews automatically unless canceled at least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours before that period ends. Manage or cancel in your Apple Account settings.\n\nAstrology and divination are for reflection and entertainment.\nPrivacy policy https://spellful.com/privacy\nTerms of use https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+    "whatsNew": "Meet your community on Home, share Sparks, host circles and try a weekly ritual together."
   },
   "keywords": {
-    "ios": "astrology,horoscope,zodiac,birth,chart,tarot,moon,witchcraft,natal,manifestation,grimoire,ritual"
+    "ios": "witchcraft,spiritual,pagan,groups,friends,rituals,moon,grimoire,forums,tarot,astrology,meditation"
   },
   "urls": {
     "marketing": "https://spellful.com",
@@ -77,34 +77,34 @@
   ],
   "SCREENSHOT_SCREENS": [
     {
-      "id": "dashboard",
-      "screen": "Daily Magic",
-      "desc": "Daily dashboard and horoscope"
+      "id": "home",
+      "screen": "Find your people",
+      "desc": "Explore Sparks from the community"
     },
     {
-      "id": "tarot",
-      "screen": "Tarot",
-      "desc": "Draw and reveal a tarot spread"
+      "id": "discover",
+      "screen": "Build your Coven",
+      "desc": "Find members who share your interests"
     },
     {
-      "id": "grimoire",
-      "screen": "Grimoire",
-      "desc": "Browse private journal entries"
+      "id": "create",
+      "screen": "Share a Spark",
+      "desc": "Choose who can see your post"
     },
     {
-      "id": "rituals",
-      "screen": "Moon Rituals",
-      "desc": "Plan a lunar ritual"
+      "id": "forums",
+      "screen": "Join the conversation",
+      "desc": "Explore a topic in the forums"
     },
     {
-      "id": "calendar",
-      "screen": "Moon Calendar",
-      "desc": "Explore lunar phases"
+      "id": "circles",
+      "screen": "Practice together",
+      "desc": "Join a weekly ritual and share a reflection"
     },
     {
-      "id": "community",
-      "screen": "Community",
-      "desc": "Explore the coven with a demo account"
+      "id": "command",
+      "screen": "Your daily practice",
+      "desc": "Open Command Center for your daily horoscope"
     }
   ],
   "AGE_RATING": [
