@@ -15,6 +15,10 @@ on:
           - macos-26
           - macos-26-intel
         default: macos-26
+      save_simulator_app:
+        description: Upload an installable simulator archive
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -43,10 +47,10 @@ jobs:
           xcrun simctl launch "$device" com.spellful.app
           xcrun simctl shutdown "$device"
       - name: Package simulator app
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.save_simulator_app)
         run: ditto -c -k --keepParent build/ios/Build/Products/Release-iphonesimulator/App.app "$RUNNER_TEMP/Spellful-simulator.zip"
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.save_simulator_app)
         with:
           name: Spellful-iPhone-simulator
           path: ${{ runner.temp }}/Spellful-simulator.zip

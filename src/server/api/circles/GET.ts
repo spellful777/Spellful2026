@@ -9,10 +9,13 @@ export default async function handler(req: Request, res: Response) {
   res.set('Cache-Control', 'private, no-store');
   const viewer = (await getAuthSession(req))?.user?.id;
   try {
+    // Drizzle writes poll timestamps in UTC. Raw queries return timezone-less SQL
+    // strings, which browsers otherwise interpret in the viewer's local time.
     const [circles] = await db.execute(sql`
       select c.id, c.slug, coalesce(${communityPosts.title}, c.name) as name,
         coalesce(${communityPosts.body}, c.description) as description,
-        c.icon, c.membership_type, c.created_at, s.post_id, poll.closes_at as starts_at,
+        c.icon, c.membership_type, c.created_at, s.post_id,
+        date_format(poll.closes_at, '%Y-%m-%dT%H:%i:%sZ') as starts_at,
         (select count(*) from circle_memberships where circle_id=c.id and status='active') as member_count,
         ${viewer ? sql`(select status from circle_memberships where circle_id=c.id and user_id=${viewer})` : sql`null`} as my_status
       ${circleDirectory(viewer)}

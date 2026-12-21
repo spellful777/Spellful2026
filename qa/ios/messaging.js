@@ -1,11 +1,19 @@
 async function runSpellfulCheck() {
   // Executed inside the shipped app's WKWebView by the hosted XCTest bundle.
   if (window.Capacitor.getPlatform() !== 'ios') throw Error('iOS bridge missing');
-  async function request(path, method = 'GET', body) {
+  async function request(path, method = 'GET', body, canRetry = true) {
     const response = await fetch('/api' + path, {
       method, credentials: 'include', headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    // Switching between both members can hit the three-sign-ins-per-ten-seconds limit.
+    if (response.status === 429 && path === '/auth/sign-in/email' && canRetry) {
+      const delay = Number(response.headers.get('X-Retry-After') || response.headers.get('Retry-After') || 10);
+      if (delay >= 0 && delay <= 15) {
+        await new Promise(resolve => setTimeout(resolve, (delay + 1) * 1000));
+        return request(path, method, body, false);
+      }
+    }
     if (!response.ok) throw Error(method + ' ' + path.split('?')[0] + ' returned ' + response.status);
     return response.json();
   }
