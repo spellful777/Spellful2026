@@ -958,7 +958,7 @@ export default function MessagesPage() {
   const [requestActionId, setRequestActionId] = useState<number | null>(null);
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
   // Install state managed by shared InstallBanner component
-  const [testNotifStatus, setTestNotifStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [testNotifStatus, setTestNotifStatus] = useState<'idle' | 'sending' | 'sent' | 'unavailable' | 'unregistered' | 'error'>('idle');
 
   // ── Inbox search + filter ─────────────────────────────────────────────────
   const [inboxSearch, setInboxSearch] = useState('');
@@ -1468,7 +1468,7 @@ export default function MessagesPage() {
     setTestNotifStatus('sending');
     try {
       const res = await fetch('/api/push/test', { method: 'POST', credentials: 'include' });
-      setTestNotifStatus(res.ok ? 'sent' : 'error');
+      setTestNotifStatus(res.ok ? 'sent' : res.status === 503 ? 'unavailable' : res.status === 409 ? 'unregistered' : 'error');
     } catch {
       setTestNotifStatus('error');
     }
@@ -3051,8 +3051,10 @@ export default function MessagesPage() {
                 className="w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-medium transition-opacity active:opacity-70 disabled:opacity-50"
                 style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))' }}>
                 {testNotifStatus === 'sending' && '⏳ Sending…'}
-                {testNotifStatus === 'sent' && '✅ Alert sent — check your notifications!'}
-                {testNotifStatus === 'error' && '❌ Failed — make sure you\'re subscribed'}
+                {testNotifStatus === 'sent' && 'Test alert accepted. Check your notifications.'}
+                {testNotifStatus === 'unavailable' && 'Browser push is currently unavailable.'}
+                {testNotifStatus === 'unregistered' && 'No browser subscription is registered yet.'}
+                {testNotifStatus === 'error' && 'Could not send a test alert. Try again later.'}
                 {testNotifStatus === 'idle' && '🔔 Test push notification'}
               </button>
             </div>
