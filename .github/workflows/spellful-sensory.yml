@@ -9,8 +9,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sensory-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
+  group: spellful-apple-release-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -45,6 +46,11 @@ jobs:
         if: success() || failure()
         run: |
           npx vitest run --maxWorkers=2 \
+            src/lib/__tests__/native-api.test.ts src/lib/{offline-guides,storekit,tarot-feed,seo-document}.test.ts \
+            src/components/{BlockUserSheet,CookieBanner,GrimoireOffline,WeeklyRitual}.test.tsx \
+            src/pages/privacy.test.tsx src/pages/account/deletion.test.tsx src/pages/seo-guides/index.test.tsx \
+            src/server/{seo-host,llms-txt,adsense-manifest}.test.ts src/server/lib/public-spell-seo.test.ts \
+            src/lib/use-plus-entitlement.test.tsx src/lib/profile-appearance.test.ts src/lib/home-activity.test.ts \
             src/lib/sensory.test.tsx src/lib/spell-native.test.ts src/lib/ritual-motion.test.ts \
             src/components/{GuidedPractice,GrimoireReader,SocialFeedback,CommunitySocial,WelcomePage,SparkComposer,MobileBottomNav,MyCoven,PeopleDiscovery}.test.tsx \
             src/server/api/push/apple/POST.test.ts src/server/lib/{apple-alerts,qa-privacy,people-suggestions,spark-privacy,community-post-access}.test.ts \
@@ -55,16 +61,47 @@ jobs:
         if: success() || failure()
         run: |
           rm -rf dist
-          npx vite build
-          npx vite build --ssr src/server/entry.ts
+          npm run pack:hosted
+          node --test scripts/app-store-status.test.mjs scripts/ios-release-manifest.test.mjs
           npx cap sync ios
           test -f ios/App/App/public/index.html
+      - name: Verify archive provenance and actual restoration
+        env:
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync, rmSync, existsSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const manifest = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          assert.equal(manifest.sourceRevision, process.env.SOURCE_SHA);
+          const names = manifest.parts ?? ['app.tar.gz'];
+          const archive = Buffer.concat(names.map(name => readFileSync('scripts/hosted-build/' + name)));
+          assert.equal(createHash('sha256').update(archive).digest('hex'), manifest.sha256);
+          rmSync('dist', { recursive: true, force: true });
+          assert.equal(restoreHostedBuild(), true);
+          assert(existsSync('dist/client/index.html'));
+          assert(existsSync('dist/server.bundle.mjs'));
+          assert(existsSync('dist/bin'));
+          const marker = JSON.parse(readFileSync('dist/client/spellful-build.json', 'utf8'));
+          assert.equal(marker.revision, process.env.SOURCE_SHA);
+          assert.equal(marker.packageSha256, manifest.sha256);
+          assert.equal(restoreHostedBuild({ complete: true }), true);
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellful-community-hosted-package
+          path: scripts/hosted-build/
+          if-no-files-found: error
+          retention-days: 14
   companions:
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -94,3 +131,61 @@ jobs:
           xcrun simctl openurl "$device" spellful://practice
           sleep 5
           xcrun simctl terminate "$device" com.spellful.app
+  package:
+    needs: web
+    # One-time release, explicitly scoped to the reviewed production candidate.
+    if: github.event.pull_request.number == 36 && github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/spellful-sensory-ios' && github.event.pull_request.base.sha == '07f0f55935c212159c0d8c18e4fcf305b28f0a48'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      CANDIDATE: codex/spellful-sensory-ios
+      PRODUCTION: codex/godaddy-production-start
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 40
+      - name: Confirm exact production base and release candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+      - uses: actions/download-artifact@v4
+        with:
+          name: spellful-community-hosted-package
+          path: scripts/hosted-build/
+      - name: Verify source and archive in a clean checkout
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const manifest = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          assert.equal(manifest.sourceRevision, process.env.SOURCE_SHA);
+          assert.equal(restoreHostedBuild(), true);
+          JS
+      - name: Commit the verified package to the release candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+          git diff --quiet -- src public export-plugins package.json package-lock.json
+          git add -A -- scripts/hosted-build/
+          test -n "$(git diff --cached --name-only)"
+          test -z "$(git diff --cached --name-only | grep -v '^scripts/hosted-build/' || true)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Package verified Spellful community, account and iPhone updates"
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+          git push origin "HEAD:refs/heads/$CANDIDATE"
+          echo "Verified GoDaddy candidate revision: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "GoDaddy publication is a separate action." >> "$GITHUB_STEP_SUMMARY"

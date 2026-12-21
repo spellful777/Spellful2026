@@ -30,7 +30,7 @@ function Checklist({ practice, viewer }: { practice: ReturnType<typeof weeklyPra
         Week of {new Date(practice.start).toLocaleDateString(undefined, {month:'long',day:'numeric',timeZone:'UTC'})}
       </div>
       <h2 className="my-2 font-heading text-3xl">{practice.title}</h2>
-      <p className="text-sm text-muted-foreground">Try one step a day. Checkmarks stay on this device. Only replies you choose to post appear in the public conversation.</p>
+      <p className="text-sm text-muted-foreground">Try one step a day in this seven-day challenge. Your checkmarks stay private. Only replies you choose to post appear in the public conversation.</p>
       <a className="inline-flex min-h-11 items-center text-sm text-primary underline" href="#shared-reflections">Jump to the discussion</a>
       <GuidedPractice question={practice.question} />
       <div className="mb-3 flex items-center gap-3">
@@ -48,7 +48,16 @@ function Checklist({ practice, viewer }: { practice: ReturnType<typeof weeklyPra
         </button>;
       })}
       {temporary && <p role="alert">Storage is unavailable. Checkmarks last until you leave this page.</p>}
-      <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/grimoire">Open my Grimoire</Link>
+      {count === practice.steps.length && (
+        <div className="mt-3 rounded-xl bg-primary/10 p-4" role="status">
+          <p className="font-semibold">Weekly challenge complete</p>
+          <p className="mt-1 text-sm">What would you like to carry into next week? Keep a private note in your Grimoire or join the public discussion below.</p>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-x-5">
+        <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/grimoire">Open my Grimoire</Link>
+        <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/community/discover?tab=interests&topic=Ritual">Meet people who practice rituals</Link>
+      </div>
     </section>
     <div id="shared-reflections" className="scroll-mt-24">
       <CovenConversation key={practice.source} source={practice.source} label="This week’s public discussion" />
@@ -59,11 +68,16 @@ function Checklist({ practice, viewer }: { practice: ReturnType<typeof weeklyPra
 export default function WeeklyRitual({ viewer }: { viewer?: string }) {
   const [practice, setPractice] = useState(() => weeklyPractice(new Date()));
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    const refresh = () => {
       const next = weeklyPractice(new Date());
       setPractice(current => current.source === next.source ? current : next);
-    }, 60000);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
   return <Checklist key={practice.source + (viewer ?? 'guest')} practice={practice} viewer={viewer} />;
 }

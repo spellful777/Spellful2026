@@ -11,7 +11,7 @@ import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { SupporterBadge } from '@/components/SupporterBadge';
 import {
   User, Wand2, Sparkles, Shield, Lock, Sliders,
-  Star, Crown, LogOut, ChevronRight, FileText,
+  Star, Crown, LogOut, ChevronRight, FileText, Trash2,
 } from 'lucide-react';
 import { account_hub as pg } from 'virtual:content';
 
@@ -185,6 +185,10 @@ export default function AccountPage() {
             <SettingsRowShell to="/account/security" icon={<Lock className="w-4 h-4" />}>
               <p className="text-sm font-medium text-foreground">{pg.rows.security.label}</p>
               <p className="text-xs text-muted-foreground">{pg.rows.security.desc}</p>
+            </SettingsRowShell>
+            <SettingsRowShell to="/account/security?manage=deletion" icon={<Trash2 className="w-4 h-4" />}>
+              <p className="text-sm font-medium text-foreground">Delete account</p>
+              <p className="text-xs text-muted-foreground">Request deletion or cancel a scheduled deletion</p>
             </SettingsRowShell>
             <SettingsRowShell to="/account/sensory" icon={<Sliders className="w-4 h-4" />}>
               <p className="text-sm font-medium text-foreground">Sensory experience</p>

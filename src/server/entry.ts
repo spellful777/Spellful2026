@@ -27,6 +27,7 @@ import account__astrology__patch from "./api/account/astrology/PATCH";
 import account__avatar__post from "./api/account/avatar/POST";
 import { readAvatar } from "./lib/avatar-upload";
 import account__avatar__default__post from "./api/account/avatar/default/POST";
+import account__delete__get from "./api/account/delete/GET";
 import account__delete__delete from "./api/account/delete/DELETE";
 import account__delete__post from "./api/account/delete/POST";
 import account__email_consent__get from "./api/account/email-consent/GET";
@@ -356,7 +357,7 @@ import { startMomentsScheduler } from "./lib/moments-scheduler";
 import { isUtilityRequest, publicSitemapRoutes } from "./public-sitemap";
 import { canonicalSiteOrigin } from "../lib/og-meta";
 import {
-	loadAdSenseRuntimeConfig,
+	EMPTY_ADSENSE_RUNTIME_CONFIG,
 	resolveAdSenseTextFile,
 	type AdSenseRuntimeConfig,
 } from "./adsense-manifest";
@@ -728,6 +729,7 @@ app.patch("/api/account/astrology", account__astrology__patch);
 app.post("/api/account/avatar", uploadLimiter, account__avatar__post);
 app.get("/airo-assets/uploads/avatars/:filename", readAvatar);
 app.post("/api/account/avatar/default", account__avatar__default__post);
+app.get("/api/account/delete", account__delete__get);
 app.delete("/api/account/delete", account__delete__delete);
 app.post("/api/account/delete", sensitiveAccountLimiter, account__delete__post);
 app.get("/api/account/email-consent", account__email_consent__get);
@@ -1221,7 +1223,8 @@ const _isBuiltBundle = import.meta.url.includes("/dist/");
 if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const __dirname = dirname(fileURLToPath(import.meta.url));
 	const clientDir = join(__dirname, "client");
-	const adSenseRuntimeConfig = loadAdSenseRuntimeConfig(__dirname);
+	// Spellful is ad-free. Do not inject a host-supplied ad script or seller list.
+	const adSenseRuntimeConfig = EMPTY_ADSENSE_RUNTIME_CONFIG;
 	const indexNowKey = loadIndexNowKey(__dirname);
 
 	registerAdSenseTextRoutes(app, adSenseRuntimeConfig);

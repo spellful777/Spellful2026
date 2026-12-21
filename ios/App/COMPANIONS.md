@@ -34,7 +34,7 @@ Use the same Apple Developer team for the following three targets. Register thei
 | SpellfulWidgets | com.spellful.app.widgets | App Groups |
 | SpellfulWatch | com.spellful.app.watchkitapp | Local notifications only |
 
-Register `group.com.spellful.app` for the two iOS targets. The phone entitlement uses development APNs for debug. Verify Xcode exports production APNs when distributing. Do not pass a single provisioning profile or bundle ID to all targets. Archive the full scheme when distributing these features. The single-target release process continues to produce the phone-only build until switched to the full scheme and profiles. No APNs key is part of the client.
+Register `group.com.spellful.app` for the two iOS targets. The phone entitlement uses development APNs for debug. Verify Xcode exports production APNs when distributing. Do not pass a single provisioning profile or bundle ID to all targets. Archive the full scheme when distributing these features. The manual TestFlight workflow on the GoDaddy production branch checks the packaged source and all three distribution profiles before using the full scheme. Its three profile inputs are `IOS_APP_STORE_PROFILE_BASE64`, `IOS_WIDGET_STORE_PROFILE_BASE64` and `IOS_WATCH_STORE_PROFILE_BASE64` in the protected TestFlight environment. Pulling and publishing the web build does not trigger an Apple upload. No APNs key is part of the client.
 
 ## Device checks
 

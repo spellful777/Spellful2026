@@ -56,12 +56,22 @@ if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     const sessionRead = method === 'GET' &&
       /^\/api\/(conversations|messages|groups|presence|profile|keys|message-requests)(?:\/|$)/.test(url.pathname);
+    // Session cookies belong to the same native transport that signed in.
+    // Keep uploads, assets, and arbitrary external URLs on the browser path.
+    const memberJson =
+      (['GET', 'POST', 'DELETE'].includes(method) && url.pathname === '/api/account/delete') ||
+      (method === 'GET' && ['/api/plus/entitlement', '/api/blocks'].includes(url.pathname)) ||
+      (method === 'DELETE' && /^\/api\/blocks\/[^/]+$/.test(url.pathname)) ||
+      (method === 'POST' && [
+        '/api/plus/verify-purchase', '/api/push/apple', '/api/coven/request', '/api/coven/respond',
+        '/api/community/blocks', '/api/community/reports',
+      ].includes(url.pathname));
     const gifConfigRead = method === 'GET' && url.pathname === '/api/community/gif-gallery';
     const tourWrite = method === 'PUT' && url.pathname === '/api/account/member-tour';
     // Keep JSON-only horoscope and feed requests on the native session transport.
     const feedJson = (method === 'GET' && (/^\/api\/community\/posts(?:\/\d+)?$/.test(url.pathname) || url.pathname === '/api/horoscope/today'))
       || (method === 'POST' && url.pathname === '/api/community/posts');
-    if ((authPath || sessionRead || gifConfigRead || tourWrite || feedJson) && (local || url.origin === apiOrigin)) {
+    if ((authPath || sessionRead || memberJson || gifConfigRead || tourWrite || feedJson) && (local || url.origin === apiOrigin)) {
       const target = apiOrigin + url.pathname + url.search;
       const request = input instanceof Request ? new Request(input, init) : new Request(target, init);
       return fetchNativeJson(target, request);

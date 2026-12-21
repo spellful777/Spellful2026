@@ -6,6 +6,7 @@ import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { dailyTarotId } from '@/lib/daily-tarot';
+import { tarotFeedReading } from '@/lib/tarot-feed';
 import { feel, useSensory } from '@/lib/sensory';
 import { foilStyle, foilPointer, useRitualMotion } from '@/hooks/use-ritual-motion';
 import { motion, AnimatePresence } from 'motion/react';
@@ -1212,6 +1213,12 @@ function WidgetCard() {
         <p className="text-xs text-primary">Card of the day</p>
         <h2 className="text-2xl my-2">{card.name}</h2>
         <p className="text-sm leading-relaxed">{card.uprightMeaning}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <ReadingFeedShare label="Preview a post" reading={tarotFeedReading('one-card', [{ card, reversed: false }])} />
+          <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/community/discover?tab=interests&topic=Tarot">
+            Meet tarot readers
+          </Link>
+        </div>
       </div>
     </article>
   );
@@ -1219,7 +1226,10 @@ function WidgetCard() {
 
 export default function TarotPage() {
   const { hash, key, search } = useLocation();
-  const spreadId = new URLSearchParams(search).get('spread');
+  const dailyParams = new URLSearchParams(search);
+  const spreadId = dailyParams.get('spread');
+  const showDaily = dailyParams.get('daily') === '1';
+  dailyParams.set('daily', '1');
   const requestedSpread = SPREADS.find(spread => spread.id === spreadId) ?? SPREADS[0];
   useEffect(() => {
     if (hash === '#reading') document.getElementById('reading')?.scrollIntoView();
@@ -1551,7 +1561,13 @@ export default function TarotPage() {
 
         {/* ── Spread Selector ── */}
         <section id="reading" className="max-w-5xl mx-auto px-6 py-12">
-          {new URLSearchParams(search).get('daily') === '1' && <WidgetCard />}
+          {showDaily ? <WidgetCard /> : (
+            <div className="mb-4 text-center">
+              <Link className="inline-flex min-h-11 items-center gap-2 text-sm text-primary underline" to={{ search: '?' + dailyParams, hash: '#reading' }}>
+                <Sparkles size={16} aria-hidden="true" />See today’s card
+              </Link>
+            </div>
+          )}
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
             <h2 className="text-3xl mb-2 text-center" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}>
               {tarot.spreadSection.heading}
@@ -1754,13 +1770,7 @@ export default function TarotPage() {
 
                 {allFlipped && (
                   <>
-                  <ReadingFeedShare reading={{
-                    type: 'tarot', spreadType: selectedSpread.id, includePositions: true, includeInterpretations: false,
-                    cards: drawnCards.map((item, displayOrder) => ({
-                      cardId: item.card.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-                      reversed: item.reversed, displayOrder,
-                    })),
-                  }}/>
+                  <ReadingFeedShare reading={tarotFeedReading(selectedSpread.id, drawnCards)} />
                   <StoryWeaver drawn={drawnCards} spreadName={selectedSpread.name} onShare={() => setShareTarotOpen(true)} />
                   </>
                 )}

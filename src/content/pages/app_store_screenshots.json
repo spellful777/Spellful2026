@@ -1,17 +1,17 @@
 {
   "hero": {
-    "badge": "Screenshot Showcase",
-    "title": "App Store Screenshots",
-    "subtitle": "Capture these six screens on iPhone and iPad using a demo account."
+    "badge": "Capture plan",
+    "title": "App Store screenshot guide",
+    "subtitle": "These previews are layout examples. Capture the installed release build separately on iPhone and iPad using demo data."
   },
   "toolsNote": {
-    "label": "Recommended screenshot tools",
-    "tools": "Rottenwood (free, browser-based) · AppLaunchpad (templates) · Figma (custom frames) · Sketch (iOS mockup kits)"
+    "label": "Before capture",
+    "tools": "Check the current App Store Connect dimensions for each device family. Keep real names and private activity out of every image."
   },
   "captionsSectionTitle": "Screenshot Caption Copy",
-  "captionsSectionNote": "Add these as overlay text on each screenshot frame. Keep captions short — 2–4 words on line 1, feature name on line 2.",
-  "footerLink": "View Full Submission Metadata",
-  "footerNote": "This page is noindexed and for internal use only.",
+  "captionsSectionNote": "Optional captions should leave the actual interface visible.",
+  "footerLink": "View listing draft",
+  "footerNote": "Verify each screen against the selected build before use.",
   "sizes": [
     {
       "id": "iphone-large",
@@ -27,11 +27,6 @@
       "id": "ipad-13",
       "label": "iPad 13″",
       "size": "2064 × 2752 px"
-    },
-    {
-      "id": "feature-graphic",
-      "label": "Feature Graphic",
-      "size": "1024 × 500 px"
     }
   ],
   "screens": [
@@ -39,8 +34,8 @@
       "id": "home",
       "number": "1",
       "headline": "Find your people",
-      "subheadline": "Explore Sparks from the community",
-      "description": "Explore Sparks from the community",
+      "subheadline": "Show Home with a real discussion from demo accounts.",
+      "description": "Show Home with a real discussion from demo accounts.",
       "url": "/",
       "tags": "Find your people",
       "device": "phone"
@@ -49,8 +44,8 @@
       "id": "discover",
       "number": "2",
       "headline": "Build your Coven",
-      "subheadline": "Find members who share your interests",
-      "description": "Find members who share your interests",
+      "subheadline": "Open Coven → Find people and show shared interests.",
+      "description": "Open Coven → Find people and show shared interests.",
       "url": "/community/discover",
       "tags": "Build your Coven",
       "device": "phone"
@@ -59,28 +54,28 @@
       "id": "create",
       "number": "3",
       "headline": "Share a Spark",
-      "subheadline": "Choose who can see your post",
-      "description": "Choose who can see your post",
-      "url": "/community/new?kind=spark",
+      "subheadline": "Open Post and show the audience choices on a draft.",
+      "description": "Open Post and show the audience choices on a draft.",
+      "url": "/?compose=1",
       "tags": "Share a Spark",
       "device": "phone"
     },
     {
       "id": "forums",
       "number": "4",
-      "headline": "Join the conversation",
-      "subheadline": "Explore a topic in the forums",
-      "description": "Explore a topic in the forums",
-      "url": "/community?view=forums",
-      "tags": "Join the conversation",
+      "headline": "Gather in a Circle",
+      "subheadline": "Show a scheduled demo gathering and Discuss & RSVP.",
+      "description": "Show a scheduled demo gathering and Discuss & RSVP.",
+      "url": "/circles",
+      "tags": "Gather in a Circle",
       "device": "phone"
     },
     {
       "id": "circles",
       "number": "5",
       "headline": "Practice together",
-      "subheadline": "Join a weekly ritual and share a reflection",
-      "description": "Join a weekly ritual and share a reflection",
+      "subheadline": "Show the candle timer and weekly progress.",
+      "description": "Show the candle timer and weekly progress.",
       "url": "/circles?view=practice",
       "tags": "Practice together",
       "device": "phone"
@@ -88,11 +83,11 @@
     {
       "id": "command",
       "number": "6",
-      "headline": "Your daily practice",
-      "subheadline": "Open My Altar for your daily horoscope",
-      "description": "Open My Altar for your daily horoscope",
-      "url": "/command-center",
-      "tags": "Your daily practice",
+      "headline": "Keep what inspires you",
+      "subheadline": "Show a saved Spark in My Grimoire.",
+      "description": "Show a saved Spark in My Grimoire.",
+      "url": "/grimoire?saved=posts",
+      "tags": "Keep what inspires you",
       "device": "phone"
     }
   ]

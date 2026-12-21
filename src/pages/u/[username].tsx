@@ -3,6 +3,7 @@ import BigThreeSummary from '@/components/BigThreeSummary';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FollowMember from '@/components/FollowMember';
 import { findTopic, topicPath } from '@/lib/spark-topics';
+import { interests } from '@/lib/people-discovery';
 import { ProfileActivity, type ProfileTab } from '@/components/ProfileActivity';
 import { profileAppearance } from '@/lib/profile-appearance';
 import type { ProfileFeature } from '@/lib/profile-feature';
@@ -696,6 +697,10 @@ export default function UserProfilePage() {
   const featured = profile.featuredAbout;
   const playlist = featured?.kind === 'playlist' && (isOwn || profile.profileSections?.find(item => item.id === 'soundscapes')?.enabled !== false) ? soundscapes.find(item => Number(item.id) === featured.id && item.url) : null;
   const canInteract = !!viewerId && !previewMode;
+  // Link only known directory topics. Free-form profile labels stay on the profile.
+  const profileTopics = new Set([...(profile.interestTags ?? []), ...(profile.practiceLabels ?? [])]
+    .map(label => label.trim().toLowerCase()));
+  const discoverableTopics = interests.filter(topic => profileTopics.has(topic.toLowerCase()));
 
   const seoName = loaderData?.seoProfile?.name ?? displayName;
   const seoBio = loaderData?.seoProfile?.bio ?? '';
@@ -922,6 +927,19 @@ export default function UserProfilePage() {
                   </span>
                 ))}
               </div>
+              {canInteract && discoverableTopics.length > 0 && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer py-3 text-sm font-medium text-primary">Find people with these interests</summary>
+                  <div className="flex flex-wrap gap-x-4">
+                    {discoverableTopics.map(topic => (
+                      <Link key={topic} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary underline"
+                        to={'/community/discover?' + new URLSearchParams({ tab: 'interests', topic })}>
+                        <Users size={15} aria-hidden="true" />{topic}
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              )}
             </RealmSection>
           )}
 
