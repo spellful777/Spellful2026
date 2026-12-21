@@ -5,11 +5,11 @@
 Spellful connects witches, pagans and spiritual practitioners through member posts, friend connections and shared activities. Home opens directly to conversations. Tarot and astrology remain optional personal tools.
 
 1. Launch without signing in to read public Sparks. Open Forums to browse discussion topics.
-2. Sign in with the review account provided in App Store Connect. On Home, choose Interests and save topics. Use Discover to follow a member. Return to Home and select Following.
-3. Tap Create to post a Spark. Choose an audience and reply permissions. The Friends feed shows accepted Coven connections. Use the post menu to report content. Blocking is available on member profiles.
+2. Sign in with the review account provided in App Store Connect. In Discover, choose Interests and save topics. Use Discover to follow a member. Return to Home and select Following.
+3. On Home, tap Post and choose an audience and reply permissions. Public Sparks from public profiles appear at the top of Home immediately. The Friends feed shows accepted Coven connections. Use the post menu to report content. Blocking is available on member profiles.
 4. Tap Coven, then Coven Circles. Join an open circle or open a public gathering and respond to its poll. Host lets a public profile create a circle. Private groups use Messages.
 5. Open Weekly ritual. Check off a practice and jump to the shared discussion. Completions stay on this device. Publishing a reply is optional.
-6. Open Command Center from Home to see the daily horoscope and personal tools. Profile also links to the Grimoire and personal settings.
+6. Open My Altar from Home to see the daily horoscope and personal tools. Profile also links to the Grimoire and personal settings.
 
 ## Before submission
 

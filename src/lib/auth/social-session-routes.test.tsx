@@ -67,7 +67,7 @@ it.each([
   expect(tabs.getByRole('link', { name: forYou ? 'For You' : 'Public feed' })).toHaveAttribute('aria-current', 'page');
   expect(tabs.getByRole('link', { name: 'Forums' })).toHaveAttribute('href', '/community?view=forums');
   if (member) expect(tabs.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/community?view=following');
-  expect(screen.getByRole('link', { name: 'Command Center' })).toHaveAttribute('href', '/command-center');
+  expect(screen.getByRole('link', { name: 'My Altar' })).toHaveAttribute('href', '/command-center');
   expect(screen.queryByRole('heading', { name: 'Your Inner Universe' })).toBeNull();
   if (member) expect(screen.getByRole('button', { name: 'New post' })).toBeEnabled();
   else expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
@@ -102,8 +102,8 @@ it('takes a member from the homepage dashboard to the Community composer', async
 
   expect(screen.getByRole('heading', { name: 'Your Inner Universe' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Explore the Craft' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('link', { name: 'For You' }));
-  expect(screen.getByRole('status')).toHaveTextContent('/community');
+  fireEvent.click(screen.getByRole('link', { name: 'Public feed' }));
+  expect(screen.getByRole('status')).toHaveTextContent(/^\/$/);
   expect(await screen.findByRole('button', { name: 'New post' })).toBeEnabled();
 });
 
@@ -157,7 +157,7 @@ it('carries the homepage moon cycle and illumination into the Coven preview and 
   const cycle = document.querySelector('[aria-labelledby="home-sanctuary-title"] header span[aria-hidden="true"]');
   expect(cycle?.children).toHaveLength(8);
   const markers = cycle!.innerHTML;
-  fireEvent.click(screen.getByRole('link', { name: 'For You' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Public feed' }));
   const preview = await screen.findByRole('button', { name: /Open Cosmic Pulse/ });
   expect(preview).toHaveTextContent(phase);
   expect(preview).toHaveTextContent(percent);

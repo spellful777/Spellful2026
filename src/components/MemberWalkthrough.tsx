@@ -11,16 +11,16 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
   Home: {
     title: 'Find your people',
     text: `I’m ${OWL_NAME}, your resident owl. Browse Sparks, follow members and reply to a conversation on Home.`,
-    tip: 'Home shows public posts, newest first. For You suggests conversations. Following includes people you follow and your Coven friends. Open Command Center for your daily horoscope and moon cycle.',
+    tip: 'Open Friends to catch up with your Coven. A gold dot marks new posts since you last opened Friends on this device.',
   },
   Discover: {
     title: 'Meet other practitioners',
     text: 'Choose interests for private suggestions. Visit a member’s profile to follow them, or ask to become Coven friends.',
     tip: 'Try a topic like Moon Magic or Herbalism. You can edit these choices whenever you like.',
   },
-  Create: {
+  Post: {
     title: 'Share your first Spark',
-    text: 'Ask a question, add a photo or post a practice you’ve tried. Choose who can see it and who can reply before posting.',
+    text: 'Post a thought or a photo. Public posts from public profiles appear on Home. Choose Coven only to share with friends.',
     tip: 'Try “What was the first tradition you learned from a friend?” Save posts you love in your Grimoire.',
   },
   Coven: {
@@ -30,7 +30,7 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
   },
   Profile: {
     title: 'Make yourself at home',
-    text: 'Edit your profile and privacy settings, revisit saved posts in your Grimoire or open Command Center for your daily guidance.',
+    text: 'Edit your profile and privacy settings, revisit saved posts in your Grimoire or open My Altar for your daily guidance.',
     tip: 'To take this tour again, choose “Take the Spellful tour” in your account.',
   },
 };
@@ -108,7 +108,7 @@ function TourDialog({ onExit, onCloseForNow }: TourDialogProps) {
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
           {step > 0 && <Button variant="ghost" disabled={saving} className="mr-auto min-h-11" onClick={() => setStep(step - 1)}>Back</Button>}
           {label === 'Discover' && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave('/community/discover?settings=interests')}>Choose interests</Button>}
-          {label === 'Create' && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave('/community/new?kind=spark')}>Start a Spark</Button>}
+          {label === 'Post' && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave('/community/new?kind=spark')}>Start a Spark</Button>}
           {last && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave(COMMUNITY_CONNECTIONS)}>Visit Coven</Button>}
           <Button disabled={saving} className="min-h-11" onClick={() => last ? void leave() : setStep(step + 1)}>{saving ? 'Saving…' : last ? 'Finish tour' : 'Next'}</Button>
         </div>

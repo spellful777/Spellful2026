@@ -632,7 +632,7 @@ export default function CommandCenter({ name }: { name?: string | null }) {
               className="mb-1 break-words font-normal leading-tight text-foreground"
               style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}
             >
-              {firstName ? `${firstName}'s Sanctuary` : 'Your Sanctuary'}
+              {firstName ? `${firstName}’s Altar` : 'My Altar'}
             </h1>
             <p className="text-[0.95rem] font-light italic text-muted-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
               The stars are brighter with you here.
@@ -659,9 +659,9 @@ export default function CommandCenter({ name }: { name?: string | null }) {
         <DailyGuidanceCard {...guidance} />
         <HomeActivity />
         <InnerUniverseGrid />
-        <Link to="/community" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
+        <Link to="/" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
           <span className="relative shrink-0" aria-hidden="true"><Moon className="size-5" strokeWidth={1.6} /><Sparkles className="absolute -right-1 -top-1 size-3" strokeWidth={1.5} /></span>
-          <span className="relative z-10 whitespace-nowrap">For You</span>
+          <span className="relative z-10 whitespace-nowrap">Public feed</span>
           <svg className="pointer-events-none ml-auto h-9 w-[48%] text-primary" viewBox="0 0 180 36" fill="none" aria-hidden="true" focusable="false">
             <path d="M1 27 C35 43 55 2 90 15 S135 36 179 5" stroke="currentColor" strokeOpacity=".22" strokeDasharray="1 5" strokeLinecap="round" />
             <g fill="currentColor" style={{ filter: 'drop-shadow(0 0 2px hsl(var(--primary) / 0.3))' }}>

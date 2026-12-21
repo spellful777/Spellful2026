@@ -67,7 +67,7 @@ const NAV: NavItem[] = [
     mobileLabel: 'Sanctuary',
     authOnly: true,
     children: [
-      { label: 'Command Center', href: '/command-center', icon: 'dashboard' },
+      { label: 'My Altar', href: '/command-center', icon: 'dashboard' },
       { label: 'Daily horoscope', href: '/horoscope' },
       { label: 'Daily Dashboard', href: '/dashboard', authRequired: true, icon: 'dashboard' },
       { label: 'My Sanctuary', href: '/sanctuary', authRequired: true, icon: 'sanctuary' },

@@ -89,8 +89,8 @@
       "id": "command",
       "number": "6",
       "headline": "Your daily practice",
-      "subheadline": "Open Command Center for your daily horoscope",
-      "description": "Open Command Center for your daily horoscope",
+      "subheadline": "Open My Altar for your daily horoscope",
+      "description": "Open My Altar for your daily horoscope",
       "url": "/command-center",
       "tags": "Your daily practice",
       "device": "phone"

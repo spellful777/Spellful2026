@@ -27,7 +27,7 @@ it('takes a new member through all five stops and preserves their sign-in destin
   vi.stubGlobal('fetch', save);
   renderTour(true);
   expect(screen.getByText('Hexley')).toBeInTheDocument();
-  const stops = ['Home', 'Discover', 'Create', 'Coven', 'Profile'];
+  const stops = ['Home', 'Discover', 'Post', 'Coven', 'Profile'];
   for (const label of stops) {
     expect(screen.getByRole('button', { name: 'Tour ' + label })).toHaveAttribute('aria-current', 'step');
     if (label === 'Coven') {

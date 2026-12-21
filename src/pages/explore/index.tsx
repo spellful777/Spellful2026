@@ -393,9 +393,11 @@ export default function ExplorePage() {
 
         {!isSearching && <nav aria-label="Discover community" className="mx-auto flex max-w-2xl flex-wrap justify-center gap-x-5 px-3 text-sm font-medium text-primary">
           <Link className="inline-flex min-h-11 items-center" to="/community/discover">People</Link>
+          {viewer && <Link className="inline-flex min-h-11 items-center" to="/community/discover?settings=interests">Interests</Link>}
           <Link className="inline-flex min-h-11 items-center" to="/circles">Circles</Link>
+          <Link className="inline-flex min-h-11 items-center" to="/circles?view=practice">Weekly ritual</Link>
           <Link className="inline-flex min-h-11 items-center" to="/community?view=forums">Forums</Link>
-          <Link className="inline-flex min-h-11 items-center" to="/command-center">Command Center</Link>
+          <Link className="inline-flex min-h-11 items-center" to="/command-center">My Altar</Link>
         </nav>}
         {!isPending && <div hidden={isSearching}><ExploreSocial key={viewer ?? 'guest'} viewer={viewer} /></div>}
         <div className="explore-resources explore-redesign-content flex flex-col">

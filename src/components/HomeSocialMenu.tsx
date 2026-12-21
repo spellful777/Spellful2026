@@ -102,7 +102,7 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
     <div className="flex items-center gap-2">
       <div className="min-w-0 flex-1"><HomeMoonLink community /></div>
       <Link className="home-social-surface coven-press inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-medium text-primary" to="/command-center">
-        <Compass size={16} aria-hidden="true" />Command Center
+        <Compass size={16} aria-hidden="true" />My Altar
       </Link>
     </div>
   </header>;

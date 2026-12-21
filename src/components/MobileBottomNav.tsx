@@ -23,7 +23,7 @@ export default function MobileBottomNav() {
         className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 focus-visible:outline focus-visible:outline-primary ${selected ? 'text-primary' : 'text-accent'}`}>
         {selected && <span className="absolute left-1/2 top-0 h-0.5 w-8 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true" />}
         <span className="relative">
-          <Icon size={22} strokeWidth={1.6} aria-hidden="true" className={label === 'Create' ? 'rounded-md bg-primary p-0.5 text-primary-foreground' : undefined} />
+          <Icon size={22} strokeWidth={1.6} aria-hidden="true" className={label === 'Post' ? 'rounded-md bg-primary p-0.5 text-primary-foreground' : undefined} />
         </span>
         <span className="text-[10px] font-medium leading-none">{label}</span>
       </Link>

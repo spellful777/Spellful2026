@@ -64,7 +64,7 @@ const GUIDE_SECTIONS = [
   {
     icon: <Globe className="w-6 h-6" />,
     title: 'Start a Discussion',
-    body: 'Tap Create to share a Spark. Choose your audience and who can reply. To host a gathering, open Coven Circles and tap Host. Adding a time creates an RSVP poll.',
+    body: 'Tap Post or the box on Home. Public posts from public profiles appear on Home, newest first. Choose Coven only for friends. To host a gathering, open Coven Circles and tap Host. Adding a time creates an RSVP poll.',
   },
   {
     icon: <Shield className="w-6 h-6" />,
@@ -79,7 +79,7 @@ const GUIDE_SECTIONS = [
   {
     icon: <Sparkles className="w-6 h-6" />,
     title: 'Explore Spellful',
-    body: 'Open Command Center from Home to see your horoscope and the moon phase. Find your Grimoire in Profile. Choose Weekly ritual on Home to practice together and share a reflection if you like.',
+    body: 'Open My Altar from Home to see your horoscope and the moon phase. Find your Grimoire in Profile. Choose Weekly ritual on Home to practice together and share a reflection if you like.',
   },
 ];
 

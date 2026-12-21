@@ -53,7 +53,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     if (readingId) setLoadedDraft({id: readingId, reading: loadSparkReadingDraft(readingId)});
   }, [readingId]);
   const sourceReading = loadedDraft?.id === readingId ? loadedDraft.reading : null;
-  const readingReady = !readingId || (loadedDraft?.id === readingId && !isPending);
+  const readingReady = !isPending && (!readingId || loadedDraft?.id === readingId);
   const [includeMeanings, setIncludeMeanings] = useState(false);
   const reading = sourceReading?.type === 'tarot' ? { ...sourceReading, includeInterpretations: includeMeanings } : sourceReading;
   const [topicChoice, setTopic] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
       setGifUrl(!readingId && !quotedPostId ? commentGifUrl(draft?.gifUrl) : null);
       setGifOpen(false);
-      if (draft) { if (validReplyPolicy(draft.policy)) setPolicy(draft.policy); setReshareChoice(typeof draft.reshareChoice === 'boolean' ? draft.reshareChoice : null); setIncludeMeanings(draft.includeMeanings === true); attachments.restoreReady(draft.media); setText(draft.text || '');
+      if (draft && !field.current?.value) { if (validReplyPolicy(draft.policy)) setPolicy(draft.policy); setReshareChoice(typeof draft.reshareChoice === 'boolean' ? draft.reshareChoice : null); setIncludeMeanings(draft.includeMeanings === true); attachments.restoreReady(draft.media); setText(draft.text || '');
         if (typeof draft.postLocation === 'string' && draft.postLocation) { setPostLocation(draft.postLocation); setAddingLocation(true); } setAudience(draft.audience === 'public' ? 'public' : draft.audience === 'coven' ? 'coven' : readingId ? defaultReadingAudience(sourceReading) : 'public');
         setTopic(draft.topic ?? null); }
     } catch { /* Editing remains available if storage is disabled. */ }
@@ -159,9 +159,9 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     return () => window.removeEventListener('resize', resize);
   }, [text, readingReady]);
 
-  if (!readingReady) return <p role="status" className="p-3 text-sm">Loading your reading…</p>;
+  if (!readingReady) return <p role="status" className="p-3 text-sm">{readingId ? 'Loading your reading…' : 'Opening post…'}</p>;
 
-  if (!readingDraft && !isPending && !session && (!readingId || typeof window !== 'undefined')) {
+  if (!readingDraft && !session && (!readingId || typeof window !== 'undefined')) {
     const redirect = SPARK_COMPOSE + (destination ? '&forum=' + encodeURIComponent(destination) : '') + (quotedPostId ? '&quote=' + quotedPostId : '') + (quotedReplyId ? '&quoteReply=' + quotedReplyId : '') + (readingId ? '&reading=' + readingId : '');
     return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
   }
@@ -345,7 +345,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           <div className="spark-draft-meta">
             {!destination && <label>
               <span>Audience </span>
-              <select value={audience} disabled={submitting} onChange={event => setAudience(event.target.value === 'coven' ? 'coven' : 'public')}>
+              <select aria-label="Audience" value={audience} disabled={submitting} onChange={event => setAudience(event.target.value === 'coven' ? 'coven' : 'public')}>
                 <option value="public">Public</option>
                 <option value="coven">Coven only</option>
               </select>

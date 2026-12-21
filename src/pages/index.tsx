@@ -147,7 +147,7 @@ export default function HomePage() {
   const feed = params.get('feed');
   const { pathname } = useLocation();
   if (pathname === '/command-center') {
-    if (isPending) return <p role="status" className="p-5">Loading Command Center…</p>;
+    if (isPending) return <p role="status" className="p-5">Loading My Altar…</p>;
     if (sessionCheckFailed && !session) return <SessionCheckRetry />;
     return <SpellfulHome />;
   }
@@ -169,7 +169,7 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
     <section aria-labelledby="guest-hero" className="relative overflow-hidden rounded-2xl border border-primary/25 bg-card px-5 py-10 text-center sm:py-14">
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent" aria-hidden="true" />
       <div className="relative">
-        <p className="mb-3 text-xs uppercase tracking-[0.2em] text-primary">Your magic. Your community.</p>
+        <p className="mb-3 text-xs uppercase tracking-[0.2em] text-primary">My Altar</p>
         <h1 id="guest-hero" className="font-heading text-4xl leading-tight text-foreground sm:text-5xl">Find your magic. Find your people.</h1>
         <p className="mx-auto my-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Spellful is a free witchcraft app where you can draw tarot cards, explore your birth chart, and find people to practice with.</p>
         <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}><Sparkles size={16} aria-hidden="true" /> Create your free account</Link>
@@ -245,7 +245,7 @@ export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
   </main>;
 }
 
-const homeTitle = 'Command Center | Spellful';
+const homeTitle = 'My Altar | Spellful';
 const homeDescription = 'Try a free tarot reading, explore your birth chart, and learn witchcraft with Spellful. Join a spiritual community where you can share readings and build your Coven.';
 
 function SpellfulHome() {
@@ -315,7 +315,7 @@ function SpellfulHome() {
       {!session ? <PublicHome moon={liveMoon} /> : <main>
 
         {/* ══════════════════════════════════════════════════════════════
-            SIGNED-IN: Command Center shortcut
+            SIGNED-IN: My Altar shortcut
         ══════════════════════════════════════════════════════════════ */}
         {session && (
           <div className="sm:px-6">

@@ -12,6 +12,7 @@ import FeedDiscovery from './FeedDiscovery';
 import { Globe2, Heart, MessagesSquare, SquarePen, UserRoundCheck, UsersRound } from 'lucide-react';
 import { FeedQuoteContext, type FeedQuote } from '@/lib/feed-composer';
 import { ForumDirectory } from './ForumDirectory';
+import { useFriendActivity } from '@/hooks/useFriendActivity';
 import { usePostDetail } from '@/hooks/useCommunityPost';
 import type { CommunityPost } from '@/hooks/useCommunity';
 import { COMMUNITY_FEED, FOLLOWING_FEED, PUBLIC_FEED, publishedFeed, type PublishedAudience } from '@/lib/community-navigation';
@@ -32,14 +33,15 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const guestFollowing = personal && !viewer;
   const forYou = !!viewer && location.pathname === COMMUNITY_FEED && !personal && !forums;
   const filter = friends ? 'friends' : following ? 'following' : forYou ? 'for-you' : 'public';
-  const timeline = filter === 'public' ? 'filter=public&kind=social' : 'filter=' + filter;
+  const timeline = 'filter=' + filter + (forYou ? '' : '&kind=social');
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
   const [fresh, setFresh] = useState(false);
   const [epoch, setEpoch] = useState(0);
-  const [newest, setNewest] = useState(0);
+  const [newest, setNewest] = useState<number | null>(null);
+  const newFromFriends = useFriendActivity(viewer, friends, newest);
   const marker = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
   const postButton = useRef<HTMLButtonElement>(null);
@@ -126,16 +128,22 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   }, [guestFollowing, forums, error, busy, more, load]);
 
   useEffect(() => {
-    if (forums || !pages.current) return;
+    if (forums || !pages.current || newest === null) return;
     const controller = new AbortController();
-    const poll = setInterval(async () => {
+    const refresh = async () => {
       if (document.hidden) return;
       try {
         const r = await fetch('/api/community/posts?' + timeline + '&afterId=' + newest, { signal: controller.signal, cache: 'no-store' });
         if (r.ok && (await r.json()).hasNewPosts && !controller.signal.aborted) setFresh(true);
       } catch { /* Keep already loaded posts readable. */ }
-    }, 45000);
-    return () => { controller.abort(); clearInterval(poll); };
+    };
+    const poll = setInterval(refresh, 45000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [timeline, newest, forums, busy]);
 
   useEffect(() => {
@@ -213,7 +221,8 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       feedQuote={draft.quote} onClose={() => closeComposer()} onPublished={closeComposer} />
   </div>;
   const anchorPresent = draft?.before != null && posts.some(post => post.id === draft.before);
-  const discoverAfter = Math.min(3, displayed.length) - 1;
+  const questionAfter = Math.min(4, displayed.length) - 1;
+  const discoverAfter = Math.min(7, displayed.length) - 1;
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
     <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <Helmet><title>{viewer ? 'Community | Spellful' : 'Spellful Social · Public community'}</title></Helmet>
@@ -226,14 +235,17 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
         <Globe2 aria-hidden="true" />{viewer ? 'Public' : 'Public feed'}
       </Link>
       {viewer && <>
-        <Link className="home-feed-link" aria-current={forYou ? 'page' : undefined} to={COMMUNITY_FEED}>
-          <Heart aria-hidden="true" />For You
+        <Link className="home-feed-link" aria-current={friends && !forums ? 'page' : undefined} to="/community?view=friends"
+          aria-description={newFromFriends ? 'New posts from friends' : undefined}>
+          <span className="relative"><UsersRound aria-hidden="true" />
+            {newFromFriends && <span className="friend-activity-dot" aria-hidden="true" />}
+          </span>Friends
         </Link>
         <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to={FOLLOWING_FEED}>
           <UserRoundCheck aria-hidden="true" />Following
         </Link>
-        <Link className="home-feed-link" aria-current={friends && !forums ? 'page' : undefined} to="/community?view=friends">
-          <UsersRound aria-hidden="true" />Friends
+        <Link className="home-feed-link" aria-current={forYou ? 'page' : undefined} to={COMMUNITY_FEED}>
+          <Heart aria-hidden="true" />For You
         </Link>
       </>}
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">
@@ -241,11 +253,9 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       </Link>
     </nav>
     {!viewer && !forums && !personal && <PublicCommunityIntro />}
-    {!forums && !personal && !draft && <nav aria-label="Practice together" className="flex flex-wrap items-center justify-around gap-x-3 text-sm font-medium text-primary">
-      <Link className="inline-flex min-h-11 items-center" to="/circles">Coven Circles</Link>
-      <Link className="inline-flex min-h-11 items-center" to="/circles?view=practice">Weekly ritual</Link>
-      {viewer && <Link className="inline-flex min-h-11 items-center" to="/community/discover?settings=interests">Interests</Link>}
-      {!viewer && <Link className="inline-flex min-h-11 items-center" to="/community/help/safety">Safety</Link>}
+    {friends && viewer && !draft && <nav className="flex justify-between text-sm text-primary" aria-label="Coven friends">
+      <Link className="inline-flex min-h-11 items-center" to="/community?view=coven">My Coven</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/community/discover">Find friends</Link>
     </nav>}
     {viewer && !forums && !personal && !draft && (!published || dismissedReceipt === published) && <button ref={prompt} className="feed-compose-prompt" type="button" onClick={() => openComposer()}>
       <SquarePen aria-hidden="true" size={18} />What’s happening?<span>Post</span>
@@ -258,11 +268,11 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <p><Link to="/community">Browse public posts</Link></p>
     </section> : <>
       {!personal && !displayed.length && !busy && !error && <CovenConversation source="daily" label="Daily question" inline />}
-      {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setPublished(null); setEpoch(e => e + 1); }}>New posts</button>}
+      {fresh && !draft && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setPublished(null); setEpoch(e => e + 1); }}>{friends ? 'New posts from friends' : 'New posts'}</button>}
       {displayed.map((post, index) => <Fragment key={post.id}>
         {draft?.before === post.id && editorCard}
         <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer} />
-        {!personal && index === 0 && <CovenConversation source="daily" label="Daily question" inline />}
+        {!personal && index === questionAfter && <CovenConversation source="daily" label="Daily question" inline />}
         {!personal && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
       </Fragment>)}
       <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load()}>Couldn’t load posts. Retry</button>

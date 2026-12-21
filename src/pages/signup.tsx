@@ -180,7 +180,7 @@ export default function SignupPage() {
         if (!signedIn.data?.user) {
           const login = await authClient.signIn.email({ email, password });
           if (login.error || !login.data?.user) {
-            navigate('/login?redirect=' + encodeURIComponent(returnTo ?? '/account/edit-profile'));
+            navigate('/login?redirect=' + encodeURIComponent(returnTo ?? '/'));
             return;
           }
         }

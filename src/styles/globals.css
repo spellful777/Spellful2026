@@ -1363,7 +1363,16 @@ body:has(.community-social) { background:hsl(var(--background)); }
   margin-left: auto; border-radius: 99px; padding: .36rem 1rem; font-size: .875rem;
   font-weight: 700; background: hsl(var(--primary)); color: hsl(var(--primary-foreground));
 }
-/* The mobile navigation already exposes Create. Keep the inline editor on desktop. */
+.friend-activity-dot {
+  position: absolute; right: -.42rem; top: -.15rem; width: .5rem; height: .5rem;
+  border-radius: 50%; background: hsl(var(--primary)); box-shadow: 0 0 0 2px hsl(var(--background));
+}
+.community-social .new-posts {
+  position: sticky; top: 3.85rem; z-index: 20; display: block; min-height: 44px; margin-inline: auto;
+  box-shadow: 0 4px 16px hsl(var(--background) / .55);
+}
+@media (min-width: 768px) { .community-social .new-posts { top: 8.25rem; } }
+/* The mobile navigation already exposes Post. Keep the inline editor on desktop. */
 @media (max-width: 767px) { .community-social .feed-compose-button { display: none; } }
 .feed-compose-button {
   z-index: 35; position: fixed; right: max(1rem, calc((100vw - 42rem) / 2 + 1rem));
@@ -1641,7 +1650,7 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
   outline-offset: 2px;
 }
 
-/* Use the command center's gold for the mail glyph and primary writing actions. */
+/* Use the same gold as My Altar for the mail glyph and primary writing actions. */
 .gold-action:enabled,
 .gold-mail-action > svg {
   filter: drop-shadow(0 0 4px hsl(var(--primary) / 0.24));

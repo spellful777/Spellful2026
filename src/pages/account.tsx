@@ -821,7 +821,7 @@ export default function AccountPage() {
             <nav aria-label="Profile and practice" className="mb-6 grid grid-cols-2 gap-2 text-sm">
               {[
                 ['View my profile', '/u/' + encodeURIComponent(username || '~' + user.id)],
-                ['Command Center', '/command-center'],
+                ['My Altar', '/command-center'],
                 ['Daily horoscope', '/horoscope'],
                 ['My Grimoire', '/grimoire'],
               ].map(([label, path]) =>
