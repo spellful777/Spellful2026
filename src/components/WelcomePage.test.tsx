@@ -1,5 +1,6 @@
+// @vitest-environment node
 import { renderToString } from 'react-dom/server';
-import { HelmetProvider } from '@dr.pogodin/react-helmet';
+import { HelmetProvider, type HelmetServerState } from '@dr.pogodin/react-helmet';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import WelcomePage, { welcomeDescription, welcomeTitle } from './WelcomePage';
@@ -7,7 +8,7 @@ import { isWelcomeHome } from '@/lib/community-navigation';
 
 describe('public welcome page', () => {
   it('server renders the welcome, discoverable tool links and search metadata without a session', () => {
-    const context: { helmet?: { title: { toString(): string }; meta: { toString(): string } } } = {};
+    const context: { helmet?: HelmetServerState } = {};
     const html = renderToString(<HelmetProvider context={context}><MemoryRouter>
       <WelcomePage trackView={false} />
     </MemoryRouter></HelmetProvider>);
