@@ -303,10 +303,10 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				504EC3031FED79650016851F /* App */,
 				A57100000000000000000017 /* SpellfulWithCompanions */,
 				A57100000000000000000018 /* SpellfulWidgets */,
 				A57100000000000000000019 /* SpellfulWatch */,
-				504EC3031FED79650016851F /* App */,
 			);
 		};
 /* End PBXProject section */

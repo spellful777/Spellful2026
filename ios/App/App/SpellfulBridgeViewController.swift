@@ -106,11 +106,12 @@ final class SpellfulNativePlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandl
 
     @objc func updateTimer(_ call: CAPPluginCall) {
         let end = call.getDouble("endMilliseconds")
+        let quiet = call.getBool("quiet") ?? false
         if let end, !end.isFinite || end > Date().addingTimeInterval(8 * 3600).timeIntervalSince1970 * 1000 {
             return call.reject("Choose an end time within eight hours.")
         }
         DispatchQueue.main.async {
-            RitualSurface.update(endMilliseconds: end)
+            RitualSurface.update(endMilliseconds: end, quiet: quiet)
             call.resolve()
         }
     }
@@ -473,7 +474,7 @@ private struct ReminderSettings: Decodable {
         case "like": pulses = [(0, 0.88, 0.24), (0.09, 0.52, 0.15)]
         case "save": pulses = [(0, 0.55, 0.62), (0.06, 0.86, 0.36)]
         case "invite": pulses = [(0, 0.64, 0.38), (0.14, 0.76, 0.59)]
-        case "complete": pulses = [(0, 0.4, 0.18), (0.09, 0.7, 0.43), (0.2, 1, 0.67)]
+        case "complete": pulses = [(0, 0.86, 0.34), (0.11, 0.56, 0.22), (0.24, 0.28, 0.12)]
         case "message": pulses = [(0, 0.68, 0.52)]
         case "refresh": pulses = [(0, 0.54, 0.22), (0.09, 0.66, 0.52)]
         case "breathIn": pulses = [(0, 0.24, 0.1), (0.17, 0.45, 0.12), (0.34, 0.68, 0.14)]

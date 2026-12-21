@@ -2,10 +2,11 @@ import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { feel, useSensory } from '@/lib/sensory';
 import { setRitualActivity } from '@/lib/spell-native';
-import { RITUAL_DURATION, breathAt, remainingAt } from '@/lib/ritual-clock';
+import { RITUAL_DURATION, breathAt, remainingAt, timerText } from '@/lib/ritual-clock';
 import './guided-practice.css';
 
 const LIGHT_MS = 850;
+const MEDITATION_MS = 5 * 60_000;
 
 function Candle({ lit, fullness }: { lit: boolean; fullness: number }) {
   const id = useId();
@@ -101,21 +102,26 @@ export function GuidedPractice({ question }: { question: string }) {
   const [stage, setStage] = useState<Stage>('unlit');
   const [remaining, setRemaining] = useState(RITUAL_DURATION);
   const [deadline, setDeadline] = useState<number | null>(null);
-  const { inhale, fullness, time } = breathAt(remaining);
+  const [quiet, setQuiet] = useState(false);
+  const duration = quiet ? MEDITATION_MS : RITUAL_DURATION;
+  const { inhale, fullness, time } = quiet
+    ? { inhale: false, fullness: .55, time: timerText(remaining) }
+    : breathAt(remaining);
   const running = stage === 'running';
   const active = running || stage === 'paused';
 
   useEffect(() => {
     if (deadline === null) return;
-    setRitualActivity(deadline);
+    if (quiet) setRitualActivity(deadline, true);
+    else setRitualActivity(deadline);
     return () => setRitualActivity(null);
-  }, [deadline]);
+  }, [deadline, quiet]);
 
   useEffect(() => {
     if (deadline === null) return;
     function tick() {
       if (deadline === null || document.hidden) return;
-      const ms = remainingAt(deadline, Date.now());
+      const ms = remainingAt(deadline, Date.now(), duration);
       setRemaining(ms);
       if (!ms) {
         setDeadline(null);
@@ -123,7 +129,7 @@ export function GuidedPractice({ question }: { question: string }) {
       }
     }
     tick();
-    const timer = window.setInterval(tick, animate ? 100 : 250);
+    const timer = window.setInterval(tick, quiet ? 1000 : animate ? 100 : 250);
     document.addEventListener('visibilitychange', tick);
     window.addEventListener('pageshow', tick);
     return () => {
@@ -131,11 +137,11 @@ export function GuidedPractice({ question }: { question: string }) {
       document.removeEventListener('visibilitychange', tick);
       window.removeEventListener('pageshow', tick);
     };
-  }, [deadline, animate]);
+  }, [deadline, animate, duration, quiet]);
 
   useEffect(() => {
-    if (running && !document.hidden) feel(inhale ? 'breathIn' : 'breathOut');
-  }, [running, inhale]);
+    if (running && !quiet && !document.hidden) feel(inhale ? 'breathIn' : 'breathOut');
+  }, [running, inhale, quiet]);
 
   useEffect(() => {
     if (stage === 'complete') feel('complete');
@@ -149,29 +155,36 @@ export function GuidedPractice({ question }: { question: string }) {
     setDeadline(Date.now() + remaining);
     setStage('running');
   }
+  function meditate() {
+    setQuiet(true);
+    setRemaining(MEDITATION_MS);
+    setDeadline(Date.now() + MEDITATION_MS);
+    setStage('running');
+  }
   function pause() {
     if (deadline === null) return;
-    const ms = remainingAt(deadline, Date.now());
+    const ms = remainingAt(deadline, Date.now(), duration);
     setDeadline(null);
     setRemaining(ms);
     setStage(ms ? 'paused' : 'complete');
   }
   function stop(finished: boolean) {
     setDeadline(null);
+    setQuiet(false);
     setRemaining(RITUAL_DURATION);
     setStage(finished ? 'complete' : 'unlit');
   }
 
   const instruction = {
-    unlit: 'One minute by candlelight',
+    unlit: 'A moment by candlelight',
     ready: 'Your candle is lit',
-    running: inhale ? 'Breathe in' : 'Breathe out',
+    running: quiet ? 'Meditating' : inhale ? 'Breathe in' : 'Breathe out',
     paused: 'Paused',
     complete: 'Ritual complete',
   }[stage];
 
   return (
-    <section className="guided-practice" aria-label="Guided breathing ritual" data-motion={animate && stage !== 'paused'}>
+    <section className="guided-practice" aria-label="Candlelight practice" data-motion={animate && stage !== 'paused'}>
       {stage === 'unlit' ? <Wick light={light} /> : (
         <Candle lit={stage !== 'complete'} fullness={active && animate ? fullness : .55} />
       )}
@@ -184,7 +197,7 @@ export function GuidedPractice({ question }: { question: string }) {
           </>
         )}
         {stage === 'ready' && (
-          <p>In for 4 seconds, out for 6. Follow your own pace whenever you like.</p>
+          <p>Breathe in for 4 seconds and out for 6 for one minute, or sit quietly for five.</p>
         )}
         {active && <p role="timer" aria-live="off" className="tabular-nums">{time} left</p>}
         {stage === 'complete' && (
@@ -199,6 +212,7 @@ export function GuidedPractice({ question }: { question: string }) {
               {running ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
               {running ? 'Pause' : active ? 'Resume' : 'Start breathing'}
             </button>
+            {stage === 'ready' && <button type="button" onClick={meditate}>Meditate · 5 min</button>}
             {active && <button type="button" onClick={() => stop(true)}>Finish</button>}
             <button type="button" onClick={() => stop(false)}>Cancel</button>
           </div>

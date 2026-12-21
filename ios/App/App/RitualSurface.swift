@@ -30,10 +30,10 @@ enum RitualSurface {
         #endif
     }
 
-    static func update(endMilliseconds: Double?) {
+    static func update(endMilliseconds: Double?, quiet: Bool) {
         #if SPELLFUL_COMPANIONS
         if #available(iOS 16.2, *) {
-            RitualCountdown.set(endMilliseconds: endMilliseconds)
+            RitualCountdown.set(endMilliseconds: endMilliseconds, quiet: quiet)
         }
         #endif
     }
@@ -68,7 +68,7 @@ enum RitualSurface {
 private enum RitualCountdown {
     private static var expiry: Task<Void, Never>?
 
-    static func set(endMilliseconds: Double?) {
+    static func set(endMilliseconds: Double?, quiet: Bool) {
         let now = Date()
         let finish = endMilliseconds.flatMap { value -> Date? in
             guard value.isFinite else { return nil }
@@ -79,7 +79,7 @@ private enum RitualCountdown {
         expiry?.cancel()
         var current: Activity<RitualAttributes>?
         for activity in Activity<RitualAttributes>.activities {
-            if activity.content.state.end == finish, current == nil {
+            if activity.content.state.end == finish, activity.attributes.quiet == quiet, current == nil {
                 current = activity
             } else {
                 Task { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -89,7 +89,7 @@ private enum RitualCountdown {
         if current == nil {
             let state = RitualAttributes.ContentState(end: end)
             current = try? Activity.request(
-                attributes: RitualAttributes(start: now),
+                attributes: RitualAttributes(start: now, quiet: quiet),
                 content: ActivityContent(state: state, staleDate: end),
                 pushType: nil
             )

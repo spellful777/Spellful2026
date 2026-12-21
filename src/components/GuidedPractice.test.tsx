@@ -88,3 +88,21 @@ it('stops on cancel and unmount without completion feedback', () => {
   advance(70000);
   expect(feel).not.toHaveBeenCalledWith('complete');
 });
+
+it('preserves the quiet five-minute countdown across a pause without breath cues', () => {
+  click('Light now');
+  click('Meditate · 5 min');
+  expect(setRitualActivity).toHaveBeenLastCalledWith(301000, true);
+  expect(screen.getByText('5:00 left')).toBeTruthy();
+  advance(10000);
+  click('Pause');
+  advance(15000);
+  expect(screen.getByText('4:50 left')).toBeTruthy();
+  click('Resume');
+  expect(setRitualActivity).toHaveBeenLastCalledWith(316000, true);
+  advance(290000);
+  expect(feel).not.toHaveBeenCalledWith('breathIn');
+  expect(feel).not.toHaveBeenCalledWith('breathOut');
+  expect(feel).toHaveBeenLastCalledWith('complete');
+  expect(setRitualActivity).toHaveBeenLastCalledWith(null);
+});

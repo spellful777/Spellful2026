@@ -29,6 +29,9 @@ jobs:
       - name: Parse Swift and verify extension metadata
         run: |
           find ios/App/{App,Shared,SpellfulWidgets,SpellfulWatch} -name '*.swift' -print0 | xargs -0 -n 1 swiftc -frontend -parse
+          swiftc ios/App/Shared/Almanac.swift ios/App/Tests/AlmanacSmoke.swift -o "$RUNNER_TEMP/AlmanacSmoke"
+          TZ=America/Los_Angeles "$RUNNER_TEMP/AlmanacSmoke"
+          TZ=Pacific/Auckland "$RUNNER_TEMP/AlmanacSmoke"
           python3 - <<'PY'
           import plistlib, pathlib, xml.etree.ElementTree as et
           for file in pathlib.Path('ios/App').rglob('*'):
@@ -57,7 +60,7 @@ jobs:
           npx cap sync ios
           test -f ios/App/App/public/index.html
   companions:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

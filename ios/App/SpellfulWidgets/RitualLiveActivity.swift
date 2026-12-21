@@ -11,7 +11,7 @@ struct RitualLiveActivity: Widget {
                 Image(systemName: "wind").font(.title).foregroundStyle(.mint)
                 VStack(alignment: .leading) {
                     Text("Spellful").font(.caption).foregroundStyle(.secondary)
-                    Text(context.isStale ? "Ritual complete" : "Guided breathing").font(.headline)
+                    Text(context.isStale ? "Ritual complete" : (context.attributes.quiet ? "Meditation" : "Guided breathing")).font(.headline)
                 }
                 Spacer(minLength: 4)
                 Countdown(context: context).font(.title2).frame(width: 80)
@@ -30,7 +30,7 @@ struct RitualLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
-                        Text(context.isStale ? "Ritual complete" : "Breathe in for 4 · Out for 6")
+                        Text(context.isStale ? "Ritual complete" : (context.attributes.quiet ? "Quiet meditation" : "Breathe in for 4 · Out for 6"))
                         ProgressView(timerInterval: context.attributes.start...context.state.end, countsDown: false)
                             .labelsHidden().tint(.mint)
                     }

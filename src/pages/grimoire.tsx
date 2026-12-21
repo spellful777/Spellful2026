@@ -20,7 +20,6 @@ import { GrimoireSparks } from '@/components/GrimoireSparks';
 import { EntryFormDialog, ENTRY_TYPES, type GrimoireEntry } from '@/components/GrimoireEntryForm';
 import {
   GrimoireCard,
-  itemTitle,
   unsaveItem,
   type LibraryItem,
 } from '@/components/GrimoireSaved';

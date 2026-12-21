@@ -8,4 +8,5 @@ struct RitualAttributes: ActivityAttributes {
     }
 
     let start: Date
+    let quiet: Bool
 }

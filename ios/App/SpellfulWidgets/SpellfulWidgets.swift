@@ -7,17 +7,19 @@ struct SpellfulWidgets: WidgetBundle {
         AlmanacWidget(tile: .moon)
         AlmanacWidget(tile: .card)
         AlmanacWidget(tile: .week)
+        AlmanacWidget(tile: .intention)
         RitualLiveActivity()
     }
 }
 
 private enum Tile {
-    case moon, card, week
+    case moon, card, week, intention
 
     var kind: String {
         switch self {
         case .moon: return "SpellfulMoon"
         case .card: return "SpellfulDailyCard"
+        case .intention: return "SpellfulDailyIntention"
         case .week: return WeeklyProgress.kind
         }
     }
@@ -26,7 +28,7 @@ private enum Tile {
         switch self {
         case .moon: return URL(string: "spellful://moon")
         case .card: return URL(string: "spellful://tarot")
-        case .week: return URL(string: "spellful://practice")
+        case .week, .intention: return URL(string: "spellful://practice")
         }
     }
 
@@ -34,6 +36,7 @@ private enum Tile {
         switch self {
         case .moon: return "Moon phase"
         case .card: return "Daily card"
+        case .intention: return "Daily intention"
         case .week: return "Weekly ritual"
         }
     }
@@ -42,6 +45,7 @@ private enum Tile {
         switch self {
         case .moon: return "See the current phase and how much of the Moon is lit."
         case .card: return "A new tarot card at local midnight. Tap for the upright reading."
+        case .intention: return "A moment of reflection each day. Tap to open your practice."
         case .week: return "Add to share your completed step count. Open your practice to refresh it."
         }
     }
@@ -87,9 +91,18 @@ private struct AlmanacEntry: TimelineEntry {
             detail = "\(moon.illumination)% illuminated"
         case .card:
             let card = DailyCard.on(date)
-            symbol = "sparkles.rectangle.stack"
+            symbol = "sparkles"
             heading = card.name
             detail = card.keyword.capitalized
+        case .intention:
+            let intentions = ["I will make space for rest", "I will take one small step",
+                              "I will listen with care", "I will leave room for wonder",
+                              "I will ask for what I need", "I will notice a small joy",
+                              "I will let one thing go"]
+            let day = Calendar(identifier: .gregorian).component(.weekday, from: date)
+            symbol = "sunrise"
+            heading = intentions[day - 1]
+            detail = "Pause and reflect"
         case .week:
             symbol = "leaf"
             let prompts = ["Begin your moon practice", "Note what you noticed", "Read a reflection",

@@ -12,7 +12,7 @@ interface SpellfulNative {
   requestNotifications():Promise<{status:Authorization}>;
   scheduleReminders(options:{daily?:{hour:number;minute:number};lunar?:Array<{at:number;title:string}>}):Promise<{scheduled:number}>;
   registerPush():Promise<{token:string}>;
-  updateTimer(options:{endMilliseconds:number|null}):Promise<void>;
+  updateTimer(options:{endMilliseconds:number|null;quiet:boolean}):Promise<void>;
   syncRituals(options:{count:number}):Promise<void>;
   addListener(event:'openRoute', listener:(value:{path:string})=>void):Promise<PluginListenerHandle>;
   addListener(event:'pushRegistered', listener:(value:{token:string})=>void):Promise<PluginListenerHandle>;
@@ -30,8 +30,8 @@ export function iosBridge() {
 export function nativeFeel(cue:string, intensity:string) {
   void iosBridge()?.haptic({cue,intensity}).catch(() => {});
 }
-export function setRitualActivity(endTimeMs:number|null) {
-  void iosBridge()?.updateTimer({endMilliseconds:endTimeMs}).catch(() => {});
+export function setRitualActivity(endTimeMs:number|null, quiet = false) {
+  void iosBridge()?.updateTimer({endMilliseconds:endTimeMs, quiet}).catch(() => {});
 }
 export function syncRitualProgress(count:number) {
   if (Number.isInteger(count) && count >= 0 && count <= 7) {
