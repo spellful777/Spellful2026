@@ -1,7 +1,7 @@
 import type { SparkReading } from '@/lib/spark-reading';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import type { SparkMedia } from '@/lib/spark-media';
-import { mysqlTable, date, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, foreignKey, date, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
 // Note: tinyint imported above; used for TINYINT columns
 
 // ─── BetterAuth tables ───────────────────────────────────────────────────────
@@ -204,10 +204,13 @@ export const grimoireCollections = mysqlTable('grimoire_collections', {
 }, table => [uniqueIndex('uq_grimoire_collection').on(table.userId, table.name)]);
 
 export const grimoireCollectionItems = mysqlTable('grimoire_collection_items', {
-  collectionId: int('collection_id').notNull().references(() => grimoireCollections.id, { onDelete: 'cascade' }),
+  collectionId: int('collection_id').notNull(),
   kind: varchar('kind', { length: 16 }).notNull(),
   itemId: int('item_id').notNull(),
-}, table => [primaryKey({columns: [table.collectionId, table.kind, table.itemId]})]);
+}, table => [
+  primaryKey({columns: [table.collectionId, table.kind, table.itemId]}),
+  foreignKey({ name: 'fk_grimoire_collection_items_collection', columns: [table.collectionId], foreignColumns: [grimoireCollections.id] }).onDelete('cascade'),
+]);
 
 export const grimoireStars = mysqlTable('grimoire_stars', {
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
@@ -648,9 +651,12 @@ export const communityCategories = mysqlTable('community_categories', {
 });
 
 export const forumMemberships = mysqlTable('community_forum_memberships', {
-  categoryId: int('category_id').notNull().references(() => communityCategories.id, { onDelete: 'cascade' }),
+  categoryId: int('category_id').notNull(),
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
-}, table => [uniqueIndex('uq_forum_member').on(table.categoryId, table.userId)]);
+}, table => [
+  uniqueIndex('uq_forum_member').on(table.categoryId, table.userId),
+  foreignKey({ name: 'fk_forum_member_category', columns: [table.categoryId], foreignColumns: [communityCategories.id] }).onDelete('cascade'),
+]);
 
 export const communityPosts = mysqlTable('community_posts', {
   id: int('id').primaryKey().autoincrement(),
@@ -1339,13 +1345,16 @@ export const creatorApplicationEvents = mysqlTable(
   'creator_application_events',
   {
     id: int('id').primaryKey().autoincrement(),
-    applicationId: int('application_id').notNull().references(() => creatorApplications.id, { onDelete: 'cascade' }),
+    applicationId: int('application_id').notNull(),
     actorId: varchar('actor_id', { length: 36 }).references(() => user.id, { onDelete: 'set null' }),
     eventType: varchar('event_type', { length: 50 }).notNull(), // submitted | info_requested | approved | rejected | withdrawn | note_added
     note: text('note').default(''), // public-facing message (no internal staff notes)
     createdAt: timestamp('created_at').defaultNow(),
   },
-  (t) => [index('idx_cae_app').on(t.applicationId)],
+  table => [
+    index('idx_cae_app').on(table.applicationId),
+    foreignKey({ name: 'fk_creator_event_application', columns: [table.applicationId], foreignColumns: [creatorApplications.id] }).onDelete('cascade'),
+  ],
 );
 
 // ─── RBAC — User Badges ───────────────────────────────────────────────────────
@@ -1778,10 +1787,12 @@ export const communitySuggestions = mysqlTable('community_suggestions', {
 
 export const communitySuggestionVotes = mysqlTable('community_suggestion_votes', {
   id: int('id').primaryKey().autoincrement(),
-  suggestionId: int('suggestion_id').notNull().references(() => communitySuggestions.id, { onDelete: 'cascade' }),
+  suggestionId: int('suggestion_id').notNull(),
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at').defaultNow(),
-});
+}, table => [
+  foreignKey({ name: 'fk_suggestion_vote_suggestion', columns: [table.suggestionId], foreignColumns: [communitySuggestions.id] }).onDelete('cascade'),
+]);
 
 // ─── Community Appeals ────────────────────────────────────────────────────────
 export const communityAppeals = mysqlTable('community_appeals', {

@@ -110,7 +110,7 @@ export default function AppStoreSubmissionPage() {
         <meta name="robots" content="noindex" />
       </Helmet>
 
-      <main className="min-h-screen py-12 px-4" style={{ background: 'hsl(var(--background))' }}>
+      <main className="min-h-screen py-12 px-4 [overflow-wrap:anywhere]" style={{ background: 'hsl(var(--background))' }}>
         <div className="max-w-3xl mx-auto">
 
           {/* Header */}

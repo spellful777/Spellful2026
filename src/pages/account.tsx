@@ -288,9 +288,9 @@ export default function AccountPage() {
   const [cancelDeletionLoading, setCancelDeletionLoading] = useState(false);
 
   // Accessibility preferences
-  const [reducedMotion, setReducedMotion] = useState(() => localStorage.getItem('spellful-reduced-motion') === 'true');
-  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'larger'>(() => (localStorage.getItem('spellful-font-size') as 'normal' | 'large' | 'larger') || 'normal');
-  const [highContrast, setHighContrast] = useState(() => localStorage.getItem('spellful-high-contrast') === 'true');
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'larger'>('normal');
+  const [highContrast, setHighContrast] = useState(false);
 
   // Account type
   const [accountType, setAccountType] = useState<string>('community_member');
@@ -320,16 +320,23 @@ export default function AccountPage() {
   const [badgesLoaded, setBadgesLoaded] = useState(false);
   const [badgeSaving, setBadgeSaving] = useState<string | null>(null);
 
-  // Apply accessibility preferences on mount
+  // Read browser preferences after hydration. A restricted WebView may deny storage.
+  useEffect(() => {
+    try {
+      const size = localStorage.getItem('spellful-font-size');
+      setFontSize(size === 'large' || size === 'larger' ? size : 'normal');
+      setReducedMotion(localStorage.getItem('spellful-reduced-motion') === 'true');
+      setHighContrast(localStorage.getItem('spellful-high-contrast') === 'true');
+    } catch { /* Keep the defaults for this visit. */ }
+  }, []);
+
   useEffect(() => {
     const html = document.documentElement;
     html.classList.toggle('reduce-motion', reducedMotion);
-    html.classList.remove('font-size-large', 'font-size-larger');
-    const fs = (localStorage.getItem('spellful-font-size') as 'normal' | 'large' | 'larger') || 'normal';
-    if (fs !== 'normal') html.classList.add(`font-size-${fs}`);
+    html.classList.toggle('font-size-large', fontSize === 'large');
+    html.classList.toggle('font-size-larger', fontSize === 'larger');
     html.classList.toggle('high-contrast', highContrast);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reducedMotion, fontSize, highContrast]);
 
   // Username change state
   const [usernameInput, setUsernameInput] = useState('');
@@ -691,14 +698,11 @@ export default function AccountPage() {
   }
 
   function applyAccessibility(rm: boolean, fs: 'normal' | 'large' | 'larger', hc: boolean) {
-    const html = document.documentElement;
-    html.classList.toggle('reduce-motion', rm);
-    html.classList.remove('font-size-large', 'font-size-larger');
-    if (fs !== 'normal') html.classList.add(`font-size-${fs}`);
-    html.classList.toggle('high-contrast', hc);
-    localStorage.setItem('spellful-reduced-motion', String(rm));
-    localStorage.setItem('spellful-font-size', fs);
-    localStorage.setItem('spellful-high-contrast', String(hc));
+    try {
+      localStorage.setItem('spellful-reduced-motion', String(rm));
+      localStorage.setItem('spellful-font-size', fs);
+      localStorage.setItem('spellful-high-contrast', String(hc));
+    } catch { /* The current page still honors the selected preferences. */ }
   }
 
   async function handleDisable2Fa() {
