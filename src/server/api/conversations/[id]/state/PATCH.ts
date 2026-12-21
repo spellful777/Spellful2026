@@ -46,35 +46,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return res.status(400).json({ error: 'No state fields provided' });
   }
 
-  // Check if a row already exists
-  const [existing] = await db
-    .select({ id: conversationUserState.id })
-    .from(conversationUserState)
-    .where(and(
-      eq(conversationUserState.userId, myId),
-      eq(conversationUserState.conversationId, convId),
-    ))
-    .limit(1);
-
-  if (existing) {
-    await db
-      .update(conversationUserState)
-      .set(updates)
-      .where(and(
-        eq(conversationUserState.userId, myId),
-        eq(conversationUserState.conversationId, convId),
-      ));
-  } else {
-    await db.insert(conversationUserState).values({
-      userId: myId,
-      conversationId: convId,
-      isArchived: updates.isArchived ?? false,
-      isPinned: updates.isPinned ?? false,
-      isMuted: updates.isMuted ?? false,
-      isStarred: updates.isStarred ?? false,
-      isHidden: updates.isHidden ?? false,
-    });
-  }
+  await db.insert(conversationUserState)
+    .values({ userId: myId, conversationId: convId, ...updates })
+    .onDuplicateKeyUpdate({ set: updates });
 
   // Return the full current state
   const [state] = await db

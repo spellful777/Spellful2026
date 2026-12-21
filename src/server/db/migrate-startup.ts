@@ -1,3 +1,4 @@
+import { ensureConversationStateKey } from './conversation-state.js';
 import { initializeCommunityHelp } from './community-help.mjs';
 import { OWL_ID, OWL_NAME, OWL_HANDLE, OWL_AVATAR, OWL_BIO } from '@/lib/owl-identity';
 import { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/lib/team-identity';
@@ -1484,6 +1485,8 @@ export async function runStartupMigration(): Promise<void> {
     } catch (error) {
       if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
     }
+
+    await ensureConversationStateKey(conn);
 
     // ── community_notifications table ─────────────────────────────────────────
     try {

@@ -348,7 +348,7 @@ export const conversationUserState = mysqlTable('conversation_user_state', {
   isHidden: boolean('is_hidden').default(false), // delete-for-me: hides from inbox
   clearedThroughMessageId: int('cleared_through_message_id').notNull().default(0),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, table => [uniqueIndex('uq_cus_user_conv').on(table.userId, table.conversationId)]);
 
 export const userPublicKeys = mysqlTable('user_public_keys', {
   userId: varchar('user_id', { length: 36 })

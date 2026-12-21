@@ -42,5 +42,9 @@ async function runSpellfulCheck() {
   if (!list.conversations.find(c=>c.id===id)?.isPinned) throw Error('Pin was not persisted');
   await request(thread,'DELETE');
   if ((await request('/conversations')).conversations.some(c=>c.id===id)) throw Error('Conversation still visible');
+  if ((await request(thread + '/messages')).messages.some(m => m.id === sent.id)) throw Error('Cleared message still visible');
+  await request('/auth/sign-out', 'POST', {});
+  await login(accounts[1]);
+  if (!(await request(thread + '/messages')).messages.some(m => m.id === sent.id)) throw Error('Sender lost their copy');
   return 'passed';
 }
