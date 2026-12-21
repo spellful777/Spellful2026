@@ -306,6 +306,7 @@ import profile__username__guestbook__post from "./api/profile/[username]/guestbo
 import profile__username__identity__get from "./api/profile/[username]/identity/GET";
 import profile__username__milestones__get from "./api/profile/[username]/milestones/GET";
 import profile__username__soundscapes__get from "./api/profile/[username]/soundscapes/GET";
+import push__apple__post from "./api/push/apple/POST";
 import push__subscribe__post from "./api/push/subscribe/POST";
 import push__test__post from "./api/push/test/POST";
 import push__vapid_key__get from "./api/push/vapid-key/GET";
@@ -1021,6 +1022,7 @@ app.post("/api/profile/:username/guestbook", profile__username__guestbook__post)
 app.get("/api/profile/:username/identity", profile__username__identity__get);
 app.get("/api/profile/:username/milestones", profile__username__milestones__get);
 app.get("/api/profile/:username/soundscapes", profile__username__soundscapes__get);
+app.post("/api/push/apple", push__apple__post);
 app.post("/api/push/subscribe", push__subscribe__post);
 app.post("/api/push/test", push__test__post);
 app.get("/api/push/vapid-key", push__vapid_key__get);

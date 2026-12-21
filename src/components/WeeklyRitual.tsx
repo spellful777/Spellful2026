@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Check, MoonStar } from 'lucide-react';
 import { weeklyPractice } from '@/lib/weekly-practice';
+import { feel } from '@/lib/sensory';
+import { syncRitualProgress } from '@/lib/spell-native';
+import { GuidedPractice } from './GuidedPractice';
 import { CovenConversation } from './CovenConversation';
 
 function Checklist({ practice, viewer }: { practice: ReturnType<typeof weeklyPractice>; viewer?: string }) {
@@ -11,9 +14,13 @@ function Checklist({ practice, viewer }: { practice: ReturnType<typeof weeklyPra
   });
   const [temporary, setTemporary] = useState(false);
   const count = practice.steps.filter((_, i) => done & (1 << i)).length;
+  useEffect(() => {
+    syncRitualProgress(count);
+  }, [count]);
   function toggle(i: number) {
     const next = done ^ (1 << i);
     setDone(next);
+    feel(next === 127 ? 'complete' : 'select');
     try { localStorage.setItem(key, String(next)); }
     catch { setTemporary(true); }
   }
@@ -25,6 +32,7 @@ function Checklist({ practice, viewer }: { practice: ReturnType<typeof weeklyPra
       <h2 className="my-2 font-heading text-3xl">{practice.title}</h2>
       <p className="text-sm text-muted-foreground">Try one step a day. Checkmarks stay on this device. Only replies you choose to post appear in the public conversation.</p>
       <a className="inline-flex min-h-11 items-center text-sm text-primary underline" href="#shared-reflections">Jump to the discussion</a>
+      <GuidedPractice question={practice.question} />
       <div className="mb-3 flex items-center gap-3">
         <progress aria-label="Weekly practice" className="h-2 flex-1 accent-primary" value={count} max={7} />
         <span className="text-sm text-primary" role="status">{count} of 7</span>

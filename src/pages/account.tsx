@@ -824,6 +824,8 @@ export default function AccountPage() {
                 ['My Altar', '/command-center'],
                 ['Daily horoscope', '/horoscope'],
                 ['My Grimoire', '/grimoire'],
+                ['Weekly ritual', '/circles?view=practice'],
+                ['Sensory experience', '/account/sensory'],
               ].map(([label, path]) =>
                 <Link key={path} to={path} className="flex min-h-12 items-center justify-center rounded-xl border border-primary/25 bg-card px-2 text-center text-primary hover:border-primary">{label}</Link>)}
             </nav>

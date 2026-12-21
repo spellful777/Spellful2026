@@ -186,6 +186,10 @@ export default function AccountPage() {
               <p className="text-sm font-medium text-foreground">{pg.rows.security.label}</p>
               <p className="text-xs text-muted-foreground">{pg.rows.security.desc}</p>
             </SettingsRowShell>
+            <SettingsRowShell to="/account/sensory" icon={<Sliders className="w-4 h-4" />}>
+              <p className="text-sm font-medium text-foreground">Sensory experience</p>
+              <p className="text-xs text-muted-foreground">Touch, motion, sound and ambience</p>
+            </SettingsRowShell>
             <SettingsRowShell to="/account/accessibility" icon={<Sliders className="w-4 h-4" />}>
               <p className="text-sm font-medium text-foreground">{pg.rows.accessibility.label}</p>
               <p className="text-xs text-muted-foreground">{pg.rows.accessibility.desc}</p>

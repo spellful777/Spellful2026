@@ -1,3 +1,4 @@
+import FeedRefresh, { tabFeedback } from './FeedRefresh';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
@@ -39,6 +40,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [fresh, setFresh] = useState(false);
   const [epoch, setEpoch] = useState(0);
   const [newest, setNewest] = useState<number | null>(null);
@@ -71,17 +73,18 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const cursor = useRef<CommunityPost | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
   const restoreY = useRef(restore?.y);
-  const load = useCallback(async (count = 1) => {
+  const load = useCallback(async (count = 1, replace = false) => {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
+    setRefreshFailed(false);
     setError(false);
     setBusy(true);
     try {
       for (let i = 0; i < count; i++) {
         const params = new URLSearchParams(timeline);
         params.set('limit', '20');
-        if (cursor.current) {
+        if (!replace && cursor.current) {
           params.set('beforeId', String(cursor.current.id));
           params.set('beforeTime', cursor.current.createdAt);
           if (cursor.current.feedRank != null) params.set('beforeRank', String(cursor.current.feedRank));
@@ -90,10 +93,16 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
         if (!response.ok) throw Error();
         const batch: Batch = await response.json();
         if (controller.signal.aborted) return;
+        if (replace) {
+          pages.current = 0;
+          setPublished(null);
+          setFresh(false);
+        }
         if (!pages.current) setNewest(batch.newestId);
         pages.current++;
         cursor.current = batch.posts.at(-1);
         setPosts(old => {
+          if (replace) return batch.posts;
           const ids = new Set(old.map(p => p.id));
           return [...old, ...batch.posts.filter(p => !ids.has(p.id))];
         });
@@ -101,9 +110,15 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
         setMore(hasMore);
         if (!hasMore) break;
       }
-    } catch { if (!controller.signal.aborted) setError(true); }
+    } catch {
+      if (!controller.signal.aborted) {
+        if (replace) setRefreshFailed(true);
+        else setError(true);
+      }
+    }
     finally { if (request.current === controller) { request.current = null; setBusy(false); } }
   }, [timeline]);
+  const refreshFeed = useCallback(() => { void load(1, true); }, [load]);
   useEffect(() => {
     if (forums || guestFollowing) return;
     pages.current = 0;
@@ -120,13 +135,13 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   }, [busy]);
 
   useEffect(() => {
-    if (guestFollowing || forums || error || busy || !more || !marker.current) return;
+    if (guestFollowing || forums || error || refreshFailed || busy || !more || !marker.current) return;
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) void load();
     }, { rootMargin: '280px' });
     observer.observe(marker.current);
     return () => observer.disconnect();
-  }, [guestFollowing, forums, error, busy, more, load]);
+  }, [guestFollowing, forums, error, refreshFailed, busy, more, load]);
 
   useEffect(() => {
     if (forums || !pages.current || newest === null) return;
@@ -260,7 +275,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     {viewer && !draft && !keyboard && <button ref={postButton} type="button" className="feed-compose-button gold-action" aria-label="New post" onClick={() => openComposer()}>
       <SquarePen size={20} aria-hidden="true" />Post
     </button>}
-    <nav aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
+    <nav onClick={tabFeedback} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
       <Link className="home-feed-link" aria-label="Public feed" aria-current={!forums && filter === 'public' ? 'page' : undefined} to={viewer ? PUBLIC_FEED : COMMUNITY_FEED}>
         <Globe2 aria-hidden="true" />{viewer ? 'Public' : 'Public feed'}
       </Link>
@@ -297,8 +312,10 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=' + (friends ? 'friends' : 'following'))}>Sign in to see your {friends ? 'friends' : 'following'} feed</Link>
       <p><Link to="/community">Browse public posts</Link></p>
     </section> : <>
+      <FeedRefresh disabled={busy || !!draft || keyboard} onRefresh={refreshFeed} />
+      {refreshFailed && <button type="button" className="new-posts" onClick={refreshFeed}>Couldn’t refresh the feed. Retry</button>}
       {!personal && !displayed.length && !busy && !error && <CovenConversation source="daily" label="Daily question" inline />}
-      {fresh && !draft && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setPublished(null); setEpoch(e => e + 1); }}>{friends ? 'New posts from friends' : 'New posts'}</button>}
+      {fresh && !draft && <button className="new-posts" onClick={() => { window.scrollTo(0,0); refreshFeed(); }}>{friends ? 'New posts from friends' : 'New posts'}</button>}
       {displayed.map((post, index) => <Fragment key={post.id}>
         <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer} />
         {!personal && index === questionAfter && <CovenConversation source="daily" label="Daily question" inline />}

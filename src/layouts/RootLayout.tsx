@@ -7,6 +7,8 @@ import { useCovenPressGlow } from '@/hooks/useCovenPressGlow';
 import { useSession } from '@/lib/auth/auth-client';
 import { isWelcomeHome } from '@/lib/community-navigation';
 
+import { SensoryProvider } from '@/lib/sensory';
+import NativeSession from '@/components/NativeSession';
 import HomepageSameAsJsonLd from '@/components/HomepageSameAsJsonLd';
 import Footer from '@/layouts/parts/Footer';
 import Header from '@/layouts/parts/Header';
@@ -69,6 +71,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const hasFeedHeader = exploreHome || communityHome || pathname === '/circles';
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
+    <SensoryProvider viewerId={viewerId}>
     <Website>
       <Helmet>
         <title>Spellful — A Community for Witches</title>
@@ -92,7 +95,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           pb-16 on mobile so the fixed bottom nav never covers page content */}
       <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
         {!hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
-        {children}
+        <NativeSession viewerId={viewerId}>{children}</NativeSession>
       </div>
       {communityHome || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />}
       <MobileBottomNav />
@@ -104,6 +107,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       )}
       <CovenAlertToast />
     </Website>
+    </SensoryProvider>
   );
 }
 

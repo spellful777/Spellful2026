@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import { folkloreEntries, folklorePath } from '@/lib/folklore-data';
 import { useState, useRef } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router';
@@ -366,6 +367,7 @@ function DiscussionComposer() {
       const data = await res.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean };
       if (res.ok && data.privateReport) { navigate('/community/notifications'); return; }
       if (!res.ok || !data.id) throw new Error(data.error ?? community_new.errors.generic);
+      feel('post');
       navigate(followUpPostId ? `${destination}#reply-${data.id}` : `/community/post/${data.id}`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : community_new.errors.generic);

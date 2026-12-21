@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import { useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ReshareMenu } from './ReshareMenu';
@@ -54,6 +55,7 @@ export function SparkCommentActions({ reply, onReply, onQuote, locked, compact =
       });
       if (!res.ok) throw new Error();
       const result = await res.json();
+      if (!reply[action] && result[action] === true) feel(action === 'liked' ? 'like' : 'save');
       onUpdate({ ...reply, ...result });
       if (action === 'favorited' && result.favorited) setStatus('Saved to your Grimoire');
     } catch {

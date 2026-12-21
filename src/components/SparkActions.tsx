@@ -1,3 +1,4 @@
+import type { ReactionPicker } from './PostReactions';
 import { DeletePostDialog } from './DeletePostDialog';
 import { interests, peoplePath } from '@/lib/people-discovery';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -20,8 +21,9 @@ type SparkActionData = {
   likeCount: number; replyCount: number; liked: boolean; bookmarked: boolean;
   reshared?: boolean; reshareCount?: number;
 };
-export function SparkActions({ post, canInteract = true, onReply, onFavorite, onSave, thread }: {
+export function SparkActions({ post, canInteract = true, onReply, onFavorite, onSave, picker, thread }: {
   post: SparkActionData;
+  picker?: ReactionPicker;
   onReply?: () => void;
   thread?: { locked: boolean; onReply: () => void; onShare: () => void; menu: ReactNode };
   canInteract?: boolean;
@@ -71,7 +73,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
     {signInPrompt}
     {thread && <SparkPostMenu post={post} canInteract={canInteract} threadMenu={thread.menu} />}
     <div className={thread ? 'spark-comment-actions' : 'spark-actions'}>
-      {canInteract ? <SparkHeartButton regularLike postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
+      {canInteract ? <SparkHeartButton picker={picker} regularLike postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
         : <button type="button" aria-label={'Like, ' + (post.likeCount ?? 0) + ' total'} onClick={() => setPrompt('like this post')}><Heart size={18}/> {post.likeCount || ''}</button>}
       {(onReply || (canInteract && thread)) ? <button type="button" aria-label="Reply" disabled={thread?.locked} onClick={thread?.onReply ?? onReply}><MessageCircle size={18}/> {post.replyCount || ''}</button>
         : <Link to={destination} aria-label={`Comments, ${post.replyCount ?? 0} total`}><MessageCircle size={18}/> {post.replyCount || ''}</Link>}
@@ -88,15 +90,16 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   </>;
 }
 
-export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, deletion }: {
+export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, deletion, onReact }: {
   post: Pick<SparkActionData, 'id' | 'audience' | 'sparkReading' | 'sparkTopic'>;
   canInteract: boolean;
   cardAuthor?: string;
+  onReact?: () => void;
   threadMenu?: ReactNode;
   deletion?: { id: number; onDeleted: () => void };
 }) {
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const afterMenu = useRef<'share' | 'delete' | null>(null);
+  const afterMenu = useRef<'share' | 'delete' | 'react' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const destination = '/community/post/' + post.id;
   const [shareOpen, setShareOpen] = useState(false);
@@ -113,11 +116,13 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
         afterMenu.current = null;
         if (!next) return;
         event.preventDefault();
-        if (next === 'share') setShareOpen(true);
+        if (next === 'react') onReact?.();
+        else if (next === 'share') setShareOpen(true);
         else setConfirmDelete(true);
       }}>
         {peopleTopic && <DropdownMenuItem asChild><Link to={peoplePath(peopleTopic)}>Find people into {peopleTopic}</Link></DropdownMenuItem>}
         {threadMenu === undefined && <DropdownMenuItem asChild><Link to={destination}>View Post</Link></DropdownMenuItem>}
+        {onReact && <DropdownMenuItem onSelect={() => { afterMenu.current = 'react'; }}>Magical reactions</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => { afterMenu.current = 'share'; }}>Share post or copy link</DropdownMenuItem>
         {threadMenu}
         {deletion && <DropdownMenuItem className="min-h-11 text-destructive" onSelect={() => { afterMenu.current = 'delete'; }}>

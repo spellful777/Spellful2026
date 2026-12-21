@@ -69,7 +69,7 @@ export function itemTitle(item: LibraryItem) {
   if (item.kind === 'reply') return 'Reply from ' + (item.detail?.author || 'a Coven member');
   return item.title || labels[item.kind];
 }
-function itemLink(item: LibraryItem) {
+export function itemLink(item: LibraryItem) {
   const destination = encodeURIComponent(item.destination || '');
   switch (item.kind) {
     case 'post':

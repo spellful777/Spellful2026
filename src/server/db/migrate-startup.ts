@@ -165,6 +165,16 @@ export async function runStartupMigration(): Promise<void> {
       }
     }
 
+    // Device alerts are opt-in and expire with the authenticated session.
+    try {
+      await conn.execute(`CREATE TABLE IF NOT EXISTS spellful_apple_devices (
+        session_id VARCHAR(36) PRIMARY KEY,
+        token VARCHAR(256) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (session_id) REFERENCES session(id) ON DELETE CASCADE
+      )`);
+    } catch { console.error('Apple device registration unavailable'); }
+
     // ── push_subscriptions table ──────────────────────────────────────────────
     try {
       await conn.execute(`

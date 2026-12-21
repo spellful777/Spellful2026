@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { EditConversation } from '@/components/ConversationSettings';
 import { replyPolicyLabel } from '@/lib/conversation-settings';
@@ -530,6 +531,7 @@ export default function PostThreadPage() {
         headers:{'Content-Type':'application/json'},body:JSON.stringify({bookmarked:!post.bookmarked}) });
       if (!response.ok) throw Error();
       const {bookmarked} = await response.json();
+      if (bookmarked === true && !post.bookmarked) feel('save');
       setPost(current => current?.id === post.id ? {...current,bookmarked} : current);
     } catch { setBookmarkError(true); } finally { setBookmarkPending(false); }
   };
@@ -587,7 +589,8 @@ export default function PostThreadPage() {
   };
 
   const likeReply = async (replyId: number) => {
-    await fetch(`/api/community/replies/${replyId}/like`, { method: 'POST' });
+    const response = await fetch(`/api/community/replies/${replyId}/like`, { method: 'POST' });
+    if (response.ok && (await response.json()).liked === true) feel('like');
     reloadReplies();
   };
 

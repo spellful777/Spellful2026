@@ -24,6 +24,7 @@ const ProfileStudioPage = lazy(() => import('./pages/account/profile'));
 const EditProfilePage = lazy(() => import('./pages/account/edit-profile'));
 const SecurityPage = lazy(() => import('./pages/account/security'));
 const AstrologySettingsPage = lazy(() => import('./pages/account/astrology'));
+const SensoryPage = lazy(() => import('./pages/account/sensory'));
 const AccessibilityPage = lazy(() => import('./pages/account/accessibility'));
 const AccountTypePage = lazy(() => import('./pages/account/account-type'));
 const GrimoirePage = lazy(() => import('./pages/grimoire'));
@@ -176,6 +177,10 @@ export const routes: RouteObject[] = [
   {
     path: '/account/astrology',
     element: <Lazy><AstrologySettingsPage /></Lazy>,
+  },
+  {
+    path: '/account/sensory',
+    element: <Lazy><SensoryPage /></Lazy>,
   },
   {
     path: '/account/accessibility',

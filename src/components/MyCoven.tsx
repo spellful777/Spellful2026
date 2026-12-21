@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * MyCoven — Coven dashboard tab
@@ -343,6 +344,7 @@ export default function MyCoven({ currentUserId, requestsOnly = false }: { curre
       } else if (!response.ok) {
         throw new Error('Coven update failed');
       } else {
+        if (action === 'accept') feel('invite');
         window.dispatchEvent(new Event('spellful:coven-changed'));
       }
     } catch {

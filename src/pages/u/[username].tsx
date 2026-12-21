@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import BigThreeSummary from '@/components/BigThreeSummary';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FollowMember from '@/components/FollowMember';
@@ -566,6 +567,7 @@ export default function UserProfilePage() {
           method: 'POST', headers, body: JSON.stringify({ connectionId, action: 'accept' }),
         });
         if (!response.ok) throw new Error('Could not accept Coven request');
+        feel('invite');
         updated = { connectionStatus: 'accepted', covenCount: profileData.covenCount + 1 };
         setAudienceVersion(version => version + 1);
       } else {

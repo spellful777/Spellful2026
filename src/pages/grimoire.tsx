@@ -15,11 +15,11 @@ import {
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { GrimoireOnboarding, GrimoireWelcomeFlow } from '@/components/GrimoireOnboarding';
+import { GrimoireReader } from '@/components/GrimoireReader';
 import { GrimoireSparks } from '@/components/GrimoireSparks';
 import { EntryFormDialog, ENTRY_TYPES, type GrimoireEntry } from '@/components/GrimoireEntryForm';
 import {
   GrimoireCard,
-  ReadingDetail,
   itemTitle,
   unsaveItem,
   type LibraryItem,
@@ -406,25 +406,13 @@ function Library() {
         />
       )}
       {openItem && (
-        <Dialog
-          open
-          onOpenChange={(v) => {
-            if (!v) setOpenItem(null);
-          }}
-        >
-          <DialogContent className="grim-dialog">
-            <DialogHeader>
-              <DialogTitle>{itemTitle(openItem)}</DialogTitle>
-              <DialogDescription>{new Date(openItem.savedAt).toLocaleDateString()}</DialogDescription>
-            </DialogHeader>
-            <ReadingDetail item={openItem} />
-            {openItem.kind === 'entry' && (
-              <Button variant="outline" onClick={() => void edit(openItem.id)}>
-                Edit entry
-              </Button>
-            )}
-          </DialogContent>
-        </Dialog>
+        <GrimoireReader
+          item={openItem}
+          items={batch?.items ?? [openItem]}
+          onTurn={setOpenItem}
+          onClose={() => setOpenItem(null)}
+          onEdit={() => void edit(openItem.id)}
+        />
       )}
       {remove && (
         <Dialog

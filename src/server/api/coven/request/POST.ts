@@ -3,6 +3,7 @@ import { db } from '@/server/db/client.js';
 import { covenConnections, user } from '@/server/db/schema.js';
 import { eq, and, inArray, or } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+import { sendAppleAlert } from '@/server/lib/apple-alerts.js';
 import { isBlocked } from '@/server/lib/block-check.js';
 
 export default async function handler(req: Request, res: Response) {
@@ -46,6 +47,7 @@ export default async function handler(req: Request, res: Response) {
 
     if (result.status === 403) return res.status(403).json({ error: 'This member isn’t accepting Coven requests' });
     if (result.status === 409) return res.status(409).json({ error: 'Connection already exists', status: result.connectionStatus });
+    void sendAppleAlert(receiverId, 'invitation');
     return res.status(201).json({ ok: true, connectionId: result.connectionId });
   } catch (err) {
     console.error(JSON.stringify({ event: 'coven.request.error', msg: String(err).slice(0, 120) }));

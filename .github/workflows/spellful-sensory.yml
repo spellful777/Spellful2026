@@ -1,0 +1,80 @@
+name: Spellful sensory and companion checks
+on:
+  pull_request:
+    branches: [codex/godaddy-production-start]
+    paths:
+      - 'src/**'
+      - 'ios/**'
+      - '.github/workflows/spellful-sensory.yml'
+permissions:
+  contents: read
+concurrency:
+  group: sensory-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --include=optional
+      - name: Parse Swift and verify extension metadata
+        run: |
+          find ios/App/{App,Shared,SpellfulWidgets,SpellfulWatch} -name '*.swift' -print0 | xargs -0 -n 1 swiftc -frontend -parse
+          python3 - <<'PY'
+          import plistlib, pathlib, xml.etree.ElementTree as et
+          for file in pathlib.Path('ios/App').rglob('*'):
+              if file.suffix in ('.plist','.entitlements','.xcprivacy'):
+                  with file.open('rb') as h: plistlib.load(h)
+              if file.suffix == '.xcscheme': et.parse(file)
+          PY
+      - run: npm run type-check
+        if: success() || failure()
+      - name: Verify sensory experiences and existing community features
+        if: success() || failure()
+        run: |
+          npx vitest run --maxWorkers=2 \
+            src/lib/sensory.test.tsx src/lib/spell-native.test.ts src/lib/ritual-motion.test.ts \
+            src/components/{GuidedPractice,GrimoireReader,SocialFeedback,CommunitySocial,WelcomePage,SparkComposer,MobileBottomNav,MyCoven,PeopleDiscovery}.test.tsx \
+            src/server/lib/{apple-alerts,qa-privacy,people-suggestions,spark-privacy,community-post-access}.test.ts \
+            src/pages/community/notifications.{navigation,read}.test.tsx \
+            src/entry-server.test.tsx src/server/public-sitemap.test.ts src/lib/auth/social-session-routes.test.tsx \
+            src/server/api/community/posts/POST.feed-sharing.test.ts
+      - name: Build web client and server and verify Capacitor sync
+        if: success() || failure()
+        run: |
+          rm -rf dist
+          npx vite build
+          npx vite build --ssr src/server/entry.ts
+          npx cap sync ios
+          test -f ios/App/App/public/index.html
+  companions:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Prepare simulator assets
+        run: |
+          rm -rf dist
+          npx vite build
+          npx cap sync ios
+      - name: Compile iPhone, widgets, Live Activities and watch app without signing
+        run: |
+          set -euo pipefail
+          xcrun --sdk watchsimulator --show-sdk-path || xcodebuild -downloadPlatform watchOS
+          xcodebuild -project ios/App/App.xcodeproj -scheme SpellfulWithCompanions -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
