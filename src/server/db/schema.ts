@@ -63,6 +63,8 @@ export const user = mysqlTable('user', {
   zodiacVisibility: varchar('zodiac_visibility', { length: 20 }).default('public'),     // public | coven | private
   socialLinksVisibility: varchar('social_links_visibility', { length: 20 }).default('public'), // public | coven | private
   deletionRequestedAt: timestamp('deletion_requested_at'),
+  // Internal test accounts are not public community members.
+  isInternalQa: boolean('is_internal_qa').notNull().default(false),
   // Privacy Sanctuary settings (Phase 1 preflight)
   discoverable: boolean('discoverable').default(true),                         // appear in member discovery / suggestions
   searchIndexed: boolean('search_indexed').default(true),                      // appear in on-site search results

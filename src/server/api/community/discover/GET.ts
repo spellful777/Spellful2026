@@ -45,6 +45,7 @@ export default async function handler(req: Request, res: Response) {
 
   // Build DB-side where clause
   const conditions = [
+    eq(user.isInternalQa, false),
     eq(user.profileVisibility, 'public'),
     eq(user.discoverable, true),
     // Exclude system account

@@ -9,6 +9,7 @@
  */
 import mysql from 'mysql2/promise';
 import { getDatabaseCredentials } from './config.js';
+import { QA_EMAIL_PATTERN, QA_NAME_PATTERN, QA_USERNAME_PATTERN } from '../lib/qa-privacy.js';
 
 interface ColumnRow {
   Field: string;
@@ -84,6 +85,7 @@ export async function runStartupMigration(): Promise<void> {
       // Social links — public opt-in
       { col: 'instagram_handle',            sql: "ALTER TABLE user ADD COLUMN instagram_handle VARCHAR(100) NOT NULL DEFAULT ''" },
       { col: 'show_instagram_public',       sql: 'ALTER TABLE user ADD COLUMN show_instagram_public BOOLEAN NOT NULL DEFAULT FALSE' },
+      { col: 'is_internal_qa',      sql: 'ALTER TABLE user ADD COLUMN is_internal_qa BOOLEAN NOT NULL DEFAULT FALSE' },
       // Privacy Sanctuary columns (preflight Phase 1)
       { col: 'discoverable',          sql: 'ALTER TABLE user ADD COLUMN discoverable BOOLEAN NOT NULL DEFAULT TRUE' },
       { col: 'search_indexed',        sql: 'ALTER TABLE user ADD COLUMN search_indexed BOOLEAN NOT NULL DEFAULT TRUE' },
@@ -773,6 +775,32 @@ export async function runStartupMigration(): Promise<void> {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.user_badges.error', msg: msg.slice(0, 120) }));
+    }
+
+    // Internal QA cleanup: retain accounts and conversations, but make
+    // known fixtures private before they can appear in member search.
+    // Only standard members with the reserved fixture email or the exact
+    // numbered QA name and generated/missing username are classified.
+    try {
+      const [result] = await conn.execute<mysql.ResultSetHeader>(`
+        UPDATE user SET is_internal_qa = TRUE,
+          profile_visibility = 'private', discoverable = FALSE, search_indexed = FALSE
+        WHERE (is_internal_qa = TRUE OR (
+          COALESCE(is_admin, FALSE) = FALSE
+          AND COALESCE(platform_role, 'member') = 'member'
+          AND COALESCE(account_type, 'community_member') = 'community_member'
+          AND (LOWER(email) REGEXP ? OR (
+            LOWER(TRIM(name)) REGEXP ?
+            AND (username IS NULL OR username = '' OR LOWER(username) REGEXP ?)
+          ))
+        ))
+        AND (is_internal_qa = FALSE OR NOT (profile_visibility <=> 'private')
+          OR NOT (discoverable <=> FALSE) OR NOT (search_indexed <=> FALSE))
+      `, [QA_EMAIL_PATTERN, QA_NAME_PATTERN, QA_USERNAME_PATTERN]);
+      console.log(JSON.stringify({ event: 'startup.migration.qa_privacy', updated: result.affectedRows }));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error(JSON.stringify({ event: 'startup.migration.qa_privacy.error', msg: msg.slice(0, 120) }));
     }
 
     // ── account_type_history table ────────────────────────────────────────────

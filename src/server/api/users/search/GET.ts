@@ -29,6 +29,8 @@ export default async function handler(req: Request, res: Response) {
     .where(
       and(
         ne(user.id, myId),
+        // Exact username matches must not expose internal accounts either.
+        eq(user.isInternalQa, false),
         or(
           // Exact username match bypasses discoverable filter
           eq(user.username, exactUsername),

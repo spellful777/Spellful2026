@@ -16,6 +16,8 @@ import { twoFactor } from 'better-auth/plugins';
 import { db } from '@/server/db/client';
 import { user, session, account, verification, twoFactorTable } from '@/server/db/schema';
 import { getSecret } from '#airo/secrets';
+import { eq } from 'drizzle-orm';
+import { isAutomatedQaEmail, qaPrivacy } from '@/server/lib/qa-privacy.js';
 
 let _auth: ReturnType<typeof createAuth> | null = null;
 
@@ -191,6 +193,10 @@ function createAuth() {
       user: {
         create: {
           after: async (createdUser) => {
+            // Automated fixtures are hidden before email verification/login.
+            if (isAutomatedQaEmail(createdUser.email)) {
+              await db.update(user).set({ isInternalQa: true, ...qaPrivacy }).where(eq(user.id, createdUser.id));
+            }
             // For OAuth providers, the user is created already-verified.
             // Queue the welcome email server-side without depending on the browser.
             if (createdUser.emailVerified) {
