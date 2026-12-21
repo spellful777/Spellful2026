@@ -1541,6 +1541,18 @@ button:is(.spark-byline-author, .spark-thread-identity, .discovery-identity) { t
 .spark-byline-author .spark-author-name, .spark-thread-identity .spark-author-name { font-family: var(--font-sans); }
 .spark-thread-identity .spark-author-name strong { font-family: inherit; }
 .feed-author-line small, .feed-author-line time { color: hsl(var(--muted-foreground)); font-size: .75rem; }
+/* Keep the author readable beside Follow, even when a post has a privacy label. */
+.community-social .timeline-spark-compact .feed-byline {
+  position: relative; min-height: 46px; padding-inline-start: 54px;
+  flex-direction: column; align-items: flex-start; justify-content: center; gap: 0;
+}
+.community-social .timeline-spark-compact .spark-byline-author { max-width: 100%; }
+.community-social .timeline-spark-compact .spark-byline-avatar {
+  position: absolute; inset-inline-start: 1px; top: 50%; transform: translateY(-50%);
+}
+.community-social .timeline-spark-compact .feed-author-line { line-height: 1.3; }
+.community-social .timeline-spark-compact .feed-author-line time:first-child::before { content: none; }
+.community-social .timeline-spark-compact .feed-author-line small::before { content: '· '; }
 .feed-byline > .spark-byline-author { flex-shrink: 1; }
 .feed-forum { color: hsl(var(--primary)); }
 .spark-draft .draft-destination {
