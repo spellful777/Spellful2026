@@ -4,10 +4,10 @@ import WidgetKit
 @main
 struct SpellfulWidgets: WidgetBundle {
     var body: some Widget {
-        AlmanacWidget(tile: .moon)
-        AlmanacWidget(tile: .card)
-        AlmanacWidget(tile: .week)
-        AlmanacWidget(tile: .intention)
+        MoonWidget()
+        CardWidget()
+        WeekWidget()
+        IntentionWidget()
         RitualLiveActivity()
     }
 }
@@ -58,11 +58,23 @@ private enum Tile {
     }
 }
 
-private struct AlmanacWidget: Widget {
-    let tile: Tile
+private struct MoonWidget: Widget {
+    var body: some WidgetConfiguration { Tile.moon.configuration }
+}
+private struct CardWidget: Widget {
+    var body: some WidgetConfiguration { Tile.card.configuration }
+}
+private struct WeekWidget: Widget {
+    var body: some WidgetConfiguration { Tile.week.configuration }
+}
+private struct IntentionWidget: Widget {
+    var body: some WidgetConfiguration { Tile.intention.configuration }
+}
 
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: tile.kind, provider: AlmanacProvider(tile: tile)) { entry in
+private extension Tile {
+    @MainActor var configuration: some WidgetConfiguration {
+        let tile = self
+        return StaticConfiguration(kind: tile.kind, provider: AlmanacProvider(tile: tile)) { entry in
             AlmanacView(entry: entry)
                 .widgetURL(tile.url)
         }

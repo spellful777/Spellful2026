@@ -207,7 +207,6 @@ final class SpellfulNativePlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandl
             waiting.forEach { $0.reject("Unable to register for notifications. Try again.", "PUSH_FAILED") }
             return
         }
-        notifyListeners("pushRegistered", data: ["token": token], retainUntilConsumed: true)
         waiting.forEach { $0.resolve(["token": token]) }
     }
 

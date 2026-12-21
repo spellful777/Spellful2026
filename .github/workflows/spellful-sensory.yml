@@ -10,7 +10,7 @@ permissions:
   contents: read
 concurrency:
   group: sensory-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -47,7 +47,7 @@ jobs:
           npx vitest run --maxWorkers=2 \
             src/lib/sensory.test.tsx src/lib/spell-native.test.ts src/lib/ritual-motion.test.ts \
             src/components/{GuidedPractice,GrimoireReader,SocialFeedback,CommunitySocial,WelcomePage,SparkComposer,MobileBottomNav,MyCoven,PeopleDiscovery}.test.tsx \
-            src/server/lib/{apple-alerts,qa-privacy,people-suggestions,spark-privacy,community-post-access}.test.ts \
+            src/server/api/push/apple/POST.test.ts src/server/lib/{apple-alerts,qa-privacy,people-suggestions,spark-privacy,community-post-access}.test.ts \
             src/pages/community/notifications.{navigation,read}.test.tsx \
             src/entry-server.test.tsx src/server/public-sitemap.test.ts src/lib/auth/social-session-routes.test.tsx \
             src/server/api/community/posts/POST.feed-sharing.test.ts
@@ -70,8 +70,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - name: Prepare simulator assets
+        env:
+          VITE_IOS_API_ORIGIN: https://127.0.0.1
         run: |
           rm -rf dist
           npx vite build
@@ -80,4 +82,15 @@ jobs:
         run: |
           set -euo pipefail
           xcrun --sdk watchsimulator --show-sdk-path || xcodebuild -downloadPlatform watchOS
-          xcodebuild -project ios/App/App.xcodeproj -scheme SpellfulWithCompanions -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for runtime,devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime for d in devices if d["name"].startswith("iPhone")))')
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme SpellfulWithCompanions -destination "id=$device" -derivedDataPath build/companions -configuration Debug ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+          app=build/companions/Build/Products/Debug-iphonesimulator/SpellfulWithCompanions.app
+          test -f "$app/Watch/SpellfulWatch.app/SpellfulWatch"
+          test -f "$app/PlugIns/SpellfulWidgets.appex/SpellfulWidgets"
+          xcrun simctl bootstatus "$device" -b
+          trap 'xcrun simctl shutdown "$device" || true' EXIT
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch "$device" com.spellful.app
+          xcrun simctl openurl "$device" spellful://practice
+          sleep 5
+          xcrun simctl terminate "$device" com.spellful.app

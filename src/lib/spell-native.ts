@@ -15,7 +15,6 @@ interface SpellfulNative {
   updateTimer(options:{endMilliseconds:number|null;quiet:boolean}):Promise<void>;
   syncRituals(options:{count:number}):Promise<void>;
   addListener(event:'openRoute', listener:(value:{path:string})=>void):Promise<PluginListenerHandle>;
-  addListener(event:'pushRegistered', listener:(value:{token:string})=>void):Promise<PluginListenerHandle>;
 }
 
 let plugin: SpellfulNative | undefined;
@@ -70,21 +69,9 @@ export async function schedule(choice:ReminderChoice, persist=true) {
   if (!native) throw Error('This setting requires the Spellful iOS app.');
   const [hour,minute] = choice.time.split(':').map(Number);
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(choice.time)) throw Error('Choose a valid reminder time.');
-  const lunar: Array<{at:number;title:string}> = [];
-  if (choice.lunar) {
-    const {getUpcomingPhaseDates} = await import('./moon-phase-engine');
-    let from = new Date(Date.now()+60_000);
-    for (let month=0; month<12; month++) {
-      const next = getUpcomingPhaseDates(from).filter(p=>p.phase === 'Full Moon' || p.phase === 'New Moon');
-      if (!next.length) break;
-      for (const p of next) {
-        const local = new Date(p.date);
-        local.setHours(hour,minute,0,0);
-        if (local.getTime()>Date.now()+60_000) lunar.push({at:local.getTime(),title:p.phase});
-      }
-      from = new Date(next[next.length-1].date.getTime()+3600000);
-    }
-  }
+  const lunar = choice.lunar
+    ? (await import('./lunar-reminders')).lunarReminders(new Date(), hour, minute)
+    : [];
   const result = await native.scheduleReminders({daily:choice.daily ? {hour,minute}:undefined, lunar});
   if (persist) localStorage.setItem(localKey,JSON.stringify(choice));
   return result;
@@ -95,7 +82,19 @@ const pushKey = 'spellful:ios:push:viewer';
 export function optedIn(viewer?:string) {
   try { return !!viewer && localStorage.getItem(pushKey) === viewer; } catch { return false; }
 }
-export async function setCommunityPush(viewer:string, enabled:boolean) {
+// Serialize refresh and preference changes. A delayed token refresh must never
+// overwrite a later opt-out, even if the iOS permission check finishes late.
+let pushWrites = Promise.resolve();
+export function setCommunityPush(viewer: string, enabled: boolean, refresh = false) {
+  const next = pushWrites.then(async () => {
+    if (refresh && !optedIn(viewer)) return;
+    await writeCommunityPush(viewer, enabled);
+  });
+  pushWrites = next.catch(() => {});
+  return next;
+}
+
+async function writeCommunityPush(viewer: string, enabled: boolean) {
   const native = iosBridge();
   if (!native) throw Error('Open Spellful on iPhone to change these alerts.');
   const token = enabled ? (await native.registerPush()).token : undefined;

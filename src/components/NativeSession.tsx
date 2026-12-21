@@ -26,16 +26,20 @@ export default function NativeSession({viewerId,children}:{viewerId?:string;chil
       const destination = nativeDestination(path);
       if (destination) void navigate(destination);
     });
+    return ()=>{void listener.then(handle=>handle.remove()).catch(()=>{});};
+  },[bridge,navigate]);
+
+  useEffect(()=>{
+    if (!bridge) return;
     const choice = readReminders();
     if (choice.lunar) void bridge.notificationStatus().then(({status})=>{
       if (status==='granted') return schedule(choice,false);
     }).catch(()=>{});
-    return ()=>{void listener.then(handle=>handle.remove()).catch(()=>{});};
-  },[bridge,navigate]);
+  },[bridge]);
   useEffect(()=>{
     if (bridge && viewerId && optedIn(viewerId)) {
       void bridge.notificationStatus().then(({status})=>{
-        if (status==='granted') return setCommunityPush(viewerId,true);
+        if (status==='granted') return setCommunityPush(viewerId, true, true);
       }).catch(()=>{});
     }
   },[bridge,viewerId]);
