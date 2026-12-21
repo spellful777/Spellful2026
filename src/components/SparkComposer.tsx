@@ -14,22 +14,22 @@ import { OriginalSparkCard } from '@/components/SparkMediaGallery';
 import { SparkAttachments, useSparkAttachments } from '@/components/SparkAttachments';
 import { CommentGifPicker } from '@/components/CommentGifPicker';
 import { ReplyGif } from '@/components/ReplyGif';
-import { useCommentGifsEnabled } from '@/hooks/useCommentGifsEnabled';
+import { useComposerPrivacy } from '@/hooks/useCommentGifsEnabled';
 import { commentGifUrl } from '@/lib/spark-comments';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { FeedQuote } from '@/lib/feed-composer';
-import { ArrowUp, LoaderCircle, MapPin, MessageSquareText, X } from 'lucide-react';
+import { ArrowUp, Globe2, LoaderCircle, LockKeyhole, MapPin, UsersRound, X } from 'lucide-react';
 import PostOptionsSheet from './PostOptionsSheet';
 import { useCommunityCategories } from '@/hooks/useCommunity';
-import { SPARK_COMPOSE } from '@/lib/community-navigation';
+import { publishedFeed, SPARK_COMPOSE, type PublishedAudience } from '@/lib/community-navigation';
 import { SPARK_LIMIT, countSparkCharacters } from '@/lib/sparks';
 import { useSession } from '@/lib/auth/auth-client';
 
 export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn,inline,feedQuote}: {
   inline?: boolean; feedQuote?: FeedQuote;
-  readingDraft?:string; onSignIn?:()=>void; onClose?:()=>void; onPublished?:(id:number, audience?:string)=>void;
+  readingDraft?:string; onSignIn?:()=>void; onClose?:()=>void; onPublished?:(id:number, audience:PublishedAudience)=>void;
 } = {}) {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
@@ -38,14 +38,16 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const [gifOpen, setGifOpen] = useState(false);
   const gifPickerId = useId();
   const gifButton = useRef<HTMLButtonElement>(null);
-  const gifsEnabled = useCommentGifsEnabled(session?.user.id);
+  const { gifsEnabled, visibility } = useComposerPrivacy(session?.user.id);
   const [postLocation, setPostLocation] = useState('');
   const [addingLocation, setAddingLocation] = useState(false);
   const [params] = useSearchParams();
-  const { categories } = useCommunityCategories();
-  const [destination, setDestination] = useState(readingDraft ? '' : params.get('forum') ?? '');
-  const selectedForum = categories.find(c => c.slug === destination);
   const readingId = readingDraft || params.get('reading');
+  // Only a dedicated forum link may select a forum. An inline draft never
+  // inherits a destination from the page underneath it.
+  const destination = !inline && !readingId ? params.get('forum') ?? '' : '';
+  const { categories, loading: loadingForums } = useCommunityCategories(!!destination);
+  const selectedForum = destination ? categories.find(c => c.slug === destination) : undefined;
   const [loadedDraft, setLoadedDraft] = useState<{id: string; reading: ReturnType<typeof loadSparkReadingDraft>} | null>(null);
   useEffect(() => {
     if (readingId) setLoadedDraft({id: readingId, reading: loadSparkReadingDraft(readingId)});
@@ -75,7 +77,10 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const [policy,setPolicy] = useState<ReplyPolicy>('everyone');
   const [reshareChoice,setReshareChoice] = useState<boolean | null>(null);
   const allowReshares = reshareChoice ?? (audience === 'public');
-  const draftKey = readingId ? 'community:reading-caption:' + readingId : session?.user.id ? 'community:draft:' + session.user.id + ':' + (readingId || (quotedReplyId ? 'reply-' + quotedReplyId : quotedPostId) || 'post') : '';
+  const draftSource = (quotedReplyId ? 'reply-' + quotedReplyId : quotedPostId) || 'post';
+  const baseKey = readingId ? 'community:reading-caption:' + readingId :
+    session?.user.id ? 'community:draft:' + session.user.id + ':' + draftSource : '';
+  const draftKey = baseKey && destination ? baseKey + ':forum:' + destination : baseKey;
   const restored = useRef('');
   useEffect(() => {
     if (!draftKey || isPending || !readingReady || restored.current === draftKey) return;
@@ -87,14 +92,23 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       }
     }
     try {
+      // Older versions shared one draft across destinations. Never prefill
+      // a public post with text written for a members-only forum.
+      const saved = sessionStorage.getItem(baseKey);
+      const oldForum = saved && JSON.parse(saved)?.destination;
+      if (saved && oldForum) {
+        const forumKey = baseKey + ':forum:' + oldForum;
+        if (!sessionStorage.getItem(forumKey)) sessionStorage.setItem(forumKey, saved);
+        sessionStorage.removeItem(baseKey);
+      }
       const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
       setGifUrl(!readingId && !quotedPostId ? commentGifUrl(draft?.gifUrl) : null);
       setGifOpen(false);
       if (draft) { if (validReplyPolicy(draft.policy)) setPolicy(draft.policy); setReshareChoice(typeof draft.reshareChoice === 'boolean' ? draft.reshareChoice : null); setIncludeMeanings(draft.includeMeanings === true); attachments.restoreReady(draft.media); setText(draft.text || '');
         if (typeof draft.postLocation === 'string' && draft.postLocation) { setPostLocation(draft.postLocation); setAddingLocation(true); } setAudience(draft.audience === 'public' ? 'public' : draft.audience === 'coven' ? 'coven' : readingId ? defaultReadingAudience(sourceReading) : 'public');
-        setDestination((readingDraft ? '' : params.get('forum')) || draft.destination || ''); setTopic(draft.topic ?? null); }
+        setTopic(draft.topic ?? null); }
     } catch { /* Editing remains available if storage is disabled. */ }
-  }, [draftKey, params, isPending, session?.user.id, readingId, readingReady, sourceReading]);
+  }, [draftKey, baseKey, isPending, session?.user.id, readingId, readingReady, sourceReading]);
   function saveDraft() {
     if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,gifUrl,postLocation,audience,policy,reshareChoice,destination,topic,includeMeanings,media:attachments.uploads.filter(u=>u.state==='ready').map(u=>({id:u.id,kind:u.kind,name:u.file.name}))})); } catch { /* optional storage */ }
   }
@@ -148,7 +162,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   if (!readingReady) return <p role="status" className="p-3 text-sm">Loading your reading…</p>;
 
   if (!readingDraft && !isPending && !session && (!readingId || typeof window !== 'undefined')) {
-    const redirect = SPARK_COMPOSE + (quotedPostId ? '&quote=' + quotedPostId : '') + (quotedReplyId ? '&quoteReply=' + quotedReplyId : '') + (readingId ? '&reading=' + readingId : '');
+    const redirect = SPARK_COMPOSE + (destination ? '&forum=' + encodeURIComponent(destination) : '') + (quotedPostId ? '&quote=' + quotedPostId : '') + (quotedReplyId ? '&quoteReply=' + quotedReplyId : '') + (readingId ? '&reading=' + readingId : '');
     return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
   }
 
@@ -170,7 +184,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
         headers: { 'Content-Type': 'application/json' },
         body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, gifUrl: gifUrl ?? undefined, postLocation: postLocation.trim() || undefined, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
       });
-      const result = await response.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean };
+      const result = await response.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean; publiclyVisible?: boolean };
       if (response.status === 401 && readingId) {
         saveDraft();
         submitLock.current = false;
@@ -192,9 +206,13 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }
       if (readingId && defaultReadingAudience(sourceReading) === 'coven') try { localStorage.setItem('spellful:reading-audience:' + session.user.id, audience); } catch { /* optional storage */ }
       clearSparkReadingDraft(readingId);
-      window.dispatchEvent(new CustomEvent('spellful:feed-post-published', { detail: { id: result.id, audience } }));
-      if (onPublished) onPublished(result.id, audience);
-      else navigate(`/community/post/${result.id}`, { replace: true });
+      if (selectedForum) {
+        navigate('/community/' + encodeURIComponent(selectedForum.slug), { replace: true });
+        return;
+      }
+      const reach = audience === 'public' && result.publiclyVisible === false ? 'restricted' : audience;
+      if (onPublished) onPublished(result.id, reach);
+      else navigate(publishedFeed(reach), { replace: true, state: { publishedPost: result.id, audience: reach } });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Couldn’t publish your Post.');
       submitLock.current = false;
@@ -208,24 +226,21 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           </button>);
   const postButton = (<button type="submit" disabled={(!!destination && audience === 'coven') || (!session && !readingDraft) || submitting || !canPublish || overLimit || (!!destination && !selectedForum)}
             aria-busy={submitting}
-            aria-label={inline && selectedForum && !submitting && !privateReport ? (error ? 'Retry post to ' : 'Post to ') + selectedForum.name : undefined}
+            aria-label={selectedForum && !submitting && !privateReport ? (error ? 'Retry post to ' : 'Post to ') + selectedForum.name : undefined}
             className="spark-draft-post coven-press gold-action">
             {submitting ? <LoaderCircle size={18} aria-hidden="true" className="spark-post-spinner" /> : <ArrowUp size={18} aria-hidden="true" />}
-            <span>{privateReport ? (submitting ? 'Sending…' : 'Send private report') : submitting ? 'Posting…' : error ? 'Retry post' : !inline && selectedForum ? 'Post to ' + selectedForum.name : 'Post'}</span>
+            <span>{privateReport ? (submitting ? 'Sending…' : 'Send private report') : submitting ? 'Posting…' : error ? 'Retry post' : 'Post'}</span>
           </button>);
   const avatar = author && (<img src={uploadedMediaUrl(profileAvatar(author.image, member?.avatarPreset))} alt="" onError={event => {
               const fallback = profileAvatar(null, member?.avatarPreset);
               if (event.currentTarget.getAttribute('src') !== fallback) event.currentTarget.src = fallback;
             }} />);
-  const forumLink = !submitting && !attachments.uploads.some(u => u.state !== 'ready') && <Link onClick={saveDraft} to={'/community/new' + (selectedForum ? '?category=' + selectedForum.id : '')} state={{ discussionBody: text, discussionAudience: audience, handoff: true, attachmentNote: (attachments.uploads.length || gifUrl || reading || quotedPostId) ? 'Your attachment or quoted source stays in the original draft.' : '', returnTo: inline ? window.location.pathname + window.location.search : '/community/new?' + params.toString() }} className="spark-draft-discussion"><MessageSquareText size={17}/><span>Continue in Forums{inline && <small>Start a longer discussion</small>}</span></Link>;
-  const needsAudienceChange = Boolean(destination) && audience === 'coven';
-  const communityPicker = <label className="feed-community-picker">
-    <span aria-hidden="true">›</span>
-    <select aria-label="Add a community" value={destination} onChange={event => setDestination(event.target.value)} disabled={submitting}>
-      <option value="">Add a community</option>
-      {categories.map(forum => <option key={forum.id} value={forum.slug}>{forum.name}</option>)}
-    </select>
-  </label>;
+  const restrictedProfile = visibility === 'private' || visibility === 'coven';
+  const audienceLabel = privateReport ? 'Private report' : destination ? 'Forum' :
+    audience === 'coven' ? 'Coven only' : restrictedProfile ? 'Limited by profile' : 'Public feed';
+  const AudienceIcon = privateReport || restrictedProfile || selectedForum?.membersOnly ? LockKeyhole :
+    audience === 'coven' ? UsersRound : Globe2;
+  const destinationLabel = <span className="draft-destination"><AudienceIcon size={14} aria-hidden="true" />{audienceLabel}</span>;
   const extraSettings = <>
           <ConversationSettings audience={audience} policy={policy} allow={allowReshares} onPolicy={setPolicy} onAllow={setReshareChoice} />
 
@@ -249,16 +264,21 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
         </header>}
         <div className="spark-draft-card">
           {inline ? <header className="draft-byline">
-            {avatar}<div><div className="draft-identity"><strong>{author?.name || member?.username}</strong>{communityPicker}</div><Heading>{quotedReplyId ? 'Quote reply' : quotedPostId ? 'Quote post' : 'New post'}</Heading></div>
+            {avatar}<div><div className="draft-identity"><strong>{author?.name || member?.username}</strong>{destinationLabel}</div><Heading>{quotedReplyId ? 'Quote reply' : quotedPostId ? 'Quote post' : 'New post'}</Heading></div>
             {closeButton}
-          </header> : author && <div className="spark-draft-author">{avatar}<strong>{author.name}</strong>{communityPicker}</div>}
-          {selectedForum && (needsAudienceChange ? <div className="community-audience" role="status">
-            This draft is Coven only. <button type="button" onClick={() => setAudience('public')}>Share with {selectedForum.name}</button>
-            <button type="button" onClick={() => setDestination('')}>Keep Coven only</button>
-          </div> : <p className="community-audience">{selectedForum.membersOnly ? 'Members only' : 'Public'} · Also shared to {selectedForum.name}</p>)}
+          </header> : author && <div className="spark-draft-author">{avatar}<strong>{author.name}</strong>{destinationLabel}</div>}
+          {destination && !selectedForum && <p role="status">{loadingForums ? 'Loading forum…' : 'This forum is unavailable. Your draft is saved when you close.'}</p>}
+          {selectedForum && <p className="community-audience">{selectedForum.name} · {selectedForum.membersOnly ? 'Members only' : 'Public forum'}</p>}
+          {selectedForum && audience === 'coven' && <p role="status">This draft is Coven only.{' '}
+            <button type="button" className="underline" onClick={() => setAudience('public')}>Share with {selectedForum.name}</button>
+          </p>}
+          {restrictedProfile && audience === 'public' && !privateReport && <p className="text-sm text-muted-foreground">
+            {visibility === 'private' ? 'Only you can see posts from your private profile.' : 'Your profile limits posts to your Coven.'}{' '}
+            <Link className="text-primary underline" to="/account" onClick={saveDraft}>Review profile visibility</Link>
+          </p>}
           <label htmlFor="spark-text" className="sr-only">Your Post</label>
           <textarea ref={field} id="spark-text" value={text} readOnly={submitting}
-            onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading || gifUrl || attachments.uploads.length ? "Add a message (optional)…" : "What’s on your mind?"}
+            onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading || gifUrl || attachments.uploads.length ? "Add a message (optional)…" : destination ? "Start a conversation…" : "What’s happening?"}
             aria-describedby={inline ? count ? 'inline-spark-count' : undefined : 'spark-count'} aria-invalid={overLimit} />
           {privateReport ? <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>
             : !text && !readingId && !quotedPostId && <p className="text-xs text-muted-foreground">Need a hand? Tag <Link to={OWL_PROFILE} className="text-primary underline">{OWL_NAME} ({OWL_TAG})</Link>.</p>}
@@ -318,18 +338,18 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           </div> : <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm" disabled={submitting}
             onClick={() => setAddingLocation(true)}><MapPin size={16} aria-hidden="true" />Add location</button>}
           {inline ? <div className="draft-toolbar">
-            <PostOptionsSheet audience={audience} onChange={setAudience} onDone={() => field.current?.focus({preventScroll:true})} forumLink={forumLink}>{extraSettings}</PostOptionsSheet>
+            <PostOptionsSheet audience={audience} onChange={setAudience} onDone={() => field.current?.focus({preventScroll:true})}>{extraSettings}</PostOptionsSheet>
             {count > 0 && <small id="inline-spark-count" aria-invalid={overLimit}>{count} / {SPARK_LIMIT}</small>}
             {postButton}
           </div> : <div className="feed-post-options">
           <div className="spark-draft-meta">
-            <label>
+            {!destination && <label>
               <span>Audience </span>
               <select value={audience} disabled={submitting} onChange={event => setAudience(event.target.value === 'coven' ? 'coven' : 'public')}>
                 <option value="public">Public</option>
-                <option value="coven">Coven</option>
+                <option value="coven">Coven only</option>
               </select>
-            </label>
+            </label>}
             <span id="spark-count" className={overLimit ? 'text-destructive' : undefined}>{count} / {SPARK_LIMIT}{overLimit && ` · ${count - SPARK_LIMIT} character${count - SPARK_LIMIT === 1 ? '' : 's'} over`}</span>
           </div>
           {extraSettings}
@@ -337,7 +357,6 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <p role="status" className="sr-only">{submitting ? privateReport ? 'Sending your private report…' : 'Posting your post…' : ''}</p>
         </div>
-        {!inline && forumLink}
       </form>
     </Container>
   );

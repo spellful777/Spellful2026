@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { publishedFeed, type PublishedAudience } from '@/lib/community-navigation';
 import { Link } from 'react-router';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
@@ -11,7 +12,7 @@ export function ReadingFeedShare({ reading, label = 'Share to feed' }: { reading
   const [draft, setDraft] = useState<{ id: string; path: string; snapshot: string } | null>(null);
   const [error, setError] = useState('');
   const [signIn, setSignIn] = useState(false);
-  const [published, setPublished] = useState<{ snapshot: string; id: number; audience?: string } | null>(null);
+  const [published, setPublished] = useState<{ snapshot: string; id: number; audience: PublishedAudience } | null>(null);
   const snapshot = JSON.stringify(reading);
 
   function openPreview() {
@@ -32,7 +33,7 @@ export function ReadingFeedShare({ reading, label = 'Share to feed' }: { reading
   return <>
     <Button type="button" variant="outline" className="min-h-11" onClick={openPreview}>{label}</Button>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {published?.snapshot === snapshot && <span role="status" className="inline-flex flex-wrap items-center gap-2 text-sm">Posted {published.audience === 'coven' ? 'to your Coven' : 'to the feed'}. <Link className="inline-flex items-center min-h-11 underline" to={'/community/post/' + published.id} >View post</Link><Link className="inline-flex items-center min-h-11 underline" to={published.audience === 'coven' ? '/community?view=following' : '/community'} state={{ publishedPost: published.id }}>View feed</Link></span>}
+    {published?.snapshot === snapshot && <span role="status" className="inline-flex flex-wrap items-center gap-2 text-sm">Posted {published.audience === 'coven' ? 'to your Coven' : published.audience === 'restricted' ? 'with limited visibility' : 'to the feed'}. <Link className="inline-flex items-center min-h-11 underline" to={'/community/post/' + published.id} >View post</Link><Link className="inline-flex items-center min-h-11 underline" to={publishedFeed(published.audience)} state={{ publishedPost: published.id, audience: published.audience }}>View feed</Link></span>}
     <Dialog open={!!draft} onOpenChange={open => { if (!open) closePreview(); }}>
       <DialogContent className="reading-share-dialog !z-[102]" overlayClassName="!z-[101]">
         <DialogTitle className="sr-only">{signIn ? 'Sign in to post your reading' : 'Share to feed'}</DialogTitle>

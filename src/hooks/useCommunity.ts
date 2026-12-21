@@ -93,19 +93,20 @@ interface PostsResult {
   newestId?: number;
 }
 
-export function useCommunityCategories() {
+export function useCommunityCategories(enabled = true) {
   const [categories, setCategories] = useState<CommunityCategory[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) return;
     fetch('/api/community/categories')
       .then((r) => r.ok ? r.json() : Promise.resolve([]))
       .then((data: CommunityCategory[]) => { if (Array.isArray(data)) setCategories(data); })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [enabled]);
 
-  return { categories, loading };
+  return { categories, loading: enabled && loading };
 }
 
 export function useCommunityPosts(filter: PostFilter, category?: string, page = 1, order?: 'newest', enabled = true, kind?: 'spark' | 'discussion' | 'forum') {

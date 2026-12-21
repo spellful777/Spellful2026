@@ -11,7 +11,7 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
   Home: {
     title: 'Find your people',
     text: `I’m ${OWL_NAME}, your resident owl. Browse Sparks, follow members and reply to a conversation on Home.`,
-    tip: 'For You highlights community posts. Following brings together people you follow and your Coven friends. Open Command Center for your daily horoscope and moon cycle.',
+    tip: 'Home shows public posts, newest first. For You suggests conversations. Following includes people you follow and your Coven friends. Open Command Center for your daily horoscope and moon cycle.',
   },
   Discover: {
     title: 'Meet other practitioners',

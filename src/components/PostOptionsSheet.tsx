@@ -4,11 +4,10 @@ import type { ReactNode } from 'react';
 
 type Audience = 'public' | 'coven';
 
-export default function PostOptionsSheet({ audience, onChange, onDone, forumLink, children }: {
+export default function PostOptionsSheet({ audience, onChange, onDone, children }: {
   audience: Audience;
   onChange: (audience: Audience) => void;
   onDone: () => void;
-  forumLink: ReactNode;
   children: ReactNode;
 }) {
   const publicPost = audience === 'public';
@@ -35,7 +34,7 @@ export default function PostOptionsSheet({ audience, onChange, onDone, forumLink
             </button>;
           })}
         </div>
-        <div className="options-secondary">{forumLink}
+        <div className="options-secondary">
           <details><summary>More settings</summary>{children}</details>
         </div>
       </Dialog.Content>

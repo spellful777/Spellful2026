@@ -20,7 +20,7 @@ import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityReplies, communityCategories, communityPolls, sparkMediaUploads, spells } from '@/server/db/schema.js';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { visiblePostForMember, forumAllows, readableReplies } from '@/server/lib/community-post-access.js';
+import { postAudienceAllows, visiblePostForMember, forumAllows, readableReplies } from '@/server/lib/community-post-access.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 import { validReplyPolicy } from '@/lib/conversation-settings';
@@ -179,6 +179,13 @@ export default async function handler(req: Request, res: Response) {
     if (conflict) return res.status(409).json({error:'This submission belongs to a different draft.'});
     if (!spark && originalSparkId !== null) return res.status(404).json({error:'Original post unavailable.'});
     if (!spark) return res.status(400).json({ error: 'An attachment expired or exceeds the limits. Remove it and try again.' });
+    if (audience === 'public' && categoryId === undefined) {
+      // A private profile or restricted quote can make a nominally public post
+      // readable only by its author or friends. Use the same rules as visitors.
+      const [visible] = await db.select({ id: communityPosts.id }).from(communityPosts)
+        .where(and(eq(communityPosts.id, spark.id), eq(communityPosts.isHidden, false), postAudienceAllows())).limit(1);
+      return res.status(201).json({ id: spark.id, publiclyVisible: Boolean(visible) });
+    }
     return res.status(201).json({ id: spark.id });
   }
 

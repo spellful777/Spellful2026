@@ -808,7 +808,7 @@ function MemberCommunity({ session }: { session: NonNullable<ReturnType<typeof u
               <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                 Choose a group to browse its conversations.
               </p>
-              <Button asChild variant="outline" className="mt-3"><Link to="/community/new">Start a discussion</Link></Button>
+              <Button asChild variant="outline" className="mt-3"><Link to="/community/new?kind=discussion">Start a discussion</Link></Button>
             </div>
 
             {(() => {
@@ -1021,7 +1021,7 @@ function MemberCommunity({ session }: { session: NonNullable<ReturnType<typeof u
                       </Button>
                     </Link>
                   ) : (
-                    <Link to="/community/new" className="mt-4 inline-block">
+                    <Link to="/community/new?kind=discussion" className="mt-4 inline-block">
                       <Button size="sm" variant="outline" className="gap-2 mt-3">
                         Start a discussion
                       </Button>

@@ -1,3 +1,11 @@
+export const PUBLIC_FEED = '/';
+export const FOLLOWING_FEED = '/community?view=following';
+export type PublishedAudience = 'public' | 'coven' | 'restricted';
+
+export function publishedFeed(audience: PublishedAudience) {
+  return audience === 'public' ? PUBLIC_FEED : FOLLOWING_FEED;
+}
+
 export const COMMUNITY_FEED = '/community';
 export const COMMUNITY_GROUPS = '/community?view=groups';
 export const COMMUNITY_UPDATES = '/community?view=updates';

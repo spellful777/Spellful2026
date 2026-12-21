@@ -211,7 +211,7 @@ function ReplyDraft({
       {privateReport && <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>}
       {showCount && <small id={countId} aria-invalid={tooLong}>{count} / {SPARK_COMMENT_LIMIT}</small>}
       {optionsOpen && <div className="thread-extras">
-        <details><summary>Post options</summary><Link to="/community/new" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: photos.uploads.length || gifUrl ? 'Your attachments stay in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
+        <details><summary>Post options</summary><Link to="/community/new?kind=discussion" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: photos.uploads.length || gifUrl ? 'Your attachments stay in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
       </div>}
       {error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}
       {gifPicker}

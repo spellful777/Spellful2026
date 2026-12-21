@@ -63,7 +63,8 @@ it.each([
   openPage(startingPath);
 
   const tabs = within(await screen.findByRole('navigation', { name: 'Community' }));
-  expect(tabs.getByRole('link', { name: member ? 'For You' : 'Public feed' })).toHaveAttribute('aria-current', 'page');
+  const forYou = member && startingPath === '/community';
+  expect(tabs.getByRole('link', { name: forYou ? 'For You' : 'Public feed' })).toHaveAttribute('aria-current', 'page');
   expect(tabs.getByRole('link', { name: 'Forums' })).toHaveAttribute('href', '/community?view=forums');
   if (member) expect(tabs.getByRole('link', { name: 'Following' })).toHaveAttribute('href', '/community?view=following');
   expect(screen.getByRole('link', { name: 'Command Center' })).toHaveAttribute('href', '/command-center');
@@ -71,7 +72,7 @@ it.each([
   if (member) expect(screen.getByRole('button', { name: 'New post' })).toBeEnabled();
   else expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
   expect(await screen.findByText('A new moon reading')).toBeVisible();
-  expect(fetch).toHaveBeenCalledWith(`/api/community/posts?filter=${member ? 'for-you' : 'public'}&limit=20`, expect.anything());
+  expect(fetch).toHaveBeenCalledWith(`/api/community/posts?filter=${forYou ? 'for-you' : 'public&kind=social'}&limit=20`, expect.anything());
   if (!member) {
     expect(screen.getByRole('link', { name: 'Spellful Social — home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Search public posts' })).toHaveAttribute('href', '/community/search');

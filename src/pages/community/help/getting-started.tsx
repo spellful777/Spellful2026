@@ -54,7 +54,7 @@ const GUIDE_SECTIONS = [
   {
     icon: <BookOpen className="w-6 h-6" />,
     title: 'Explore the Feed',
-    body: 'Home opens to For You. Following includes your posts, people you follow and your Coven friends. Choose Friends for accepted connections, or open Forums for topic discussions.',
+    body: 'Home shows public posts, newest first. For You suggests conversations. Following includes your posts, people you follow and your Coven friends. Choose Friends for accepted connections, or open Forums for topic discussions.',
   },
   {
     icon: <Heart className="w-6 h-6" />,

@@ -247,7 +247,11 @@ function PostPreview({
 
 export default function NewPostPage() {
   const [params] = useSearchParams();
-  return params.get('kind') === 'spark' ? <SparkComposer /> : <DiscussionComposer />;
+  const location = useLocation();
+  const discussion = params.get('kind') === 'discussion' || params.has('category') ||
+    params.has('followUp') || params.has('folklore') || location.state?.handoff || location.state?.reading ||
+    (params.has('quote') && params.get('kind') !== 'spark');
+  return discussion ? <DiscussionComposer /> : <SparkComposer key={location.key} />;
 }
 
 function DiscussionComposer() {

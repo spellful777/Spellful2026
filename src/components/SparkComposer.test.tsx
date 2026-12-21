@@ -36,18 +36,19 @@ afterEach(() => {
 
 function PostDestination() {
   const location = useLocation();
-  return <h1>Published post: {location.pathname}</h1>;
+  return <h1>Published {location.state?.publishedPost} to {location.pathname + location.search}</h1>;
 }
 
 function mount(
   createPost = vi.fn(async (_request: RequestInit) => Response.json({ id: 42 })),
   props: ComponentProps<typeof SparkComposer> = {},
   uploadsEnabled = false,
+  path = '/community/new?kind=spark',
 ) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, request?: RequestInit) => {
     const url = new URL(String(input), window.location.href).pathname;
     if (url === '/api/community/posts' && request?.method === 'POST') return createPost(request);
-    if (url === '/api/community/categories') return Response.json([]);
+    if (url === '/api/community/categories') return Response.json([{ id: 9, slug: 'moon', name: 'Moon', membersOnly: true }]);
     if (url === '/api/account/privacy-settings') return Response.json({ settings: { commentGifsEnabled: true } });
     if (url === '/api/community/spark-media/config') {
       return Response.json({ enabled: uploadsEnabled, photos: 4, photoBytes: 10485760, videoBytes: 52428800, videoSeconds: 30 });
@@ -55,9 +56,11 @@ function mount(
     if (url.includes('/api/community/spark-media/') && request?.method === 'DELETE') return Response.json({});
     throw new Error('Unexpected composer request: ' + url);
   }));
-  render(<MemoryRouter initialEntries={['/community?compose=1']}>
+  render(<MemoryRouter initialEntries={[path]}>
     <Routes>
-      <Route path="/community/post/:id" element={<PostDestination />} />
+      <Route path="/" element={<PostDestination />} />
+      <Route path="/community" element={<PostDestination />} />
+      <Route path="/community/moon" element={<PostDestination />} />
       <Route path="*" element={<SparkComposer inline {...props} />} />
     </Routes>
   </MemoryRouter>);
@@ -145,12 +148,37 @@ it('does not confirm success when an HTTP success response has no created post I
   expect(sessionStorage.getItem(draftKey)).not.toBeNull();
 });
 
-it('preserves standalone navigation to the confirmed post', async () => {
+it('sends a standalone post straight to Home without a forum destination', async () => {
   const createPost = mount(undefined, { inline: false });
   fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'A standalone post.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
-  expect(await screen.findByRole('heading', { name: 'Published post: /community/post/42' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Published 42 to /' })).toBeInTheDocument();
   expect(createPost).toHaveBeenCalledTimes(1);
+  const payload = JSON.parse(createPost.mock.calls[0][0].body as string);
+  expect(payload).toMatchObject({ type: 'spark', audience: 'public' });
+  expect(payload).not.toHaveProperty('categoryId');
+});
+
+it('keeps a saved forum draft separate and posts it only inside the selected forum', async () => {
+  sessionStorage.setItem(draftKey, JSON.stringify({ destination: 'moon', text: 'Members only' }));
+  mount(undefined, { inline: false });
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('');
+  expect(screen.getByText('Public feed')).toBeVisible();
+  expect(screen.queryByLabelText('Add a community')).toBeNull();
+  cleanup();
+  const post = mount(undefined, { inline: false }, false, '/community/new?kind=spark&forum=moon');
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Members only');
+  fireEvent.click(await screen.findByRole('button', { name: 'Post to Moon' }));
+  await screen.findByRole('heading', { name: 'Published to /community/moon' });
+  expect(JSON.parse(post.mock.calls[0][0].body as string)).toMatchObject({ categoryId: 9, body: 'Members only' });
+});
+
+it.each(['restricted', 'coven'])('keeps a %s post off the public timeline', async audience => {
+  mount(vi.fn(async () => Response.json({ id: 42, publiclyVisible: false })), { inline: false });
+  if (audience === 'coven') fireEvent.change(screen.getByLabelText(/Audience/), { target: { value: 'coven' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'Private post' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await screen.findByRole('heading', { name: 'Published 42 to /community?view=following' });
 });
 
 it('keeps GIPHY available without upload storage and lets the member edit a caption after selecting a GIF', async () => {

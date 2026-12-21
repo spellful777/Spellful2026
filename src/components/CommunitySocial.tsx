@@ -9,14 +9,12 @@ import SparkCard from './SparkCard';
 import SparkComposer from './SparkComposer';
 import PostPublishedNotice from './PostPublishedNotice';
 import FeedDiscovery from './FeedDiscovery';
-import { SquarePen, UsersRound } from 'lucide-react';
+import { Globe2, Heart, MessagesSquare, SquarePen, UserRoundCheck, UsersRound } from 'lucide-react';
 import { FeedQuoteContext, type FeedQuote } from '@/lib/feed-composer';
 import { ForumDirectory } from './ForumDirectory';
 import { usePostDetail } from '@/hooks/useCommunityPost';
 import type { CommunityPost } from '@/hooks/useCommunity';
-import forYouTab from '@/assets/coven-tab-for-you.png';
-import followingTab from '@/assets/coven-tab-following.png';
-import forumsTab from '@/assets/coven-tab-forums.png';
+import { COMMUNITY_FEED, FOLLOWING_FEED, PUBLIC_FEED, publishedFeed, type PublishedAudience } from '@/lib/community-navigation';
 
 const positions = new Map<string, { pages: number; y: number }>();
 type Batch = { posts: CommunityPost[]; total: number; newestId: number };
@@ -32,7 +30,9 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const friends = params.get('view') === 'friends' || params.get('filter') === 'friends';
   const personal = following || friends;
   const guestFollowing = personal && !viewer;
-  const filter = friends ? 'friends' : following ? 'following' : viewer ? 'for-you' : 'public';
+  const forYou = !!viewer && location.pathname === COMMUNITY_FEED && !personal && !forums;
+  const filter = friends ? 'friends' : following ? 'following' : forYou ? 'for-you' : 'public';
+  const timeline = filter === 'public' ? 'filter=public&kind=social' : 'filter=' + filter;
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [more, setMore] = useState(true);
   const [busy, setBusy] = useState(true);
@@ -43,14 +43,26 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const marker = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
   const postButton = useRef<HTMLButtonElement>(null);
+  const prompt = useRef<HTMLButtonElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const previousY = useRef(0);
   type Draft = { before: number | null; quote?: FeedQuote };
   const [draft, setDraft] = useState<Draft | null>(() => back && viewer && typeof window !== 'undefined' && window.history.state?.feedEditor?.viewer === viewer
     ? window.history.state.feedEditor.draft : null);
-  const [published, setPublished] = useState<number | null>(location.state?.publishedPost ?? null);
+  // A receipt belongs to the navigation immediately after publishing. Back,
+  // refresh and restored tabs should show the live chronological order.
+  const [published, setPublished] = useState<number | null>(() =>
+    viewer && !forums && !back ? location.state?.publishedPost ?? null : null);
   const [dismissedReceipt, setDismissedReceipt] = useState<number | null>(null);
-  const receipt = usePostDetail(published,viewer);
+  const listed = published ? posts.find(post => post.id === published) : undefined;
+  const receipt = usePostDetail(!busy && !listed ? published : null, viewer);
+  const fallback = receipt.post;
+  const first = listed ?? (fallback && fallback.id === published && fallback.userId === viewer &&
+    !fallback.forumPost && fallback.type === 'spark' && (following || fallback.audience === 'public') ? fallback : null);
+  const displayed = first ? [first, ...posts.filter(post => post.id !== first.id)] : posts;
+  useLayoutEffect(() => {
+    if (published) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [published]);
   const [keyboard, setKeyboard] = useState(false);
   const pages = useRef(0);
   const cursor = useRef<CommunityPost | undefined>(undefined);
@@ -64,7 +76,8 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     setBusy(true);
     try {
       for (let i = 0; i < count; i++) {
-        const params = new URLSearchParams({ filter, limit: '20' });
+        const params = new URLSearchParams(timeline);
+        params.set('limit', '20');
         if (cursor.current) {
           params.set('beforeId', String(cursor.current.id));
           params.set('beforeTime', cursor.current.createdAt);
@@ -87,7 +100,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       }
     } catch { if (!controller.signal.aborted) setError(true); }
     finally { if (request.current === controller) { request.current = null; setBusy(false); } }
-  }, [filter]);
+  }, [timeline]);
   useEffect(() => {
     if (forums || guestFollowing) return;
     pages.current = 0;
@@ -118,12 +131,12 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     const poll = setInterval(async () => {
       if (document.hidden) return;
       try {
-        const r = await fetch('/api/community/posts?' + new URLSearchParams({filter, afterId: String(newest)}), { signal: controller.signal, cache: 'no-store' });
+        const r = await fetch('/api/community/posts?' + timeline + '&afterId=' + newest, { signal: controller.signal, cache: 'no-store' });
         if (r.ok && (await r.json()).hasNewPosts && !controller.signal.aborted) setFresh(true);
       } catch { /* Keep already loaded posts readable. */ }
     }, 45000);
     return () => { controller.abort(); clearInterval(poll); };
-  }, [filter, newest, forums, busy]);
+  }, [timeline, newest, forums, busy]);
 
   useEffect(() => {
     const remember = () => {
@@ -154,12 +167,6 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     return () => window.removeEventListener('spellful:following-changed', refresh);
   }, [personal, viewer]);
 
-  useEffect(() => {
-    const refresh = () => setEpoch(value => value + 1);
-    window.addEventListener('spellful:feed-post-published', refresh);
-    return () => window.removeEventListener('spellful:feed-post-published', refresh);
-  }, []);
-
   function postDeleted(id: number) {
     setPosts(current => current.filter(post => post.id !== id).map(post =>
       post.originalSparkId === id ? { ...post, originalSpark: null } : post));
@@ -185,22 +192,20 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     editor.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [draft, !!(draft?.before && posts.some(p => p.id === draft.before))]);
 
-  function closeComposer(id?: number, audience?: string) {
+  function closeComposer(id?: number, audience: PublishedAudience = 'public') {
     window.history.replaceState({ ...window.history.state, feedEditor: undefined }, '');
     setDraft(null);
-    // Keep the receipt when changing only the feed query (the component can stay mounted).
-    setPublished(id ?? null);
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: id ? 0 : previousY.current, behavior: 'instant' });
-      postButton.current?.focus({ preventScroll: true });
-    });
-    if (id && audience === 'coven' && !following) {
-      navigate('/community?view=following', {state:{publishedPost:id}});
+    if (id) {
+      const to = publishedFeed(audience);
+      // The feed is keyed by the router entry. Replacing Home also refreshes
+      // its first page without leaving an extra copy of Home in Back history.
+      navigate(to, { replace: to === location.pathname + location.search, state: { publishedPost: id, audience } });
       return;
     }
-    if (id && !forums && !following) {
-      setEpoch(value => value + 1);
-    }
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: previousY.current, behavior: 'instant' });
+      (postButton.current?.offsetWidth ? postButton.current : prompt.current)?.focus({ preventScroll: true });
+    });
   }
 
   const editorCard = draft && <div id="feed-editor" ref={editor} className="feed-editor-slot">
@@ -208,7 +213,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       feedQuote={draft.quote} onClose={() => closeComposer()} onPublished={closeComposer} />
   </div>;
   const anchorPresent = draft?.before != null && posts.some(post => post.id === draft.before);
-  const discoverAfter = Math.min(3, posts.length) - 1;
+  const discoverAfter = Math.min(3, displayed.length) - 1;
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
     <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <Helmet><title>{viewer ? 'Community | Spellful' : 'Spellful Social · Public community'}</title></Helmet>
@@ -217,17 +222,22 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <SquarePen size={20} aria-hidden="true" />Post
     </button>}
     <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
-      <Link className="home-feed-link" aria-current={!forums && !personal ? 'page' : undefined} to="/community">
-        {viewer ? <img className="feed-tab-wordmark" src={forYouTab} alt="For You" /> : <span className="inline-flex items-center justify-center gap-1.5"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAdCAMAAAD8QJ61AAAAYFBMVEUAAADVqk/wznHJlTnz4YvQrVmpllyXbSiQbi22hjG1ijlwURuxj0fayIS7t4+abyrMrmC1iDi3kUTHsm9WMwyndy6ohzfbxXbu24nDkz3Ju5Plx3M/f398VRp/VVVmmWY6D3tsAAAAIHRSTlMA7PH27J8WXCHfnRlfWRGcUWSiKhPpIHC1uxOzBE4GBXaAdT8AAAE4SURBVHjafVKJloMgDMwEIoJar57bPf7/LzegsnZLO77nQ2aCmSFEL9E39B5T/Z6vuX34rv6Q6BYMl8+Yhe0KZtwvRI4Y8G4tFjDzwuo22F5nogB/XHnda3cdN62KZzrmeiD8668RlirbFA5PDhpgoK9FUDGOzx5H3LblxbaFEBpvzuuSuRhYMCcZUiIAvRAY8PBaIMY5TUcVxtRlwTkaRE3euAJfIdUBIzkTSgcs4Y3GREPjEz/Es+OdGu3Qecj5ke/sOgt1suAQ5YeID33m7mpZ8j3pu4XQdxevegO2cAd4fd+0YS3CBsl3/4NocTRerJWa+lP/2MqnwDdUGROLYkfa7WHHz/c0c70P/Zql0/Qv3YKURcpwPwzqOPcph7GUsQthmsIUgv54KmacJ6b3qhnoreSEiegXthQK2zYNuvsAAAAASUVORK5CYII=" alt="" width={22} height={20} className="shrink-0 object-contain" />Public feed</span>}
+      <Link className="home-feed-link" aria-label="Public feed" aria-current={!forums && filter === 'public' ? 'page' : undefined} to={PUBLIC_FEED}>
+        <Globe2 aria-hidden="true" />{viewer ? 'Public' : 'Public feed'}
       </Link>
-      {viewer
-        ? <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to="/community?view=following">
-            <img className="feed-tab-wordmark feed-tab-wordmark--following" src={followingTab} alt="Following" />
-          </Link>
-        : null}
-      {viewer && <Link className="home-feed-link coven-friends-tab" aria-current={friends && !forums ? 'page' : undefined} to="/community?view=friends"><UsersRound aria-hidden="true" /><span>Friends</span></Link>}
+      {viewer && <>
+        <Link className="home-feed-link" aria-current={forYou ? 'page' : undefined} to={COMMUNITY_FEED}>
+          <Heart aria-hidden="true" />For You
+        </Link>
+        <Link className="home-feed-link" aria-current={following && !forums ? 'page' : undefined} title="Coven friends and accounts you follow, newest first" to={FOLLOWING_FEED}>
+          <UserRoundCheck aria-hidden="true" />Following
+        </Link>
+        <Link className="home-feed-link" aria-current={friends && !forums ? 'page' : undefined} to="/community?view=friends">
+          <UsersRound aria-hidden="true" />Friends
+        </Link>
+      </>}
       <Link className="home-feed-link" aria-current={forums ? 'page' : undefined} to="/community?view=forums">
-        <img className="feed-tab-wordmark feed-tab-wordmark--forums" src={forumsTab} alt="Forums" />
+        <MessagesSquare aria-hidden="true" />Forums
       </Link>
     </nav>
     {!viewer && !forums && !personal && <PublicCommunityIntro />}
@@ -237,26 +247,28 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       {viewer && <Link className="inline-flex min-h-11 items-center" to="/community/discover?settings=interests">Interests</Link>}
       {!viewer && <Link className="inline-flex min-h-11 items-center" to="/community/help/safety">Safety</Link>}
     </nav>}
+    {viewer && !forums && !personal && !draft && (!published || dismissedReceipt === published) && <button ref={prompt} className="feed-compose-prompt" type="button" onClick={() => openComposer()}>
+      <SquarePen aria-hidden="true" size={18} />What’s happening?<span>Post</span>
+    </button>}
     {!anchorPresent && editorCard}
-    {published && published !== dismissedReceipt && <PostPublishedNotice postId={published} onDismiss={() => setDismissedReceipt(published)} />}
-    {published && !following && receipt.post && !posts.some(post => post.id === published) &&
-      <SparkCard compact post={receipt.post} onDeleted={postDeleted} canInteract={!!viewer}/>}
+    {published && published !== dismissedReceipt && <PostPublishedNotice postId={published}
+      audience={location.state?.audience} onDismiss={() => setDismissedReceipt(published)} />}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
       <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=' + (friends ? 'friends' : 'following'))}>Sign in to see your {friends ? 'friends' : 'following'} feed</Link>
       <p><Link to="/community">Browse public posts</Link></p>
     </section> : <>
-      {!personal && !posts.length && !busy && !error && <CovenConversation source="daily" label="Daily question" inline />}
-      {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setEpoch(e => e + 1); }}>New posts</button>}
-      {posts.map((post, index) => <Fragment key={post.id}>
+      {!personal && !displayed.length && !busy && !error && <CovenConversation source="daily" label="Daily question" inline />}
+      {fresh && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setPublished(null); setEpoch(e => e + 1); }}>New posts</button>}
+      {displayed.map((post, index) => <Fragment key={post.id}>
         {draft?.before === post.id && editorCard}
         <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer} />
         {!personal && index === 0 && <CovenConversation source="daily" label="Daily question" inline />}
         {!personal && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
       </Fragment>)}
       <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load()}>Couldn’t load posts. Retry</button>
-        : busy ? 'Loading posts…' : !more ? posts.length ? 'You’re all caught up.' : personal
+        : busy ? 'Loading posts…' : !more ? displayed.length ? 'You’re all caught up.' : personal
           ? <><p>{friends ? 'Posts from your accepted Coven friends appear here.' : 'Follow someone who shares your interests to see their posts here.'}</p><Link className="inline-flex min-h-11 items-center text-primary underline" to="/community/discover?tab=interests">{friends ? 'Find Coven friends' : 'Find people to follow'}</Link></> : null : <button onClick={() => void load()}>Load more posts</button>}</div>
-      {!personal && !posts.length && !busy && !error && <FeedDiscovery viewer={viewer} />}
+      {!personal && !displayed.length && !busy && !error && <FeedDiscovery viewer={viewer} />}
     </>}
   </main></FeedQuoteContext.Provider>;
 }

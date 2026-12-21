@@ -89,7 +89,7 @@ export default function CategoryPage() {
             </div>
             <Link to={'/community/new?kind=spark&forum=' + encodeURIComponent(slug ?? '')}>
               <Button size="sm" className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
-                <PenLine className="w-3.5 h-3.5" /> Post
+                <PenLine className="w-3.5 h-3.5" /> Post to forum
               </Button>
             </Link>
           </div>

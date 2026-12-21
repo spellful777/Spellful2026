@@ -727,7 +727,7 @@ export default function PostThreadPage() {
           <button type="button" aria-label={fromActivity ? 'Back to Activity' : 'Back to feed'} onClick={() => {
             if (fromActivity) returnToActivity();
             else if (window.history.state?.idx > 0) navigate(-1);
-            else navigate('/community');
+            else navigate(post?.forumPost && post.categorySlug ? '/community/' + post.categorySlug : '/');
           }}><ChevronLeft aria-hidden="true" /></button>
           <h1>Comments</h1>
         </div> : <div className="border-b border-border bg-[hsl(var(--card-deep))]">
@@ -982,7 +982,7 @@ export default function PostThreadPage() {
           {spark && editorOpen && !replyTo && composer}
           {postConfirmDelete && post && <DeletePostDialog postId={post.id}
             onCancel={() => setPostConfirmDelete(false)}
-            onDeleted={() => navigate(post.categorySlug ? `/community/${post.categorySlug}` : '/community')} />}
+            onDeleted={() => navigate((!spark || post.forumPost) && post.categorySlug ? `/community/${post.categorySlug}` : '/')} />}
 
           {/* Post edit form */}
           <AnimatePresence>
