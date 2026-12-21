@@ -1,3 +1,4 @@
+import { initializeCommunityHelp } from './community-help.mjs';
 import { OWL_ID, OWL_NAME, OWL_HANDLE, OWL_AVATAR, OWL_BIO } from '@/lib/owl-identity';
 import { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/lib/team-identity';
 /**
@@ -1597,65 +1598,11 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.community_appeals.error', msg: msg.slice(0, 120) }));
     }
 
-    // ── community_rules table ─────────────────────────────────────────────────
     try {
-      await conn.execute(`
-        CREATE TABLE IF NOT EXISTS community_rules (
-          id          INT AUTO_INCREMENT PRIMARY KEY,
-          rule_number INT NOT NULL,
-          title       VARCHAR(255) NOT NULL,
-          description TEXT NOT NULL,
-          is_active   TINYINT(1) NOT NULL DEFAULT 1,
-          created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          UNIQUE KEY uq_rule_number (rule_number)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-      `);
+      await initializeCommunityHelp(conn);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      console.error(JSON.stringify({ event: 'startup.migration.community_rules.error', msg: msg.slice(0, 120) }));
-    }
-
-    // ── community_faq table ───────────────────────────────────────────────────
-    try {
-      await conn.execute(`
-        CREATE TABLE IF NOT EXISTS community_faq (
-          id         INT AUTO_INCREMENT PRIMARY KEY,
-          question   VARCHAR(500) NOT NULL,
-          answer     TEXT NOT NULL,
-          category   VARCHAR(80) NOT NULL DEFAULT 'general',
-          sort_order INT NOT NULL DEFAULT 0,
-          is_active  TINYINT(1) NOT NULL DEFAULT 1,
-          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          INDEX idx_faq_category (category),
-          INDEX idx_faq_sort (sort_order)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-      `);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.error(JSON.stringify({ event: 'startup.migration.community_faq.error', msg: msg.slice(0, 120) }));
-    }
-
-    // ── community_glossary table ──────────────────────────────────────────────
-    try {
-      await conn.execute(`
-        CREATE TABLE IF NOT EXISTS community_glossary (
-          id          INT AUTO_INCREMENT PRIMARY KEY,
-          term        VARCHAR(255) NOT NULL,
-          definition  TEXT NOT NULL,
-          category    VARCHAR(80) NOT NULL DEFAULT 'general',
-          sort_order  INT NOT NULL DEFAULT 0,
-          is_active   TINYINT(1) NOT NULL DEFAULT 1,
-          created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          INDEX idx_gloss_term (term),
-          INDEX idx_gloss_category (category)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-      `);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.error(JSON.stringify({ event: 'startup.migration.community_glossary.error', msg: msg.slice(0, 120) }));
+      console.error(JSON.stringify({ event: 'startup.migration.community_help.error', msg: msg.slice(0, 120) }));
     }
 
     // ── group_conversations table ──────────────────────────────────────────────

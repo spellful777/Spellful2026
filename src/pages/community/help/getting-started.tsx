@@ -49,22 +49,22 @@ const GUIDE_SECTIONS = [
   {
     icon: <Sparkles className="w-6 h-6" />,
     title: 'Set Up Your Profile',
-    body: 'Visit Account → Profile Studio to add your display name, bio, witch path, and profile photo. Choose a cover image and avatar frame that reflects your practice. Your profile is your home in the community.',
+    body: 'Open Profile to choose a display name, photo and bio. Set Profile Visibility before sharing, then use Customize Profile to personalize your page.',
   },
   {
     icon: <BookOpen className="w-6 h-6" />,
     title: 'Explore the Feed',
-    body: 'The community feed shows discussions, questions, and posts from practitioners across Spellful. Use the filter tabs — Feed, Latest, Popular, Unanswered, and Following — to find content that interests you. The Discover view shows posts from the whole community.',
+    body: 'Home opens to For You. Following includes your posts, people you follow and your Coven friends. Choose Friends for accepted connections, or open Forums for topic discussions.',
   },
   {
     icon: <Heart className="w-6 h-6" />,
     title: 'Build Your Coven',
-    body: 'My Coven is your personal circle within Spellful. Follow other practitioners, invite trusted members to your coven, and share posts with your coven only. Building connections makes the community richer for everyone.',
+    body: 'Find people in Discover and send a Coven request from a profile. Go to Coven to respond to invitations, open Messages or find a circle to join.',
   },
   {
     icon: <Globe className="w-6 h-6" />,
     title: 'Start a Discussion',
-    body: 'Use the New Post button to share a thought, ask a question, or start a discussion. Choose the right category for your post, add relevant tags, and be as specific as you can. The community is here to help.',
+    body: 'Tap Create to share a Spark. Choose your audience and who can reply. To host a gathering, open Coven Circles and tap Host. Adding a time creates an RSVP poll.',
   },
   {
     icon: <Shield className="w-6 h-6" />,
@@ -74,12 +74,12 @@ const GUIDE_SECTIONS = [
   {
     icon: <Lock className="w-6 h-6" />,
     title: 'Control Your Privacy',
-    body: 'Visit Account → My Privacy Sanctuary to control who can see your profile, who can message you, and whether you appear in search results. Your privacy settings are yours to manage.',
+    body: 'Choose who can see your profile under Profile Visibility. Open the Privacy tab to review your settings, download your data or request account deletion.',
   },
   {
     icon: <Sparkles className="w-6 h-6" />,
     title: 'Explore Spellful',
-    body: 'Beyond the community, Spellful offers tarot readings, moon calendars, astrology charts, a spell library, herb and crystal guides, rune readings, numerology, and your personal Grimoire. Everything is connected.',
+    body: 'Open Command Center from Home to see your horoscope and the moon phase. Find your Grimoire in Profile. Choose Weekly ritual on Home to practice together and share a reflection if you like.',
   },
 ];
 
