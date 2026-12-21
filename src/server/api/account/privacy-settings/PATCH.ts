@@ -92,6 +92,11 @@ export default async function handler(req: Request, res: Response): Promise<void
     update.socialLinksVisibility = body.socialLinksVisibility;
   }
 
+  if ((update.profileVisibility && update.profileVisibility !== 'private') || update.discoverable === true || update.searchIndexed === true) {
+    const [account] = await db.select({ isInternalQa: user.isInternalQa }).from(user).where(eq(user.id, session.user.id)).limit(1);
+    if (account?.isInternalQa) { res.status(403).json({ error: 'Internal QA accounts must remain private' }); return; }
+  }
+
   if (Object.keys(update).length === 0) { res.status(400).json({ error: 'No valid fields provided' }); return; }
 
   await db.update(user).set(update).where(eq(user.id, session.user.id as string));

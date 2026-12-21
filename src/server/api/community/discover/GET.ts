@@ -1,3 +1,4 @@
+import { publicDiscoveryEligible } from '@/server/lib/people-suggestions.js';
 import { authorVisible } from '@/server/lib/community-post-access.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 /**
@@ -46,9 +47,9 @@ export default async function handler(req: Request, res: Response) {
   }
 
   // Build DB-side where clause
+  res.setHeader('Cache-Control', 'private, no-store');
   const conditions = [
-    eq(user.profileVisibility, 'public'),
-    eq(user.discoverable, true),
+    publicDiscoveryEligible(),
     authorVisible(user.id, viewerId ?? undefined),
     // Exclude system account
     ne(user.id, SPELLFUL_TEAM_ID),

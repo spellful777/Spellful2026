@@ -8,7 +8,7 @@ import { authorOfficial } from '@/server/lib/official-author.js';
 import { profileAvatar } from '@/lib/default-avatars.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
-import { freshSuggestionFilter } from '@/server/lib/people-suggestions.js';
+import { freshSuggestionFilter, publicDiscoveryEligible } from '@/server/lib/people-suggestions.js';
 import { areas, defaults, interests, isArea, type DiscoverySettings } from '@/lib/people-discovery.js';
 
 const publicTags = sql`case when json_contains(coalesce(${user.profileSections},'[]'),
@@ -25,7 +25,7 @@ function topics(value: unknown): string[] {
 }
 interface Row { id:string; username:string|null; name:string|null; image:string; tags:unknown; authorOfficial:number|string|boolean|null;
   following:number; connected:number; recent:number; newcomer:number }
-const eligible = (viewer?: string) => and(eq(user.discoverable,true), eq(user.profileVisibility,'public'),
+const eligible = (viewer?: string) => and(publicDiscoveryEligible(),
   authorVisible(user.id,viewer),sql`${user.id} <> ${SPELLFUL_TEAM_ID}`);
 
 export default async function handler(req: Request, res: Response) {
@@ -87,7 +87,7 @@ export default async function handler(req: Request, res: Response) {
     const bridge = viewer && settings.personalized ? sql`exists(select 1 from user_follows mine
       join user bridge on bridge.id=mine.following_id join user_follows theirs on theirs.follower_id=bridge.id
       where mine.follower_id=${viewer} and theirs.following_id=${user.id}
-      and bridge.share_following=true and bridge.discoverable=true and bridge.profile_visibility='public'
+      and bridge.is_internal_qa=false and bridge.share_following=true and bridge.discoverable=true and bridge.profile_visibility='public'
       and ${authorVisible(sql`bridge.id`,viewer)})` : sql`0`;
     const priority = q ? sql`case when lower(${user.username})=${handle} then 0
       when locate(${handle},lower(${user.username}))=1 then 1 when locate(${handle},lower(${user.name}))>0 then 2 else 3 end` : sql`0`;

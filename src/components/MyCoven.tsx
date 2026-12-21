@@ -273,7 +273,7 @@ export default function MyCoven({ currentUserId, requestsOnly = false }: { curre
   useEffect(() => {
     if (requestsOnly || suggestionsLoaded) return;
     setSuggestionsLoaded(true);
-    fetch('/api/coven/suggestions', { credentials: 'include' })
+    fetch('/api/coven/suggestions', { credentials: 'include', cache: 'no-store' })
       .then(r => r.ok ? r.json() : null)
       .then((d: { suggestions?: Suggestion[] } | null) => { if (d?.suggestions) setSuggestions(d.suggestions); })
       .catch(() => undefined);

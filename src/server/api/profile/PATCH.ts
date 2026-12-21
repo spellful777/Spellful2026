@@ -76,6 +76,11 @@ export default async function handler(req: Request, res: Response) {
       socialLinksVisibility?: string;
     };
 
+    if (body.profileVisibility !== undefined && body.profileVisibility !== 'private') {
+      const [account] = await db.select({ isInternalQa: user.isInternalQa }).from(user).where(eq(user.id, session.user.id)).limit(1);
+      if (account?.isInternalQa) return res.status(403).json({ error: 'Internal QA accounts must remain private' });
+    }
+
     const featuredAbout = parseProfileFeature(body.featuredAbout);
     if (body.featuredAbout !== undefined && body.featuredAbout !== null && !featuredAbout)
       return res.status(400).json({ error: 'Choose a valid featured item.' });
