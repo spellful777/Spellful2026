@@ -7,12 +7,20 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths: ['src/**', 'ios/**', 'package*.json', 'capacitor.config.json', 'qa/ios/**', '.github/workflows/ios-simulator.yml']
   workflow_dispatch:
+    inputs:
+      simulator_host:
+        description: macOS runner for the simulator tests
+        type: choice
+        options:
+          - macos-26
+          - macos-26-intel
+        default: macos-26
 permissions:
   contents: read
 jobs:
   simulator:
     if: github.event.action != 'labeled' || (github.event.label.name == 'ios-live-qa' && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: macos-26
+    runs-on: ${{ inputs.simulator_host == 'macos-26-intel' && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
