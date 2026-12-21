@@ -352,7 +352,7 @@ import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
-import { isUtilityPage, publicSitemapRoutes } from "./public-sitemap";
+import { isUtilityRequest, publicSitemapRoutes } from "./public-sitemap";
 import { canonicalSiteOrigin } from "../lib/og-meta";
 import {
 	loadAdSenseRuntimeConfig,
@@ -711,6 +711,10 @@ app.use('/api', (_req, _res, next) => {
 // ── Body size limits ──────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// API responses are not search landing pages. Crawlers may still fetch public
+// content required to render a public page; the noindex header does not block JS.
+app.use('/api', (_req, res, next) => { res.set('X-Robots-Tag', 'noindex'); next(); });
 
 // <api-registrations>
 app.post("/api/academy/metrics", rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false }), academyMetrics);
@@ -1141,6 +1145,7 @@ app.get("/robots.txt", (req, res) => {
 		"",
 		"# Auth-only and private pages",
 		"Disallow: /account",
+		"Disallow: /command-center",
 		"Disallow: /sanctuary",
 		"Disallow: /dashboard",
 		"Disallow: /grimoire",
@@ -1170,7 +1175,16 @@ app.get("/sitemap.xml", async (req, res) => {
 		return;
 	}
 	const base = canonicalSiteOrigin(baseUrl(req));
-	const urls = publicSitemapRoutes
+	// A temporary database outage must not remove the static resource sitemap.
+	let spellRoutes: typeof publicSitemapRoutes = [];
+	try {
+		const { getPublicSpellRoutes } = await import("./lib/public-spell-seo");
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			spellRoutes = await Promise.race([getPublicSpellRoutes(), new Promise<typeof publicSitemapRoutes>(resolve => { timer = setTimeout(() => resolve([]), 1800); })]);
+		} finally { if (timer) clearTimeout(timer); }
+	} catch { /* Keep the public static routes available. */ }
+	const urls = [...publicSitemapRoutes, ...spellRoutes]
 		.map((r) => {
 			const loc = `${base}${r.path}`;
 			const parts = [`    <loc>${escapeXml(loc)}</loc>`];
@@ -1178,10 +1192,11 @@ app.get("/sitemap.xml", async (req, res) => {
 			if (r.changefreq) parts.push(`    <changefreq>${r.changefreq}</changefreq>`);
 			if (r.priority !== undefined)
 				parts.push(`    <priority>${r.priority.toFixed(1)}</priority>`);
+			for (const image of r.images ?? []) parts.push(`    <image:image><image:loc>${escapeXml(base + image)}</image:loc></image:image>`);
 			return `  <url>\n${parts.join("\n")}\n  </url>`;
 		})
 		.join("\n");
-	const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+	const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`;
 	res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(body);
 });
 
@@ -1296,6 +1311,8 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 		if (req.method !== "GET") return next();
 		if (req.path.startsWith("/api")) return next();
 		if (extname(req.path)) return next();
+		if (isSystemHost(req)) res.set('X-Robots-Tag', 'noindex, nofollow');
+		else if (isUtilityRequest(req.path, req.url.split('?')[1] ?? '')) res.set('X-Robots-Tag', 'noindex');
 		const sendFallback = () =>
 			res
 				.status(503)
@@ -1343,8 +1360,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				return;
 			}
 			preferredOrigin(req);
-			if (isSystemHost(req)) res.set("X-Robots-Tag", "noindex, nofollow");
-			else if (isUtilityPage(req.path)) res.set("X-Robots-Tag", "noindex");
+			if (result.status >= 400) res.set('X-Robots-Tag', 'noindex');
 
 			// Function replacements disable String.replace's $-special sequences
 			// ($&, $', $`, $$) so user-authored titles / JSON-LD like

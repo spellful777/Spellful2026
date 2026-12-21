@@ -28,6 +28,7 @@ export interface SeoRoute {
     | "never";
   priority?: number;
   lastmod?: string;
+  images?: string[];
 }
 
 export const seoRoutes: SeoRoute[] = [
@@ -107,6 +108,7 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/app-launch-kit", changefreq: "monthly", priority: 0.8 },
   { path: "/horoscope", changefreq: "daily", priority: 0.9, lastmod: "2026-11-19" },
   { path: "/witchtok", changefreq: "monthly", priority: 0.8, lastmod: "2026-12-01" },
+  { path: "/seo-guides", changefreq: "weekly", priority: 0.8, lastmod: "2026-12-21" },
   { path: "/learn", changefreq: "weekly", priority: 0.9, lastmod: "2026-11-19" },
   { path: "/seo-guides/how-to-read-your-birth-chart", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
   { path: "/seo-guides/sun-moon-rising-signs-explained", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },

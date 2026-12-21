@@ -590,22 +590,22 @@ export default function BirthChartPage() {
   return (
     <>
       <Helmet>
-        <title>{chart && form.name ? `${form.name}'s Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'}</title>
-        <meta name="description" content={chart ? `${form.name ? form.name + "'s" : 'Your'} natal chart: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign}. Discover your planetary positions, houses, and astrological interpretations.` : 'Calculate your full natal birth chart. Enter your birth date, time, and location to reveal your planetary positions, houses, aspects, and personalized astrological interpretations.'} />
+        <title>Free Birth Chart Calculator — Natal Astrology | Spellful</title>
+        <meta name="description" content="Calculate your free natal birth chart, explore planetary positions, houses, aspects and sun, moon and rising signs. Discover the astrology behind your chart." />
         <link rel="canonical" href="https://spellful.com/birth-chart" />
-        <meta property="og:title" content={chart ? `${form.name ? form.name + "'s" : 'My'} Big Three: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign} — Spellful` : 'Birth Chart Calculator — Spellful'} />
-        <meta property="og:description" content={chart ? `Cast your natal chart at Spellful. Sun in ${chart.sun.sign}, Moon in ${chart.moon.sign}, ${chart.ascendant.sign} Rising.` : 'Reveal your natal chart — planetary positions, houses, aspects, and deep astrological interpretations.'} />
+        <meta property="og:title" content="Free Birth Chart Calculator — Natal Astrology | Spellful" />
+        <meta property="og:description" content="Explore your free natal chart: planetary positions, houses, aspects, sun, moon and rising signs." />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://spellful.com/birth-chart" />
-        <meta property="og:image" content={chart ? ogImageUrl() : 'https://spellful.com/airo-assets/images/pages/birth-chart/og-image'} />
+        <meta property="og:image" content="https://spellful.com/airo-assets/images/pages/birth-chart/og-image" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content={chart ? `${form.name ? form.name + "'s" : 'My'} Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'} />
+        <meta property="og:image:alt" content="Spellful Birth Chart Calculator" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={chart ? `${form.name ? form.name + "'s" : 'My'} Big Three: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign} — Spellful` : 'Birth Chart Calculator — Spellful'} />
-        <meta name="twitter:description" content={chart ? `Cast your natal chart at Spellful. Sun in ${chart.sun.sign}, Moon in ${chart.moon.sign}, ${chart.ascendant.sign} Rising.` : 'Reveal your natal chart — planetary positions, houses, aspects, and deep astrological interpretations.'} />
-        <meta name="twitter:image" content={chart ? ogImageUrl() : 'https://spellful.com/airo-assets/images/pages/birth-chart/og-image'} />
-        <meta name="twitter:image:alt" content={chart ? `${form.name ? form.name + "'s" : 'My'} Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'} />
+        <meta name="twitter:title" content="Free Birth Chart Calculator — Natal Astrology | Spellful" />
+        <meta name="twitter:description" content="Explore your free natal chart: planetary positions, houses, aspects, sun, moon and rising signs." />
+        <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/birth-chart/og-image" />
+        <meta name="twitter:image:alt" content="Spellful Birth Chart Calculator" />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',
           '@type': 'WebApplication',

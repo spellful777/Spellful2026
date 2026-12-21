@@ -12,6 +12,7 @@ import {
 } from 'react-router';
 
 import RootLayout from './layouts/RootLayout';
+import { completeSocialHead } from './lib/seo-document';
 import Spinner from './components/Spinner';
 import { JsonLdSiteUrlProvider } from './lib/json-ld-site-url-context';
 import { routes } from './routes';
@@ -53,7 +54,10 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
   // search; scheme/host don't affect routing. Using a stable sentinel host
   // avoids env-dependent URL parsing.
   const context = await handler.query(new Request(new URL(url, siteOrigin || 'http://ssr')), {
-    requestContext: {publicPostPreview: async (id:number) => {
+    requestContext: {publicSpell: async (slug: string) => {
+      const { getPublicSpell } = await import('./server/lib/public-spell-seo');
+      return getPublicSpell(slug);
+    }, publicPostPreview: async (id:number) => {
       const { publicPostPreview } = await import('./server/lib/spark-share-meta');
       return publicPostPreview(id);
     }},
@@ -113,5 +117,5 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
     : '';
 
   const notFound = context.matches.some(match => match.route.id === 'airo-not-found');
-  return { html, head, status: notFound ? 404 : context.statusCode };
+  return { html, head: completeSocialHead(head), status: notFound ? 404 : context.statusCode };
 }

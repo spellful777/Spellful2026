@@ -119,6 +119,7 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
             </Link>
           ))}
         </div>
+        <Link className="welcome-text-link mt-3" to="/seo-guides">Read our free witchcraft, tarot &amp; astrology guides <ArrowRight aria-hidden="true" /></Link>
         <div className="welcome-more-tools" aria-label="More spiritual resources">
           {[
             ['/folklore', 'Folklore'], ['/resources', 'Crystals & resources'], ['/numerology', 'Numerology'],

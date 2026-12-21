@@ -77,10 +77,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
         {/* Site-wide social defaults — individual pages override with their own <Helmet> */}
         <meta property="og:site_name" content="Spellful" />
         <meta property="og:image" content="https://spellful.com/airo-assets/images/pages/og-image" />
-        <meta property="og:image:secure_url" content="https://spellful.com/airo-assets/images/pages/og-image" />
-        <meta property="og:image:width" content="1200" />
-        <meta property="og:image:height" content="630" />
-        <meta property="og:image:type" content="image/png" />
+        {/* Image-specific dimensions and MIME types belong to the page that declares the image. */}
         <meta property="og:image:alt" content="Spellful logo" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:site" content="@spellful" />
