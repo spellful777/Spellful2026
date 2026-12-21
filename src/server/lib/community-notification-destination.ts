@@ -35,7 +35,7 @@ interface Destination {
 function resourceLink(message: string): { text: string; path: string | null } {
   const newline = message.lastIndexOf('\n');
   const candidate = message.slice(newline + 1).trim();
-  if (newline < 0 || !/^\/(?!\/)/.test(candidate) || /[\\\s\u0000-\u001f]/.test(candidate))
+  if (newline < 0 || !/^\/(?!\/)/.test(candidate) || /[\\\s\p{Cc}]/u.test(candidate))
     return { text: message, path: null };
   try {
     const url = new URL(candidate, 'https://spellful.com');

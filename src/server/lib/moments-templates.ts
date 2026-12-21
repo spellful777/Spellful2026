@@ -14,7 +14,7 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 function memberFirstName(name: string): string {
-  return name.trim().split(/\s+/)[0]?.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 50) || 'friend';
+  return name.trim().split(/\s+/)[0]?.replace(/\p{Cc}/gu, '').slice(0, 50) || 'friend';
 }
 
 const BASE_URL = 'https://spellful.com';

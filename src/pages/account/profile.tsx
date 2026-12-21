@@ -242,7 +242,9 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [shareOpen, setShareOpen] = useState(false);
   const [featureSparkInput, setFeatureSparkInput] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  useEffect(() => () => { if (coverPreview) coverPreview.startsWith('blob:') && URL.revokeObjectURL(coverPreview); }, [coverPreview]);
+  useEffect(() => () => {
+    if (coverPreview?.startsWith('blob:')) URL.revokeObjectURL(coverPreview);
+  }, [coverPreview]);
   const [previewFrame, setPreviewFrame] = useState<FrameKey | null>(null);
   const [offerUpgrade, setOfferUpgrade] = useState(false);
   const [saved, setSaved] = useState(false);

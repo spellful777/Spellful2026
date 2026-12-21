@@ -70,7 +70,7 @@ export default async function handler(req: Request, res: Response) {
     // Existing image storage and feed projections also carry animated GIFs.
     // Keep the member's message separate so choosing a GIF never replaces it.
     const postImageUrl = gifUrl ?? imageUrl;
-    if (postLocation != null && (typeof postLocation !== 'string' || postLocation.length > 80 || /[\u0000-\u001f\u007f]/u.test(postLocation))) {
+    if (postLocation != null && (typeof postLocation !== 'string' || postLocation.length > 80 || /\p{Cc}/u.test(postLocation))) {
       return res.status(400).json({ error: 'Enter a city or place of up to 80 characters.' });
     }
     const location = typeof postLocation === 'string' ? postLocation.trim() || null : null;

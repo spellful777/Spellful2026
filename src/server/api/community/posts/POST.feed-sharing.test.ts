@@ -11,7 +11,7 @@ vi.mock('@/server/lib/community-owl.js', () => ({ claimFirstPost: mocks.first, o
 vi.mock('@/server/lib/owl-report.js', () => ({ receiveOwlReport: vi.fn() }));
 vi.mock('@/server/lib/community-mention-notifications.js', () => ({ notifyCommunityMentions: vi.fn() }));
 vi.mock('@/server/db/client.js', () => ({
-  db: { select: (fields: Record<string, unknown>) => ({ from: () => ({ where: () => ({
+  db: { select: () => ({ from: () => ({ where: () => ({
     limit: mocks.spell, orderBy: () => ({ limit: async () => [{ id: 1 }] }),
   }) }) }) },
 }));

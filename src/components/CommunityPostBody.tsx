@@ -24,7 +24,7 @@ function renderMentions(text: string): ReactNode {
 
 function safeHref(raw: string | undefined): string | undefined {
   const value = raw?.trim();
-  if (!value || /[\\\u0000-\u0020\u007f]/.test(value)) return undefined;
+  if (!value || /[\\ \p{Cc}]/u.test(value)) return undefined;
   if (value.startsWith('#') || (value.startsWith('/') && !value.startsWith('//'))) return value;
   try {
     const url = new URL(value);
