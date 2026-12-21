@@ -7,7 +7,7 @@ import { sparkCollections } from './lib/spark-collections';
 import replyReshare from './api/community/replies/[id]/reshare/POST';
 import sparkReshare from './api/community/posts/[id]/reshare/POST';
 import { sparkMediaConfig, uploadSparkMedia, deleteSparkMedia, readSparkMedia, startSparkMediaCleanup } from "./lib/spark-media";
-import { selectRows } from '@/server/db/select-rows';
+import { runDeletionPurge } from './lib/deletion-purge';
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -1440,51 +1440,6 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
 
 	// ── Account deletion purge job ────────────────────────────────────────────
-	// Runs every 6 hours. Permanently deletes accounts where deletion was
-	// requested more than 30 days ago. Removes: sessions, push subscriptions,
-	// marketing consent, moments sends, and the user row (cascades to all
-	// foreign-key-linked tables). Writes an audit event before deletion.
-	// SECURITY: This is the only path that performs hard deletion. The POST
-	// /api/account/delete endpoint only schedules it; this job executes it.
-	async function runDeletionPurge(): Promise<void> {
-		try {
-			const { db: purgeDb } = await import('./db/client.js');
-			if (!purgeDb) return;
-			const { sql: purgeSQL } = await import('drizzle-orm');
-			const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-			const [rows] = await purgeDb.execute<{ id: string; email: string }>(
-				purgeSQL`SELECT id, email FROM \`user\` WHERE deletion_requested_at IS NOT NULL AND deletion_requested_at <= ${cutoff}`
-			);
-			const users = selectRows<{ id: string; email: string }>(rows);
-			if (users.length === 0) return;
-			for (const u of users) {
-				try {
-					// Revoke sessions
-					await purgeDb.execute(purgeSQL`DELETE FROM session WHERE user_id = ${u.id}`);
-					// Remove push subscriptions
-					await purgeDb.execute(purgeSQL`DELETE FROM push_subscriptions WHERE user_id = ${u.id}`);
-					// Remove marketing consent
-					await purgeDb.execute(purgeSQL`DELETE FROM marketing_consent WHERE user_id = ${u.id}`);
-					// Remove moments email sends
-					await purgeDb.execute(purgeSQL`DELETE FROM moments_email_sends WHERE user_id = ${u.id}`);
-					// Write audit event before deletion (anonymized — no PII in log)
-					await purgeDb.execute(purgeSQL`
-						INSERT INTO audit_events (actor_id, target_id, action, old_value, new_value, reason, ip_address, created_at)
-						VALUES ('system', ${u.id}, 'account.purged', 'active', 'deleted', 'grace_period_expired', '', NOW())
-					`);
-					// Hard delete the user row — FK cascades handle related tables
-					await purgeDb.execute(purgeSQL`DELETE FROM \`user\` WHERE id = ${u.id}`);
-					console.log(JSON.stringify({ event: 'deletion.purge.completed', userId: u.id }));
-				} catch (e) {
-					const msg = e instanceof Error ? e.message : String(e);
-					console.error(JSON.stringify({ event: 'deletion.purge.error', userId: u.id, msg: msg.slice(0, 200) }));
-				}
-			}
-		} catch (e) {
-			const msg = e instanceof Error ? e.message : String(e);
-			console.error(JSON.stringify({ event: 'deletion.purge.uncaught', msg: msg.slice(0, 200) }));
-		}
-	}
 	// Run 60s after boot, then every 6 hours
 	setTimeout(() => {
 		void runDeletionPurge();
