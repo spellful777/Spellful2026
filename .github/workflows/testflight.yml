@@ -80,8 +80,8 @@ jobs:
           import { restoreHostedBuild } from './scripts/hosted-build.mjs';
           const saved = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
           const expected = {
-            revision: '0b874581041615a53428c7d132608988fd519ee1',
-            packageSha256: '5d1798f33057b6b82a35262b7123ec5cfc1e9a2c9c0c5640817a3c1459460764'
+            revision: 'c64e134d7ac7723c52dc3821ff25ffef1e7a95d6',
+            packageSha256: '65eca8b0aef6ed81b0f406a92825da586d2409b6d04937a79dc5cf3b41c7eeb0'
           };
           assert.deepEqual({ revision: saved.sourceRevision, packageSha256: saved.sha256 }, expected);
           assert.equal(restoreHostedBuild(), true);
