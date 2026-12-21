@@ -1,5 +1,5 @@
 import { startSparkReadingDraft, loadSparkReadingDraft, clearSparkReadingDraft } from '@/lib/spark-reading-draft';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -12,10 +12,6 @@ vi.mock('@/lib/auth/auth-client', () => ({
 }));
 vi.mock('@dr.pogodin/react-helmet', () => ({
   Helmet: ({ children }: { children: ReactNode }) => children,
-}));
-vi.mock('./CommentGifPicker', () => ({
-  CommentGifPicker: ({ onPick }: { onPick: (url: string) => void }) => <button type="button"
-    onClick={() => onPick('https://media.giphy.com/media/moon/giphy.gif')}>Select moon GIF</button>,
 }));
 
 import SparkComposer from './SparkComposer';
@@ -181,55 +177,48 @@ it.each(['restricted', 'coven'])('keeps a %s post off the public timeline', asyn
   await screen.findByRole('heading', { name: 'Published 42 to /community?view=following' });
 });
 
-it('keeps GIPHY available without upload storage and lets the member edit a caption after selecting a GIF', async () => {
+it('removes GIF selection and publishes text without a GIF attachment', async () => {
   const createPost = mount(undefined, { onPublished: vi.fn() });
-  const field = screen.getByRole('textbox', { name: 'Your Post' });
-  fireEvent.change(field, { target: { value: 'Before choosing.' } });
-  const choose = screen.getByRole('button', { name: 'Choose a GIF' });
-  expect(choose).toBeEnabled();
-  fireEvent.click(choose);
-  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
-  expect(createPost).not.toHaveBeenCalled();
-  expect(field).toHaveValue('Before choosing.');
-  expect(field).not.toHaveAttribute('readonly');
-  expect(field).toHaveFocus();
-  expect(screen.getByRole('button', { name: 'Photos' })).toBeDisabled();
-  fireEvent.change(field, { target: { value: 'My message with the moon GIF.' } });
+  expect(screen.queryByRole('button', { name: 'Choose a GIF' })).toBeNull();
+  expect(screen.queryByText(/GIPHY/i)).toBeNull();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'A little moon magic.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
   await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(createPost.mock.calls[0][0].body as string)).toMatchObject({
-    body: 'My message with the moon GIF.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif', mediaIds: [],
-  });
+  const payload = JSON.parse(createPost.mock.calls[0][0].body as string);
+  expect(payload).toMatchObject({ body: 'A little moon magic.', audience: 'public', mediaIds: [] });
+  expect(payload).not.toHaveProperty('gifUrl');
 });
 
-it('keeps text when removing a GIF and restores GIF and text when reopening the draft', async () => {
+it('recovers message text from a legacy GIF draft without submitting the GIF', async () => {
+  sessionStorage.setItem(draftKey, JSON.stringify({ text: 'Keep my message.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' }));
   const onClose = vi.fn();
-  const onPublished = vi.fn();
-  mount(undefined, { onClose, onPublished });
-  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'Keep my message.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
+  mount(undefined, { onClose, onPublished: vi.fn() });
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
+  expect(screen.queryByRole('img', { name: 'Member-selected animated GIF' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Close composer' }));
   expect(onClose).toHaveBeenCalledOnce();
-  expect(JSON.parse(sessionStorage.getItem(draftKey)!)).toMatchObject({ text: 'Keep my message.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' });
-  cleanup();
-  mount(undefined, { onPublished });
-  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
-  expect(screen.getByRole('img', { name: 'Member-selected animated GIF' })).toHaveAttribute('src', 'https://media.giphy.com/media/moon/giphy.gif');
-  fireEvent.click(screen.getByRole('button', { name: 'Remove GIF' }));
-  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
-  expect(screen.queryByRole('img', { name: 'Member-selected animated GIF' })).not.toBeInTheDocument();
+  expect(JSON.parse(sessionStorage.getItem(draftKey)!)).toMatchObject({ text: 'Keep my message.' });
+  expect(JSON.parse(sessionStorage.getItem(draftKey)!)).not.toHaveProperty('gifUrl');
 });
 
-it('allows a GIF-only post but waits for an explicit Post action', async () => {
+it('cannot publish a legacy GIF-only draft', () => {
+  sessionStorage.setItem(draftKey, JSON.stringify({ gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' }));
   const createPost = mount(undefined, { onPublished: vi.fn() });
-  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
+  expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
   expect(createPost).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Post' })).toBeEnabled();
+});
+
+it('shows the posting destination and preserves a deliberately selected Coven audience', async () => {
+  const createPost = mount(undefined, { onPublished: vi.fn() });
+  fireEvent.click(screen.getByRole('button', { name: 'Post options, Public feed' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Post options' });
+  fireEvent.click(within(dialog).getByRole('button', { name: /My Coven/ }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+  expect(screen.getByRole('button', { name: 'Post options, Coven only' })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'For my Coven.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
   await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
-  expect(JSON.parse(createPost.mock.calls[0][0].body as string)).toMatchObject({ body: '', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' });
+  expect(JSON.parse(createPost.mock.calls[0][0].body as string)).toMatchObject({ audience: 'coven' });
 });
 
 class UploadedRequest {
@@ -259,7 +248,7 @@ it.each([
   await waitFor(() => expect(screen.getByRole('button', { name: 'Remove ' + name })).toBeEnabled());
   expect(createPost).not.toHaveBeenCalled();
   expect(field).toHaveValue('Words before attaching.');
-  expect(screen.getByRole('button', { name: 'Choose a GIF' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Choose a GIF' })).toBeNull();
   fireEvent.change(field, { target: { value: 'Words with my ' + kind + '.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
   await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));

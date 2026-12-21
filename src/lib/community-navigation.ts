@@ -13,5 +13,7 @@ export const COMMUNITY_CONNECTIONS = '/community?view=coven';
 export const COMMUNITY_REQUESTS = '/community?view=coven&tab=requests';
 export const HOME_FEED = '/?feed=following';
 export const HOME_EXPLORE = '/?feed=explore';
+// Standalone compose remains available for explicitly addressed forum, quote and reading drafts.
 export const SPARK_COMPOSE = '/community/new?kind=spark';
+export const PUBLIC_COMPOSE = '/?compose=1';
 export const COMMUNITY_FAVORITES = '/community/bookmarks';

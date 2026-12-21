@@ -81,7 +81,7 @@ it('shows a confirmed receipt with the correct post link and dismisses only the 
   expect(screen.queryByRole('region', { name: 'Post confirmation' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'New post' }));
   expect(screen.queryByRole('region', { name: 'Post confirmation' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm public post' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm public post' }));
 
   const receipt = await screen.findByRole('region', { name: 'Post confirmation' });
   expect(within(receipt).getByRole('status')).toHaveTextContent('Posted to the public feed');
@@ -100,7 +100,7 @@ it('shows Coven posts in Following with a private confirmation', async () => {
   mount();
   await screen.findByRole('heading', { name: 'Existing community post' });
   fireEvent.click(screen.getByRole('button', { name: 'New post' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm Coven post' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm Coven post' }));
 
   expect(screen.getByLabelText('Current route')).toHaveTextContent('/community?view=following');
   const receipt = await screen.findByRole('region', { name: 'Post confirmation' });
@@ -115,7 +115,7 @@ it.each(['/', '/community?view=forums', '/community?view=friends', '/community?v
   'returns a new public post from %s to the top of Home exactly once', async path => {
     mount(path, true);
     fireEvent.click(screen.getByRole('button', { name: 'New post' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm public post' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm public post' }));
     await screen.findByRole('heading', { name: 'New public post' });
     expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/$/);
     expect(screen.getByRole('link', { name: 'Public feed' })).toHaveAttribute('aria-current', 'page');
@@ -123,3 +123,16 @@ it.each(['/', '/community?view=forums', '/community?view=friends', '/community?v
     expect(screen.queryByRole('region', { name: 'Test composer' })).toBeNull();
   },
 );
+
+it('opens the composer over the public timeline from Following and closes back to Home', async () => {
+  mount('/community?view=following');
+  fireEvent.click(screen.getByRole('button', { name: 'New post' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Create a post' });
+  expect(document.querySelector('main.home-feed')).not.toBeNull();
+  expect(screen.getByLabelText('Current route')).toHaveTextContent('/?compose=1');
+  await waitFor(() => expect(document.querySelector('[data-feed-post-id="7"]')).not.toBeNull());
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/$/);
+  expect(await screen.findByRole('heading', { name: 'Existing community post' })).toBeInTheDocument();
+});

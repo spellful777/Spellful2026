@@ -384,6 +384,10 @@ export default function CommunityPage() {
     {publicFeed && <PublicCommunityIntro />}
     <p role="status" className="text-sm text-muted-foreground">Loading Coven…</p>
   </main>;
+  if (params.get('compose') === '1' && !session) {
+    if (sessionCheckFailed) return <SessionCheckRetry />;
+    return <Navigate replace to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)} />;
+  }
   if (!view || ['feed', 'forums', 'groups', 'following', 'friends'].includes(view)) {
     if (!session && sessionCheckFailed && ([view, new URLSearchParams(location.search).get('filter')].some(value => value === 'following' || value === 'friends'))) return <SessionCheckRetry />;
     return <CommunitySocial key={(session?.user.id ?? 'guest') + location.key}

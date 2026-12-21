@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import MobileBottomNav from './MobileBottomNav';
-import { COMMUNITY_CONNECTIONS } from '@/lib/community-navigation';
+import { COMMUNITY_CONNECTIONS, PUBLIC_COMPOSE } from '@/lib/community-navigation';
 
 const { lookup } = vi.hoisted(() => ({ lookup: vi.fn() }));
 vi.mock('@/lib/auth/auth-client', () => ({ useSession: lookup }));
@@ -31,4 +31,13 @@ it.each([
   fireEvent.click(home);
   expect(screen.getByText('/')).toBeInTheDocument();
   expect(home).toHaveAttribute('aria-current', 'page');
+});
+
+it.each([true, false])('opens the public-feed composer from Post (signed in: %s)', member => {
+  lookup.mockReturnValue({ session: member ? { user: { id: 'reader' } } : null, isPending: false });
+  render(<MemoryRouter initialEntries={['/community?view=following']}><MobileBottomNav /><Location /></MemoryRouter>);
+  const post = screen.getByRole('link', { name: 'Post' });
+  fireEvent.click(post);
+  expect(screen.getByText(member ? PUBLIC_COMPOSE : '/login?redirect=' + encodeURIComponent(PUBLIC_COMPOSE))).toBeInTheDocument();
+  if (member) expect(post).toHaveAttribute('aria-current', 'page');
 });

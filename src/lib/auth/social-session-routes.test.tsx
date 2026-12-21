@@ -30,7 +30,7 @@ function openPage(path: string) {
   );
 }
 
-const memberRoutes = ['/?feed=following', '/community?view=coven'];
+const memberRoutes = ['/?feed=following', '/community?view=coven', '/?compose=1'];
 
 it.each(memberRoutes)('keeps %s open when the session service is unavailable', (path) => {
   lookup.mockReturnValue({ data: null, isPending: false, error: { status: 503 } });

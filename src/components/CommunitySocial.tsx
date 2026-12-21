@@ -1,3 +1,4 @@
+import * as Dialog from '@radix-ui/react-dialog';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import PublicCommunityIntro from './PublicCommunityIntro';
@@ -15,7 +16,7 @@ import { ForumDirectory } from './ForumDirectory';
 import { useFriendActivity } from '@/hooks/useFriendActivity';
 import { usePostDetail } from '@/hooks/useCommunityPost';
 import type { CommunityPost } from '@/hooks/useCommunity';
-import { COMMUNITY_FEED, FOLLOWING_FEED, PUBLIC_FEED, publishedFeed, type PublishedAudience } from '@/lib/community-navigation';
+import { COMMUNITY_FEED, FOLLOWING_FEED, PUBLIC_FEED, PUBLIC_COMPOSE, publishedFeed, type PublishedAudience } from '@/lib/community-navigation';
 
 const positions = new Map<string, { pages: number; y: number }>();
 type Batch = { posts: CommunityPost[]; total: number; newestId: number };
@@ -43,13 +44,13 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const [newest, setNewest] = useState<number | null>(null);
   const newFromFriends = useFriendActivity(viewer, friends, newest);
   const marker = useRef<HTMLDivElement>(null);
-  const nav = useRef<HTMLElement>(null);
   const postButton = useRef<HTMLButtonElement>(null);
   const prompt = useRef<HTMLButtonElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const previousY = useRef(0);
-  type Draft = { before: number | null; quote?: FeedQuote };
-  const [draft, setDraft] = useState<Draft | null>(() => back && viewer && typeof window !== 'undefined' && window.history.state?.feedEditor?.viewer === viewer
+  const linkedComposer = location.pathname === PUBLIC_FEED && params.get('compose') === '1';
+  type Draft = { quote?: FeedQuote };
+  const [draft, setDraft] = useState<Draft | null>(() => viewer && linkedComposer ? {} : back && viewer && typeof window !== 'undefined' && window.history.state?.feedEditor?.viewer === viewer
     ? window.history.state.feedEditor.draft : null);
   // A receipt belongs to the navigation immediately after publishing. Back,
   // refresh and restored tabs should show the live chronological order.
@@ -182,32 +183,45 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   }
 
   function openComposer(quote?: FeedQuote) {
-    if (draft && !quote) return;
+    if (!viewer || (draft && !quote)) return;
+    // A new standalone post belongs over the Public feed, no matter which
+    // tab the member was browsing. Quotes keep the source conversation context.
+    if (!quote && location.pathname !== PUBLIC_FEED) {
+      navigate(PUBLIC_COMPOSE);
+      return;
+    }
     previousY.current = window.scrollY;
-    const cards = nav.current?.parentElement?.querySelectorAll<HTMLElement>('[data-feed-post-id]');
-    const top = nav.current?.getBoundingClientRect().bottom ?? 0;
-    const anchor = Array.from(cards ?? []).find(card => card.getBoundingClientRect().bottom > top);
-    const next = { before: anchor ? Number(anchor.dataset.feedPostId) : null, quote };
+    const next = { quote };
     window.history.replaceState({ ...window.history.state, feedEditor: { viewer, draft: next } }, '');
     setPublished(null);
     setDraft(next);
   }
 
-  useLayoutEffect(() => {
-    if (!draft || !editor.current) return;
-    const textarea = editor.current.querySelector('textarea');
-    textarea?.focus({ preventScroll: true });
-    editor.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  }, [draft, !!(draft?.before && posts.some(p => p.id === draft.before))]);
+  useEffect(() => {
+    if (!draft) return;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const sync = () => {
+      editor.current?.style.setProperty('--composer-viewport', Math.round(viewport.height) + 'px');
+      editor.current?.style.setProperty('--composer-viewport-offset', Math.round(viewport.offsetTop) + 'px');
+    };
+    const frame = requestAnimationFrame(sync);
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    return () => { cancelAnimationFrame(frame); viewport.removeEventListener('resize', sync); viewport.removeEventListener('scroll', sync); };
+  }, [draft]);
 
   function closeComposer(id?: number, audience: PublishedAudience = 'public') {
     window.history.replaceState({ ...window.history.state, feedEditor: undefined }, '');
     setDraft(null);
     if (id) {
       const to = publishedFeed(audience);
-      // The feed is keyed by the router entry. Replacing Home also refreshes
-      // its first page without leaving an extra copy of Home in Back history.
-      navigate(to, { replace: to === location.pathname + location.search, state: { publishedPost: id, audience } });
+      navigate(to, { replace: linkedComposer || to === location.pathname + location.search, state: { publishedPost: id, audience } });
+      return;
+    }
+    if (linkedComposer) {
+      navigate(PUBLIC_FEED, { replace: true, preventScrollReset: true });
       return;
     }
     requestAnimationFrame(() => {
@@ -216,11 +230,27 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     });
   }
 
-  const editorCard = draft && <div id="feed-editor" ref={editor} className="feed-editor-slot">
-    <SparkComposer inline key={draft.quote ? `quote-${draft.quote.post}-${draft.quote.reply ?? ''}` : 'post'}
-      feedQuote={draft.quote} onClose={() => closeComposer()} onPublished={closeComposer} />
-  </div>;
-  const anchorPresent = draft?.before != null && posts.some(post => post.id === draft.before);
+  const editorCard = <Dialog.Root open={!!draft} onOpenChange={open => {
+    if (!open && !editor.current?.querySelector('[aria-busy="true"]')) closeComposer();
+  }}>
+    {draft && <Dialog.Portal>
+      <Dialog.Overlay className="feed-composer-shade" />
+      <Dialog.Content ref={editor} className="feed-composer-modal" tabIndex={-1}
+        onOpenAutoFocus={event => {
+          event.preventDefault();
+          if (window.matchMedia?.('(min-width: 768px)').matches) editor.current?.querySelector('textarea')?.focus({ preventScroll: true });
+          else editor.current?.focus({ preventScroll: true });
+        }}
+        onCloseAutoFocus={event => event.preventDefault()}
+        onPointerDownOutside={event => event.preventDefault()}
+        onEscapeKeyDown={event => { if (editor.current?.querySelector('[aria-busy="true"]')) event.preventDefault(); }}>
+        <Dialog.Title className="sr-only">{draft.quote ? 'Quote post' : 'Create a post'}</Dialog.Title>
+        <Dialog.Description className="sr-only">Write a post and choose its audience before publishing.</Dialog.Description>
+        <SparkComposer inline key={draft.quote ? `quote-${draft.quote.post}-${draft.quote.reply ?? ''}` : 'post'}
+          feedQuote={draft.quote} onClose={() => closeComposer()} onPublished={closeComposer} />
+      </Dialog.Content>
+    </Dialog.Portal>}
+  </Dialog.Root>;
   const questionAfter = Math.min(4, displayed.length) - 1;
   const discoverAfter = Math.min(7, displayed.length) - 1;
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
@@ -230,7 +260,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     {viewer && !draft && !keyboard && <button ref={postButton} type="button" className="feed-compose-button gold-action" aria-label="New post" onClick={() => openComposer()}>
       <SquarePen size={20} aria-hidden="true" />Post
     </button>}
-    <nav ref={nav} aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
+    <nav aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
       <Link className="home-feed-link" aria-label="Public feed" aria-current={!forums && filter === 'public' ? 'page' : undefined} to={PUBLIC_FEED}>
         <Globe2 aria-hidden="true" />{viewer ? 'Public' : 'Public feed'}
       </Link>
@@ -260,7 +290,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     {viewer && !forums && !personal && !draft && (!published || dismissedReceipt === published) && <button ref={prompt} className="feed-compose-prompt" type="button" onClick={() => openComposer()}>
       <SquarePen aria-hidden="true" size={18} />What’s happening?<span>Post</span>
     </button>}
-    {!anchorPresent && editorCard}
+    {editorCard}
     {published && published !== dismissedReceipt && <PostPublishedNotice postId={published}
       audience={location.state?.audience} onDismiss={() => setDismissedReceipt(published)} />}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
@@ -270,7 +300,6 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       {!personal && !displayed.length && !busy && !error && <CovenConversation source="daily" label="Daily question" inline />}
       {fresh && !draft && <button className="new-posts" onClick={() => { window.scrollTo(0,0); setPublished(null); setEpoch(e => e + 1); }}>{friends ? 'New posts from friends' : 'New posts'}</button>}
       {displayed.map((post, index) => <Fragment key={post.id}>
-        {draft?.before === post.id && editorCard}
         <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer} />
         {!personal && index === questionAfter && <CovenConversation source="daily" label="Daily question" inline />}
         {!personal && index === discoverAfter && <FeedDiscovery viewer={viewer} />}

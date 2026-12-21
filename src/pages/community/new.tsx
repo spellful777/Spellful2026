@@ -1,6 +1,7 @@
 import { folkloreEntries, folklorePath } from '@/lib/folklore-data';
 import { useState, useRef } from 'react';
-import { Link, useNavigate, useSearchParams, useLocation } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router';
+import { PUBLIC_COMPOSE } from '@/lib/community-navigation';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -251,7 +252,11 @@ export default function NewPostPage() {
   const discussion = params.get('kind') === 'discussion' || params.has('category') ||
     params.has('followUp') || params.has('folklore') || location.state?.handoff || location.state?.reading ||
     (params.has('quote') && params.get('kind') !== 'spark');
-  return discussion ? <DiscussionComposer /> : <SparkComposer key={location.key} />;
+  if (discussion) return <DiscussionComposer />;
+  // Preserve explicit forum, quote and reading destinations. Generic compose
+  // links now open a modal above the Public feed, including older bookmarks.
+  if (!['forum', 'quote', 'quoteReply', 'reading'].some(key => params.has(key))) return <Navigate replace to={PUBLIC_COMPOSE} />;
+  return <SparkComposer key={location.key} />;
 }
 
 function DiscussionComposer() {

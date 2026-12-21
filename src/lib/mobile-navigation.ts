@@ -1,10 +1,10 @@
 import { Home, Search, SquarePen, User, Users } from 'lucide-react';
-import { COMMUNITY_CONNECTIONS, SPARK_COMPOSE } from './community-navigation';
+import { COMMUNITY_CONNECTIONS, PUBLIC_COMPOSE } from './community-navigation';
 
 export const MEMBER_TABS = [
   { label: 'Home', href: '/', Icon: Home, private: false },
   { label: 'Discover', href: '/explore', Icon: Search, private: false },
-  { label: 'Post', href: SPARK_COMPOSE, Icon: SquarePen, private: true },
+  { label: 'Post', href: PUBLIC_COMPOSE, Icon: SquarePen, private: true },
   { label: 'Coven', href: COMMUNITY_CONNECTIONS, Icon: Users, private: true },
   { label: 'Profile', href: '/account', Icon: User, private: true },
 ] as const;
@@ -22,6 +22,7 @@ export function mobileDestination(path: string, search = ''): MobileDestination 
     }
     return 'Profile';
   }
+  if (path === '/' && params.get('compose') === '1') return 'Post';
   if (path === '/' || (path === '/community' && [null, 'feed', 'following', 'friends'].includes(params.get('view')))) return 'Home';
   if (path === '/community/new') return 'Post';
   if (belongsTo(path, ['/community/discover', '/community/search'])) return 'Discover';
