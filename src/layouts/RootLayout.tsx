@@ -5,6 +5,7 @@ import { useEffect, type ReactElement } from 'react';
 import { ScrollRestoration, useLocation } from 'react-router';
 import { useCovenPressGlow } from '@/hooks/useCovenPressGlow';
 import { useSession } from '@/lib/auth/auth-client';
+import { isWelcomeHome } from '@/lib/community-navigation';
 
 import HomepageSameAsJsonLd from '@/components/HomepageSameAsJsonLd';
 import Footer from '@/layouts/parts/Footer';
@@ -61,7 +62,8 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       document.removeEventListener('visibilitychange', ping);
     };
   }, [viewerId, socialPresence]);
-  const communityHome = pathname === '/' || (pathname === '/community' && [null,'feed','following','friends','groups','forums'].includes(new URLSearchParams(search).get('view')));
+  const welcomeHome = !session && isWelcomeHome(pathname, search);
+  const communityHome = (pathname === '/' && !welcomeHome) || (pathname === '/community' && [null,'feed','following','friends','groups','forums'].includes(new URLSearchParams(search).get('view')));
   const exploreHome = pathname === '/explore';
   const activityInbox = path === '/community/notifications' || path.startsWith('/community/notifications/');
   const hasFeedHeader = exploreHome || communityHome || pathname === '/circles';
@@ -92,13 +94,13 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
       <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
-        {!hasFeedHeader && !activityInbox && pathname !== '/command-center' && <Breadcrumbs />}
+        {!hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
         {children}
       </div>
       {communityHome || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />}
       <MobileBottomNav />
-      {!communityHome && !exploreHome && <BackToTop />}
-      {!communityHome && !activityInbox && <RecentlyVisited />}
+      {!communityHome && !exploreHome && !welcomeHome && <BackToTop />}
+      {!communityHome && !activityInbox && !welcomeHome && <RecentlyVisited />}
       {!isPending && viewerId && !['/signup', '/login'].includes(pathname.replace(/\/$/, '')) && (
         <MemberWalkthrough key={viewerId} memberId={viewerId}
           pending={'memberTourPending' in session.user && session.user.memberTourPending === true} />

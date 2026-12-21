@@ -72,7 +72,7 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/birth-chart", changefreq: "monthly", priority: 0.9, lastmod: "2026-12-01" },
   { path: "/about", changefreq: "monthly", priority: 0.7, lastmod: "2026-11-19" },
   { path: "/herbs", changefreq: "weekly", priority: 0.8, lastmod: "2026-11-19" },
-  { path: "/", changefreq: "daily", priority: 1.0, lastmod: "2026-12-01" },
+  { path: "/", changefreq: "weekly", priority: 1.0, lastmod: "2026-12-21" },
   { path: "/numerology", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },
   { path: "/runes", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },
   { path: "/compatibility", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },

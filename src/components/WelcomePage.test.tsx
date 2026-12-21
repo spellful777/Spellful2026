@@ -1,0 +1,31 @@
+import { renderToString } from 'react-dom/server';
+import { HelmetProvider } from '@dr.pogodin/react-helmet';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import WelcomePage, { welcomeDescription, welcomeTitle } from './WelcomePage';
+import { isWelcomeHome } from '@/lib/community-navigation';
+
+describe('public welcome page', () => {
+  it('server renders the welcome, discoverable tool links and search metadata without a session', () => {
+    const context: { helmet?: { title: { toString(): string }; meta: { toString(): string } } } = {};
+    const html = renderToString(<HelmetProvider context={context}><MemoryRouter>
+      <WelcomePage trackView={false} />
+    </MemoryRouter></HelmetProvider>);
+    expect(html).toContain('Find your magic.');
+    expect(html).toContain('Magic is better together.');
+    expect(html).toContain('href="/community"');
+    expect(html).toContain('href="/tarot"');
+    expect(html).toContain('href="/birth-chart"');
+    expect(html).toContain('href="/moon-calendar"');
+    expect(html).toContain('href="/learn"');
+    expect(html).toContain('/assets/media/welcome-altar.webp');
+    expect(context.helmet?.title.toString()).toContain(welcomeTitle.replace('&', '&amp;'));
+    expect(context.helmet?.meta.toString()).toContain(welcomeDescription);
+  });
+  it.each(['', '?utm_source=search', '?utm_campaign=social'])('keeps the front door public with %s', search => {
+    expect(isWelcomeHome('/', search)).toBe(true);
+  });
+  it.each(['?compose=1', '?feed=following', '?feed=explore', '?view=forums', '?filter=public'])('retains existing explicit feed and compose routes for %s', search => {
+    expect(isWelcomeHome('/', search)).toBe(false);
+  });
+});

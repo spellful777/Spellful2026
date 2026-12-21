@@ -48,7 +48,6 @@ it.each(memberRoutes)('retains %s as the return destination for a signed-out vis
 
 it.each([
   { member: true, startingPath: '/' },
-  { member: false, startingPath: '/' },
   { member: false, startingPath: '/community' },
   { member: false, startingPath: '/?feed=explore' },
   { member: true, startingPath: '/community' },
@@ -74,6 +73,7 @@ it.each([
   expect(await screen.findByText('A new moon reading')).toBeVisible();
   expect(fetch).toHaveBeenCalledWith(`/api/community/posts?filter=${forYou ? 'for-you' : 'public&kind=social'}&limit=20`, expect.anything());
   if (!member) {
+    expect(tabs.getByRole('link', { name: 'Public feed' })).toHaveAttribute('href', '/community');
     expect(screen.getByRole('link', { name: 'Spellful Social — home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Search public posts' })).toHaveAttribute('href', '/community/search');
     expect(screen.getByRole('link', { name: 'A new moon reading' })).toHaveAttribute('href', '/community/post/4');
@@ -84,6 +84,30 @@ it.each([
     expect(screen.getByRole('button', { name: 'More actions for Juniper’s Post' })).toBeEnabled();
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/account/'))).toBe(false);
   }
+});
+
+it.each(['/', '/?utm_source=search'])('welcomes a signed-out visitor at %s without fetching the timeline', async (path) => {
+  lookup.mockReturnValue({ data: null, isPending: false, error: null });
+  const fetch = vi.fn(async (_path: string) => Response.json({ posts: [], pages: 1 }));
+  vi.stubGlobal('fetch', fetch);
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
+  openPage(path);
+  expect(screen.getByRole('heading', { level: 1, name: /Find your magic.*Find your people/ })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Magic is better together.' })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Free tarot reading/ })).toHaveAttribute('href', '/tarot');
+  expect(screen.getByRole('link', { name: 'Create a free account' })).toHaveAttribute('href', '/signup?from=homepage');
+  expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
+  expect(fetch.mock.calls.some(([url]) => url.startsWith('/api/community/posts'))).toBe(false);
+  fireEvent.click(screen.getByRole('link', { name: 'Browse the public community' }));
+  expect(await screen.findByRole('navigation', { name: 'Community' })).toBeVisible();
+  expect(screen.getByText('/community', { selector: 'output' })).toBeVisible();
+});
+
+it('renders the welcome immediately while the session is pending', () => {
+  lookup.mockReturnValue({ data: null, isPending: true });
+  openPage('/');
+  expect(screen.getByRole('heading', { level: 1, name: /Find your magic.*Find your people/ })).toBeVisible();
+  expect(screen.queryByRole('navigation', { name: 'Community' })).toBeNull();
 });
 
 it('shows the Social wordmark while the session is loading', () => {

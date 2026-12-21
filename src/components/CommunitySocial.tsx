@@ -261,7 +261,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <SquarePen size={20} aria-hidden="true" />Post
     </button>}
     <nav aria-label="Community" className="home-feed-tabs feed-navigation sticky top-0 z-30 md:top-20">
-      <Link className="home-feed-link" aria-label="Public feed" aria-current={!forums && filter === 'public' ? 'page' : undefined} to={PUBLIC_FEED}>
+      <Link className="home-feed-link" aria-label="Public feed" aria-current={!forums && filter === 'public' ? 'page' : undefined} to={viewer ? PUBLIC_FEED : COMMUNITY_FEED}>
         <Globe2 aria-hidden="true" />{viewer ? 'Public' : 'Public feed'}
       </Link>
       {viewer && <>

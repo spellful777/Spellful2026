@@ -17,3 +17,13 @@ export const HOME_EXPLORE = '/?feed=explore';
 export const SPARK_COMPOSE = '/community/new?kind=spark';
 export const PUBLIC_COMPOSE = '/?compose=1';
 export const COMMUNITY_FAVORITES = '/community/bookmarks';
+
+/** The public front door, including links with campaign parameters. Explicit
+ * legacy feed, view, filter and composer URLs retain their community behavior. */
+export function isWelcomeHome(pathname: string, search = '') {
+  if (pathname !== '/') return false;
+  const params = new URLSearchParams(search);
+  const feed = params.get('feed');
+  return params.get('compose') !== '1' && feed !== 'following' && feed !== 'explore'
+    && !params.has('view') && !params.has('filter');
+}
