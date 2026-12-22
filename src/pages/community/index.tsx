@@ -8,7 +8,7 @@ import { community } from 'virtual:content';
 import { motion } from 'motion/react';
 import {
   Wand2, Layers, Moon, Leaf, Heart, BookOpen, Sparkles, Globe,
-  Bell, Bookmark, TrendingUp, MessageSquare, HelpCircle,
+  Bell, Bookmark, TrendingUp, MessageSquare,
   Lock, ChevronRight, Search, Users, Star, Building2,
 } from 'lucide-react';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
@@ -23,7 +23,6 @@ import MyCoven from '@/components/MyCoven';
 import { UsernameSetupModal } from '@/components/UsernameSetupModal';
 import { useCommunityCategories, useCommunityPosts, useCommunityNotifications, type PostFilter } from '@/hooks/useCommunity';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import FriendUpdatesFeed from '@/components/FriendUpdatesFeed';
 import SinceYouWereAwayBanner from '@/components/SinceYouWereAwayBanner';
