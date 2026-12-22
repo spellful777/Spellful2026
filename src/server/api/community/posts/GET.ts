@@ -1,4 +1,4 @@
-import { activeCircleMember, forumAllows, followsPostAuthor, postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { activeCircleMember, forumAllows, followsPostAuthor, postAudienceAllows, publicSparkAudienceAllows } from '@/server/lib/community-post-access.js';
 import { findTopic } from '@/lib/spark-topics';
 import { communityLikePreviews } from '@/server/lib/community-like-previews.js';
 import { sparkReshares } from '@/server/lib/spark-reshares.js';
@@ -45,7 +45,7 @@ export default async function handler(req: Request, res: Response) {
     categoryId = cat.id;
   }
 
-  const conditions = [eq(communityPosts.isHidden, false), postAudienceAllows(myId)];
+  const conditions = [eq(communityPosts.isHidden, false), myId ? postAudienceAllows(myId) : publicSparkAudienceAllows()];
   if (circleId !== undefined) conditions.push(eq(communityPosts.circleId, circleId));
   if (topic) conditions.push(eq(communityPosts.sparkTopic, topic), eq(communityPosts.type, 'spark'));
   if (req.query.kind === 'spark') conditions.push(eq(communityPosts.type, 'spark'));
