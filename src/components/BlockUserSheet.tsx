@@ -2,7 +2,7 @@
  * BlockUserSheet — discreet confirmation sheet for blocking a member.
  * Never uses confrontational language. Never notifies the blocked member.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { ShieldOff } from 'lucide-react';
@@ -20,25 +20,33 @@ interface BlockUserSheetProps {
 
 export function BlockUserSheet({ open, onOpenChange, displayName, userId, onBlocked }: BlockUserSheetProps) {
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [open, userId]);
 
   async function handleBlock() {
+    if (loading) return;
+    setFailed(false);
     setLoading(true);
     try {
-      await fetch('/api/community/blocks', {
+      const response = await fetch('/api/community/blocks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ userId }),
       });
-      onOpenChange(false);
-      onBlocked?.();
+      if (!response.ok || (await response.json()).blocked !== true) throw new Error('Block unconfirmed');
+    } catch {
+      setFailed(true);
+      return;
     } finally {
       setLoading(false);
     }
+    onOpenChange(false);
+    onBlocked?.();
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={next => { if (!loading) onOpenChange(next); }}>
       <SheetContent side="bottom" className="rounded-t-2xl pb-8" style={{ background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}>
         <SheetHeader className="mb-4">
           <div className="flex items-center gap-2 mb-1">
@@ -67,6 +75,7 @@ export function BlockUserSheet({ open, onOpenChange, displayName, userId, onBloc
           ))}
         </ul>
 
+        {failed && <p role="alert" className="mb-4 text-sm text-destructive">Couldn’t confirm this restriction. Please try again.</p>}
         <div className="flex gap-3">
           <Button
             variant="outline"

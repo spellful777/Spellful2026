@@ -445,6 +445,9 @@ html {
   --frame-astral-hi:      225 65% 28%;
 }
 /* ── Accessibility preferences ─────────────────────────────────────────────── */
+html[data-sensory="reduced"] *,
+html[data-sensory="reduced"] *::before,
+html[data-sensory="reduced"] *::after,
 html.reduce-motion *,
 html.reduce-motion *::before,
 html.reduce-motion *::after {

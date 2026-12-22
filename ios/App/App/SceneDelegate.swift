@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import UserNotifications
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -10,11 +11,33 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window = UIWindow(windowScene: windowScene)
         window?.rootViewController = SpellfulRootViewController()
         window?.makeKeyAndVisible()
+        openSpellfulURL(connectionOptions.urlContexts)
+        if let response = connectionOptions.notificationResponse, response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            let request = response.notification.request
+            if request.trigger is UNPushNotificationTrigger {
+                RitualSurface.open("/community/notifications")
+            } else if let route = request.content.userInfo["route"] as? String {
+                RitualSurface.open(route)
+            }
+        }
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
+    private func openSpellfulURL(_ contexts: Set<UIOpenURLContext>) {
+        for context in contexts {
+            let url = context.url
+            guard url.scheme == "spellful", let route = url.host,
+                  ["practice", "moon", "tarot", "grimoire"].contains(route),
+                  url.user == nil, url.password == nil, url.port == nil,
+                  url.query == nil, url.fragment == nil, url.path.isEmpty || url.path == "/" else { continue }
+            RitualSurface.open(route)
+            return
+        }
+    }
+
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        openSpellfulURL(URLContexts)
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 
@@ -26,7 +49,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 // WKWebView viewport metadata does not move the native view away from the
 // status bar. Constrain the bridge itself to the window's safe area.
 private final class SpellfulRootViewController: UIViewController {
-    private let bridgeController = CAPBridgeViewController()
+    private let bridgeController = SpellfulBridgeViewController()
 
     override var childForStatusBarStyle: UIViewController? { bridgeController }
     override var childForStatusBarHidden: UIViewController? { bridgeController }

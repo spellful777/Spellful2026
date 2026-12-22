@@ -2,7 +2,7 @@
   "hero": {
     "badge": "App Store Submission Kit",
     "title": "App Store Submission",
-    "subtitle": "Complete metadata, copy, and checklist for submitting Spellful to the App Store and Google Play."
+    "subtitle": "Draft listing, screenshot plan and release checks. Verify details against the selected build and store records."
   },
   "identity": {
     "appName": "Spellful: Witch Community",
@@ -16,10 +16,10 @@
     "contentRating": "Complete the Apple and Google age-rating questionnaires for community content and messaging."
   },
   "descriptions": {
-    "promotional": "Find people who share your practice. Follow friends, post a Spark, join a Coven Circle and try a seven-day ritual together.",
+    "promotional": "Start a conversation with a Spark. Meet your Coven in a weekly ritual, take a minute for guided breathing and choose what to share.",
     "short": "Share Sparks, find friends and practice together in Coven Circles.",
-    "full": "Find your magic. Find your people.\n\nSpellful is a community for witches, pagans and spiritual seekers. Read public conversations, follow people who share your interests and build your own Coven.\n\nSHARE A SPARK\nPost a photo, ask a question or share a practice. Choose a public or Coven audience and decide who can reply. Catch up with friends on Home or browse the forums for deeper discussions.\n\nPRACTICE TOGETHER\nJoin a Coven Circle or host a public discussion. Plan a gathering with an RSVP poll, or start a private group in Messages. Follow seven prompts in the weekly ritual and share a reflection if you choose. Your checklist stays on your device.\n\nKEEP A PERSONAL PRACTICE\nSave favorite posts in your Grimoire. Open My Altar for your daily horoscope and moon cycle. Explore astrology, tarot, folklore and Spellful Academy at your own pace.\n\nYOUR COMMUNITY, YOUR CHOICES\nManage your profile visibility, block accounts and report posts or replies. Contact support@spellful.com for help.\n\nSpellful Plus is an optional monthly subscription. Payment is charged to your Apple Account at confirmation. The subscription renews automatically unless canceled at least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours before that period ends. Manage or cancel in your Apple Account settings.\n\nAstrology and divination are for reflection and entertainment.\nPrivacy policy https://spellful.com/privacy\nTerms of use https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
-    "whatsNew": "Meet your community on Home, share Sparks, host circles and try a weekly ritual together."
+    "full": "Find people who share your practice. Spellful brings witches, pagans and curious seekers together for conversations, gatherings and a weekly ritual.\n\nFIND YOUR COVEN\nBrowse public discussions before joining. Follow members who share your interests and catch up with friends on Home. Post a Spark to ask a question, share a photo or describe a practice. Choose your audience and who can reply.\n\nPRACTICE TOGETHER\nJoin a Coven Circle or host a gathering with an RSVP poll. Start a private group in Messages or explore a topic in the forums.\n\nEvery week brings seven steps and a shared discussion. Light the on-screen candle for a minute of guided breathing or five minutes of quiet meditation. Your checkmarks stay on your device. Share a reflection with the group only when you choose.\n\nKEEP A GRIMOIRE\nBookmark a Spark to revisit it in your Grimoire. Save selected public tarot guides for offline reading in the installed app. The offline list excludes personal readings and private entries. Explore the moon calendar, folklore and lessons at your own pace.\n\nMAKE IT YOURS\nAdjust sound, touch feedback and motion on supported devices. Manage profile visibility, report posts or replies and block accounts. For help, contact support@spellful.com.\n\nSpellful Plus is an optional monthly subscription for profile customization. Payment is charged to your Apple Account at confirmation. The subscription renews automatically unless canceled at least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours before that period ends. Manage or cancel in your Apple Account settings.\n\nAstrology and divination are for reflection and entertainment.\nPrivacy policy https://spellful.com/privacy\nTerms of use https://www.apple.com/legal/internet-services/itunes/dev/stdeula/",
+    "whatsNew": "Share Sparks, host a gathering and try guided breathing in the weekly ritual. Save public tarot guides to read offline."
   },
   "keywords": {
     "ios": "witchcraft,spiritual,pagan,groups,friends,rituals,moon,grimoire,forums,tarot,astrology,meditation"
@@ -79,115 +79,102 @@
     {
       "id": "home",
       "screen": "Find your people",
-      "desc": "Explore Sparks from the community"
+      "desc": "Show Home with a real discussion from demo accounts."
     },
     {
       "id": "discover",
       "screen": "Build your Coven",
-      "desc": "Find members who share your interests"
+      "desc": "Open Coven → Find people and show shared interests."
     },
     {
       "id": "create",
       "screen": "Share a Spark",
-      "desc": "Choose who can see your post"
+      "desc": "Open Post and show the audience choices on a draft."
     },
     {
       "id": "forums",
-      "screen": "Join the conversation",
-      "desc": "Explore a topic in the forums"
+      "screen": "Gather in a Circle",
+      "desc": "Show a scheduled demo gathering and Discuss & RSVP."
     },
     {
       "id": "circles",
       "screen": "Practice together",
-      "desc": "Join a weekly ritual and share a reflection"
+      "desc": "Show the candle timer and weekly progress."
     },
     {
       "id": "command",
-      "screen": "Your daily practice",
-      "desc": "Open My Altar for your daily horoscope"
+      "screen": "Keep what inspires you",
+      "desc": "Show a saved Spark in My Grimoire."
     }
   ],
   "AGE_RATING": [
     {
-      "id": "violence",
-      "question": "Does the app contain cartoon, fantasy, or realistic violence?",
-      "answer": "No"
+      "id": "community",
+      "question": "User-generated content and messaging",
+      "answer": "Social posts, replies and private conversations"
     },
     {
-      "id": "mature",
-      "question": "Does the app contain mature or suggestive themes?",
-      "answer": "No"
+      "id": "controls",
+      "question": "Content and safety controls",
+      "answer": "Review filtering, reporting and blocking"
     },
     {
-      "id": "alcohol",
-      "question": "Does the app reference alcohol, tobacco, or drugs?",
-      "answer": "No"
+      "id": "themes",
+      "question": "Frequency of sensitive themes",
+      "answer": "Review editorial and community content"
     },
     {
-      "id": "gambling",
-      "question": "Does the app contain simulated gambling?",
-      "answer": "No"
+      "id": "access",
+      "question": "Web access and links",
+      "answer": "Check browser behavior on each platform"
     },
     {
-      "id": "horror",
-      "question": "Does the app contain horror or fear themes?",
-      "answer": "No — spiritual/mystical themes only"
-    },
-    {
-      "id": "medical",
-      "question": "Does the app provide unrestricted web access?",
-      "answer": "No"
+      "id": "commerce",
+      "question": "Purchases and advertising",
+      "answer": "Verify the selected build and storefront"
     }
   ],
   "CHECKLIST": [
     {
       "id": "c1",
-      "item": "Apple Developer account active ($99/yr)"
+      "item": "Verify the signed build, API deployment and supported devices."
     },
     {
       "id": "c2",
-      "item": "Google Play Developer account active ($25 one-time)"
+      "item": "Test sign-in, conversations, posting, saving and weekly practice on the installed build."
     },
     {
       "id": "c3",
-      "item": "App binary (IPA / AAB) built and signed"
+      "item": "Verify reporting, blocking and moderation response with demo data."
     },
     {
       "id": "c4",
-      "item": "App icon 1024×1024 px (no alpha, no rounded corners)"
+      "item": "Check Profile → Delete account and cancellation with a disposable account."
     },
     {
       "id": "c5",
-      "item": "Screenshots captured for all required sizes"
+      "item": "Check Plus pricing, sandbox subscription and Restore Purchases on iOS."
     },
     {
       "id": "c6",
-      "item": "Privacy policy live at spellful.com/privacy"
+      "item": "Verify permission prompts and behavior when permissions are declined."
     },
     {
       "id": "c7",
-      "item": "Support URL live and responding"
+      "item": "Check privacy disclosures, age ratings, export compliance, support and legal links."
     },
     {
       "id": "c8",
-      "item": "All metadata fields filled in App Store Connect"
+      "item": "Review the icon mask and actual screenshots for each supported platform."
     },
     {
       "id": "c9",
-      "item": "All metadata fields filled in Google Play Console"
+      "item": "Confirm listing text and enabled features match the selected archive."
     },
     {
       "id": "c10",
-      "item": "Age rating questionnaire completed on both stores"
-    },
-    {
-      "id": "c11",
-      "item": "Data safety / privacy nutrition label completed"
-    },
-    {
-      "id": "c12",
-      "item": "Test flight / internal testing build approved"
+      "item": "Test the release candidate on devices and review outstanding issues before submission."
     }
   ],
-  "footer": "This page is for internal use only and is not indexed by search engines."
+  "footer": "Planning guide only. Verify release status in each store console."
 }

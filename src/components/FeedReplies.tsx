@@ -10,12 +10,14 @@ import { ReplyGif } from './ReplyGif';
 import { useReplies, type CommunityReply } from '@/hooks/useCommunityPost';
 import type { CommunityPost, FeedReply } from '@/hooks/useCommunity';
 
-export default function FeedReplies({post, viewer, target, setTarget, close, focusInput, onPosted}: {
+export default function FeedReplies({post, viewer, target, setTarget, close, focusInput, onPosted, initialReaction}: {
+  initialReaction?: string;
   post: CommunityPost; viewer?: string; target: ReplyTarget | null;
   setTarget: (target: ReplyTarget | null) => void; close: (restoreFocus?: boolean) => void; focusInput: boolean;
   onPosted: (reply: FeedReply) => void;
 }) {
   const {replies, loading, error, reload, setReplies} = useReplies(post.id, 'chrono', viewer);
+  const [reaction, setReaction] = useState(initialReaction);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
   const field = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -58,7 +60,7 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
       <SparkCommentActions compact reply={item} locked={locked} audience={post.audience ?? null}
         allowReshares={post.allowReshares} canInteract={!!viewer}
         onQuote={() => { quoting.current = true; close(false); }}
-        onReply={() => { setTarget(item); field.current?.focus({preventScroll:true}); }}
+        onReply={() => { setReaction(undefined); setTarget(item); field.current?.focus({preventScroll:true}); }}
         onUpdate={update => setReplies(rows => rows.map(r => r.id === item.id ? {...r, ...update} : r))}/>
       {children.length > 0 && <><button className="panel-children" aria-expanded={expanded.has(item.id)} onClick={() => setExpanded(old => {
         const next = new Set(old);
@@ -82,9 +84,10 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
         : replies.length ? <ul>{groups.get(null)?.map(item => row(item))}</ul> : <p>No replies yet.</p>}</div>
       <footer>{closed || (viewer && locked) ? <p>Replies are closed for this post.</p>
         : !viewer ? <Link to={'/login?redirect=' + encodeURIComponent('/community/post/' + post.id)}>Sign in to reply</Link>
-        : <ReplyComposer postId={post.id} replyTo={target} onClear={() => setTarget(null)}
+        : <ReplyComposer initialReaction={reaction} postId={post.id} replyTo={target} onClear={() => setTarget(null)}
             fieldRef={field} canFollowUp={false} isLocked={locked} sparkAuthor={post.authorUsername ? '@' + post.authorUsername : post.authorName || 'Member'}
             onSubmitted={(_id, created) => {
+              setReaction(undefined);
               if (created) {
                 onPosted(created);
                 if (created.parentId) setExpanded(old => new Set([...old, created.parentId!]));

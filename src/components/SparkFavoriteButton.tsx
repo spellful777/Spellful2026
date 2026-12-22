@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import { useEffect, useState } from 'react';
 import { Bookmark } from 'lucide-react';
 
@@ -19,6 +20,7 @@ export function useSparkFavorite(postId: number, bookmarked: boolean, onChanged?
       });
       if (!response.ok) throw new Error('Favorite could not be saved');
       const result: { bookmarked: boolean } = await response.json();
+      if (result.bookmarked === true && !saved) feel('save');
       setSaved(result.bookmarked);
       onChanged?.(result.bookmarked);
     } catch {

@@ -7,7 +7,7 @@ import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
-import { useNavigate, Link, Navigate } from 'react-router';
+import { useLocation, useNavigate, Link, Navigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import accountWordmark from '@/assets/my-spellful-account.png';
 import { motion, useReducedMotion } from 'motion/react';
@@ -247,6 +247,13 @@ const OFFICIAL_BADGE_LABELS: Record<string, { label: string; emoji: string }> = 
 export default function AccountPage() {
   const navigate = useNavigate();
   const { session, isPending, refetch } = useSession();
+  const { hash } = useLocation();
+  const privacyTarget = hash === '#restricted-members' || hash === '#your-data';
+  useEffect(() => {
+    if (isPending || !session?.user || !privacyTarget) return;
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash, privacyTarget, isPending, session?.user.id]);
   const entitlement = useEntitlement();
   const { data: { isPlus } } = entitlement;
 
@@ -280,12 +287,7 @@ export default function AccountPage() {
 
   // Data export / deletion
   const [exportLoading, setExportLoading] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
-  const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(null);
-  const [cancelDeletionLoading, setCancelDeletionLoading] = useState(false);
+
 
   // Accessibility preferences
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -397,6 +399,8 @@ export default function AccountPage() {
     setMarketingSaving(false);
   }
   const [blockedMembers, setBlockedMembers] = useState<Array<{ id: number; blockedId: string; createdAt: string | null; name: string | null; username: string | null; image: string | null }>>([]);
+  const [blocksLoaded, setBlocksLoaded] = useState(false);
+  const [blockError, setBlockError] = useState('');
   const [blockedLoading, setBlockedLoading] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
   const [publicProfileSaved, setPublicProfileSaved] = useState(false);
@@ -663,40 +667,6 @@ export default function AccountPage() {
     }
   }
 
-  async function handleRequestDeletion() {
-    if (!deletePassword) { setDeleteError('Please enter your password.'); return; }
-    setDeleteLoading(true);
-    setDeleteError('');
-    try {
-      const res = await fetch('/api/account/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ password: deletePassword }),
-      });
-      const data = await res.json() as { ok?: boolean; scheduledDeletionAt?: string; error?: string };
-      if (data.ok) {
-        setDeletionScheduledAt(data.scheduledDeletionAt ?? null);
-        setDeleteConfirmOpen(false);
-        setDeletePassword('');
-      } else {
-        setDeleteError(data.error ?? 'Something went wrong.');
-      }
-    } finally {
-      setDeleteLoading(false);
-    }
-  }
-
-  async function handleCancelDeletion() {
-    setCancelDeletionLoading(true);
-    try {
-      await fetch('/api/account/delete', { method: 'DELETE', credentials: 'include' });
-      setDeletionScheduledAt(null);
-    } finally {
-      setCancelDeletionLoading(false);
-    }
-  }
-
   function applyAccessibility(rm: boolean, fs: 'normal' | 'large' | 'larger', hc: boolean) {
     try {
       localStorage.setItem('spellful-reduced-motion', String(rm));
@@ -824,12 +794,16 @@ export default function AccountPage() {
                 ['My Altar', '/command-center'],
                 ['Daily horoscope', '/horoscope'],
                 ['My Grimoire', '/grimoire'],
+                ['Weekly ritual', '/circles?view=practice'],
+                ['Sensory experience', '/account/sensory'],
+                ['Restricted members', '/account#restricted-members'],
+                ['Delete account', '/account/security?manage=deletion'],
               ].map(([label, path]) =>
                 <Link key={path} to={path} className="flex min-h-12 items-center justify-center rounded-xl border border-primary/25 bg-card px-2 text-center text-primary hover:border-primary">{label}</Link>)}
             </nav>
 
             {/* ── Tabs ── */}
-            <Tabs defaultValue="profile">
+            <Tabs key={hash} defaultValue={privacyTarget ? 'privacy' : 'profile'}>
               <div className="mb-6 rounded-xl border border-border bg-muted p-1">
                 <TabsList aria-label="Account settings" className="flex h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-lg p-0.5">
                   {([
@@ -1832,7 +1806,8 @@ export default function AccountPage() {
                 )}
 
                 {/* Data & Privacy */}
-                <SettingsCard>         <CardHeading icon={Download}>Your Data</CardHeading>
+                <div id="your-data" className="scroll-mt-24" />
+                <SettingsCard><CardHeading icon={Download}>Your Data</CardHeading>
                   <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Download a copy of your Spellful data including your profile, posts, and Coven connections.
                   </p>
@@ -1841,54 +1816,14 @@ export default function AccountPage() {
                   </Button>
                 </SettingsCard>
 
-                {/* Account Deletion */}
                 <SettingsCard>
-                  <CardHeading icon={AlertTriangle}>Delete Account</CardHeading>
-                  {deletionScheduledAt ? (
-                    <div className="space-y-3">
-                      <div className="p-3 rounded-xl text-sm" style={{ background: 'hsl(var(--destructive) / 0.1)', border: '1px solid hsl(var(--destructive) / 0.3)', color: 'hsl(var(--destructive))' }}>
-                        Your account is scheduled for deletion on <strong>{new Date(deletionScheduledAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>. You can cancel before then.
-                      </div>
-                      <Button onClick={handleCancelDeletion} disabled={cancelDeletionLoading} variant="outline" className="text-sm">
-                        {cancelDeletionLoading ? 'Cancelling…' : 'Cancel deletion'}
-                      </Button>
-                    </div>
-                  ) : deleteConfirmOpen ? (
-                    <div className="space-y-3">
-                      <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        Your account will be permanently deleted after a 30-day grace period. Enter your password to confirm.
-                      </p>
-                      <Input
-                        type="password"
-                        placeholder="Your current password"
-                        value={deletePassword}
-                        onChange={e => setDeletePassword(e.target.value)}
-                        className="bg-muted border-border"
-                      />
-                      {deleteError && <p className="text-xs text-destructive">{deleteError}</p>}
-                      <div className="flex gap-2">
-                        <Button onClick={handleRequestDeletion} disabled={deleteLoading}
-                          className="text-sm bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                          {deleteLoading ? 'Confirming…' : 'Confirm deletion'}
-                        </Button>
-                        <Button variant="outline" onClick={() => { setDeleteConfirmOpen(false); setDeletePassword(''); setDeleteError(''); }} className="text-sm">
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        Permanently delete your account and all associated data. This cannot be undone after the 30-day grace period.
-                      </p>
-                      <Button onClick={() => setDeleteConfirmOpen(true)} variant="outline"
-                        className="text-sm text-destructive border-destructive/30 hover:bg-destructive/10">
-                        Request account deletion
-                      </Button>
-                    </div>
-                  )}
+                  <CardHeading icon={AlertTriangle}>Delete account</CardHeading>
+                  <Link to="/account/security?manage=deletion" className="inline-flex min-h-11 items-center text-sm text-primary underline">
+                    Request deletion or cancel a scheduled deletion
+                  </Link>
                 </SettingsCard>
 
+                <div id="restricted-members" className="scroll-mt-24" />
                 {/* Restricted Members */}
                 <SettingsCard>
                   <CardHeading icon={ShieldOff}>Restricted Members</CardHeading>
@@ -1896,19 +1831,23 @@ export default function AccountPage() {
                     Members you've restricted cannot message you, view your profile, or interact with your content. They are not notified.
                   </p>
 
-                  {/* Load on tab focus */}
+                  {blockError && <p role="alert" className="mb-2 text-sm text-destructive">{blockError}</p>}
                   {blockedMembers.length === 0 && !blockedLoading && (
                     <button
                       className="text-xs underline mb-3"
                       style={{ color: 'hsl(var(--primary))' }}
                       onClick={async () => {
                         setBlockedLoading(true);
+                        setBlockError('');
                         try {
                           const r = await fetch('/api/blocks', { credentials: 'include' });
-                          if (r.ok) {
-                            const data = await r.json() as { blocks: typeof blockedMembers };
-                            setBlockedMembers(data.blocks);
-                          }
+                          if (!r.ok) throw Error();
+                          const data = await r.json() as { blocks: typeof blockedMembers };
+                          if (!Array.isArray(data.blocks)) throw Error();
+                          setBlockedMembers(data.blocks);
+                          setBlocksLoaded(true);
+                        } catch {
+                          setBlockError('Couldn’t load restricted members. Please try again.');
                         } finally { setBlockedLoading(false); }
                       }}
                     >
@@ -1920,7 +1859,7 @@ export default function AccountPage() {
                     <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>Loading…</p>
                   )}
 
-                  {!blockedLoading && blockedMembers.length === 0 && (
+                  {blocksLoaded && !blockError && !blockedLoading && blockedMembers.length === 0 && (
                     <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       You haven't restricted any members.
                     </p>
@@ -1957,13 +1896,17 @@ export default function AccountPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={unblockingId === b.blockedId}
-                          className="text-xs h-7 shrink-0"
+                          disabled={unblockingId !== null}
+                          className="text-xs min-h-11 shrink-0"
                           onClick={async () => {
                             setUnblockingId(b.blockedId);
+                            setBlockError('');
                             try {
-                              await fetch(`/api/blocks/${b.blockedId}`, { method: 'DELETE', credentials: 'include' });
+                              const response = await fetch(`/api/blocks/${encodeURIComponent(b.blockedId)}`, { method: 'DELETE', credentials: 'include' });
+                              if (!response.ok || (await response.json()).ok !== true) throw Error();
                               setBlockedMembers((prev) => prev.filter((x) => x.id !== b.id));
+                            } catch {
+                              setBlockError('Couldn’t confirm removal of this restriction. Please try again.');
                             } finally { setUnblockingId(null); }
                           }}
                         >

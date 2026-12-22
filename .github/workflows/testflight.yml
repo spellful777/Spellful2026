@@ -1,8 +1,5 @@
 name: Upload Spellful to TestFlight
 on:
-  push:
-    branches: [release/ios-live-20261202]
-    paths: ['.github/workflows/testflight.yml']
   workflow_dispatch:
     inputs:
       build_number:
@@ -14,12 +11,12 @@ permissions:
 concurrency: spellful-testflight
 jobs:
   upload:
-    if: github.ref == 'refs/heads/release/ios-live-20261202' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[testflight]'))
+    if: github.ref == 'refs/heads/codex/godaddy-production-start' && github.event_name == 'workflow_dispatch'
     environment: testflight
     runs-on: macos-26-intel
     timeout-minutes: 90
     env:
-      BUILD_NUMBER: ${{ inputs.build_number || '18' }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
       IOS_RELEASE_TARGET: production
       VITE_IOS_API_ORIGIN: https://spellful.com
     steps:
@@ -28,11 +25,17 @@ jobs:
           DIST_P12: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
           DIST_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
           DIST_PROFILE: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+          WIDGET_PROFILE: ${{ secrets.IOS_WIDGET_STORE_PROFILE_BASE64 }}
+          WATCH_PROFILE: ${{ secrets.IOS_WATCH_STORE_PROFILE_BASE64 }}
         run: |
           : "${DIST_P12:?Set IOS_DISTRIBUTION_P12_BASE64}"
           : "${DIST_PASSWORD:?Set IOS_DISTRIBUTION_P12_PASSWORD}"
           : "${DIST_PROFILE:?Set IOS_APP_STORE_PROFILE_BASE64}"
+          : "${WIDGET_PROFILE:?Set IOS_WIDGET_STORE_PROFILE_BASE64}"
+          : "${WATCH_PROFILE:?Set IOS_WATCH_STORE_PROFILE_BASE64}"
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -51,6 +54,7 @@ jobs:
         run: node scripts/app-store-metadata-status.mjs
       - name: Verify supported Apple build tools
         run: |
+          xcrun --sdk watchos --show-sdk-path || xcodebuild -downloadPlatform watchOS
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           python3 - <<'PY'
@@ -76,16 +80,16 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
-          import { readFileSync, writeFileSync } from 'node:fs';
+          import { readFileSync } from 'node:fs';
           import { restoreHostedBuild } from './scripts/hosted-build.mjs';
           const saved = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
-          const expected = {
-            revision: '72c4ae72a22f985cdcb77936bcf35290ffdabd43',
-            packageSha256: '5b4306545f1d9623dd91cfd21f8992062b2c39ff64da25f4916514dd9bf8b1db'
-          };
-          assert.deepEqual({ revision: saved.sourceRevision, packageSha256: saved.sha256 }, expected);
+          assert.match(saved.sourceRevision, /^[a-f0-9]{40}$/);
+          assert.match(saved.sha256, /^[a-f0-9]{64}$/);
+          // restoreHostedBuild checks every compiler input and the archive digest.
           assert.equal(restoreHostedBuild(), true);
-          writeFileSync('dist/client/spellful-build.json', JSON.stringify(expected) + '\n');
+          const expected = {revision: process.env.GITHUB_SHA, packageSha256: saved.sha256};
+          const marker = JSON.parse(readFileSync('dist/client/spellful-build.json', 'utf8'));
+          assert.deepEqual(marker, expected);
           JS
           npx cap sync ios
           cmp dist/client/spellful-build.json ios/App/App/public/spellful-build.json
@@ -100,6 +104,8 @@ jobs:
           DIST_P12: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
           DIST_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
           DIST_PROFILE: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+          WIDGET_PROFILE: ${{ secrets.IOS_WIDGET_STORE_PROFILE_BASE64 }}
+          WATCH_PROFILE: ${{ secrets.IOS_WATCH_STORE_PROFILE_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -112,24 +118,13 @@ jobs:
           trap 'security delete-keychain "$keychain" >/dev/null 2>&1 || true; rm -f "$key"; rm -rf "$signing_dir"' EXIT
           printf '%s' "$DIST_P12" | base64 -D > "$signing_dir/distribution.p12"
           printf '%s' "$DIST_PROFILE" | base64 -D > "$signing_dir/distribution.mobileprovision"
-          unset DIST_P12 DIST_PROFILE
-          security cms -D -i "$signing_dir/distribution.mobileprovision" -o "$signing_dir/profile.plist"
-          profile_uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$signing_dir/profile.plist")
-          python3 - "$signing_dir/profile.plist" <<'PY'
-          import os, plistlib, sys
-          with open(sys.argv[1], "rb") as source:
-              profile = plistlib.load(source)
-          entitlements = profile["Entitlements"]
-          if (os.environ["ASC_TEAM"] not in profile["TeamIdentifier"]
-              or entitlements.get("application-identifier") != os.environ["ASC_TEAM"] + ".com.spellful.app"
-              or entitlements.get("get-task-allow")
-              or "ProvisionedDevices" in profile
-              or profile.get("ProvisionsAllDevices")):
-              raise SystemExit("Use an App Store Connect profile for com.spellful.app and the configured team.")
-          PY
-          profile_dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-          mkdir -p "$profile_dir"
-          cp "$signing_dir/distribution.mobileprovision" "$profile_dir/$profile_uuid.mobileprovision"
+          printf '%s' "$WIDGET_PROFILE" | base64 -D > "$signing_dir/widget.mobileprovision"
+          printf '%s' "$WATCH_PROFILE" | base64 -D > "$signing_dir/watch.mobileprovision"
+          unset DIST_P12 DIST_PROFILE WIDGET_PROFILE WATCH_PROFILE
+          for target in distribution widget watch; do
+            security cms -D -i "$signing_dir/$target.mobileprovision" -o "$signing_dir/$target.plist"
+          done
+          python3 scripts/ios-prepare-companions.py "$signing_dir"
           keychain_password=$(openssl rand -hex 32)
           security create-keychain -p "$keychain_password" "$keychain"
           security set-keychain-settings -lut 7200 "$keychain"
@@ -138,7 +133,7 @@ jobs:
           unset DIST_PASSWORD
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain"
-          export PROFILE_UUID="$profile_uuid"
+          export PROFILE_MAP="$signing_dir/profiles.json"
           python3 - "$key" <<'PY'
           import os, sys
           from pathlib import Path
@@ -155,8 +150,13 @@ jobs:
           unset ASC_P8
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY" -authenticationKeyIssuerID "$ASC_ISSUER")
           archive="$RUNNER_TEMP/Spellful.xcarchive"
-          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive" DEVELOPMENT_TEAM="$ASC_TEAM" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$profile_uuid" CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
-          app="$archive/Products/Applications/App.app"
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme SpellfulWithCompanions -configuration Release -destination 'generic/platform=iOS' -archivePath "$archive" DEVELOPMENT_TEAM="$ASC_TEAM" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          app="$archive/Products/Applications/SpellfulWithCompanions.app"
+          test -f "$app/PlugIns/SpellfulWidgets.appex/SpellfulWidgets"
+          test -f "$app/Watch/SpellfulWatch.app/SpellfulWatch"
+          for child in "$app/PlugIns/SpellfulWidgets.appex" "$app/Watch/SpellfulWatch.app"; do
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$child/Info.plist")" = "$BUILD_NUMBER"
+          done
           /usr/bin/codesign --verify --deep --strict "$app"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$BUILD_NUMBER"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = 'com.spellful.app'
@@ -165,10 +165,12 @@ jobs:
           cmp ios/App/App/public/ios-release.json "$app/public/ios-release.json"
           test -f "$app/PrivacyInfo.xcprivacy"
           python3 - <<'PY'
-          import os, plistlib
+          import json, os, plistlib
+          with open(os.environ['PROFILE_MAP']) as file:
+              profiles = json.load(file)
           for destination in ('export', 'upload'):
               with open(os.path.join(os.environ['RUNNER_TEMP'], destination + '.plist'), 'wb') as f:
-                  plistlib.dump(dict(method='app-store-connect',destination=destination,teamID=os.environ['ASC_TEAM'],signingStyle='manual',signingCertificate='Apple Distribution',provisioningProfiles={'com.spellful.app':os.environ['PROFILE_UUID']},manageAppVersionAndBuildNumber=False,testFlightInternalTestingOnly=False),f)
+                  plistlib.dump(dict(method='app-store-connect',destination=destination,teamID=os.environ['ASC_TEAM'],signingStyle='manual',signingCertificate='Apple Distribution',provisioningProfiles=profiles,manageAppVersionAndBuildNumber=False,testFlightInternalTestingOnly=False),f)
           PY
           xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/ipa" "${auth[@]}"
           xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$RUNNER_TEMP/upload.plist" -exportPath "$RUNNER_TEMP/upload" "${auth[@]}"

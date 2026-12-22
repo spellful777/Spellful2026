@@ -20,6 +20,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   'moon':              'Moon',
   'phases':            'Phases',
   'herbs':             'Herbs & Crystals',
+  'sensory':           'Sensory experience',
   'grimoire':          'My Grimoire',
   'spells':            'Spell Library',
   'learn':             'Spellful Academy',

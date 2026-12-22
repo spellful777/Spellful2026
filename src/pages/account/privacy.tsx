@@ -399,7 +399,7 @@ export default function PrivacySanctuaryPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <Link to="/account" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+                <Link to="/account#restricted-members" className="inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline">
                   <span>{pg.sections.blocked.manageLink}</span>
                 </Link>
               </CardContent>
@@ -412,9 +412,9 @@ export default function PrivacySanctuaryPage() {
                   <Badge variant="outline" className="text-xs shrink-0 mt-0.5">{pg.sections.dataRights.badge}</Badge>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     <span>You can </span>
-                    <Link to="/account" className="text-primary hover:underline">{pg.sections.dataRights.downloadLink}</Link>
+                    <Link to="/account#your-data" className="text-primary hover:underline">{pg.sections.dataRights.downloadLink}</Link>
                     <span> or </span>
-                    <Link to="/account" className="text-primary hover:underline">{pg.sections.dataRights.deletionLink}</Link>
+                    <Link to="/account/security?manage=deletion" className="text-primary hover:underline">{pg.sections.dataRights.deletionLink}</Link>
                     <span> at any time from Account Settings. Read our </span>
                     <Link to="/privacy" className="text-primary hover:underline">{pg.sections.dataRights.privacyLink}</Link>
                     <span> to learn exactly what we collect and how long we keep it.</span>

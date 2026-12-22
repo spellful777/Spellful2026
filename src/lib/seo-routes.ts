@@ -41,6 +41,7 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/account/edit-profile", changefreq: "monthly", priority: 0.5 },
   { path: "/account/security", changefreq: "monthly", priority: 0.5 },
   { path: "/account/astrology", changefreq: "monthly", priority: 0.5 },
+  { path: "/account/sensory", changefreq: "monthly", priority: 0.5 },
   { path: "/account/accessibility", changefreq: "monthly", priority: 0.5 },
   { path: "/account/account-type", changefreq: "monthly", priority: 0.5 },
   { path: "/sanctuary", changefreq: "monthly", priority: 0.8 },

@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import { defaultReadingAudience, readingTopic } from '@/lib/spark-reading';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { isOwlReport } from '@/lib/spellful-owl';
@@ -193,6 +194,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
         return;
       }
       if (!response.ok || typeof result.id !== 'number' || !Number.isSafeInteger(result.id) || result.id < 1) throw new Error(result.error ?? 'Couldn’t publish your Post.');
+      feel('post');
       didPublish.current = true;
       markSubmitted();
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }

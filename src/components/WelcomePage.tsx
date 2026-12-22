@@ -79,6 +79,7 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
             <Link className="welcome-button welcome-button-primary" to={signup} onClick={signupClick}>Create a free account <ArrowRight aria-hidden="true" /></Link>
             <Link className="welcome-button welcome-button-secondary" to={COMMUNITY_FEED}>Browse the public community</Link>
           </div>
+          <Link className="welcome-text-link" to="/circles?view=practice">Try this week’s ritual <ArrowRight aria-hidden="true" /></Link>
           <p className="welcome-note">No ads. No credit card required.</p>
           <a className="welcome-text-link" href="#explore">Explore free tools <ArrowDown aria-hidden="true" /></a>
         </div>

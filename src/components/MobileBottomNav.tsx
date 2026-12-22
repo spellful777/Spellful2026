@@ -1,3 +1,4 @@
+import { tabFeedback } from './FeedRefresh';
 import { Link, useLocation } from 'react-router';
 import { useSession } from '@/lib/auth/auth-client';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
@@ -10,7 +11,7 @@ export default function MobileBottomNav() {
   const summary = useSocialSummary(Boolean(session));
   const active = mobileDestination(pathname, search);
 
-  return <nav aria-label="Mobile bottom navigation" aria-hidden={isPending || undefined}
+  return <nav onClick={tabFeedback} aria-label="Mobile bottom navigation" aria-hidden={isPending || undefined}
     data-home-palette={active === 'Home' || undefined}
     className="fixed inset-x-0 bottom-0 z-50 grid min-h-14 grid-cols-5 border-t border-primary/20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
     {!isPending && MEMBER_TABS.map(({ label, href, Icon, private: authRequired }) => {

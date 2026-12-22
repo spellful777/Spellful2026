@@ -42,7 +42,10 @@ async function deliver(transaction: Transaction): Promise<PurchaseResult> {
   if (!transaction.jwsRepresentation) return failure('NO_SIGNED_TRANSACTION');
   const result = await verifyWithServer(transaction.jwsRepresentation);
   if (result.ok && transaction.needsFinish) {
-    await NativePurchases.finishTransaction({ transactionId: transaction.transactionId });
+    // The server has recorded this transaction. If StoreKit cannot finish it
+    // yet, the existing unfinished-purchase pass will retry on the next visit.
+    try { await NativePurchases.finishTransaction({ transactionId: transaction.transactionId }); }
+    catch { /* Keep the verified entitlement. */ }
   }
   return result;
 }
@@ -74,7 +77,8 @@ export async function restorePurchases(): Promise<PurchaseResult> {
     }
     return result;
   } catch (error) {
-    return failure(String(error));
+    const message = String(error);
+    return failure(/cancelled|canceled|SKErrorDomain error 2/i.test(message) ? 'USER_CANCELLED' : message);
   }
 }
 

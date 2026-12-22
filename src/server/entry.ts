@@ -27,6 +27,7 @@ import account__astrology__patch from "./api/account/astrology/PATCH";
 import account__avatar__post from "./api/account/avatar/POST";
 import { readAvatar } from "./lib/avatar-upload";
 import account__avatar__default__post from "./api/account/avatar/default/POST";
+import account__delete__get from "./api/account/delete/GET";
 import account__delete__delete from "./api/account/delete/DELETE";
 import account__delete__post from "./api/account/delete/POST";
 import account__email_consent__get from "./api/account/email-consent/GET";
@@ -306,6 +307,7 @@ import profile__username__guestbook__post from "./api/profile/[username]/guestbo
 import profile__username__identity__get from "./api/profile/[username]/identity/GET";
 import profile__username__milestones__get from "./api/profile/[username]/milestones/GET";
 import profile__username__soundscapes__get from "./api/profile/[username]/soundscapes/GET";
+import push__apple__post from "./api/push/apple/POST";
 import push__subscribe__post from "./api/push/subscribe/POST";
 import push__test__post from "./api/push/test/POST";
 import push__vapid_key__get from "./api/push/vapid-key/GET";
@@ -355,7 +357,7 @@ import { startMomentsScheduler } from "./lib/moments-scheduler";
 import { isUtilityRequest, publicSitemapRoutes } from "./public-sitemap";
 import { canonicalSiteOrigin } from "../lib/og-meta";
 import {
-	loadAdSenseRuntimeConfig,
+	EMPTY_ADSENSE_RUNTIME_CONFIG,
 	resolveAdSenseTextFile,
 	type AdSenseRuntimeConfig,
 } from "./adsense-manifest";
@@ -727,6 +729,7 @@ app.patch("/api/account/astrology", account__astrology__patch);
 app.post("/api/account/avatar", uploadLimiter, account__avatar__post);
 app.get("/airo-assets/uploads/avatars/:filename", readAvatar);
 app.post("/api/account/avatar/default", account__avatar__default__post);
+app.get("/api/account/delete", account__delete__get);
 app.delete("/api/account/delete", account__delete__delete);
 app.post("/api/account/delete", sensitiveAccountLimiter, account__delete__post);
 app.get("/api/account/email-consent", account__email_consent__get);
@@ -1021,6 +1024,7 @@ app.post("/api/profile/:username/guestbook", profile__username__guestbook__post)
 app.get("/api/profile/:username/identity", profile__username__identity__get);
 app.get("/api/profile/:username/milestones", profile__username__milestones__get);
 app.get("/api/profile/:username/soundscapes", profile__username__soundscapes__get);
+app.post("/api/push/apple", push__apple__post);
 app.post("/api/push/subscribe", push__subscribe__post);
 app.post("/api/push/test", push__test__post);
 app.get("/api/push/vapid-key", push__vapid_key__get);
@@ -1219,7 +1223,8 @@ const _isBuiltBundle = import.meta.url.includes("/dist/");
 if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const __dirname = dirname(fileURLToPath(import.meta.url));
 	const clientDir = join(__dirname, "client");
-	const adSenseRuntimeConfig = loadAdSenseRuntimeConfig(__dirname);
+	// Spellful is ad-free. Do not inject a host-supplied ad script or seller list.
+	const adSenseRuntimeConfig = EMPTY_ADSENSE_RUNTIME_CONFIG;
 	const indexNowKey = loadIndexNowKey(__dirname);
 
 	registerAdSenseTextRoutes(app, adSenseRuntimeConfig);

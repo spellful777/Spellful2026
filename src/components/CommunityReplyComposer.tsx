@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { isOwlReport } from '@/lib/spellful-owl';
 import type { FeedReply } from '@/hooks/useCommunity';
@@ -28,6 +29,7 @@ export function CommentHandle({ name }: { name: string }) {
 }
 
 type ReplyComposerProps = {
+  initialReaction?: string;
   postId: number;
   replyTo: ReplyTarget | null;
   sparkAuthor?: string;
@@ -45,6 +47,7 @@ export function ReplyComposer(props: ReplyComposerProps) {
 }
 
 function ReplyDraft({
+  initialReaction,
   postId,
   replyTo,
   onClear,
@@ -80,7 +83,9 @@ function ReplyDraft({
     let draft;
     try { draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch { /* optional storage */ }
     photos.restoreReady(draft?.photos);
-    setBody(draft?.body || ''); setGifUrl(commentGifUrl(draft?.gifUrl)); setRemovedPreview(draft?.removedPreview || null); setLoadedKey(draftKey);
+    const restored = draft?.body || '';
+    setBody(initialReaction ? [restored, initialReaction].filter(Boolean).join(' ') : restored);
+    setGifUrl(commentGifUrl(draft?.gifUrl)); setRemovedPreview(draft?.removedPreview || null); setLoadedKey(draftKey);
   }, [draftKey]);
   useEffect(() => {
     if (!draftKey || draftKey !== loadedKey) return;
@@ -117,6 +122,7 @@ function ReplyDraft({
       setGifOpen(false);
       setFollowUp(false);
       if (created.privateReport) { navigate('/community/notifications'); return; }
+      if (Number.isSafeInteger(created.id) && created.id > 0) feel('post');
       onSubmitted(created.id, created.reply);
       onClear();
     } catch (failure) {

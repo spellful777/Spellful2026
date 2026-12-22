@@ -1,3 +1,4 @@
+import { feel } from '@/lib/sensory';
 import { inboxFlag } from '@/lib/inbox-flag';
 import { parseInboxGroups, type GroupSummary } from '@/lib/inbox-groups';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -1151,6 +1152,7 @@ export default function MessagesPage() {
       });
       if (res.ok) {
         const data = await res.json() as { messageId?: number };
+        if (data.messageId && Number.isSafeInteger(data.messageId) && data.messageId > 0) feel('message');
         const optimistic: GroupMessage = {
           id: data.messageId ?? Date.now(),
           groupId: activeGroupId,
@@ -1803,6 +1805,7 @@ export default function MessagesPage() {
       });
       if (res.ok) {
         if (action === 'accept') {
+          feel('invite');
           setCovenStatus('accepted');
           setIsCoven(true);
         } else {
@@ -2216,6 +2219,7 @@ export default function MessagesPage() {
           setSendError('Message was not delivered.');
           return;
         }
+        feel('message');
         const text = draft.trim();
         setDraft('');
         setReplyTo(null);
