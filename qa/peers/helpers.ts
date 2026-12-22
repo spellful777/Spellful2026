@@ -11,7 +11,8 @@ export function fixture(name:string):string{
 export function target(){
  const url=new URL(fixture('BASE_URL'));
  const local=['localhost','127.0.0.1'].includes(url.hostname);
- if(!local&&!(url.protocol==='https:'&&['avh0nx8j7l.c39.airoapp.ai','staging.spellful.com'].includes(url.host)))throw Error('Non-production only');
+ if(!['http:','https:'].includes(url.protocol))throw Error('Expected a test web origin');
+ if(!local&&!(url.protocol==='https:'&&['staging.spellful.com'].includes(url.host)))throw Error('Non-production only');
  if(fixture('SYNTHETIC_ONLY')!=='yes'||url.username||url.password||url.search||url.hash||url.pathname!=='/')throw Error('Explicit isolated synthetic deployment required');
  return url.origin;
 }

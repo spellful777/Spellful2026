@@ -51,8 +51,8 @@ beforeEach(()=>{
     INSERT INTO user(id) VALUES ('sender'),('recipient'),('other');
     INSERT INTO group_members (user_id,group_id) VALUES ('sender',1);
     INSERT INTO group_invitations VALUES (1,'recipient','sender','pending');
-    CREATE TABLE message_reports(id INTEGER PRIMARY KEY, reported_user_id TEXT,status TEXT, reviewed_by TEXT,reviewed_at TEXT);
-    INSERT INTO message_reports VALUES(1,'sender','pending',NULL,NULL);
+    CREATE TABLE message_reports(id INTEGER PRIMARY KEY, reported_user_id TEXT,status TEXT, reviewed_by TEXT,reviewed_at TEXT,created_at TEXT);
+    INSERT INTO message_reports VALUES(1,'sender','pending',NULL,NULL,CURRENT_TIMESTAMP);
   `);
   mocks.execute.mockImplementation(async (query:SQL)=>{
     const built=dialect.sqlToQuery(query);

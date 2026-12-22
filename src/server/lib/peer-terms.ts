@@ -28,7 +28,7 @@ export async function peerTermsGuard(req:Request,res:Response,next:NextFunction)
  if(!id)return res.sendStatus(401);
  if(!await accepted(id))return res.status(428).json({error:'Review and accept the Terms and Community Rules before contributing.',version:peerVersion});
  const b=req.body??{};
- if(blockedText(b.bio,b.name,b.description,b.text,b.content,b.review,b.caption))
+ if(blockedText(b.bio,b.name,b.description,b.text,b.content,b.review,b.caption,b.title,b.body,b.username,b.location,b.witchPath))
    return res.status(422).json({error:filterMessage});
  next();
 }

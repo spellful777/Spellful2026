@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
@@ -387,7 +388,16 @@ if (corsOrigins.length === 0) {
   corsOrigins.push("*");
 }
 
+function cleanApiSource(){
+  try{
+    const options={encoding:'utf8',stdio:'pipe'} as const;
+    if(execFileSync('git',['status','--porcelain','--','src','vite.config.ts','package-lock.json'],options).trim())return null;
+    const revision=execFileSync('git',['rev-parse','HEAD'],options).trim();
+    return /^[a-f0-9]{40}$/.test(revision)?revision:null;
+  }catch{return null}
+}
 export default defineConfig(({ isSsrBuild }) => ({
+  define:{__SPELLFUL_API_REVISION__:JSON.stringify(isSsrBuild?cleanApiSource():null)},
   envPrefix: ["VITE_", "SITE_"],
 
   plugins: [

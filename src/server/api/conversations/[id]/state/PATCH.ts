@@ -10,7 +10,8 @@ import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import { conversationUserState } from '@/server/db/schema.js';
-import { eq, and } from 'drizzle-orm';
+import {safetyCount} from '@/server/lib/peer-metrics.js';
+import { eq, and, sql } from 'drizzle-orm';
 
 export default async function handler(req: Request<{ id: string }>, res: Response) {
   if (req.body?.clearHistory === true) return clearConversation(req, res);
@@ -44,9 +45,16 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return res.status(400).json({ error: 'No state fields provided' });
   }
 
-  await db.insert(conversationUserState)
-    .values({ userId: myId, conversationId: convId, ...updates })
-    .onDuplicateKeyUpdate({ set: updates });
+  const muted=await db.transaction(async tx=>{
+    await tx.execute(sql`SELECT id FROM conversations WHERE id=${convId} FOR UPDATE`);
+    const [before]=await tx.select({muted:conversationUserState.isMuted}).from(conversationUserState)
+      .where(and(eq(conversationUserState.userId,myId),eq(conversationUserState.conversationId,convId))).limit(1).for('update');
+    await tx.insert(conversationUserState)
+      .values({ userId: myId, conversationId: convId, ...updates })
+      .onDuplicateKeyUpdate({ set: updates });
+    return updates.isMuted===true&&!before?.muted;
+  });
+  if(muted)safetyCount('mute_saved','inbox');
 
   // Return the full current state
   const [state] = await db

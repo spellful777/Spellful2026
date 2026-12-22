@@ -27,9 +27,11 @@ export default async function handler(req: Request, res: Response) {
 
     if(result.affectedRows && status==='accepted'){
       const me=session.user.id;
-      productCount(me,'coven_request_accepted','profile');
       void db.select({sender:covenConnections.requesterId}).from(covenConnections).where(ownedRequest).limit(1)
-        .then(([row])=>{if(row)reciprocal(row.sender,me)}).catch(()=>{});
+         .then(([row])=>{if(row){
+          productCount(row.sender,'coven_request_accepted','profile');
+          void reciprocal(row.sender,me);
+        }}).catch(()=>{});
     }
     res.json({ ok: true });
   } catch (err) {
