@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-const { nativeRequest } = vi.hoisted(() => ({ nativeRequest: vi.fn() }));
+const { nativeRequest, platform } = vi.hoisted(() => ({ nativeRequest: vi.fn(), platform: vi.fn() }));
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { getPlatform: () => 'ios' },
+  Capacitor: { getPlatform: platform },
   CapacitorHttp: { request: nativeRequest },
 }));
 
@@ -12,7 +12,8 @@ afterEach(() => {
   nativeRequest.mockReset();
 });
 
-it('uses the same native transport for email sign-in and session lookup', async () => {
+it.each(['ios', 'android'])('uses the same native transport for sign-in and session lookup on %s', async os => {
+  platform.mockReturnValue(os);
   const originalFetch = vi.fn();
   vi.stubGlobal('fetch', originalFetch);
   nativeRequest.mockResolvedValue({
@@ -99,4 +100,19 @@ it('uses the sign-in session for member actions and isolates third-party URLs', 
   expect(nativeRequest).toHaveBeenCalledTimes(7);
   expect(browser).toHaveBeenCalledTimes(1);
   for (const [req] of nativeRequest.mock.calls) expect(req.url).toMatch(/^https:\/\/spellful\.com\/api\//);
+});
+
+it('uses the Android sign-in session for purchase verification and Plus access', async () => {
+  platform.mockReturnValue('android');
+  vi.stubGlobal('fetch', vi.fn());
+  nativeRequest.mockResolvedValue({ status: 200, headers: { 'content-type': 'application/json' }, data: {} });
+  await import('../native-api');
+  const body = JSON.stringify({ purchaseToken: 'test-token' });
+  await fetch('/api/plus/verify-google', { method: 'POST', body });
+  await fetch('/api/plus/entitlement');
+  expect(nativeRequest.mock.calls.map(([request]) => [request.method, request.url])).toEqual([
+    ['POST', 'https://spellful.com/api/plus/verify-google'],
+    ['GET', 'https://spellful.com/api/plus/entitlement'],
+  ]);
+  expect(nativeRequest.mock.calls[0][0].data).toBe(body);
 });

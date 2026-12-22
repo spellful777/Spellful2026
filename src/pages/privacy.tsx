@@ -39,6 +39,8 @@ If you enable iPhone alerts for Coven invitations and replies, our server associ
 
 ## Website, usage and service providers
 
+Google Play processes Android purchases and payment details. Spellful sends Google an account identifier when you start a purchase. Our server uses the purchase token to verify the subscription with Google and stores a fingerprint of that token, your Spellful account ID, subscription status, expiry, verification time and whether the purchase was a test. Google sends updates so we can reflect renewals, refunds and other subscription changes.
+
 We use cookies for sign-in and local storage for preferences and recent pages. Our servers process IP addresses, browser details and activity such as sign-ins and visits to support security and online status. Service providers can receive information needed to host Spellful, deliver email or verification codes and provide features you request. Loading fonts from Google also sends your browser’s request to Google.
 
 With your website analytics opt-in, Spellful measures discovery, requests, replies and connection milestones during the first 14 days after verification. We use a temporary account flag to prevent duplicate milestones. Aggregate counters exclude text, handles, account identifiers and search terms. Revoking the choice stops optional measurement. It cannot reverse anonymous totals. We keep separate operational safety counters for reports, blocks, mutes and response times.
@@ -91,6 +93,12 @@ Our Services are hosted in the United States and intended for use by individuals
 
 We will post any adjustments to the Privacy Notice on this page, and the revised version will be effective when it is posted. If we make material changes, we may notify you via a notice posted on our website or another method. We encourage you to read this Privacy Notice periodically to stay up to date about our privacy practices.
 
+## Account deletion
+
+You can request deletion of your Spellful account from the [account settings on our website](https://spellful.com/account) or in the app. Open the Privacy section and choose Delete Account. If you cannot sign in, [email the privacy team to request account deletion](mailto:legal@spellful.com?subject=Spellful%20account%20deletion). The app explains a 30-day cancellation period. After that period, the account becomes eligible for the scheduled deletion process.
+
+Cancel a Google Play subscription in [Google Play subscriptions](https://play.google.com/store/account/subscriptions). Cancel an App Store subscription in your Apple subscription settings. Deleting your Spellful account and canceling a store subscription are separate actions.
+
 ## Contact Us
 
 For questions about this notice, help with your account, or requests about your information, email <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
@@ -100,7 +108,7 @@ Last updated December 21, 2026
 
 const components = {
   h1: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h1 className="text-2xl font-bold mt-8 mb-4" {...props} />,
-  h2: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="text-xl font-bold mt-8 mb-3" {...props} />,
+  h2: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h2 id={props.children === 'Account deletion' ? 'delete-account' : undefined} className="text-xl font-bold mt-8 mb-3" {...props} />,
   h3: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h3 className="text-lg font-bold mt-6 mb-2" {...props} />,
   p: (props: React.HTMLAttributes<HTMLParagraphElement>) => <p className="my-4 leading-relaxed" {...props} />,
   ul: (props: React.HTMLAttributes<HTMLUListElement>) => <ul className="my-4 ml-6 list-disc" {...props} />,

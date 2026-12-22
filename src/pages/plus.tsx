@@ -347,11 +347,12 @@ export function ProfileStudioPreview({ isSubscribed, isSignedIn, membershipLoadi
 // ── Purchase CTA block ─────────────────────────────────────────────────────────
 
 const subscriptionsUrl = 'https://apps.apple.com/account/subscriptions';
+const playSubscriptionsUrl = 'https://play.google.com/store/account/subscriptions?sku=com.spellful.plus.monthly&package=com.spellful.app';
 
 function PurchaseCta({
   signedIn, checking, canExplore, onRetry, loadingPrice,
   isSubscribed, isNative, purchasing, restoring, purchaseError,
-  displayPrice, onPurchase, onRestore,
+  displayPrice, onPurchase, onRestore, playMembership, storeName,
 }: {
   signedIn: boolean;
   checking: boolean;
@@ -366,6 +367,8 @@ function PurchaseCta({
   displayPrice: string;
   onPurchase: () => void;
   onRestore: () => void;
+  playMembership: boolean;
+  storeName: string;
 }) {
   const navigate = useNavigate();
   const priceHint = useId();
@@ -380,9 +383,9 @@ function PurchaseCta({
             You're a Plus member
           </span>
         </div>
-        <a href={subscriptionsUrl} target="_blank" rel="noopener noreferrer"
+        <a href={playMembership ? playSubscriptionsUrl : subscriptionsUrl} target="_blank" rel="noopener noreferrer"
           className="inline-flex items-center min-h-11 text-sm text-primary underline underline-offset-4">
-          Manage subscription with Apple
+          Manage subscription with {playMembership ? 'Google Play' : 'Apple'}
         </a>
       </div>
     );
@@ -391,12 +394,12 @@ function PurchaseCta({
   return (
     <div className="flex flex-col items-center gap-3">
       {!isNative ? (
-        <p className="text-sm text-muted-foreground">Subscriptions are available in the Spellful iOS app.</p>
+        <p className="text-sm text-muted-foreground">Subscriptions are available in the Spellful iOS and Android apps.</p>
       ) : signedIn && checking ? (
         <p role="status" className="text-sm text-muted-foreground">Checking membership…</p>
       ) : membershipUnavailable || !displayPrice ? (
         <div className="text-sm text-muted-foreground">
-          <p role="status">{membershipUnavailable ? 'Could not check your membership.' : loadingPrice ? 'Loading Apple price…' : 'Store price unavailable'}</p>
+          <p role="status">{membershipUnavailable ? 'Could not check your membership.' : loadingPrice ? `Loading ${storeName} price…` : 'Store price unavailable'}</p>
           {!loadingPrice && <Button variant="ghost" onClick={onRetry} disabled={restoring}>Try again</Button>}
         </div>
       ) : (
@@ -440,7 +443,7 @@ function PurchaseCta({
       {isNative && (
         <div className="text-xs text-muted-foreground leading-relaxed max-w-sm">
           <p>Spellful Plus · Monthly subscription</p>
-          <p>{pricing.billingNote}</p>
+          <p>{storeName === 'Google Play' ? 'Google Play bills your subscription monthly. Manage renewal and cancellation in Google Play.' : pricing.billingNote}</p>
           <div className="mt-2 flex flex-wrap justify-center gap-x-4 underline underline-offset-4">
             <Link to="/terms">Terms of Use</Link>
             <Link to="/privacy">Privacy Policy</Link>
@@ -457,15 +460,18 @@ export default function PlusPage() {
   const { session } = useSession();
   const { data: entitlement, isLoading: membershipLoading, canExplorePlus, refetch: refetchEntitlement } = useEntitlement();
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
-  const [displayPrice, setDisplayPrice] = useState<string>(Capacitor.getPlatform() === 'ios' ? '' : pricing.price);
-  const [loadingPrice, setLoadingPrice] = useState(Capacitor.getPlatform() === 'ios');
+  const platform = Capacitor.getPlatform();
+  const isNative = platform === 'ios' || platform === 'android';
+  const storeName = platform === 'android' ? 'Google Play' : 'Apple';
+  const playMembership = entitlement?.environment?.startsWith('GooglePlay') === true;
+  const [displayPrice, setDisplayPrice] = useState<string>(isNative ? '' : pricing.price);
+  const [loadingPrice, setLoadingPrice] = useState(isNative);
   const [priceAttempt, setPriceAttempt] = useState(0);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [activeFeature, setActiveFeature] = useState<string>('profile');
   const busy = useRef(false);
-  const isNative = Capacitor.getPlatform() === 'ios';
 
   useEffect(() => {
     if (!session?.user?.id) return;
@@ -500,9 +506,10 @@ export default function PlusPage() {
         refetchEntitlement();
       } else if (result.error === 'ACCOUNT_MISMATCH') {
         setPurchaseError('Sign in to the Spellful account you used for this purchase.');
+      } else if (result.error === 'PAYMENT_PENDING') {
+        setPurchaseError('Google Play is processing your payment. Plus will unlock after confirmation.');
       } else if (result.error !== 'USER_CANCELLED') {
-        setPurchaseError('We could not confirm Plus access. If Apple charged you, use Restore Purchases.');
-
+        setPurchaseError(`We could not confirm Plus access. If ${storeName} charged you, use Restore Purchases.`);
       }
     } finally {
       busy.current = false;
@@ -525,7 +532,7 @@ export default function PlusPage() {
       } else if (result.error === 'NO_TRANSACTIONS' || result.ok) {
         setPurchaseError('No active Spellful Plus subscription was found.');
       } else if (result.error !== 'USER_CANCELLED') {
-        setPurchaseError('Could not restore purchases. Check your Apple Account and try again.');
+        setPurchaseError(`Could not restore purchases. Check your ${storeName} account and try again.`);
       }
     } finally {
       busy.current = false;
@@ -541,6 +548,8 @@ export default function PlusPage() {
       loadingPrice={loadingPrice}
       onRetry={() => { refetchEntitlement(); setPriceAttempt(value => value + 1); }}
       isSubscribed={isSubscribed}
+      playMembership={playMembership}
+      storeName={storeName}
       isNative={isNative}
       purchasing={purchasing}
       restoring={restoring}
@@ -897,8 +906,8 @@ export default function PlusPage() {
             <span aria-hidden="true">·</span>
             <Link to="/terms" className="hover:text-foreground transition-colors">Terms of Use</Link>
             <span aria-hidden="true">·</span>
-            <a href={subscriptionsUrl} target="_blank" rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors">Manage Subscription with Apple</a>
+            <a href={playMembership || platform === 'android' ? playSubscriptionsUrl : subscriptionsUrl} target="_blank" rel="noopener noreferrer"
+              className="hover:text-foreground transition-colors">Manage Subscription with {playMembership ? 'Google Play' : storeName}</a>
             {isNative && session?.user?.id && (
               <>
                 <span aria-hidden="true">·</span>
