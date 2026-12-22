@@ -1,3 +1,4 @@
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 /**
  * PUT /api/community/posts/:id
  * Edit a community post (author only). Updates title, body, tags, audience.
@@ -5,6 +6,7 @@
 import { validReplyPolicy } from '@/lib/conversation-settings';
 import { communityWelcomePin } from '@/server/db/schema.js';
 import { SPARK_LIMIT, countSparkCharacters, sparkBodyHtml } from '@/lib/sparks';
+import { commentGifUrl } from '@/lib/spark-comments';
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
@@ -30,13 +32,14 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return res.status(400).json({ error: 'Invalid post text' });
   }
 
+  if (blockedText(title, body, tags)) return res.status(422).json({ error: filterMessage });
   const VALID_AUDIENCES = ['public', 'coven'];
   if (audience !== undefined && !VALID_AUDIENCES.includes(audience)) {
     return res.status(400).json({ error: 'Invalid audience' });
   }
 
   // Verify ownership
-  const [post] = await db.select({ id: communityPosts.id, type: communityPosts.type, media: communityPosts.sparkMedia, reading: communityPosts.sparkReading, plain:communityPosts.reshareOf, plainReply:communityPosts.replyReshare, original: communityPosts.originalSparkId })
+  const [post] = await db.select({ id: communityPosts.id, type: communityPosts.type, imageUrl: communityPosts.imageUrl, media: communityPosts.sparkMedia, reading: communityPosts.sparkReading, plain:communityPosts.reshareOf, plainReply:communityPosts.replyReshare, original: communityPosts.originalSparkId })
     .from(communityPosts)
     .where(and(eq(communityPosts.id, postId), eq(communityPosts.userId, myId)))
     .limit(1);
@@ -57,7 +60,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (post.type === 'spark') {
     if (post.plain || post.plainReply) return res.status(400).json({error:'Undo a reshare to remove it.'});
     if (post.original && !title?.trim()) return res.status(400).json({error:'Quote commentary is required.'});
-    if (title === undefined || (!title.trim() && !post.media?.length && !post.reading && !post.original) || countSparkCharacters(title) > SPARK_LIMIT || body !== undefined || tags !== undefined) {
+    if (title === undefined || (!title.trim() && !post.media?.length && !post.reading && !post.original && !commentGifUrl(post.imageUrl)) || countSparkCharacters(title) > SPARK_LIMIT || body !== undefined || tags !== undefined) {
       return res.status(400).json({ error: `A Spark must have media, a reference, or text up to ${SPARK_LIMIT} characters` });
     }
     const text = title;

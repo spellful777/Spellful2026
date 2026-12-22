@@ -1,13 +1,19 @@
+import { PeerSafety } from '@/components/PeerSafety';
+import type { PeerAction } from '@/lib/peer-safety';
 import { DEFAULT_AVATARS, findDefaultAvatar, profileAvatar } from '@/lib/default-avatars';
 import { uploadedMediaUrl } from '@/lib/native-api';
+import AvatarUpload from '@/components/AvatarUpload';
+import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
 import { SPARK_TOPICS as INTEREST_SUGGESTIONS } from '@/lib/spark-topics';
 import { parseProfileFeature, type ProfileFeature } from '@/lib/profile-feature';
 import { ACCENTS, COVER_PRESETS } from '@/lib/profile-look';
+import { profileAppearance } from '@/lib/profile-appearance';
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import ProfileLinkShareSheet from '@/components/ProfileLinkShareSheet';
+import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 import { PlusLink } from '@/components/PlusNote';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
@@ -17,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  Camera, Check, X, Eye, Plus, Trash2, ChevronDown, ChevronUp,
+  Check, X, Eye, Plus, Trash2, ChevronDown, ChevronUp,
   Sparkles, Palette, BookOpen, Wand2, Settings2, ArrowLeft, ExternalLink,
   FileText, Clock, CheckCircle2, AlertTriangle, Share2,
 } from 'lucide-react';
@@ -28,15 +34,6 @@ import AvatarWithFrame, { FRAME_DEFS, type FrameKey } from '@/components/AvatarW
 // ─── Accent swatches ──────────────────────────────────────────────────────────
 
 
-// ─── Theme overrides (mirrors /u/[username].tsx) ─────────────────────────────
-const THEME_OVERRIDES: Record<string, React.CSSProperties> = {
-  celestial: { '--profile-accent': 'hsl(var(--accent))',            '--profile-bg': 'hsl(259 39% 10%)' } as React.CSSProperties,
-  forest:    { '--profile-accent': 'hsl(var(--secondary))',         '--profile-bg': 'hsl(120 20% 8%)' } as React.CSSProperties,
-  lunar:     { '--profile-accent': 'hsl(var(--muted-foreground))',  '--profile-bg': 'hsl(248 30% 8%)' } as React.CSSProperties,
-  gothic:    { '--profile-accent': 'hsl(0 0% 80%)',                 '--profile-bg': 'hsl(0 0% 5%)' } as React.CSSProperties,
-  cottage:   { '--profile-accent': 'hsl(var(--secondary))',         '--profile-bg': 'hsl(80 15% 8%)' } as React.CSSProperties,
-  crystal:   { '--profile-accent': 'hsl(var(--primary))',           '--profile-bg': 'hsl(270 30% 9%)' } as React.CSSProperties,
-};
 
 // ─── Cover presets ────────────────────────────────────────────────────────────
 
@@ -119,6 +116,7 @@ type Playlist = {
 };
 
 type GuestbookEntry = {
+  authorId: string;
   id: number; text: string; moderationState: string; createdAt: string;
   authorUsername: string | null; authorImage: string | null;
 };
@@ -156,7 +154,7 @@ const PROFILE_LAYOUTS = [
 ];
 
 const DEFAULT_FORM_REAL: FormState = {
-  messagePermission: 'everyone', invitePermission: 'everyone',
+  messagePermission: 'coven', invitePermission: 'everyone',
   name: '', bio: '', location: '', pronouns: '', witchPath: '',
   sunSign: '', moonSign: '', risingSign: '', profileVisibility: 'public',
   accentColor: 'gold', coverPreset: 'spellful-default', coverImage: null,
@@ -172,13 +170,11 @@ const DEFAULT_FORM_REAL: FormState = {
   socialLinksVisibility: 'public',
 };
 
-function accentCss(key: string): string {
-  return ACCENTS.find(a => a.key === key)?.color ?? 'hsl(var(--primary))';
-}
 
 // ─── Small collapsible section wrapper ───────────────────────────────────────
 function Collapsible({ title, children, defaultOpen = false }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
   return (
     <div className="studio-section rounded-xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
       <button
@@ -249,12 +245,14 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [shareOpen, setShareOpen] = useState(false);
   const [featureSparkInput, setFeatureSparkInput] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
+  useEffect(() => () => {
+    if (coverPreview?.startsWith('blob:')) URL.revokeObjectURL(coverPreview);
+  }, [coverPreview]);
   const [previewFrame, setPreviewFrame] = useState<FrameKey | null>(null);
   const [offerUpgrade, setOfferUpgrade] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<StudioTab>(editingIdentity ? 'about' : 'look');
+  const [activeTab, setActiveTab] = useState<StudioTab>(location.hash === '#profile-picture' ? 'look' : editingIdentity ? 'about' : 'look');
   const [previewMode, setPreviewMode] = useState<'me' | 'public' | 'coven'>('me');
   const [tagInput, setTagInput] = useState('');
 
@@ -302,6 +300,9 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [guestbookApproval, setGuestbookApproval] = useState(true);
   const [guestbookEntries, setGuestbookEntries] = useState<GuestbookEntry[]>([]);
   const [guestbookLoading, setGuestbookLoading] = useState(false);
+  const [guestbookBusy, setGuestbookBusy] = useState(false);
+  const [guestbookError, setGuestbookError] = useState('');
+  const [guestbookReload, setGuestbookReload] = useState(0);
 
   // Milestones
   const [milestones, setMilestones] = useState<Milestone[]>([]);
@@ -314,9 +315,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [previewStats, setPreviewStats] = useState({ covenCount: 0, followerCount: 0 });
 
 
-  const coverRef = useRef<HTMLInputElement>(null);
-  const [coverUploading, setCoverUploading] = useState(false);
-  const avatarRef = useRef<HTMLInputElement>(null);
+  const focusedPhotoLocation = useRef<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
 
@@ -324,8 +323,26 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
 
   // ── Auth redirect ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!isPending && !session && !sessionCheckFailed) navigate('/login?redirect=' + encodeURIComponent(location.pathname), { replace: true });
-  }, [session, isPending, sessionCheckFailed, location.pathname, navigate]);
+    if (!isPending && !session && !sessionCheckFailed) navigate('/login?redirect=' + encodeURIComponent(location.pathname + location.search + location.hash), { replace: true });
+  }, [session, isPending, sessionCheckFailed, location.pathname, location.search, location.hash, navigate]);
+
+  useEffect(() => {
+    if (location.hash === '#profile-picture') setActiveTab('look');
+    else focusedPhotoLocation.current = null;
+  }, [location.key, location.hash]);
+
+  useEffect(() => {
+    if (location.hash !== '#profile-picture' || loading || isPending || ent.isLoading || activeTab !== 'look'
+      || focusedPhotoLocation.current === location.key) return;
+    const frame = requestAnimationFrame(() => {
+      const section = document.getElementById('profile-picture');
+      if (!section) return;
+      section.scrollIntoView({ block: 'start', behavior: 'auto' });
+      (section.querySelector<HTMLButtonElement>('[data-avatar-upload]') ?? section).focus({ preventScroll: true });
+      focusedPhotoLocation.current = location.key;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [location.key, location.hash, loading, isPending, ent.isLoading, activeTab]);
 
   // ── Load identity ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -369,26 +386,33 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   // ── Load guestbook ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!session?.user?.id) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function read(path: string) {
+      const response = await fetch('/api/profile/guestbook/' + path, {credentials:'include', signal, cache:'no-store'});
+      if (!response.ok) throw Error();
+      return response.json();
+    }
+    function safetyChanged(event: Event) {
+      const { action, userId } = (event as CustomEvent<PeerAction>).detail;
+      if (action === 'hide' || action === 'block') setGuestbookEntries(old => old.filter(row => row.authorId !== userId));
+      setGuestbookReload(v => v + 1);
+    }
+    window.addEventListener('spellful:peer-safety', safetyChanged);
     setGuestbookLoading(true);
-    Promise.all([
-      fetch('/api/profile/guestbook/settings', { credentials: 'include' }).then(r => r.json()),
-      fetch('/api/profile/guestbook/entries', { credentials: 'include' }).then(r => r.json()),
-    ])
-      .then(([sd, ed]: [
-        { settings?: { enabled: number; allowedSubmitters: string; visibility: string; requireApproval: number } },
-        { entries?: GuestbookEntry[] }
-      ]) => {
-        if (sd.settings) {
-          setGuestbookEnabled(!!sd.settings.enabled);
-          setGuestbookSubmitters(sd.settings.allowedSubmitters ?? 'coven');
-          setGuestbookVis(sd.settings.visibility ?? 'coven');
-          setGuestbookApproval(!!sd.settings.requireApproval);
-        }
-        if (ed.entries) setGuestbookEntries(ed.entries);
-      })
-      .catch(() => {})
-      .finally(() => setGuestbookLoading(false));
-  }, [session?.user?.id]);
+    setGuestbookEntries([]); setGuestbookError('');
+    Promise.all([read('settings'), read('entries')]).then(([sd, ed]) => {
+      if (signal.aborted) return;
+      if (!sd.settings || !Array.isArray(ed.entries)) throw Error();
+      setGuestbookEnabled(!!sd.settings.enabled);
+      setGuestbookSubmitters(sd.settings.allowedSubmitters === 'members' ? 'everyone' : sd.settings.allowedSubmitters ?? 'coven');
+      setGuestbookVis(sd.settings.visibility ?? 'coven');
+      setGuestbookApproval(!!sd.settings.requireApproval);
+      setGuestbookEntries(ed.entries);
+    }).catch(() => { if (!signal.aborted) setGuestbookError('Could not load your guestbook.'); })
+      .finally(() => { if (!signal.aborted) setGuestbookLoading(false); });
+    return () => { controller.abort(); window.removeEventListener('spellful:peer-safety', safetyChanged); };
+  }, [session?.user?.id, guestbookReload]);
 
   // ── Load milestones ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -423,7 +447,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
           });
           const loaded: FormState = {
             name: String(p.name ?? ''),
-            messagePermission: String(p.messagePermission ?? 'everyone'),
+            messagePermission: String(p.messagePermission ?? 'coven'),
             invitePermission: String(p.invitePermission ?? 'everyone'),
             bio: String(p.bio ?? ''),
             location: String(p.location ?? ''),
@@ -530,28 +554,37 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   }
 
   // ── Guestbook helpers ──────────────────────────────────────────────────────
-  async function saveGuestbookSettings(updates: { enabled?: boolean; allowedSubmitters?: string; visibility?: string; requireApproval?: boolean }) {
-    await fetch('/api/profile/guestbook/settings', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({
-        ...(updates.enabled !== undefined ? { enabled: updates.enabled ? 1 : 0 } : {}),
-        ...(updates.allowedSubmitters !== undefined ? { allowedSubmitters: updates.allowedSubmitters } : {}),
-        ...(updates.visibility !== undefined ? { visibility: updates.visibility } : {}),
-        ...(updates.requireApproval !== undefined ? { requireApproval: updates.requireApproval ? 1 : 0 } : {}),
-      }),
-    });
+  async function updateGuestbook(path: string, method: string, body?: object) {
+    if (guestbookBusy) return false;
+    setGuestbookBusy(true); setGuestbookError('');
+    try {
+      const response = await fetch('/api/profile/guestbook/' + path, {
+        method, headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: body && JSON.stringify(body),
+      });
+      if (!response.ok || !(await response.json()).ok) throw Error();
+      return true;
+    } catch {
+      setGuestbookError('The change was not confirmed. Please retry.');
+      return false;
+    } finally { setGuestbookBusy(false); }
+  }
+
+  async function saveGuestbookSettings(updates: { enabled?: number; allowedSubmitters?: string; visibility?: string; requireApproval?: number }) {
+    if (!await updateGuestbook('settings', 'PUT', updates)) return;
+    if (updates.enabled !== undefined) setGuestbookEnabled(!!updates.enabled);
+    if (updates.allowedSubmitters) setGuestbookSubmitters(updates.allowedSubmitters);
+    if (updates.visibility) setGuestbookVis(updates.visibility);
+    if (updates.requireApproval !== undefined) setGuestbookApproval(!!updates.requireApproval);
   }
 
   async function moderateEntry(id: number, state: string) {
-    await fetch(`/api/profile/guestbook/entries/${id}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ moderationState: state }),
-    });
+    if (!await updateGuestbook('entries/' + id, 'PATCH', {moderationState: state})) return;
     setGuestbookEntries(prev => prev.map(e => e.id === id ? { ...e, moderationState: state } : e));
   }
 
   async function deleteEntry(id: number) {
-    await fetch(`/api/profile/guestbook/entries/${id}`, { method: 'DELETE', credentials: 'include' });
+    if (!await updateGuestbook('entries/' + id, 'DELETE')) return;
     setGuestbookEntries(prev => prev.filter(e => e.id !== id));
   }
 
@@ -663,49 +696,19 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
     return null;
   }
 
-  // ── Upload helpers ─────────────────────────────────────────────────────────
-
-  async function uploadCover(file: File) {
-    setCoverUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('cover', file);
-      const r = await fetch('/api/profile/cover', { method: 'POST', body: fd, credentials: 'include' });
-      const data = await r.json() as { url?: string; error?: string };
-      if (data.url) { set('coverImage', data.url); set('coverPreset', ''); }
-      else setError(data.error ?? 'Upload failed');
-    } catch { setError('Upload failed'); }
-    finally { setCoverUploading(false); }
-  }
-
-  async function uploadAvatar(file: File) {
-    setAvatarUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('avatar', file);
-      const r = await fetch('/api/account/avatar', { method: 'POST', body: fd, credentials: 'include' });
-      const data = await r.json() as { url?: string; error?: string; code?: string };
-      if (r.ok && data.url) {
-        setAvatarPreview(data.url);
-        void refetch();
-        setOriginal(current => ({ ...current, avatarPreset: '' }));
-        set('avatarPreset', '');
-      } else if (data.code === 'PLUS_REQUIRED') {
-        setError('Custom avatar upload requires Spellful Plus.');
-      } else {
-        setError(data.error ?? 'Avatar upload failed');
-      }
-    } catch {
-      setError('Avatar upload failed. Please try again.');
-    } finally {
-      setAvatarUploading(false);
-    }
+  function handleAvatarUploaded(url: string) {
+    setAvatarPreview(url);
+    setOriginal(current => ({ ...current, avatarPreset: '' }));
+    set('avatarPreset', '');
+    if (session?.user.id) notifyAvatarChanged({ userId: session.user.id, image: url });
+    void refetch();
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
   async function handleSave() {
+    if (saving || avatarUploading) return;
     if ((previewFrame || coverPreview) && !isPlus) { setOfferUpgrade(true); return; }
-    setSaving(true); setError('');
+    setSaving(true); setSaved(false); setError('');
     try {
       const r = await fetch('/api/profile', {
         method: 'PATCH',
@@ -719,17 +722,34 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
       });
       const data = await r.json() as { ok?: boolean; error?: string };
       if (r.ok && data.ok) {
-        if (form.avatarPreset !== original.avatarPreset) void refetch();
+        const presetChanged = form.avatarPreset !== original.avatarPreset;
+        const frameChanged = form.avatarFrame !== original.avatarFrame;
+        if ((presetChanged || frameChanged) && session?.user.id) {
+          const image = findDefaultAvatar(form.avatarPreset)?.src ?? avatarPreview;
+          notifyAvatarChanged({ userId: session.user.id,
+            ...(presetChanged ? { image, avatarPreset: form.avatarPreset } : {}),
+            ...(frameChanged ? { avatarFrame: form.avatarFrame } : {}),
+          });
+        }
+        if (presetChanged) void refetch();
         setSaved(true);
         setOriginal(form);
+        if (location.state?.firstWeekProfile === true) {
+          const progress = await fetch('/api/dashboard/preferences', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+            body: JSON.stringify({ profileSaved: true }),
+          }).catch(() => null);
+          if (!progress?.ok) setError('Your profile was saved. First-week progress could not be updated.');
+        }
       }
-      else setError(data.error ?? 'Save failed');
-    } catch { setError('Save failed'); }
+      else setError(data.error ?? 'Couldn’t save your profile changes. Please try again.');
+    } catch { setError('Couldn’t save your profile changes. Please try again.'); }
     finally { setSaving(false); }
   }
 
   // ── Derived ────────────────────────────────────────────────────────────────
-  const accent = accentCss(form.accentColor);
+  const appearance = profileAppearance(form.profileTheme, form.accentColor, form.profileLayout);
+  const accent = appearance.accent;
   const visibleCover = coverPreview || form.coverImage;
   const coverBg = visibleCover
     ? { backgroundImage: `url(${uploadedMediaUrl(visibleCover)})`, backgroundSize: 'cover', backgroundPosition: 'center' }
@@ -739,7 +759,6 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const previewUsername = username;
   const profilePath = '/u/' + encodeURIComponent(username || memberSlug || '');
   const displayName = form.name || session?.user?.name || 'Your Name';
-  const initials = displayName.slice(0, 2).toUpperCase();
   const avatarSrc = findDefaultAvatar(form.avatarPreset)?.src ?? profileAvatar(avatarPreview ?? session?.user?.image);
 
   // Visibility helper — respects the preview mode toggle
@@ -806,12 +825,12 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
             </div>
           </div>
 
-          <div className="studio-preview" style={THEME_OVERRIDES[form.profileTheme]}>
+          <div className="studio-preview" data-theme={appearance.theme} data-layout={appearance.layout} style={appearance.style}>
             {previewAllowed ? <>
-              <div className="studio-preview-cover" style={{ ...coverBg, height: form.profileLayout === 'compact' ? 40 : form.profileLayout === 'immersive' ? 64 : 52 }} />
+              <div className="studio-preview-cover" style={coverBg} />
               <div className="studio-preview-identity">
                 <AvatarWithFrame src={avatarSrc ?? undefined} frameKey={previewFrame ?? form.avatarFrame as FrameKey}
-                  size={52} isPlus={isPlus || !!previewFrame || !!form.avatarFrame} alt={displayName} />
+                  size={appearance.layout === 'compact' ? 44 : appearance.layout === 'immersive' ? 68 : 52} isPlus={isPlus || !!previewFrame || !!form.avatarFrame} alt={displayName} />
                 <div><strong>{displayName}</strong> <span>{previewUsername && '@' + previewUsername}</span>
                   {canSee(form.bioVisibility) && form.bio && <p>{form.bio}</p>}
                 </div>
@@ -822,7 +841,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
               </div>
               <details className="studio-preview-fields"><summary>Preview profile details</summary>
                             {/* Profile info */}
-            <div className="pb-3 px-4" style={{ background: (THEME_OVERRIDES[form.profileTheme] as Record<string, string> | undefined)?.['--profile-bg'] ?? 'hsl(var(--card))' }}>
+            <div className="studio-preview-detail-grid">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-serif font-semibold text-sm" style={{ color: 'hsl(var(--foreground))' }}>{displayName}</p>
@@ -986,7 +1005,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {COVER_PRESETS.map(p => (
                         <button
                           key={p.key}
-                          onClick={() => { setCoverPreview(null); setOfferUpgrade(false); set('coverPreset', p.key); set('coverImage', null); }}
+                          onClick={() => { if (!isPlus && p.key !== 'spellful-default') { setCoverPreview(p.image); setOfferUpgrade(true); return; } setCoverPreview(null); setOfferUpgrade(false); set('coverPreset', p.key); set('coverImage', null); }}
                           className="relative rounded-lg overflow-hidden transition-all"
                           style={{ height: '44px', backgroundImage: `url(${p.image})`, backgroundSize: 'cover', backgroundPosition: 'center', outline: form.coverPreset === p.key && !form.coverImage ? `2px solid ${accent}` : '2px solid transparent', outlineOffset: '2px' }}
                           aria-pressed={form.coverPreset === p.key && !form.coverImage}
@@ -1002,33 +1021,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                         </button>
                       ))}
                     </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      {ent.data.isPlus ? (
-                        <>
-                          <Button variant="outline" size="sm" onClick={() => coverRef.current?.click()} disabled={coverUploading} className="gap-1.5 text-xs">
-                            <Camera className="w-3.5 h-3.5" />
-                            {coverUploading ? 'Uploading…' : 'Upload photo'}
-                          </Button>
-                          {form.coverImage && (
-                            <Button variant="ghost" size="sm" onClick={() => { set('coverImage', null); set('coverPreset', 'midnight'); }} className="gap-1.5 text-xs text-destructive">
-                              <X className="w-3.5 h-3.5" /> Remove
-                            </Button>
-                          )}
-                          <input ref={coverRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="hidden"
-                            onChange={e => { const f = e.target.files?.[0]; if (f) void uploadCover(f); }} />
-                        </>
-                      ) : (
-                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-primary">
-                          <span className="studio-plus-badge">Plus</span> Preview a custom cover
-                          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
-                            onChange={event => {
-                              const file = event.currentTarget.files?.[0];
-                              if (file) { setCoverPreview(URL.createObjectURL(file)); setOfferUpgrade(false); }
-                              event.currentTarget.value = '';
-                            }} />
-                        </label>
-                      )}
-                    </div>
+                    <p className="text-xs text-muted-foreground">The default banner is free. Additional Spellful banners are included with Plus. Custom banner uploads are not available.</p>
                   </Collapsible>
 
                   <Collapsible title="Avatar Frame">
@@ -1074,18 +1067,20 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {PROFILE_THEMES.map(t => (
                         <button
                           key={t.key}
+                          type="button"
+                          aria-pressed={form.profileTheme === t.key}
                           onClick={() => set('profileTheme', t.key)}
                           className="flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all"
                           style={{
-                            background: form.profileTheme === t.key ? `${accent}15` : 'hsl(var(--muted))',
-                            border: `1px solid ${form.profileTheme === t.key ? accent : 'hsl(var(--border))'}`,
+                            background: profileAppearance(t.key).palette.card,
+                            border: `1px solid ${form.profileTheme === t.key ? profileAppearance(t.key).accent : profileAppearance(t.key).palette.border}`,
                           }}
                         >
                           <div>
-                            <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>{t.label}</p>
-                            <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{t.desc}</p>
+                            <p className="text-sm font-medium" style={{ color: profileAppearance(t.key).palette.text }}>{t.label}</p>
+                            <p className="text-xs" style={{ color: profileAppearance(t.key).palette.subtle }}>{t.desc}</p>
                           </div>
-                          {form.profileTheme === t.key && <Check className="w-4 h-4 flex-shrink-0" style={{ color: accent }} />}
+                          <div className="flex items-center gap-2 shrink-0"><span className="size-4 rounded-full" aria-hidden="true" style={{ background: profileAppearance(t.key).accent }} />{form.profileTheme === t.key && <Check className="w-4 h-4 flex-shrink-0" style={{ color: profileAppearance(t.key).accent }} />}</div>
                         </button>
                       ))}
                     </div>
@@ -1097,11 +1092,13 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {ACCENTS.map(a => (
                         <button
                           key={a.key}
-                          onClick={() => set('accentColor', a.key)}
+                          type="button"
+                          aria-pressed={form.accentColor === a.key}
+                          onClick={() => { if (!isPlus && a.key !== 'gold') { setOfferUpgrade(true); return; } set('accentColor', a.key); }}
                           className="w-9 h-9 rounded-full transition-all flex items-center justify-center"
-                          style={{ background: a.color, outline: form.accentColor === a.key ? `3px solid ${a.color}` : '3px solid transparent', outlineOffset: '2px' }}
-                          aria-label={a.label}
-                          title={a.label}
+                          style={{ background: profileAppearance(form.profileTheme, a.key).accent, outline: form.accentColor === a.key ? `3px solid ${profileAppearance(form.profileTheme, a.key).accent}` : '3px solid transparent', outlineOffset: '2px' }}
+                          aria-label={a.key === 'gold' ? 'Theme default' : a.label}
+                          title={a.key === 'gold' ? 'Theme default' : a.label}
                         >
                           {form.accentColor === a.key && <Check className="w-4 h-4 text-white drop-shadow" />}
                         </button>
@@ -1117,6 +1114,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                       {PROFILE_LAYOUTS.map(l => (
                         <button
                           key={l.key}
+                          type="button"
+                          aria-pressed={form.profileLayout === l.key}
                           onClick={() => set('profileLayout', l.key)}
                           className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all"
                           style={{
@@ -1134,83 +1133,55 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                     </div>
                   </Collapsible>
                   {/* Avatar */}
-                  <Collapsible title="Profile picture">
-                    <div className="space-y-3">
-                      {/* Current avatar preview + upload button */}
-                      <div className="flex items-center gap-4">
-                        <div className="relative flex-shrink-0">
-                          <div className="w-16 h-16 rounded-full overflow-hidden flex items-center justify-center" style={{ background: 'hsl(var(--muted))', boxShadow: `0 0 0 2px ${accent}` }}>
-                            {avatarSrc
-                              ? <img src={uploadedMediaUrl(avatarSrc)} alt={displayName} className="w-full h-full object-cover" />
-                              : <span className="text-xl font-serif" style={{ color: accent }}>{initials}</span>
-                            }
-                          </div>
-                          {ent.data.isPlus && (
-                            <>
-                              <button
-                                onClick={() => { if (!avatarUploading) avatarRef.current?.click(); }}
-                                disabled={avatarUploading}
-                                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center transition-opacity disabled:opacity-60"
-                                style={{ background: accent, color: 'hsl(var(--primary-foreground))' }}
-                                aria-label={avatarUploading ? 'Uploading…' : 'Upload custom photo'}
-                              >
-                                {avatarUploading
-                                  ? <span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
-                                  : <Camera className="w-3 h-3" />}
-                              </button>
-                              <input ref={avatarRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="hidden"
-                                onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAvatar(f); }} />
-                            </>
-                          )}
-                        </div>
-                        <div className="text-xs space-y-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                          {ent.data.isPlus ? (
-                            <>
-                              <p className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>Custom photo</p>
-                              <p>Upload your own · JPG, PNG, WebP, HEIC · max 5 MB</p>
-                            </>
-                          ) : (
-                            <>
-                              <p className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>Custom photo</p>
-                              {ent.canExplorePlus && !offerUpgrade && (
-                                <p className="text-sm">Use your own photo with <PlusLink />.</p>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </div>
+                  <div id="profile-picture" tabIndex={-1} className="scroll-mt-24 rounded-xl focus:outline-none">
+                    <Collapsible title="Profile picture" defaultOpen={location.hash === '#profile-picture'}>
+                      <div className="space-y-4">
+                        <AvatarUpload
+                          key={session?.user.id}
+                          image={avatarSrc}
+                          name={displayName}
+                          isPlus={isPlus}
+                          membershipLoading={ent.isLoading}
+                          canExplorePlus={ent.canExplorePlus}
+                          onRetryMembership={ent.refetch}
+                          onUploaded={handleAvatarUploaded}
+                          onBusyChange={setAvatarUploading}
+                          disabled={saving || avatarUploading}
+                          accent={accent}
+                        />
 
-                      {/* Default avatar preset grid — available to all members */}
-                      <div>
-                        <p className="text-xs mb-2" style={{ color: 'hsl(var(--muted-foreground))' }}>Choose a preset avatar</p>
-                        <div className="grid grid-cols-5 gap-2">
-                          {DEFAULT_AVATARS.map(av => (
-                            <button
-                              key={av.key}
-                              onClick={() => set('avatarPreset', av.key)}
-                              className="relative rounded-full overflow-hidden transition-all"
-                              style={{
-                                width: '48px', height: '48px',
-                                outline: form.avatarPreset === av.key ? `3px solid ${accent}` : '3px solid transparent',
-                                outlineOffset: '2px',
-                              }}
-                              disabled={avatarUploading}
-                              aria-pressed={form.avatarPreset === av.key}
-                              aria-label={av.label}
-                              title={av.label}
-                            >
-                              <img src={av.src} alt={av.label} className="w-full h-full object-cover" />
-                              {form.avatarPreset === av.key && (
-                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/40">
-                                  <Check className="w-4 h-4 text-white drop-shadow" />
-                                </div>
-                              )}
-                            </button>
-                          ))}
+                        {/* Default avatar preset grid — available to all members */}
+                        <div>
+                          <p className="text-xs mb-2" style={{ color: 'hsl(var(--muted-foreground))' }}>Choose a preset avatar</p>
+                          <div className="grid grid-cols-5 gap-2">
+                            {DEFAULT_AVATARS.map(av => (
+                              <button
+                                key={av.key}
+                                onClick={() => set('avatarPreset', av.key)}
+                                className="relative rounded-full overflow-hidden transition-all"
+                                style={{
+                                  width: '48px', height: '48px',
+                                  outline: form.avatarPreset === av.key ? `3px solid ${accent}` : '3px solid transparent',
+                                  outlineOffset: '2px',
+                                }}
+                                disabled={avatarUploading}
+                                aria-pressed={form.avatarPreset === av.key}
+                                aria-label={av.label}
+                                title={av.label}
+                              >
+                                <img src={av.src} alt={av.label} className="w-full h-full object-cover" />
+                                {form.avatarPreset === av.key && (
+                                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/40">
+                                    <Check className="w-4 h-4 text-white drop-shadow" />
+                                  </div>
+                                )}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </Collapsible>
+                    </Collapsible>
+                  </div>
                 </>
               )}
 
@@ -1613,8 +1584,10 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                           <Select value={form.messagePermission} onValueChange={value => set('messagePermission', value)}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="everyone">Everyone</SelectItem>
-                              <SelectItem value="coven">Coven only</SelectItem>
+                              <SelectItem value="open">Everyone</SelectItem>
+                              <SelectItem value="requests">Requests required</SelectItem>
+                              <SelectItem value="mutuals">Mutual followers only</SelectItem>
+                              <SelectItem value="coven">Coven connections only</SelectItem>
                               <SelectItem value="nobody">No one</SelectItem>
                             </SelectContent>
                           </Select>
@@ -1772,14 +1745,16 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                   </Collapsible>
 
                   <Collapsible title="Guestbook">
+                    {guestbookError && <p role="alert">{guestbookError} <button type="button" className="underline" onClick={() => setGuestbookReload(v => v + 1)}>Reload guestbook</button></p>}
                     {guestbookLoading ? (
                       <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Loading…</p>
                     ) : (
-                      <div className="space-y-3">
+                      <fieldset className="space-y-3" disabled={guestbookBusy || guestbookError === 'Could not load your guestbook.'}>
                         <div className="flex items-center justify-between">
                           <span className="text-sm" style={{ color: 'hsl(var(--foreground))' }}>Enable guestbook</span>
                           <button
-                            onClick={() => { const v = !guestbookEnabled; setGuestbookEnabled(v); void saveGuestbookSettings({ enabled: v }); }}
+                            aria-label="Enable guestbook" aria-pressed={guestbookEnabled}
+                            onClick={() => void saveGuestbookSettings({enabled: guestbookEnabled ? 0 : 1})}
                             className="text-xs px-3 py-1 rounded-full border transition-all"
                             style={{
                               borderColor: guestbookEnabled ? accent : 'hsl(var(--border))',
@@ -1793,21 +1768,21 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                         {guestbookEnabled && (
                           <>
                             <Field label="Who can leave messages">
-                              <Select value={guestbookSubmitters} onValueChange={v => { setGuestbookSubmitters(v); void saveGuestbookSettings({ allowedSubmitters: v }); }}>
+                              <Select value={guestbookSubmitters} onValueChange={v => void saveGuestbookSettings({allowedSubmitters: v})}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="public">Anyone</SelectItem>
-                                  <SelectItem value="members">Members</SelectItem>
+                                  <SelectItem value="everyone">All signed-in members</SelectItem>
+                                  <SelectItem value="nobody">Nobody</SelectItem>
                                   <SelectItem value="coven">Coven only</SelectItem>
                                 </SelectContent>
                               </Select>
                             </Field>
                             <Field label="Who can see entries">
-                              <Select value={guestbookVis} onValueChange={v => { setGuestbookVis(v); void saveGuestbookSettings({ visibility: v }); }}>
+                              <Select value={guestbookVis} onValueChange={v => void saveGuestbookSettings({visibility: v})}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="public">Public</SelectItem>
-                                  <SelectItem value="members">Members</SelectItem>
+                                  <SelectItem value="private">Only me</SelectItem>
                                   <SelectItem value="coven">Coven only</SelectItem>
                                 </SelectContent>
                               </Select>
@@ -1815,7 +1790,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                             <div className="flex items-center justify-between">
                               <span className="text-sm" style={{ color: 'hsl(var(--foreground))' }}>Require approval</span>
                               <button
-                                onClick={() => { const v = !guestbookApproval; setGuestbookApproval(v); void saveGuestbookSettings({ requireApproval: v }); }}
+                                aria-label="Require approval" aria-pressed={guestbookApproval}
+                                onClick={() => void saveGuestbookSettings({requireApproval: guestbookApproval ? 0 : 1})}
                                 className="text-xs px-3 py-1 rounded-full border transition-all"
                                 style={{
                                   borderColor: guestbookApproval ? accent : 'hsl(var(--border))',
@@ -1832,7 +1808,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                                 {guestbookEntries.map(e => (
                                   <div key={e.id} className="p-2.5 rounded-lg space-y-1.5" style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
                                     <p className="text-xs" style={{ color: 'hsl(var(--foreground))' }}>{e.text}</p>
-                                    <div className="flex items-center justify-between gap-2">
+                                    <PeerSafety userId={e.authorId} targetType="guestbook" targetId={e.id} />
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                       <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>@{e.authorUsername ?? 'anonymous'} · {e.moderationState}</span>
                                       <div className="flex gap-1.5">
                                         {e.moderationState === 'pending' && (
@@ -1841,7 +1818,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                                             <button onClick={() => void moderateEntry(e.id, 'rejected')} className="text-xs px-2 py-0.5 rounded-full text-destructive" style={{ background: 'hsl(var(--destructive) / 0.1)' }}>Reject</button>
                                           </>
                                         )}
-                                        <button onClick={() => void deleteEntry(e.id)} className="text-destructive opacity-60 hover:opacity-100"><Trash2 className="w-3 h-3" /></button>
+                                        <button aria-label="Delete guestbook note" onClick={() => void deleteEntry(e.id)} className="text-destructive opacity-60 hover:opacity-100"><Trash2 className="w-3 h-3" /></button>
                                       </div>
                                     </div>
                                   </div>
@@ -1850,7 +1827,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                             )}
                           </>
                         )}
-                      </div>
+                      </fieldset>
                     )}
                   </Collapsible>
 
@@ -1959,11 +1936,13 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
 
           {/* ── Save bar ── */}
           <div className="studio-save">
-            {isDirty && <Button variant="ghost" size="sm" onClick={() => { setForm(original); setSaved(false); setError(''); }}>Discard</Button>}
+            <ProfileSaveFeedback saved={saved && !isDirty && !saving} error={error} />
+            <div className="studio-save-actions">
+              {isDirty && <Button variant="ghost" size="sm" disabled={saving} onClick={() => { setForm(original); setSaved(false); setError(''); }}>Discard</Button>}
               <Button
                 size="sm"
                 onClick={() => void handleSave()}
-                disabled={saving || (!isDirty && !previewFrame && !coverPreview)}
+                disabled={saving || avatarUploading || (!isDirty && !previewFrame && !coverPreview)}
                 className="studio-save-button"
               >
                 {saving ? (
@@ -1971,18 +1950,14 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                     <span className="w-3.5 h-3.5 border border-current border-t-transparent rounded-full animate-spin" />
                     Saving…
                   </span>
-                ) : saved ? (
+                ) : saved && !isDirty && !error ? (
                   <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5" /> Saved</span>
                 ) : (
                   'Save Changes'
                 )}
               </Button>
+            </div>
           </div>
-
-          {error && (
-            <p role="alert" className="text-sm text-center text-destructive pb-2">{error}</p>
-          )}
-
         </div>
       </main>
     </>

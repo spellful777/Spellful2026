@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { isSystemHost } from "./seo-host";
+import { isSpellfulSeoHost, isSystemHost } from "./seo-host";
+
+describe('isSpellfulSeoHost', () => {
+	it.each(['spellful.com', 'WWW.Spellful.Com.'])('allows %s', hostname => {
+		expect(isSpellfulSeoHost({ hostname })).toBe(true);
+	});
+	it.each(['staging.spellful.com', 'project.airoapp.ai', 'other.example', '', null])('excludes %s from indexing', hostname => {
+		expect(isSpellfulSeoHost({ hostname })).toBe(false);
+	});
+});
 
 describe("isSystemHost", () => {
 	it("flags Airo subdomains as system hosts", () => {
@@ -32,6 +41,13 @@ describe("isSystemHost", () => {
 		expect(isSystemHost({ hostname: null })).toBe(true);
 		expect(isSystemHost({ hostname: "localhost" })).toBe(true);
 		expect(isSystemHost({ hostname: "127.0.0.1" })).toBe(true);
+	});
+
+	it("protects the Spellful staging custom domain", () => {
+		expect(isSystemHost({hostname: "staging.spellful.com"})).toBe(true);
+		expect(isSystemHost({hostname: "www.staging.spellful.com"})).toBe(true);
+		expect(isSystemHost({hostname: "spellful.com"})).toBe(false);
+		expect(isSystemHost({hostname: "www.spellful.com"})).toBe(false);
 	});
 
 	it("does NOT flag customer-attached domains as system hosts", () => {

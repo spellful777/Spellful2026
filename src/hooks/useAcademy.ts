@@ -4,6 +4,7 @@ import { authClient } from '@/lib/auth/auth-client';
 interface LessonProgress {
   topicSlug: string;
   lessonSlug: string;
+  lastViewedAt?: string | null;
   completed: boolean;
   quizScore: number | null;
 }
@@ -28,30 +29,34 @@ export function useAcademy() {
       setState({ progress: [], bookmarks: [], loading: false });
       return;
     }
+    let current = true;
+    setState({ progress: [], bookmarks: [], loading: true });
     fetch('/api/academy/progress')
       .then((r) => r.json())
       .then((data: { progress: LessonProgress[]; bookmarks: Bookmark[] }) => {
-        setState({ progress: data.progress ?? [], bookmarks: data.bookmarks ?? [], loading: false });
+        if (current) setState({ progress: data.progress ?? [], bookmarks: data.bookmarks ?? [], loading: false });
       })
-      .catch(() => setState({ progress: [], bookmarks: [], loading: false }));
-  }, [sessionData?.session]);
+      .catch(() => { if (current) setState({ progress: [], bookmarks: [], loading: false }); });
+    return () => { current = false; };
+  }, [sessionData?.session?.userId]);
 
   const markViewed = useCallback(async (topicSlug: string, lessonSlug: string) => {
     if (!sessionData?.session) return;
     await fetch('/api/academy/progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topicSlug, lessonSlug, completed: false }),
-    });
+      body: JSON.stringify({ topicSlug, lessonSlug }),
+    }).catch(() => {});
   }, [sessionData?.session]);
 
   const markComplete = useCallback(async (topicSlug: string, lessonSlug: string, quizScore?: number) => {
     if (!sessionData?.session) return;
-    await fetch('/api/academy/progress', {
+    const response = await fetch('/api/academy/progress', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ topicSlug, lessonSlug, completed: true, quizScore }),
     });
+    if (!response.ok) throw Error('Unable to save quiz');
     setState((prev) => {
       const existing = prev.progress.find((p) => p.topicSlug === topicSlug && p.lessonSlug === lessonSlug);
       if (existing) {

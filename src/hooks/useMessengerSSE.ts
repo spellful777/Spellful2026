@@ -15,11 +15,12 @@
  *     the gap are fetched immediately.
  */
 import { apiOrigin } from '@/lib/native-api';
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 
 export interface MessengerSseEvent {
   type:
     | 'new_message'
+    | 'message_update'
     | 'group_message'
     | 'typing'
     | 'read_receipt'
@@ -29,6 +30,8 @@ export interface MessengerSseEvent {
     | 'ping';
   payload?: {
     conversationId?: number;
+    action?: 'edit' | 'delete' | 'hide' | 'reaction' | 'clear' | 'trash' | 'block';
+    status?: 'pending' | 'accepted' | 'declined';
     groupId?: number;
     senderId?: string;
     messageId?: number;
@@ -49,9 +52,10 @@ interface Options {
   onDisconnect?: () => void;
   /** Set false to skip opening the stream (e.g. user not signed in). */
   enabled?: boolean;
+  userId?: string;
 }
 
-export function useMessengerSSE({ onEvent, onConnect, onDisconnect, enabled = true }: Options): void {
+export function useMessengerSSE({ onEvent, onConnect, onDisconnect, userId, enabled = true }: Options): void {
   const esRef = useRef<EventSource | null>(null);
   const onEventRef = useRef(onEvent);
   const onConnectRef = useRef(onConnect);
@@ -62,57 +66,46 @@ export function useMessengerSSE({ onEvent, onConnect, onDisconnect, enabled = tr
   onConnectRef.current = onConnect;
   onDisconnectRef.current = onDisconnect;
 
-  const open = useCallback(() => {
-    if (!('EventSource' in window)) return; // SSE not supported (very old browser)
-    if (esRef.current) {
-      esRef.current.close();
-      esRef.current = null;
-    }
-
-    const es = new EventSource(apiOrigin + '/api/stream/messages', { withCredentials: true });
-    esRef.current = es;
-
-    es.onopen = () => {
-      onConnectRef.current?.();
-    };
-
-    es.onmessage = (e: MessageEvent<string>) => {
-      try {
-        const event = JSON.parse(e.data) as MessengerSseEvent;
-        if (event.type !== 'ping') {
-          onEventRef.current(event);
-        }
-      } catch {
-        // Malformed event — ignore
-      }
-    };
-
-    es.onerror = () => {
-      onDisconnectRef.current?.();
-      // EventSource will retry automatically; we just track the state
-    };
-  }, []);
-
   useEffect(() => {
-    if (!enabled) return;
-    open();
-
-    // Re-open on visibility change (tab comes back to foreground)
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        // If the EventSource is in CLOSED state, reopen it
-        if (esRef.current?.readyState === EventSource.CLOSED) {
-          open();
-          onConnectRef.current?.();
-        }
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibility);
+    if (!enabled || !('EventSource' in window)) return;
+    let stopped = false;
+    function close() {
       esRef.current?.close();
       esRef.current = null;
+    }
+    const stop = () => { stopped = true; close(); };
+    function update() {
+      if (stopped) return;
+      if (document.hidden || !navigator.onLine) {
+        close();
+        onDisconnectRef.current?.();
+        return;
+      }
+      if (esRef.current && esRef.current.readyState !== EventSource.CLOSED) return;
+      close();
+      const es = new EventSource(apiOrigin + '/api/stream/messages', { withCredentials: true });
+      esRef.current = es;
+      es.onopen = () => { if (esRef.current === es) onConnectRef.current?.(); };
+      es.onmessage = ({ data }) => {
+        if (esRef.current !== es) return;
+        try {
+          const event = JSON.parse(data) as MessengerSseEvent;
+          if (event.type !== 'ping') onEventRef.current(event);
+        } catch { /* Ignore malformed events. */ }
+      };
+      es.onerror = () => { if (esRef.current === es) onDisconnectRef.current?.(); };
+    }
+    update();
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    window.addEventListener('spellful:sign-out', stop);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+      window.removeEventListener('spellful:sign-out', stop);
     };
-  }, [enabled, open]);
+  }, [enabled, userId]);
 }

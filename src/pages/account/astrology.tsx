@@ -1,3 +1,4 @@
+import BigThreeSummary from '@/components/BigThreeSummary';
 /**
  * /account/astrology — Birth info and zodiac signs
  * Fixes mobile overflow on date/time inputs
@@ -12,12 +13,6 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { ChevronLeft, Loader2 } from 'lucide-react';
 import { account as pg } from 'virtual:content';
-
-const SIGN_EMOJI: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 interface AstroForm {
   birthDate: string;
@@ -69,8 +64,6 @@ export default function AstrologyPage() {
     return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading…</p></main>;
   }
 
-  const hasSigns = form.sunSign || form.moonSign || form.risingSign;
-
   return (
     <>
       <Helmet>
@@ -98,28 +91,7 @@ export default function AstrologyPage() {
         ) : (
           <form onSubmit={(e) => { void handleSave(e); }} className="space-y-5">
 
-            {/* Sign summary — shown when signs are set */}
-            {hasSigns && (
-              <div
-                className="grid grid-cols-3 gap-3 rounded-2xl p-4"
-                style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-              >
-                {[
-                  { key: 'sunSign', label: 'Sun', emoji: '☀️' },
-                  { key: 'moonSign', label: 'Moon', emoji: '🌙' },
-                  { key: 'risingSign', label: 'Rising', emoji: '⬆️' },
-                ].map(({ key, label, emoji }) => {
-                  const sign = form[key as keyof AstroForm];
-                  return (
-                    <div key={key} className="flex flex-col items-center gap-1 text-center">
-                      <span className="text-xl">{sign ? (SIGN_EMOJI[sign] ?? emoji) : emoji}</span>
-                      <span className="text-xs text-muted-foreground">{label}</span>
-                      <span className="text-sm font-medium text-foreground">{sign || '—'}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+            <BigThreeSummary {...form} />
 
             {/* Birth info — fixed mobile overflow with w-full min-w-0 */}
             <div

@@ -7,13 +7,18 @@ import { MoreHorizontal, MapPin, Check, SlidersHorizontal } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import FollowMember from './FollowMember';
+import { OfficialAccountBadge } from './OfficialAccountBadge';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { areas, interests, isArea, peoplePath, type Area, type DiscoverySettings, type Person, type PeopleResult } from '@/lib/people-discovery';
 
 export async function readPeople(params: URLSearchParams, signal: AbortSignal): Promise<PeopleResult> {
   const r = await fetch('/api/community/people?' + params,{credentials:'include',cache:'no-store',signal});
   if (!r.ok) throw Error('People could not be loaded.');
-  return r.json();
+  const data = await r.json();
+  if (!data || !Array.isArray(data.people) || typeof data.hasMore !== 'boolean' || !data.settings || !Array.isArray(data.settings.topics)) {
+    throw Error('People discovery returned an incomplete response.');
+  }
+  return data;
 }
 export async function changePeople(change: object) {
   const r = await fetch('/api/community/people',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)});
@@ -80,7 +85,7 @@ export function PersonRow({person,onHide,onEdit}:{person:Person;onHide:(p:Person
   const path='/u/'+encodeURIComponent(person.username || '~'+person.id);
   return <article className="people-row">
     <Link to={path} className="people-person"><img src={uploadedMediaUrl(person.image)} alt="" loading="lazy"/>
-      <span><strong>{person.name}</strong>{person.username&&<small>@{person.username}</small>}<span className="people-reason">{person.reason}</span></span></Link>
+      <span><strong>{person.name}<OfficialAccountBadge official={person.authorOfficial} /></strong>{person.username&&<small>@{person.username}</small>}<span className="people-reason">{person.reason}</span></span></Link>
     <FollowMember author={person.id} name={person.name} initial={person.following}/>
     <DropdownMenu><DropdownMenuTrigger asChild><button ref={menuButton} className="people-more" aria-label={'Options for '+person.name}><MoreHorizontal size={18}/></button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" onCloseAutoFocus={event=>{

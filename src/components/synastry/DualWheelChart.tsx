@@ -1,3 +1,4 @@
+import { zodiacIconUrl } from '@/lib/zodiac-icon';
 /**
  * DualWheelChart — renders two natal wheels overlaid in a single SVG.
  * Person A's planets sit on the inner ring; Person B's on the outer ring.
@@ -9,7 +10,6 @@ import type { SynastryAspect } from '@/lib/synastry';
 
 type PlanetKey = 'sun' | 'moon' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto';
 
-const SIGN_SYMBOLS = ['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'];
 const SIGN_NAMES = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 
 const PLANET_SYMBOLS: Record<string, string> = {
@@ -112,10 +112,7 @@ export default function DualWheelChart({ chartA, chartB, nameA = 'You', nameB = 
         return (
           <g key={sign}>
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="hsl(var(--border))" strokeWidth="0.5" />
-            <text x={sx} y={sy} textAnchor="middle" dominantBaseline="middle" fontSize={size * 0.033} fill="hsl(var(--muted-foreground))" style={{ fontFamily: 'serif' }}>
-              {/* eslint-disable-next-line security/detect-object-injection */}
-              {SIGN_SYMBOLS[i]}
-            </text>
+            <image href={zodiacIconUrl(sign)} x={sx - size * 0.025} y={sy - size * 0.025} width={size * 0.05} height={size * 0.05}><title>{sign}</title></image>
           </g>
         );
       })}

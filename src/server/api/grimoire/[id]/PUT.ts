@@ -1,4 +1,4 @@
-import { isEncryptedDreamWrite } from '@/server/lib/dream-entry-write';
+import { isEncryptedDreamWrite } from '@/server/lib/dream-entry-write.js';
 import type { Request, Response } from 'express';
 import { db } from '../../../db/client.js';
 import { grimoireEntries } from '../../../db/schema.js';
@@ -34,10 +34,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     };
 
     if (existing.type === 'dream' &&
-        ['metadata', 'title', 'content', 'notes', 'tags', 'category'].some(k => k in req.body) &&
+        ['metadata', 'title', 'content', 'notes', 'tags', 'category'].some(key => key in req.body) &&
         !isEncryptedDreamWrite(req.body)) {
-      return res.status(400).json({error: 'Edit dreams through your encrypted Dream Journal.'});
+      return res.status(400).json({ error: 'Edit dreams through your encrypted Dream Journal.' });
     }
+
     await db
       .update(grimoireEntries)
       .set({
@@ -51,11 +52,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
         ...(entryDate !== undefined && { entryDate }),
         ...(metadata !== undefined && { metadata }),
       })
-      .where(eq(grimoireEntries.id, id));
+      .where(and(eq(grimoireEntries.id, id), eq(grimoireEntries.userId, session.user.id)));
 
     res.json({ message: 'Entry updated' });
-  } catch (error) {
-    console.error('[grimoire/PUT] DB error:', error);
+  } catch {
+    console.error('[grimoire/PUT] Could not write the private entry');
     res.status(500).json({ error: 'Failed to update entry', message: 'Internal server error' });
   }
 }

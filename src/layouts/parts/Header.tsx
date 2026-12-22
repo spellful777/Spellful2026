@@ -1,11 +1,12 @@
 import SparkIcon from '@/components/SparkIcon';
-import { COMMUNITY_FEED, COMMUNITY_GROUPS, SPARK_COMPOSE, COMMUNITY_FAVORITES } from '@/lib/community-navigation';
+import { COMMUNITY_CONNECTIONS, COMMUNITY_FEED, COMMUNITY_GROUPS, SPARK_COMPOSE, COMMUNITY_FAVORITES } from '@/lib/community-navigation';
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Menu, X, User, BookOpen, ChevronDown, Users, Bookmark, Bell, Sparkles, Star, MessageCircle, Moon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSession } from '@/lib/auth/auth-client';
 import MessagingBell from '@/components/MessagingBell';
+import { useCommunityNotifications } from '@/hooks/useCommunity';
 
 // ─── Nav structure ────────────────────────────────────────────────────────────
 // Desktop: Home | Discover | Connections | Explore | My Sanctuary
@@ -46,6 +47,7 @@ const NAV: NavItem[] = [
       { label: 'Numerology', href: '/numerology' },
       { label: 'Dream Symbol Library', href: '/dream-symbols' },
       { label: 'Dream Journal', href: '/dream-journal', authRequired: true },
+      { label: 'Shadow Work', href: '/shadow-work' },
       // Moon & Astrology
       { label: 'Moon Calendar', href: '/moon-calendar' },
       { label: 'Moon Ritual', href: '/moon-ritual' },
@@ -65,6 +67,8 @@ const NAV: NavItem[] = [
     mobileLabel: 'Sanctuary',
     authOnly: true,
     children: [
+      { label: 'My Altar', href: '/command-center', icon: 'dashboard' },
+      { label: 'Daily horoscope', href: '/horoscope' },
       { label: 'Daily Dashboard', href: '/dashboard', authRequired: true, icon: 'dashboard' },
       { label: 'My Sanctuary', href: '/sanctuary', authRequired: true, icon: 'sanctuary' },
       { label: 'My Grimoire', href: '/grimoire', authRequired: true, icon: 'grimoire' },
@@ -75,11 +79,13 @@ const NAV: NavItem[] = [
   {
     label: 'Coven',
     mobileLabel: 'Coven',
-    href: COMMUNITY_FEED,
+    href: COMMUNITY_CONNECTIONS,
     authOnly: true,
     children: [
+      { label: 'My Coven', href: COMMUNITY_CONNECTIONS, icon: 'discussions' },
       { label: 'For You', href: COMMUNITY_FEED, icon: 'discussions' },
-      { label: 'Groups', href: COMMUNITY_GROUPS, authRequired: true, icon: 'discussions' },
+      { label: 'Coven Circles', href: '/circles', icon: 'discussions' },
+      { label: 'Forums', href: COMMUNITY_GROUPS, authRequired: true, icon: 'discussions' },
       { label: 'Post', href: SPARK_COMPOSE, authRequired: true, icon: 'newpost' },
       { label: 'Messages', href: '/messages', authRequired: true, icon: 'messages' },
       { label: 'Favorites', href: COMMUNITY_FAVORITES, authRequired: true, icon: 'bookmark' },
@@ -112,20 +118,6 @@ const NAV: NavItem[] = [
     guestOnly: true,
   },
 ];
-
-// ─── Notification count ───────────────────────────────────────────────────────
-
-function useCommunityUnread(loggedIn: boolean) {
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    if (!loggedIn) return;
-    fetch('/api/community/notifications?page=1')
-      .then((r) => r.ok ? r.json() : null)
-      .then((d: { unread?: number } | null) => { if (d?.unread) setUnread(d.unread); })
-      .catch(() => {});
-  }, [loggedIn]);
-  return unread;
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -180,11 +172,11 @@ interface SectionConfig {
 
 const DROPDOWN_SECTIONS: Record<string, SectionConfig[]> = {
   'My Sanctuary': [
-    { label: 'Personal', hrefs: ['/dashboard', '/sanctuary'] },
+    { label: 'Personal', hrefs: ['/command-center', '/horoscope', '/dashboard', '/sanctuary'] },
     { label: 'Tools', hrefs: ['/grimoire', '/reminders'] },
   ],
   'Coven': [
-    { label: 'Community', hrefs: [COMMUNITY_FEED, COMMUNITY_GROUPS, SPARK_COMPOSE] },
+    { label: 'Community', hrefs: [COMMUNITY_CONNECTIONS, COMMUNITY_FEED, '/circles', COMMUNITY_GROUPS, SPARK_COMPOSE] },
     { label: 'Inbox', hrefs: ['/messages', COMMUNITY_FAVORITES, '/community/notifications'] },
   ],
 };
@@ -385,7 +377,7 @@ export default function Header({ hideOnMobile = false }: { hideOnMobile?: boolea
   const navigationPath = location.pathname === COMMUNITY_FEED ? location.pathname + location.search : location.pathname;
   const lastScrollY = useRef(0);
   const { session, isPending } = useSession();
-  const unread = useCommunityUnread(!!session);
+  const unread = useCommunityNotifications();
 
   useEffect(() => {
     const onScroll = () => {
@@ -483,7 +475,6 @@ export default function Header({ hideOnMobile = false }: { hideOnMobile?: boolea
 
         {/* Mobile: messaging bell (signed-in) + hamburger */}
         <div className="md:hidden flex items-center gap-2">
-          {session && <MessagingBell />}
           <motion.button
             className="p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
             style={{ color: 'hsl(var(--foreground) / 0.8)' }}

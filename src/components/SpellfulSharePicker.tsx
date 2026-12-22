@@ -62,8 +62,6 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onShare: (card: RichCard) => void;
-  sending: boolean;
-  sendError: string | null;
 }
 
 // ── Blessing presets ──────────────────────────────────────────────────────────
@@ -86,7 +84,7 @@ const INTENTION_EMOJI: Record<string, string> = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function SpellfulSharePicker({ open, onClose, onShare, sending, sendError }: Props) {
+export default function SpellfulSharePicker({ open, onClose, onShare }: Props) {
   const [tab, setTab] = useState<Tab>('blessing');
   const [note, setNote] = useState('');
 
@@ -119,31 +117,34 @@ export default function SpellfulSharePicker({ open, onClose, onShare, sending, s
     setSelectedReading(null);
   }, [open]);
 
-  const [optionsError, setOptionsError] = useState('');
+  // Lazy-load data when tab changes
   useEffect(() => {
-    setOptionsError('');
-    if (!open || tab === 'blessing') return;
-    const controller = new AbortController();
-    const setLoading = tab === 'spell' ? setSpellsLoading : tab === 'ritual' ? setRitualsLoading : setReadingsLoading;
-    setLoading(true);
-    const resource = tab === 'spell' ? 'spells' : tab === 'ritual' ? 'rituals' : 'tarot-readings';
-    void (async () => {
-      try {
-        const response = await fetch('/api/messaging/share-options/' + resource, { credentials: 'include', signal: controller.signal });
-        if (!response.ok) throw new Error();
-        const data = await response.json();
-        if (controller.signal.aborted) return;
-        if (tab === 'spell') setSpells(data.spells);
-        if (tab === 'ritual') setRituals(data.rituals);
-        if (tab === 'tarot') setReadings(data.readings);
-      } catch {
-        if (!controller.signal.aborted) setOptionsError('Couldn’t load your options. Reopen this tab to retry.');
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    })();
-    return () => controller.abort();
-  }, [open, tab]);
+    if (!open) return;
+    if (tab === 'spell' && spells.length === 0 && !spellsLoading) {
+      setSpellsLoading(true);
+      fetch('/api/messaging/share-options/spells', { credentials: 'include' })
+        .then(r => r.json())
+        .then((d: { spells?: SpellOption[] }) => setSpells(d.spells ?? []))
+        .catch(() => {})
+        .finally(() => setSpellsLoading(false));
+    }
+    if (tab === 'ritual' && rituals.length === 0 && !ritualsLoading) {
+      setRitualsLoading(true);
+      fetch('/api/messaging/share-options/rituals', { credentials: 'include' })
+        .then(r => r.json())
+        .then((d: { rituals?: RitualOption[] }) => setRituals(d.rituals ?? []))
+        .catch(() => {})
+        .finally(() => setRitualsLoading(false));
+    }
+    if (tab === 'tarot' && readings.length === 0 && !readingsLoading) {
+      setReadingsLoading(true);
+      fetch('/api/messaging/share-options/tarot-readings', { credentials: 'include' })
+        .then(r => r.json())
+        .then((d: { readings?: TarotOption[] }) => setReadings(d.readings ?? []))
+        .catch(() => {})
+        .finally(() => setReadingsLoading(false));
+    }
+  }, [open, tab, spells.length, rituals.length, readings.length, spellsLoading, ritualsLoading, readingsLoading]);
 
   function handleShare() {
     let card: RichCard | null = null;
@@ -178,6 +179,7 @@ export default function SpellfulSharePicker({ open, onClose, onShare, sending, s
     }
     if (!card) return;
     onShare(card);
+    onClose();
   }
 
   const canShare = (
@@ -198,16 +200,15 @@ export default function SpellfulSharePicker({ open, onClose, onShare, sending, s
     <AnimatePresence>
       {open && (
         <>
-          <div className="fixed inset-0 z-[90] bg-black/60" onClick={onClose} />
+          <div className="fixed inset-0 z-50 bg-black/60" onClick={onClose} />
           <motion.div
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="fixed inset-x-0 bottom-0 z-[90] rounded-t-3xl shadow-2xl flex flex-col"
+            className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl shadow-2xl flex flex-col"
             style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', maxHeight: '85vh' }}>
 
-            {(sendError || optionsError) && <p role="alert" className="px-5 pt-3 text-sm">{sendError || optionsError}</p>}
             {/* Handle */}
             <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
               <div className="w-10 h-1 rounded-full" style={{ background: 'hsl(var(--muted-foreground) / 0.3)' }} />
@@ -355,7 +356,7 @@ export default function SpellfulSharePicker({ open, onClose, onShare, sending, s
               )}
               <button
                 onClick={handleShare}
-                disabled={!canShare || sending}
+                disabled={!canShare}
                 className="w-full py-3 rounded-2xl text-sm font-semibold transition-opacity disabled:opacity-40"
                 style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
                 ✨ Send

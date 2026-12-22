@@ -1,3 +1,4 @@
+import { getLesson } from '@/lib/academy-data';
 /**
  * /admin/engagement — Community Engagement Analytics
  * Privacy-respecting aggregate metrics for admin/owner only.
@@ -20,6 +21,11 @@ import { useSession } from '@/lib/auth/auth-client';
 interface TrendPoint { day: string; n: number; }
 
 interface EngagementData {
+  academy?: {
+    lessons: { topic: string; lesson: string; starts: number; completed: number }[];
+    events: { metric: string; n: number }[];
+  };
+  newcomerConversations?: { cohort: number; received: number; continued: number; replyRate: number | null; continuationRate: number | null };
   weeklyActiveMembers: number;
   firstWeekActivation: { total: number; activated: number; rate: number | null };
   postsWithReplies: number;
@@ -329,6 +335,16 @@ export default function AdminEngagementPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3, ease: 'easeOut' as const }}
             >
+              {data.newcomerConversations && <section aria-labelledby="new-member-conversations" className="mb-8">
+                <h2 id="new-member-conversations" className="font-heading text-xl">New member conversations</h2>
+                <p className="mb-3 text-sm text-muted-foreground">Members who joined 14–44 days ago. Each member counts once per measure.</p>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <RateCard icon={MessageSquare} label="First-week reply" rate={data.newcomerConversations.replyRate}
+                    num={data.newcomerConversations.received} den={data.newcomerConversations.cohort} description="new members received a reply from someone else in their first week." />
+                  <RateCard icon={MessageSquare} label="Continued the conversation" rate={data.newcomerConversations.continuationRate}
+                    num={data.newcomerConversations.continued} den={data.newcomerConversations.received} description="reply recipients answered in the same thread within seven days." />
+                </div>
+              </section>}
               {/* Section: Activity */}
               <h2
                 className="text-xs font-semibold uppercase tracking-widest mb-3"
@@ -356,6 +372,22 @@ export default function AdminEngagementPage() {
                   sub="Community posts that sparked discussion (30 days)"
                 />
               </div>
+
+              {data.academy && <section className="mb-8 rounded-xl border border-border bg-card p-4">
+                <h2 className="font-serif text-2xl">Spellful Academy</h2>
+                <p className="my-2 text-sm text-muted-foreground">Member lesson progress, all time</p>
+                {data.academy.lessons.length ? <table className="w-full text-left text-sm">
+                  <thead><tr><th>Lesson</th><th>Starts</th><th>Completed</th></tr></thead>
+                  <tbody>{data.academy.lessons.map(row => <tr key={row.topic + '/' + row.lesson}>
+                    <td className="py-1">{getLesson(row.topic, row.lesson)?.title ?? row.lesson}</td><td>{row.starts}</td><td>{row.completed}</td>
+                  </tr>)}</tbody></table> : <p>No lesson starts yet.</p>}
+                <h3 className="mt-4 font-serif text-lg">Sample activity and unsuccessful searches</h3>
+                <p className="text-sm text-muted-foreground">Opted-in activity over the last 30 days. Search counts use broad topics only.</p>
+                {data.academy.events.some(row => row.metric.startsWith('home-')) && <div className="my-4 rounded-lg border border-border p-3"><h3 className="font-serif text-lg">Public homepage funnel</h3><p className="text-xs text-muted-foreground">Opted-in aggregate event counts, not unique visitors, last 30 days.</p><ul className="mt-2 text-sm">{data.academy.events.filter(row => row.metric.startsWith('home-')).map(row => <li key={row.metric}>{({'home-view':'Homepage views','home-signup-click':'Signup clicks','home-signup-verified':'Verified registrations','home-plus-click':'Plus clicks'} as Record<string,string>)[row.metric] ?? row.metric} · {row.n}</li>)}</ul></div>}
+                {data.academy.events.some(row => !row.metric.startsWith('home-')) ? <ul className="mt-2 text-sm">{data.academy.events.filter(row => !row.metric.startsWith('home-')).map(row => <li key={row.metric}>
+                  {row.metric === 'sample-start' ? 'Sample readings started' : row.metric === 'sample-save' ? 'Sample reflections saved' : 'No search results · ' + row.metric.replace('miss-', '')} · {row.n}
+                </li>)}</ul> : <p>No activity recorded yet.</p>}
+              </section>}
 
               {/* Section: Trends */}
               <h2

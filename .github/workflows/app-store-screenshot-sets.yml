@@ -1,0 +1,24 @@
+name: Prepare the iPhone and iPad screenshot sets
+on:
+  push:
+    branches: [release/ios-live-20261202]
+    paths: ['.github/workflows/app-store-screenshot-sets.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sets:
+    runs-on: ubuntu-latest
+    environment: testflight
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare the en-US screenshot sets on the existing iOS 1.0 draft
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node scripts/app-store-prepare-screenshot-sets.mjs

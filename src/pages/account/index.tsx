@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * /account — Redesigned account hub
  * Compact user summary → Profile Studio card → grouped settings menu
@@ -10,7 +11,7 @@ import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { SupporterBadge } from '@/components/SupporterBadge';
 import {
   User, Wand2, Sparkles, Shield, Lock, Sliders,
-  Star, Crown, LogOut, ChevronRight, FileText,
+  Star, Crown, LogOut, ChevronRight, FileText, Trash2,
 } from 'lucide-react';
 import { account_hub as pg } from 'virtual:content';
 
@@ -90,7 +91,7 @@ export default function AccountPage() {
         <div className="flex items-center gap-3 mb-5">
           {user.image ? (
             <img
-              src={user.image}
+              src={uploadedMediaUrl(user.image)}
               alt={user.name ?? pg.fallbackName}
               className="w-12 h-12 rounded-full object-cover border-2 flex-shrink-0"
               style={{ borderColor: 'hsl(var(--primary)/0.5)' }}
@@ -184,6 +185,14 @@ export default function AccountPage() {
             <SettingsRowShell to="/account/security" icon={<Lock className="w-4 h-4" />}>
               <p className="text-sm font-medium text-foreground">{pg.rows.security.label}</p>
               <p className="text-xs text-muted-foreground">{pg.rows.security.desc}</p>
+            </SettingsRowShell>
+            <SettingsRowShell to="/account/security?manage=deletion" icon={<Trash2 className="w-4 h-4" />}>
+              <p className="text-sm font-medium text-foreground">Delete account</p>
+              <p className="text-xs text-muted-foreground">Request deletion or cancel a scheduled deletion</p>
+            </SettingsRowShell>
+            <SettingsRowShell to="/account/sensory" icon={<Sliders className="w-4 h-4" />}>
+              <p className="text-sm font-medium text-foreground">Sensory experience</p>
+              <p className="text-xs text-muted-foreground">Touch, motion, sound and ambience</p>
             </SettingsRowShell>
             <SettingsRowShell to="/account/accessibility" icon={<Sliders className="w-4 h-4" />}>
               <p className="text-sm font-medium text-foreground">{pg.rows.accessibility.label}</p>

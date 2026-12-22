@@ -1,5 +1,7 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import AstroEventDetail from '@/components/AstroEventDetail';
 import { calendar } from 'virtual:content';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useSyncExternalStore } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
@@ -181,7 +183,7 @@ function DayDetail({ date, events }: DayDetailProps) {
                     {cfg?.label}
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">{e.detail}</p>
+                <p className="text-xs text-muted-foreground leading-relaxed"><AstroEventDetail event={e} /></p>
                 {e.practices.length > 0 && (
                   <div className="mt-2">
                     <p className="text-xs text-muted-foreground font-semibold mb-1">Suggested practices:</p>
@@ -240,64 +242,16 @@ function DayDetail({ date, events }: DayDetailProps) {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+// The server cannot know the visitor's local date or time zone. Hydrate the
+// static header first, then calculate the grid in the browser's time zone.
+const subscribe = () => () => {};
 export default function CalendarPage() {
-  const { session } = useSession();
-  const today = new Date();
-
-  const [viewYear, setViewYear] = useState(today.getFullYear());
-  const [viewMonth, setViewMonth] = useState(today.getMonth());
-  const [selectedDate, setSelectedDate] = useState<Date>(today);
-
-  // Compute all events for a 3-month window around the current view
-  const allEvents = useMemo(() => {
-    const from = new Date(viewYear, viewMonth - 1, 1);
-    return getUpcomingEvents(from, 120);
-  }, [viewYear, viewMonth]);
-
-  // Build a map: "YYYY-MM-DD" → AstroEvent[]
-  const eventMap = useMemo(() => {
-    const map = new Map<string, AstroEvent[]>();
-    for (const e of allEvents) {
-      const key = e.date.toISOString().slice(0, 10);
-      const existing = map.get(key) ?? [];
-      existing.push(e);
-      map.set(key, existing);
-    }
-    return map;
-  }, [allEvents]);
-
-  function getEventsForDate(date: Date): AstroEvent[] {
-    const key = date.toISOString().slice(0, 10);
-    return eventMap.get(key) ?? [];
-  }
-
-  function prevMonth() {
-    if (viewMonth === 0) { setViewYear(viewYear - 1); setViewMonth(11); }
-    else setViewMonth(viewMonth - 1);
-  }
-
-  function nextMonth() {
-    if (viewMonth === 11) { setViewYear(viewYear + 1); setViewMonth(0); }
-    else setViewMonth(viewMonth + 1);
-  }
-
-  // Build calendar grid
-  const firstDay = startOfMonth(viewYear, viewMonth);
-  const totalDays = daysInMonth(viewYear, viewMonth);
-  const startDow = firstDay.getDay(); // 0=Sun
-
-  const cells: (Date | null)[] = [];
-  for (let i = 0; i < startDow; i++) cells.push(null);
-  for (let d = 1; d <= totalDays; d++) cells.push(new Date(viewYear, viewMonth, d));
-
-  const monthName = firstDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  const selectedEvents = getEventsForDate(selectedDate);
-
+  const local = useSyncExternalStore(subscribe, () => true, () => false);
   return (
     <>
       <Helmet>
-        <title>Free Moon Phase Calendar 2026 — Eclipses, Retrogrades & Sabbats | Spellful</title>
-        <meta name="description" content="Free moon phase calendar with full moons, new moons, eclipses, planetary retrogrades, and pagan sabbats. No signup needed. Better than Co-Star for witches and pagans." />
+        <title>Free Moon Phase Calendar — Eclipses, Retrogrades & Sabbats | Spellful</title>
+        <meta name="description" content="Free moon phase calendar with full moons, new moons, eclipses, planetary retrogrades, and pagan sabbats. Explore the lunar cycle without signing in." />
         <link rel="canonical" href="https://spellful.com/calendar" />
         <meta property="og:title" content="Free Moon Phase Calendar — Eclipses, Retrogrades & Sabbats | Spellful" />
         <meta property="og:description" content="Free moon phase calendar with full moons, new moons, eclipses, retrogrades, and sabbats. No signup, no ads." />
@@ -324,123 +278,182 @@ export default function CalendarPage() {
           <p className="text-muted-foreground max-w-lg mx-auto">
             {calendar.hero.subtitle}
           </p>
+          <ResourceFeedShare path="/calendar" title="Cosmic Calendar" />
         </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Calendar grid */}
-          <div className="lg:col-span-2">
-            <div className="rounded-2xl border border-border bg-card p-4">
-              {/* Month nav */}
-              <div className="flex items-center justify-between mb-4">
-                <Button variant="ghost" size="icon" onClick={prevMonth} className="text-muted-foreground hover:text-foreground">
-                  <ChevronLeft size={18} />
-                </Button>
-                <h2 className="font-serif text-xl text-foreground">{monthName}</h2>
-                <Button variant="ghost" size="icon" onClick={nextMonth} className="text-muted-foreground hover:text-foreground">
-                  <ChevronRight size={18} />
-                </Button>
-              </div>
+        {local ? <LocalCalendar /> : <p role="status">Loading your calendar…</p>}
+      </main>
+    </>
+  );
+}
 
-              {/* Day-of-week headers */}
-              <div className="grid grid-cols-7 mb-1">
-                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                  <div key={d} className="text-center text-xs text-muted-foreground py-1 font-medium">
-                    {d}
-                  </div>
-                ))}
-              </div>
+function LocalCalendar() {
+  const { session } = useSession();
+  const today = new Date();
 
-              {/* Day cells */}
-              <div className="grid grid-cols-7 gap-0.5">
-                {cells.map((date, i) =>
-                  date ? (
-                    <DayCell
-                      key={i}
-                      date={date}
-                      events={getEventsForDate(date)}
-                      isToday={isSameDay(date, today)}
-                      isSelected={isSameDay(date, selectedDate)}
-                      isCurrentMonth={date.getMonth() === viewMonth}
-                      onClick={() => setSelectedDate(date)}
-                    />
-                  ) : (
-                    <div key={i} />
-                  )
-                )}
-              </div>
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const [selectedDate, setSelectedDate] = useState<Date>(today);
 
-              {/* Legend */}
-              <div className="mt-4 pt-3 border-t border-border">
-                <p className="text-xs text-muted-foreground font-semibold mb-2">{calendar.legend.heading}</p>
-                <div className="flex flex-wrap gap-3">
-                  {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => (
-                    <div key={key} className="flex items-center gap-1.5">
-                      <span style={{ color: cfg.color }}>{cfg.icon}</span>
-                      <span className="text-xs text-muted-foreground">{cfg.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+  // Compute all events for a 3-month window around the current view
+  const allEvents = useMemo(() => {
+    const from = new Date(viewYear, viewMonth - 1, 1);
+    return getUpcomingEvents(from, 120);
+  }, [viewYear, viewMonth]);
 
-            {/* Upcoming events strip */}
-            <div className="mt-4 rounded-2xl border border-border bg-card p-4">
-              <h3 className="font-semibold text-sm text-foreground mb-3 flex items-center gap-2">
-                <Clock size={14} className="text-primary" />
-                Upcoming This Month
-              </h3>
-              <div className="space-y-2">
-                {allEvents
-                  .filter((e) => e.date.getFullYear() === viewYear && e.date.getMonth() === viewMonth)
-                  .slice(0, 8)
-                  .map((e, i) => {
-                    const cfg = CATEGORY_CONFIG[e.category];
-                    const dayStr = e.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-                    return (
-                      <button
-                        key={i}
-                        onClick={() => setSelectedDate(new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()))}
-                        className="w-full flex items-center gap-3 text-left hover:bg-muted/50 rounded-lg px-2 py-1.5 transition-colors"
-                      >
-                        <span className="text-base w-6 text-center">{e.glyph}</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm text-foreground truncate">{e.label}</p>
-                          <p className="text-xs text-muted-foreground">{dayStr}</p>
-                        </div>
-                        <span
-                          className="text-xs px-1.5 py-0.5 rounded-full shrink-0"
-                          style={{ backgroundColor: `${cfg?.color ?? 'hsl(var(--muted))'}22`, color: cfg?.color }}
-                        >
-                          {cfg?.label}
-                        </span>
-                      </button>
-                    );
-                  })}
-              </div>
-            </div>
+  // Use the same local day as the grid cells and the upcoming event buttons.
+  const eventMap = useMemo(() => {
+    const map = new Map<string, AstroEvent[]>();
+    for (const e of allEvents) {
+      const key = e.date.toDateString();
+      const existing = map.get(key) ?? [];
+      existing.push(e);
+      map.set(key, existing);
+    }
+    return map;
+  }, [allEvents]);
+
+  function getEventsForDate(date: Date): AstroEvent[] {
+    const key = date.toDateString();
+    return eventMap.get(key) ?? [];
+  }
+
+  function prevMonth() {
+    if (viewMonth === 0) { setViewYear(viewYear - 1); setViewMonth(11); }
+    else setViewMonth(viewMonth - 1);
+  }
+
+  function nextMonth() {
+    if (viewMonth === 11) { setViewYear(viewYear + 1); setViewMonth(0); }
+    else setViewMonth(viewMonth + 1);
+  }
+
+  // Build calendar grid
+  const firstDay = startOfMonth(viewYear, viewMonth);
+  const totalDays = daysInMonth(viewYear, viewMonth);
+  const startDow = firstDay.getDay(); // 0=Sun
+
+  const cells: (Date | null)[] = [];
+  for (let i = 0; i < startDow; i++) cells.push(null);
+  for (let d = 1; d <= totalDays; d++) cells.push(new Date(viewYear, viewMonth, d));
+
+  const monthName = firstDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const selectedEvents = getEventsForDate(selectedDate);
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Calendar grid */}
+      <div className="lg:col-span-2">
+        <div className="rounded-2xl border border-border bg-card p-4">
+          {/* Month nav */}
+          <div className="flex items-center justify-between mb-4">
+            <Button variant="ghost" size="icon" aria-label="Previous month" onClick={prevMonth} className="text-muted-foreground hover:text-foreground">
+              <ChevronLeft size={18} />
+            </Button>
+            <h2 className="font-serif text-xl text-foreground">{monthName}</h2>
+            <Button variant="ghost" size="icon" aria-label="Next month" onClick={nextMonth} className="text-muted-foreground hover:text-foreground">
+              <ChevronRight size={18} />
+            </Button>
           </div>
 
-          {/* Day detail panel */}
-          <div className="lg:col-span-1">
-            <div className="rounded-2xl border border-border bg-card p-4 sticky top-24">
-              <DayDetail date={selectedDate} events={selectedEvents} />
+          {/* Day-of-week headers */}
+          <div className="grid grid-cols-7 mb-1">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              <div key={d} className="text-center text-xs text-muted-foreground py-1 font-medium">
+                {d}
+              </div>
+            ))}
+          </div>
 
-              {/* Personal timeline link */}
-              {session && (
-                <div className="mt-4 pt-4 border-t border-border">
-                  <p className="text-xs text-muted-foreground mb-2">{calendar.personalLabel}</p>
-                  <Link to="/timeline">
-                    <Button variant="outline" size="sm" className="w-full border-border text-muted-foreground hover:text-foreground gap-2">
-                      <Star size={13} />
-                      <span>{calendar.addPersonalCta}</span>
-                    </Button>
-                  </Link>
+          {/* Day cells */}
+          <div className="grid grid-cols-7 gap-0.5">
+            {cells.map((date, i) =>
+              date ? (
+                <DayCell
+                  key={i}
+                  date={date}
+                  events={getEventsForDate(date)}
+                  isToday={isSameDay(date, today)}
+                  isSelected={isSameDay(date, selectedDate)}
+                  isCurrentMonth={date.getMonth() === viewMonth}
+                  onClick={() => setSelectedDate(date)}
+                />
+              ) : (
+                <div key={i} />
+              )
+            )}
+          </div>
+
+          {/* Legend */}
+          <div className="mt-4 pt-3 border-t border-border">
+            <p className="text-xs text-muted-foreground font-semibold mb-2">{calendar.legend.heading}</p>
+            <div className="flex flex-wrap gap-3">
+              {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => (
+                <div key={key} className="flex items-center gap-1.5">
+                  <span style={{ color: cfg.color }}>{cfg.icon}</span>
+                  <span className="text-xs text-muted-foreground">{cfg.label}</span>
                 </div>
-              )}
+              ))}
             </div>
           </div>
         </div>
-      </main>
-    </>
+
+        {/* Upcoming events strip */}
+        <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <h3 className="font-semibold text-sm text-foreground mb-3 flex items-center gap-2">
+            <Clock size={14} className="text-primary" />
+            Upcoming This Month
+          </h3>
+          <div className="space-y-2">
+            {allEvents
+              .filter((e) => e.date.getFullYear() === viewYear && e.date.getMonth() === viewMonth)
+              .slice(0, 8)
+              .map((e, i) => {
+                const cfg = CATEGORY_CONFIG[e.category];
+                const dayStr = e.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                return (
+                  <button
+                    key={i}
+                    onClick={() => setSelectedDate(new Date(e.date.getFullYear(), e.date.getMonth(), e.date.getDate()))}
+                    className="w-full flex items-center gap-3 text-left hover:bg-muted/50 rounded-lg px-2 py-1.5 transition-colors"
+                  >
+                    <span className="text-base w-6 text-center">{e.glyph}</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-foreground truncate">{e.label}</p>
+                      <p className="text-xs text-muted-foreground">{dayStr}</p>
+                    </div>
+                    <span
+                      className="text-xs px-1.5 py-0.5 rounded-full shrink-0"
+                      style={{ backgroundColor: `${cfg?.color ?? 'hsl(var(--muted))'}22`, color: cfg?.color }}
+                    >
+                      {cfg?.label}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+      </div>
+
+      {/* Day detail panel */}
+      <div className="lg:col-span-1">
+        <div className="rounded-2xl border border-border bg-card p-4 sticky top-24">
+          <DayDetail date={selectedDate} events={selectedEvents} />
+
+          {/* Personal timeline link */}
+          {session && (
+            <div className="mt-4 pt-4 border-t border-border">
+              <p className="text-xs text-muted-foreground mb-2">{calendar.personalLabel}</p>
+              <Link to="/timeline">
+                <Button variant="outline" size="sm" className="w-full border-border text-muted-foreground hover:text-foreground gap-2">
+                  <Star size={13} />
+                  <span>{calendar.addPersonalCta}</span>
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

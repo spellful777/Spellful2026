@@ -37,6 +37,7 @@ export async function sparkCollections(req: Request, res: Response) {
     audience: communityPosts.audience, likeCount: communityPosts.likeCount, replyCount: communityPosts.replyCount,
     sparkMedia: communityPosts.sparkMedia, postLocation: communityPosts.postLocation, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading, imageUrl: communityPosts.imageUrl, originalSparkId: communityPosts.originalSparkId, originalReplyId: communityPosts.originalReplyId, replyReshare: communityPosts.replyReshare,
     reshareOf: communityPosts.reshareOf, authorName: user.name, authorOfficial, authorUsername: user.username, authorImage: memberAvatar,
+    userId: communityPosts.userId, authorFrame: user.avatarFrame, authorPreset: user.avatarPreset,
     liked: sql<boolean>`${communityLikes.id} is not null`, bookmarked: sql<boolean>`${communityBookmarks.id} is not null`,
     collectedAt: sort,
   }).from(communityPosts).innerJoin(user, eq(user.id, communityPosts.userId))

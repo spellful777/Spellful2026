@@ -1,6 +1,6 @@
 import { redistributionAllowed } from '@/server/lib/conversation-settings.js';
 import type { Request, Response } from 'express';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityReplies } from '@/server/db/schema.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
@@ -15,8 +15,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const result = await db.transaction(async tx => {
     const [source] = await tx.select({ id: communityPosts.id, categoryId: communityPosts.categoryId, audience: communityPosts.audience })
       .from(communityReplies).innerJoin(communityPosts, eq(communityPosts.id, communityReplies.postId))
-      .where(and(eq(communityReplies.id, replyId), eq(communityPosts.type, 'spark'), eq(communityPosts.isHidden, false),
-        redistributionAllowed(), isNull(communityPosts.originalSparkId), postAudienceAllows(viewer),
+      .where(and(eq(communityReplies.id, replyId), eq(communityPosts.isHidden, false),
+        redistributionAllowed(), postAudienceAllows(viewer),
         sql`${communityReplies.id} in (${readableReplies(viewer)})`)).limit(1).for('update');
     const own = and(eq(communityPosts.userId, viewer), eq(communityPosts.originalReplyId, replyId), eq(communityPosts.replyReshare, true));
     if (!desired) {
@@ -30,6 +30,6 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       title: '', body: '', audience: source.audience === 'coven' ? 'coven' : 'public', originalSparkId: source.id, originalReplyId: replyId, replyReshare: true}).$returningId();
     return { id: post.id, reshared: true };
   });
-  if (!result) return res.status(404).json({ error: 'Only a visible public reply can be reshared.' });
+  if (!result) return res.status(404).json({ error: 'This reply is unavailable or its conversation does not allow reshares.' });
   return res.json(result);
 }

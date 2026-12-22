@@ -1,5 +1,9 @@
 // Full 78-card Rider-Waite Tarot deck with upright and reversed meanings
 
+export function cardToSlug(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 export interface TarotCard {
   id: number;
   name: string;
@@ -1569,8 +1573,4 @@ export function getSuitColor(suit?: string): string {
 
 export function getCardById(id: number): TarotCard | undefined {
   return TAROT_CARDS.find(c => c.id === id);
-}
-
-export function cardToSlug(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }

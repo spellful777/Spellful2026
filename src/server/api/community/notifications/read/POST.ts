@@ -3,6 +3,7 @@ import { db } from '@/server/db/client.js';
 import { communityNotifications, communityPosts, communityReplies } from '@/server/db/schema.js';
 import { eq, and, inArray, lte, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+import { countUnreadCommunityNotifications } from '@/server/lib/community-notification-groups.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
@@ -21,7 +22,7 @@ export default async function handler(req: Request, res: Response) {
       sql`not exists (select 1 from ${communityReplies} child inner join ${communityReplies} parent on parent.id = child.parent_id
         where child.id = ${communityNotifications.replyId} and parent.user_id = ${viewer})`,
     ));
-    return res.json({ ok: true });
+    return res.json({ ok: true, unread: await countUnreadCommunityNotifications(viewer) });
   }
   if (ids !== undefined && (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some(id => !Number.isSafeInteger(id) || id < 1)))
     return res.status(400).json({ error: 'Invalid notification ids' });
@@ -41,5 +42,5 @@ export default async function handler(req: Request, res: Response) {
     await db.update(communityNotifications).set({ isRead: true }).where(eq(communityNotifications.userId, session.user.id));
   }
 
-  res.json({ ok: true });
+  res.json({ ok: true, unread: await countUnreadCommunityNotifications(session.user.id) });
 }

@@ -1,28 +1,14 @@
-import { createRequire } from 'node:module';
 import { stat } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { resolveMediaExecutables } from '../../../scripts/media-runtime.mjs';
 import type { SparkMediaKind } from '@/lib/spark-media';
 
 const run = promisify(execFile);
-const require = createRequire(resolve('package.json'));
-async function executable(tool: 'ffmpeg' | 'ffprobe', fallback: string) {
-  try {
-    await run(tool, ['-version'], { timeout: 5000 });
-    return tool;
-  } catch {
-    const path = require.resolve(fallback);
-    await run(path, ['-version'], { timeout: 5000 });
-    return path;
-  }
-}
 let processors: Promise<[string, string]> | undefined;
 export function mediaProcessors() {
-  return processors ??= Promise.all([
-    executable('ffmpeg', '@seydx/node-av-ffmpeg-linux-x64/ffmpeg'),
-    executable('ffprobe', '@ffprobe-installer/linux-x64/ffprobe'),
-  ]).catch(error => { processors = undefined; throw error; });
+  return processors ??= resolveMediaExecutables().catch(error => { processors = undefined; throw error; });
 }
 
 export class InvalidMedia extends Error {}

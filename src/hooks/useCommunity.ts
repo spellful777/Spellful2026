@@ -5,6 +5,7 @@ import type { SparkMedia, OriginalSpark } from '@/lib/spark-media';
  * Fetches categories, posts (with filter/page), and notification count.
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNotificationCounts } from '@/hooks/useNotificationCounts';
 
 export interface CommunityCategory {
   id: number;
@@ -21,11 +22,14 @@ export interface CommunityCategory {
 
 export interface FeedReply {
   id: number;
+  userId?: string;
   parentId: number | null;
   name: string | null;
   authorOfficial?: boolean;
   username: string | null;
   image: string | null;
+  authorFrame?: string | null;
+  authorPreset?: string | null;
   createdAt: string;
   body: string;
   gifUrl: string | null;
@@ -89,22 +93,23 @@ interface PostsResult {
   newestId?: number;
 }
 
-export function useCommunityCategories() {
+export function useCommunityCategories(enabled = true) {
   const [categories, setCategories] = useState<CommunityCategory[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!enabled) return;
     fetch('/api/community/categories')
       .then((r) => r.ok ? r.json() : Promise.resolve([]))
       .then((data: CommunityCategory[]) => { if (Array.isArray(data)) setCategories(data); })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [enabled]);
 
-  return { categories, loading };
+  return { categories, loading: enabled && loading };
 }
 
-export function useCommunityPosts(filter: PostFilter, category?: string, page = 1, order?: 'newest', enabled = true, kind?: 'spark' | 'discussion' | 'forum') {
+export function useCommunityPosts(filter: PostFilter, category?: string, page = 1, order?: 'newest', enabled = true, kind?: 'spark' | 'discussion' | 'forum', viewerId?: string) {
   const [result, setResult] = useState<PostsResult>({ posts: [], total: 0, page: 1, pages: 0 });
   const [loading, setLoading] = useState(true);
 
@@ -124,7 +129,7 @@ export function useCommunityPosts(filter: PostFilter, category?: string, page = 
     else if (kind) params.set('kind', kind);
     const empty: PostsResult = { posts: [], total: 0, page, pages: 0 };
 
-    fetch(`/api/community/posts?${params}`, { signal: controller.signal })
+    fetch(`/api/community/posts?${params}`, { signal: controller.signal, cache: 'no-store' })
       .then((response) => {
         if (!response.ok) throw new Error('Unable to load Coven posts');
         return response.json();
@@ -146,22 +151,21 @@ export function useCommunityPosts(filter: PostFilter, category?: string, page = 
 
   useEffect(() => {
     if (!enabled) return;
-    load();
-    return () => pending.current?.abort();
-  }, [enabled, load]);
+    const refresh = () => {
+      setResult({posts: [], total: 0, page, pages: 0});
+      load();
+    };
+    refresh();
+    window.addEventListener('spellful:peer-safety', refresh);
+    return () => {
+      pending.current?.abort();
+      window.removeEventListener('spellful:peer-safety', refresh);
+    };
+  }, [enabled, load, page, viewerId]);
 
   return { ...result, loading, error, reload: load };
 }
 
 export function useCommunityNotifications() {
-  const [unread, setUnread] = useState(0);
-
-  useEffect(() => {
-    fetch('/api/community/notifications?limit=1')
-      .then((r) => r.ok ? r.json() : null)
-      .then((data: { unread?: number } | null) => { if (data?.unread) setUnread(data.unread); })
-      .catch(() => {});
-  }, []);
-
-  return unread;
+  return useNotificationCounts().counts.community;
 }

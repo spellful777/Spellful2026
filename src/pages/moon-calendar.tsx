@@ -1,3 +1,7 @@
+import { feel, useSensory } from '@/lib/sensory';
+import { swipeMonth } from '@/lib/ritual-motion';
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 /**
  * /moon-calendar — Lunar Sanctuary redesign
  *
@@ -250,8 +254,12 @@ export default function MoonCalendarPage() {
     day:   now.getUTCDate(),
   }), [now]);
 
-  const [calYear,  setCalYear]  = useState(todayUTC.year);
-  const [calMonth, setCalMonth] = useState(todayUTC.month);
+  const { animations } = useSensory();
+  const [monthIndex, setMonthIndex] = useState(todayUTC.year * 12 + todayUTC.month);
+  const calYear = Math.floor(monthIndex / 12);
+  const calMonth = monthIndex - calYear * 12;
+  const touchStart = useRef<{ x: number; y: number; time: number } | null>(null);
+  const swiped = useRef(false);
   const [selectedDate, setSelectedDate] = useState<{ year: number; month: number; day: number } | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
@@ -274,37 +282,28 @@ export default function MoonCalendarPage() {
     return { ...mp, illumination: Math.round(mp.illumination) };
   }, [selectedDate]);
 
-  const goToPrevMonth = useCallback(() => {
-    setCalMonth((m) => {
-      if (m === 0) { setCalYear((y) => y - 1); return 11; }
-      return m - 1;
-    });
-    setSelectedDate(null);
-  }, []);
-
-  const goToNextMonth = useCallback(() => {
-    setCalMonth((m) => {
-      if (m === 11) { setCalYear((y) => y + 1); return 0; }
-      return m + 1;
-    });
+  const moveMonth = useCallback((step: number) => {
+    feel('select');
+    setMonthIndex((current) => current + step);
     setSelectedDate(null);
   }, []);
 
   const goToToday = useCallback(() => {
-    setCalYear(todayUTC.year);
-    setCalMonth(todayUTC.month);
+    feel('select');
+    setMonthIndex(todayUTC.year * 12 + todayUTC.month);
     setSelectedDate(null);
   }, [todayUTC]);
 
   const handleDateSelect = useCallback((day: number) => {
+    feel('select');
     setSelectedDate((prev) =>
       prev && prev.year === calYear && prev.month === calMonth && prev.day === day
         ? null
         : { year: calYear, month: calMonth, day }
     );
     // Scroll detail panel into view on mobile
-    setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
-  }, [calYear, calMonth]);
+    setTimeout(() => detailRef.current?.scrollIntoView({ behavior: animations ? 'smooth' : 'instant', block: 'nearest' }), 50);
+  }, [calYear, calMonth, animations]);
 
   // ── Moon Magic for Tonight ────────────────────────────────────────────────
   const [tonightSpell, setTonightSpell] = useState<SpellSummary | null>(null);
@@ -362,6 +361,7 @@ export default function MoonCalendarPage() {
         }),
       });
       if (!res.ok) throw new Error('Failed');
+      feel('save');
     } catch {
       // silently fail — still mark saved so UX doesn't break
     }
@@ -470,6 +470,7 @@ export default function MoonCalendarPage() {
             >
               {moon_calendar.hero.title}
             </motion.h1>
+            <div className="mb-4 flex justify-center"><ResourceFeedShare path="/moon-calendar" title="Moon Calendar" /></div>
 
             {/* Moon card */}
             <motion.div
@@ -626,6 +627,8 @@ export default function MoonCalendarPage() {
             <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
               <h2
                 id="calendar-heading"
+                aria-live="polite"
+                aria-atomic="true"
                 className="text-2xl md:text-3xl"
                 style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}
               >
@@ -633,7 +636,7 @@ export default function MoonCalendarPage() {
               </h2>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={goToPrevMonth}
+                  onClick={() => moveMonth(-1)}
                   aria-label="Previous month"
                   className="w-9 h-9 flex items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
@@ -653,7 +656,7 @@ export default function MoonCalendarPage() {
                   Today
                 </button>
                 <button
-                  onClick={goToNextMonth}
+                  onClick={() => moveMonth(1)}
                   aria-label="Next month"
                   className="w-9 h-9 flex items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
@@ -681,7 +684,34 @@ export default function MoonCalendarPage() {
             {/* Calendar grid */}
             <div
               className="grid grid-cols-7 gap-px rounded-2xl overflow-hidden"
-              style={{ background: 'hsl(var(--border))' }}
+              style={{ background: 'hsl(var(--border))', touchAction: 'pan-y pinch-zoom' }}
+              onPointerDown={() => { swiped.current = false; }}
+              onTouchStart={(event) => {
+                swiped.current = false;
+                const finger = event.touches[0];
+                touchStart.current = event.touches.length === 1
+                  ? { x: finger.clientX, y: finger.clientY, time: event.timeStamp } : null;
+              }}
+              onTouchCancel={() => { touchStart.current = null; }}
+              onTouchEnd={(event) => {
+                const start = touchStart.current;
+                touchStart.current = null;
+                if (!start || event.touches.length || !event.changedTouches.length) return;
+                const finger = event.changedTouches[0];
+                const step = swipeMonth(finger.clientX - start.x, finger.clientY - start.y, event.timeStamp - start.time);
+                if (step) {
+                  swiped.current = true;
+                  moveMonth(step);
+                }
+              }}
+              onClickCapture={(event) => {
+                // Some webviews synthesize a click after a drag. Keyboard activation has detail 0.
+                if (swiped.current && event.detail > 0) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }
+                swiped.current = false;
+              }}
               role="grid"
               aria-label={`${MONTH_NAMES_FULL[calMonth]} ${calYear} lunar calendar`}
             >
@@ -745,6 +775,10 @@ export default function MoonCalendarPage() {
               })}
             </div>
 
+            <p className="mt-3 text-center text-xs text-muted-foreground [@media(pointer:fine)]:hidden">
+              Swipe left or right to change months.
+            </p>
+
             {/* Phase legend */}
             <div className="flex flex-wrap gap-4 mt-4 justify-center">
               {Object.entries(CELL_MARKERS).map(([phase, { glyph, label }]) => (
@@ -759,10 +793,10 @@ export default function MoonCalendarPage() {
               {selectedDate && selectedPhaseData && (
                 <motion.div
                   ref={detailRef}
-                  initial={{ opacity: 0, y: 12 }}
+                  initial={animations ? { opacity: 0, y: 12 } : false}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 12 }}
-                  transition={{ duration: 0.25 }}
+                  exit={{ opacity: 0, y: animations ? 12 : 0 }}
+                  transition={{ duration: animations ? 0.25 : 0 }}
                   className="mt-5 p-5 rounded-2xl"
                   style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--primary) / 0.25)' }}
                   role="region"
@@ -1087,7 +1121,7 @@ export default function MoonCalendarPage() {
                     Create a free account to save your entries across cycles.
                   </p>
                   <Link
-                    to="/signup"
+                    to="/sign-up"
                     className="text-xs px-4 py-2 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--primary) / 0.12)',
@@ -1349,7 +1383,7 @@ export default function MoonCalendarPage() {
                 </p>
                 <div className="flex flex-wrap gap-3 justify-center">
                   <Link
-                    to="/signup"
+                    to="/sign-up"
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--primary))',
@@ -1360,7 +1394,7 @@ export default function MoonCalendarPage() {
                     Create Free Account
                   </Link>
                   <Link
-                    to="/login"
+                    to="/sign-in"
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--muted))',
@@ -1396,6 +1430,7 @@ export default function MoonCalendarPage() {
           </div>
         </section>
 
+        <RelatedSeoGuides group="Moon phases & rituals" />
       </main>
     </>
   );

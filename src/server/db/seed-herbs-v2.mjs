@@ -12,7 +12,6 @@
  * Safety notes: no medical dosing or treatment claims. Warnings are factual hazard flags.
  * Run with: node src/server/db/seed-herbs-v2.mjs
  */
-import { databaseTls } from './tls.mjs';
 import { createConnection } from 'mysql2/promise';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,7 +23,7 @@ const cfg = JSON.parse(readFileSync(configPath, 'utf-8')).DATABASE.VALUE;
 const conn = await createConnection({
   host: cfg.HOST, user: cfg.USERNAME, password: cfg.PASSWORD,
   database: cfg.NAME, port: parseInt(cfg.PORT),
-  ssl: databaseTls,
+  ssl: { rejectUnauthorized: false },
 });
 
 const NEW_HERBS = [

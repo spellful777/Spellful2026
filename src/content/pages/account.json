@@ -13,8 +13,8 @@
   },
   "profileTab": {
     "sectionTitle": "Profile Picture",
-    "uploadHint": "Upload a custom photo or choose a hat below.",
-    "uploadConstraints": "Square · JPEG, PNG or WebP · max 5 MB",
+    "uploadHint": "Upload a photo from your device with Plus, or choose a free hat below.",
+    "uploadConstraints": "JPG, PNG, WebP or GIF · up to 5 MB · centered to fit your avatar",
     "avatarPickerTitle": "Choose a Witch Hat",
     "publicProfileTitle": "Public Profile",
     "usernameLabel": "Username",
@@ -50,9 +50,9 @@
     "birthDateLabel": "Birth Date",
     "birthTimeLabel": "Birth Time",
     "birthLocationLabel": "Birth Location",
-    "sunSignLabel": "Sun Sign ☀️",
-    "moonSignLabel": "Moon Sign 🌙",
-    "risingSignLabel": "Rising Sign ⬆️",
+    "sunSignLabel": "Sun Sign",
+    "moonSignLabel": "Moon Sign",
+    "risingSignLabel": "Rising Sign",
     "saveButton": "Save Astrology Profile",
     "savedButton": "Saved"
   },

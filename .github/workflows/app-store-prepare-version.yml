@@ -1,0 +1,90 @@
+name: Prepare Spellful build 18 for App Review
+on:
+  push:
+    branches: [release/ios-live-20261202]
+    paths: ['.github/workflows/app-store-prepare-version.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: spellful-app-store-build-selection
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/release/ios-live-20261202'
+    runs-on: ubuntu-latest
+    environment: testflight
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: check_tests
+        run: node --test scripts/app-store-select-build.test.mjs
+      - name: Check the saved reviewer account on the production sign-in endpoint
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { createAppStoreClient } from './scripts/app-store-status.mjs';
+          const get = createAppStoreClient();
+          const { data: versions } = await get('/v1/apps/6839234489/appStoreVersions', {
+            'filter[platform]': 'IOS', 'filter[versionString]': '1.0' });
+          if (versions.length !== 1) throw new Error('Could not resolve the existing Spellful iOS version.');
+          const { data } = await get('/v1/appStoreVersions/' + versions[0].id + '/appStoreReviewDetail', {
+            'fields[appStoreReviewDetails]': 'demoAccountRequired,demoAccountName,demoAccountPassword' });
+          const details = data?.attributes;
+          const reviewer = 'apple-review@spellful.com';
+          if (!details?.demoAccountPassword || /^[••*]+$/.test(details.demoAccountPassword) || ![reviewer, 'applereview'].includes(details.demoAccountName?.trim().toLowerCase())) {
+            console.log('The designated reviewer credentials could not be confirmed in the Apple draft.');
+          } else {
+            const options = { redirect: 'error', signal: AbortSignal.timeout(20000) };
+            const signed = await fetch('https://spellful.com/api/auth/sign-in/email', { ...options, method: 'POST',
+              headers: { 'Content-Type': 'application/json', Origin: 'https://spellful.com' },
+              body: JSON.stringify({ email: reviewer, password: details.demoAccountPassword, rememberMe: false }) });
+            const cookies = signed.headers.getSetCookie().map(v => v.split(';', 1)[0]).join('; ');
+            if (signed.ok && cookies) {
+              const headers = { Cookie: cookies, Origin: 'https://spellful.com' };
+              const session = await fetch('https://spellful.com/api/auth/get-session', { ...options, headers });
+              const member = session.ok ? await session.json().catch(() => null) : null;
+              console.log(member?.user?.email?.toLowerCase() === reviewer ? 'Confirmed live reviewer sign-in and session.' : 'Live reviewer session was not confirmed.');
+              await fetch('https://spellful.com/api/auth/sign-out', { ...options, method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}' });
+            } else {
+              console.log('Reviewer sign-in could not be verified. HTTP', signed.status);
+            }
+          }
+          JS
+      - name: Attach the valid App Store eligible build and read back the selection
+        if: ${{ !cancelled() && steps.check_tests.outcome == 'success' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout } from 'node:timers/promises';
+          import { createAppStoreClient } from './scripts/app-store-status.mjs';
+          const get = createAppStoreClient();
+          const deadline = Date.now() + 18 * 60_000;
+          for (;;) {
+            const response = await get('/v1/builds', { 'filter[app]': '6839234489', 'filter[version]': '18', limit: 2 });
+            const build = response.data[0];
+            if (response.data.length > 1) throw new Error('Ambiguous build number.');
+            if (build?.attributes?.processingState === 'VALID') break;
+            if ((build && build.attributes.processingState !== 'PROCESSING') || Date.now() > deadline) {
+              throw new Error('Build 18 is not ready for App Review selection.');
+            }
+            await setTimeout(25000);
+          }
+          JS
+          node scripts/app-store-select-build.mjs 18 --apply
+      - name: Read back the version and review metadata
+        if: ${{ !cancelled() }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          node scripts/app-store-status.mjs
+          node scripts/app-store-metadata-status.mjs

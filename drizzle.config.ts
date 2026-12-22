@@ -10,7 +10,6 @@
  * - Reads from $NOMAD_TASK_DIR/config.json (defaults to /local/config.json)
  * - Throws error if config file not found or invalid
  */
-import { databaseTls } from './src/server/db/tls.mjs';
 import { defineConfig } from 'drizzle-kit';
 import { getDatabaseCredentials } from './src/server/db/config';
 
@@ -26,7 +25,9 @@ export default defineConfig({
     user: credentials.user,
     password: credentials.password,
     database: credentials.database,
-    ssl: databaseTls
+    ssl: {
+      rejectUnauthorized: false,
+    }
   },
   verbose: true,
   strict: false,

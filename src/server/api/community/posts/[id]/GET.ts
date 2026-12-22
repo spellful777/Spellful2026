@@ -42,6 +42,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     categoryId: communityPosts.categoryId,
     authorName: user.name, authorOfficial,
     authorImage: memberAvatar,
+    authorFrame: user.avatarFrame,
+    authorPreset: user.avatarPreset,
     authorUsername: user.username,
     authorLocation: sql<string | null>`case when ${user.locationVisibility} = 'public' then ${user.location} else null end`,
     categoryName: communityCategories.name,
@@ -70,7 +72,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       const [myVoteRow] = await db.select({ choiceIndex: communityPollVotes.choiceIndex }).from(communityPollVotes).where(and(eq(communityPollVotes.pollId, pollRow.id), eq(communityPollVotes.userId, myId))).limit(1);
       myVote = myVoteRow?.choiceIndex ?? null;
     }
-    poll = { ...pollRow, tallies, totalVotes: votes.length, myVote };
+    poll = { ...pollRow, closeAt: pollRow.closesAt, tallies, totalVotes: votes.length, myVote };
   }
 
   // Liked / bookmarked / muted

@@ -7,6 +7,8 @@ export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.sendStatus(401);
   // This is the public, browser-scoped GIPHY app key for the Coven composer.
-  const key = getSecret('VITE_GIPHY_API_KEY');
-  return res.json({ browserKey: typeof key === 'string' ? key.trim() : '' });
+  const configured = getSecret('VITE_GIPHY_API_KEY');
+  const key = typeof configured === 'string' ? configured.trim() : '';
+  if (!key) return res.status(503).json({ error: 'GIPHY is temporarily unavailable.' });
+  return res.json({ browserKey: key });
 }

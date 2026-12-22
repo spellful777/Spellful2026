@@ -1,14 +1,14 @@
 {
   "meta": {
-    "title": "Spellful Plus — Deepen Your Practice",
-    "description": "Unlock advanced profile customization, unlimited routines, celestial themes, and more with Spellful Plus."
+    "title": "Spellful Plus — Make the Magic Yours",
+    "description": "Personalize your member profile with your own photo, curated Spellful banners, profile accents and an optional supporter badge."
   },
   "pricing": {
     "price": "$4.99",
     "name": "Spellful Plus",
     "primaryCta": "Subscribe to Plus",
     "secondaryCta": "Maybe later",
-    "billingNote": "Subscription renews automatically; cancel anytime."
+    "billingNote": "Apple bills your account monthly. Your subscription renews automatically unless you cancel at least 24 hours before the next billing date."
   },
   "comparison": {
     "freeLabel": "Spellful Free",
@@ -26,14 +26,10 @@
       "Account data access and deletion"
     ],
     "plusItems": [
-      "Everything in Free, plus:",
-      "My Practice Studio with rearrangeable widgets",
-      "Unlimited practice routines",
-      "Routine templates and advanced reminders",
-      "Celestial themes and alternate layouts",
-      "Upload a custom avatar photo",
-      "Upload custom banner artwork",
-      "10 exclusive Plus profile frames",
+      "Everything in Free",
+      "Upload your own profile photo from your device",
+      "Choose additional Spellful profile banners",
+      "Personalize profile accent colors",
       "Optional Supporter badge (opt-in)"
     ]
   },
@@ -43,29 +39,49 @@
   },
   "faq": [
     {
+      "id": "faq-profile-photo",
+      "question": "Can I upload my own profile photo?",
+      "answer": "Yes. Spellful Plus members can upload a personal photo from their phone or computer in Account or Profile Studio. Your saved photo appears on your profile, posts, replies and messages. Free members can choose from the nine Spellful avatars."
+    },
+    {
       "id": "faq-1",
       "question": "What is Spellful Plus?",
-      "answer": "Spellful Plus is a monthly subscription that unlocks advanced profile customization, unlimited practice routines, celestial themes, exclusive avatar frames, and more — while supporting free spiritual education for everyone."
+      "answer": "Spellful Plus supports free spiritual education and lets you personalize your profile with a photo from your device, curated Spellful banners, profile accent colors and an optional supporter badge."
     },
     {
       "id": "faq-2",
       "question": "Can I cancel anytime?",
-      "answer": "Yes. You can cancel your subscription at any time from your account settings. You'll keep Plus access until the end of your current billing period."
+      "answer": "Yes. On your iPhone, open Settings, tap your name, then choose Subscriptions and Spellful Plus. Cancel at least 24 hours before renewal. You keep access through the end of the paid period."
     },
     {
       "id": "faq-3",
       "question": "Will I lose my data if I cancel?",
-      "answer": "No. Your journal entries, readings, and saved content remain yours. Some Plus-exclusive features will become inaccessible, but your data is always safe."
+      "answer": "Your journal entries, readings and saved content remain in your account. Plus profile options expire at the end of your paid period."
     },
     {
       "id": "faq-4",
       "question": "Is Plus available on iOS and Android?",
-      "answer": "Yes. Spellful Plus is available on iOS, Android, and web. Your subscription works across all platforms."
+      "answer": "Eligible members can subscribe in the mobile app when their store offers Spellful Plus. Sign in with the same account to access your membership."
     },
     {
       "id": "faq-5",
       "question": "What payment methods are accepted?",
-      "answer": "On iOS, payment is handled through Apple's App Store. On Android, through Google Play. On web, we accept major credit and debit cards."
+      "answer": "Your mobile store handles payment and displays your local price before you subscribe."
+    },
+    {
+      "id": "faq-6",
+      "question": "Can I upload a custom profile banner?",
+      "answer": "No. Free members use the default Spellful banner; Plus members can select from the existing curated Spellful banners. Only profile photos can be uploaded."
+    },
+    {
+      "id": "faq-7",
+      "question": "Do I need Plus to become a creator?",
+      "answer": "No. Anyone with a Spellful account can apply for free. Our team reviews each application independently of Plus membership."
+    },
+    {
+      "id": "faq-restore",
+      "question": "How do I restore a purchase?",
+      "answer": "Use the Apple Account you subscribed with. Sign in to the same Spellful account in the iOS app, open Plus and tap Restore Purchases. Restoring does not start a new subscription."
     }
   ]
 }

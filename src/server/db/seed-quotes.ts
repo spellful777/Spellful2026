@@ -7,7 +7,6 @@
  * Themes: moonlight | stars | self | courage | transformation | wonder | beginnings | celestial
  * Accents: gold | lavender | silver
  */
-import { databaseTls } from './tls.mjs';
 import mysql from 'mysql2/promise';
 import crypto from 'crypto';
 import { getDatabaseCredentials } from './config.js';
@@ -435,7 +434,7 @@ async function main() {
     password: cfg.password,
     database: cfg.database,
     port: cfg.port,
-    ssl: databaseTls,
+    ssl: { rejectUnauthorized: false },
   });
 
   let inserted = 0;

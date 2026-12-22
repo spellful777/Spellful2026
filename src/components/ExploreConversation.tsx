@@ -66,9 +66,10 @@ export default function ExploreConversation({post, viewer, onThread}: { post: Co
         <Link to="/login?redirect=%2Fexplore" aria-label={'Sign in to like, ' + post.likeCount + ' likes'}><Heart size={17}/>{post.likeCount}</Link>}
     </div>
     {thread && <section className="explore-replies" id="explore-replies" aria-label="Replies">
-      <InlineReplyList thread={replies} onReply={viewer && canReply ? setTarget : undefined}/>
+      <InlineReplyList thread={replies} post={post} viewer={viewer} onReply={viewer && canReply ? setTarget : undefined}
+        onQuote={() => { setThread(false); onThread(false); setTarget(null); }}/>
       {viewer && canReply ? <ReplyComposer postId={post.id} replyTo={target} sparkAuthor={post.authorUsername ? '@'+post.authorUsername : post.authorName || 'Member'}
-        isLocked={false} canFollowUp={false} fieldRef={field} onClose={()=>{setThread(false); onThread(false);setTarget(null);}} onClear={()=>setTarget(null)} onSubmitted={() => {setCount(n=>n+1); replies.reload();}}/> :
+        isLocked={false} canFollowUp={false} fieldRef={field} onClose={()=>{setThread(false); onThread(false);setTarget(null);}} onClear={()=>setTarget(null)} onSubmitted={id => {setCount(n=>n+1); replies.showReply(id);}}/> :
         canReply ? <Link className="explore-text-action" to="/login?redirect=%2Fexplore">Sign in to reply</Link> : <p>Replies are limited for this post.</p>}
     </section>}
   </article>;

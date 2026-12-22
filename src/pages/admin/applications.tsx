@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * /admin/applications — Application Review Console
  * Full reviewer UI for creator/organization applications.
@@ -263,7 +264,7 @@ export default function AdminApplicationsPage() {
                   <div className="flex items-start gap-2.5">
                     <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-muted flex items-center justify-center">
                       {app.applicantImage
-                        ? <img src={app.applicantImage} alt="" className="w-full h-full object-cover" />
+                        ? <img src={uploadedMediaUrl(app.applicantImage)} alt="" className="w-full h-full object-cover" />
                         : <User className="w-4 h-4 text-muted-foreground" />
                       }
                     </div>
@@ -315,7 +316,7 @@ export default function AdminApplicationsPage() {
                     <div className="flex items-start gap-3">
                       <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 bg-muted flex items-center justify-center">
                         {selected.applicantImage
-                          ? <img src={selected.applicantImage} alt="" className="w-full h-full object-cover" />
+                          ? <img src={uploadedMediaUrl(selected.applicantImage)} alt="" className="w-full h-full object-cover" />
                           : <User className="w-5 h-5 text-muted-foreground" />
                         }
                       </div>

@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -14,12 +15,12 @@ import {
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { GrimoireOnboarding, GrimoireWelcomeFlow } from '@/components/GrimoireOnboarding';
+import { GrimoireOffline, OfflineGuidesLink } from '@/components/GrimoireOffline';
+import { GrimoireReader } from '@/components/GrimoireReader';
 import { GrimoireSparks } from '@/components/GrimoireSparks';
 import { EntryFormDialog, ENTRY_TYPES, type GrimoireEntry } from '@/components/GrimoireEntryForm';
 import {
   GrimoireCard,
-  ReadingDetail,
-  itemTitle,
   unsaveItem,
   type LibraryItem,
 } from '@/components/GrimoireSaved';
@@ -49,10 +50,22 @@ const oldFilters: Record<string, string> = {
 };
 type Batch = { items: LibraryItem[]; hasMore: boolean; collectionName: string | null };
 export default function GrimoirePage() {
+  const [params] = useSearchParams();
+  if (params.get('view') === 'offline') return <GrimoireOffline />;
+  return <OnlineGrimoire />;
+}
+
+function OnlineGrimoire() {
   const { session, isPending } = useSession();
   const [params] = useSearchParams();
-  if (isPending) return <main aria-busy="true">Loading Grimoire…</main>;
-  if (!session) return <GrimoireOnboarding />;
+  if (isPending) return <main className="grim-library">
+    <OfflineGuidesLink />
+    <p role="status">Loading Grimoire…</p>
+  </main>;
+  if (!session) return <>
+    <div className="mx-auto max-w-lg px-6 pt-4"><OfflineGuidesLink /></div>
+    <GrimoireOnboarding />
+  </>;
   if (params.get('sparks') === 'favorite') return <GrimoireSparks key={session.user.id} kind="favorite" />;
   return <Library key={session.user.id} />;
 }
@@ -72,6 +85,7 @@ function Library() {
     params.get('type') ||
     (legacy ? oldFilters[legacy] : undefined) ||
     (params.get('sparks') === 'saved' ? 'posts' : 'all');
+  const shadowView = view === 'entries' && filter === 'shadow-work';
   const starred = params.get('starred') === 'true';
   const collection = params.get('collection') || '';
   const page = Math.max(1, Math.floor(Number(params.get('page')) || 1));
@@ -88,6 +102,7 @@ function Library() {
   const [actionError, setActionError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  const reflectionShelf = shadowView && !term && !starred && !collection;
   const refresh = () => setAttempt((v) => v + 1);
   const query = new URLSearchParams({
     view,
@@ -147,17 +162,26 @@ function Library() {
         next.delete(key);
     setParams(next, { replace });
   }
-  async function edit(id: number) {
+  async function edit(id: number, signal?: AbortSignal) {
     setActionError('');
     try {
-      const r = await fetch('/api/grimoire/' + id, { cache: 'no-store' });
+      const r = await fetch('/api/grimoire/' + id, { cache: 'no-store', signal });
       if (!r.ok) throw Error();
-      setEditor(await r.json());
+      const entry = await r.json();
+      if (signal?.aborted) return;
+      setEditor(entry);
       setOpenItem(null);
     } catch {
-      setActionError('Couldn’t open this entry. Try again.');
+      if (!signal?.aborted) setActionError('Couldn’t open this entry. Try again.');
     }
   }
+  const entryId = Number(params.get('entry'));
+  useEffect(() => {
+    if (!Number.isSafeInteger(entryId) || entryId < 1) return;
+    const stop = new AbortController();
+    void edit(entryId, stop.signal);
+    return () => stop.abort();
+  }, [entryId]);
   async function save(data: Partial<GrimoireEntry>) {
     const existing = editor && editor !== 'new';
     const r = await fetch('/api/grimoire' + (existing ? '/' + editor.id : ''), {
@@ -206,6 +230,8 @@ function Library() {
           New entry
         </Button>
       </header>
+      <OfflineGuidesLink />
+      <FolkloreLink description="Find sourced stories and save them to your private Grimoire as journal entries." />
       <div className="grim-toolbar">
         <label className="grim-search">
           <Search size={18} />
@@ -256,13 +282,17 @@ function Library() {
         {Object.entries(views).map(([key, label]) => (
           <button
             key={key}
-            aria-current={key === view ? 'page' : undefined}
+            aria-current={key === view && !shadowView ? 'page' : undefined}
             onClick={() => navigate({ view: key, type: 'all', starred: '', collection: '' })}
           >
             {label}
           </button>
         ))}
+        <button aria-current={shadowView ? 'page' : undefined} onClick={() => navigate({ view: 'entries', type: 'shadow-work', starred: '', collection: '' })}>
+          Shadow Work
+        </button>
       </nav>
+      {shadowView && <Link className="grim-shadow-practice" to="/shadow-work">Open a guided reflection</Link>}
       <div className="grim-list-head">
         <h2>
           {collection
@@ -273,7 +303,7 @@ function Library() {
                 ? 'Starred'
                 : view === 'all'
                   ? 'Recently added'
-                  : views[view]}
+                  : shadowView ? 'Shadow work reflections' : views[view]}
         </h2>
         <div>
           {collection && (
@@ -326,7 +356,7 @@ function Library() {
           <BookOpen size={26} />
           <h2>
             {narrowed
-              ? 'No matching items'
+              ? (reflectionShelf ? 'Your reflections will appear here' : 'No matching items')
               : view === 'entries'
                 ? 'Write your first entry'
                 : view === 'saved'
@@ -337,12 +367,12 @@ function Library() {
             {collection
               ? 'Use an item’s options to add it to this collection.'
               : narrowed
-                ? 'Try another search or clear your filters.'
+                ? (reflectionShelf ? 'Choose a guided reflection and save any words you want to return to.' : 'Try another search or clear your filters.')
                 : view === 'entries'
                   ? 'Record a reflection, spell, or ritual in your own words.'
                   : 'Bookmark a Coven reply, save a reading, or bring a spell here from Explore.'}
           </p>
-          {narrowed ? (
+          {reflectionShelf ? null : narrowed ? (
             <Button
               variant="outline"
               onClick={() => {
@@ -389,25 +419,13 @@ function Library() {
         />
       )}
       {openItem && (
-        <Dialog
-          open
-          onOpenChange={(v) => {
-            if (!v) setOpenItem(null);
-          }}
-        >
-          <DialogContent className="grim-dialog">
-            <DialogHeader>
-              <DialogTitle>{itemTitle(openItem)}</DialogTitle>
-              <DialogDescription>{new Date(openItem.savedAt).toLocaleDateString()}</DialogDescription>
-            </DialogHeader>
-            <ReadingDetail item={openItem} />
-            {openItem.kind === 'entry' && (
-              <Button variant="outline" onClick={() => void edit(openItem.id)}>
-                Edit entry
-              </Button>
-            )}
-          </DialogContent>
-        </Dialog>
+        <GrimoireReader
+          item={openItem}
+          items={batch?.items ?? [openItem]}
+          onTurn={setOpenItem}
+          onClose={() => setOpenItem(null)}
+          onEdit={() => void edit(openItem.id)}
+        />
       )}
       {remove && (
         <Dialog

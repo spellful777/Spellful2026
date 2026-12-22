@@ -1,8 +1,9 @@
 import type { Request, Response } from "express";
 import type { SeoRoute } from "../lib/seo-routes";
-import { seoRoutes } from "../lib/seo-routes";
+import { publicSitemapRoutes } from "./public-sitemap";
+import { SITE_URL } from "../lib/og-meta";
 import { siteMeta } from "../lib/site-meta";
-import { isSystemHost } from "./seo-host";
+import { isSpellfulSeoHost } from "./seo-host";
 
 /**
  * Convert an SEO route path into a human-readable link label.
@@ -76,7 +77,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## About Spellful",
 		"",
-		`Spellful (${base}) is a free witchcraft and intuitive resources platform for modern seekers, witches, and anyone curious about astrology, tarot, and magical practice. It combines interactive divination tools, personalized astrology, a community forum, and a structured learning academy — all in one place.`,
+		`Spellful (${base}) is a free witchcraft and intuitive resources platform for modern seekers, witches, and anyone curious about astrology, tarot, and magical practice. It combines interactive divination tools, personalized astrology, a spiritual social network, forums, Circles, and a structured learning academy — all in one place.`,
 		"",
 		"Spellful is free to join. Create an account at spellful.com/signup to unlock the full dashboard, save readings, track moon rituals, and connect with the community.",
 	);
@@ -87,7 +88,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"## Divination & Readings",
 		"",
 		`- **Interactive Tarot** (${base}/tarot): Full 78-card Rider-Waite-inspired deck with custom artwork. Supports five spreads: One Card, Three Card (past/present/future), Celtic Cross, New Moon, and Shadow Work. Cards shuffle and draw interactively. No account required for a reading.`,
-		`- **Daily Horoscope** (${base}/horoscope): Personalized daily horoscope for all 12 zodiac signs. Signed-in users with a birth date set receive their own sun-sign reading. Includes an Instagram Story share feature with branded templates.`,
+		`- **Daily Horoscope**: A free member feature for personal horoscope readings based on birth information.`,
 		`- **Rune Reading** (${base}/runes): Interactive Elder Futhark rune oracle. Draw runes and receive interpretations for guidance.`,
 		`- **Numerology Calculator** (${base}/numerology): Calculate life path number, expression number, soul urge number, and personality number from a name and birth date.`,
 		`- **Compatibility** (${base}/compatibility): Astrological compatibility tool comparing two birth charts for romantic or relationship insight.`,
@@ -110,9 +111,10 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Spellcraft & Rituals",
 		"",
-		`- **Spell Library** (${base}/spells): Curated library of 18+ spells organized by intention (love, protection, abundance, clarity, etc.). Each spell includes ingredients, steps, and moon phase recommendations. Users can submit their own spells for review.`,
-		`- **Moon Ritual Planner** (${base}/moon-ritual): 48 moon rituals aligned to lunar phases and zodiac signs. Filter by moon phase or intention. Signed-in users can save rituals to their Grimoire.`,
-		`- **Grimoire** (${base}/grimoire): Personal digital Book of Shadows. Save spells, rituals, tarot readings, and notes. Organized with a 5-step welcome flow for new users.`,
+		`- **Spell Library** (${base}/spells): Curated library of approved spells organized by intention (love, protection, abundance, clarity, etc.). Each spell includes ingredients, steps, and moon phase recommendations. Users can submit their own spells for review.`,
+		`- **Moon Ritual Planner** (${base}/moon-ritual): moon rituals aligned to lunar phases and zodiac signs. Filter by moon phase or intention. Signed-in users can save rituals to their Grimoire.`,
+		`- **Grimoire**: A personal member space for saved spells, rituals, readings and notes. Individual entries are not public search content.`,
+		`- **Folklore Library** (${base}/folklore): Free historical and cultural stories about folk magic, mythology, seasonal traditions and symbols, with source links.`,
 		`- **Herb Guide** (${base}/herbs): Magical herbalism reference covering correspondences, uses, and folklore for dozens of herbs.`,
 	);
 
@@ -121,11 +123,11 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Personal Dashboard & Tools",
 		"",
-		`- **Daily Dashboard** (${base}/dashboard): Signed-in users get a personalized dashboard with Card of the Day, daily affirmations, crystal of the day (25 crystals), moon phase widget, and 8 additional widgets.`,
-		`- **Dream Journal** (${base}/dream-journal): Private journal for recording and reflecting on dreams. Entries are stored securely per user.`,
+		`- **Daily Dashboard**: Signed-in users get a personalized dashboard with Card of the Day, daily affirmations, crystal of the day (25 crystals), moon phase widget, and 8 additional widgets.`,
+		`- **Dream Journal**: Private journal for recording and reflecting on dreams. Entries are stored securely per user.`,
 		`- **Astro Feed / Calendar** (${base}/calendar): Upcoming astrological events including moon phases, planetary ingresses, retrogrades, eclipses, and pagan sabbats — calculated with pure JavaScript math, no external API.`,
-		`- **My Sanctuary** (${base}/sanctuary): Personal hub for saved content, bookmarks, and spiritual practice tracking.`,
-		`- **Reminders** (${base}/reminders): Push notification opt-in for moon phase reminders and practice prompts.`,
+		`- **My Sanctuary**: Personal hub for saved content, bookmarks, and spiritual practice tracking.`,
+		`- **Reminders**: Push notification opt-in for moon phase reminders and practice prompts.`,
 	);
 
 	// --- Academy ---
@@ -133,7 +135,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Spellful Academy",
 		"",
-		`The Spellful Academy (${base}/learn) is a free structured learning program for signed-in users. It covers 9 topics across 22 lessons with quizzes and bookmarks:`,
+		`Read the free editorial guides at ${base}/seo-guides. The Spellful Academy (${base}/learn) is a free learning program with public syllabi, an open tarot sample, and guided lessons for members. Topics include:`,
 		"",
 		"- Astrology fundamentals (signs, planets, houses, aspects)",
 		"- Tarot reading techniques and card meanings",
@@ -150,8 +152,9 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 	lines.push(
 		"",
 		"## Community",
+		`- **WitchTok beginner’s guide** (${base}/witchtok): A free introduction to tarot, moon rituals, keeping a grimoire, and finding other practitioners.`,
 		"",
-		`Spellful has an authenticated community forum (${base}/community) where members share posts, ask questions, run polls, and connect with other practitioners. Features include Q&A threads, bookmarks, notifications, and direct private messaging with client-side encryption (ECDH P-256 + AES-GCM-256).`,
+		`Spellful Social has a public spiritual community (${base}/community) where members share posts, ask questions, run polls, and connect with other practitioners. Visitors can read public conversations. A free account lets members share Sparks, reply, follow practitioners, join Circles, and build their Coven. Individual profiles, private messages, and personal journals are not public search destinations.`,
 	);
 
 	// --- Access & account ---
@@ -159,7 +162,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Access",
 		"",
-		"- Most tools (tarot, moon calendar, horoscope, numerology, runes, compatibility, herb guide, spell library) are accessible without an account.",
+		"- Guests can browse the moon calendar, spell library, herb guide, and public Academy guides, and try a one-card tarot reading.",
 		"- A free account unlocks the full dashboard, Grimoire, Dream Journal, Spellful Academy, community forum, personalized horoscope, birth chart saving, and push reminders.",
 		`- Sign up free at ${base}/signup`,
 		`- Sign in at ${base}/login`,
@@ -187,12 +190,11 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 
 /**
  * Express handler for GET /llms.txt. Host-gated like robots.txt / sitemap.xml:
- * system/preview hosts get a 404 (no real published site to describe);
- * customer-attached domains get the rendered file. Headers mirror the other
+ * only the production aliases get the rendered file. Headers mirror the other
  * SEO routes so CDN behaviour is identical (per-host via `Vary: Host`).
  */
 export function llmsTxtHandler(req: Request, res: Response): void {
-	if (isSystemHost(req)) {
+	if (!isSpellfulSeoHost(req)) {
 		res
 			.status(404)
 			.type("text/plain")
@@ -202,11 +204,11 @@ export function llmsTxtHandler(req: Request, res: Response): void {
 		return;
 	}
 	const body = renderLlmsTxt({
-		baseUrl: `${req.protocol}://${req.hostname}`,
+		baseUrl: SITE_URL,
 		hostname: req.hostname,
 		name: siteMeta.name,
 		summary: siteMeta.summary,
-		routes: seoRoutes,
+		routes: publicSitemapRoutes,
 	});
 	res
 		.type("text/plain")

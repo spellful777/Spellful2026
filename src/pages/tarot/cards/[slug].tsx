@@ -1,3 +1,5 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import { CovenConversation } from '@/components/CovenConversation';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link, useParams } from 'react-router';
@@ -123,9 +125,11 @@ export default function TarotCardDetailPage() {
         <meta property="og:description" content={description} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={pageUrl} />
-        <meta property="og:image" content={card.image ?? 'https://spellful.com/airo-assets/images/pages/og-image'} />
+        <meta property="og:image" content={card.image ? new URL(card.image, 'https://spellful.com').href : 'https://spellful.com/airo-assets/images/pages/og-image'} />
+        <meta property="og:image:alt" content={card.name + " tarot card"} />
+        <meta name="twitter:image:alt" content={card.name + " tarot card"} />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:image" content={card.image ?? 'https://spellful.com/airo-assets/images/pages/og-image'} />
+        <meta name="twitter:image" content={card.image ? new URL(card.image, 'https://spellful.com').href : 'https://spellful.com/airo-assets/images/pages/og-image'} />
         <script type="application/ld+json">{JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
       </Helmet>
 
@@ -296,9 +300,11 @@ export default function TarotCardDetailPage() {
           </section>
         )}
 
+        <section className="mx-auto max-w-3xl px-6 py-4"><CovenConversation source={'card-' + card.id} label="Card discussion" /></section>
         {/* Share */}
         <section className="py-8 px-6 md:px-10 border-t" style={{ borderColor: 'hsl(var(--border))' }}>
-          <div className="max-w-5xl mx-auto flex justify-center">
+          <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-3">
+            <ResourceFeedShare path={'/tarot/cards/' + cardToSlug(card.name)} title={card.name + ' · Tarot'} />
             <ShareBar
               text={`✨ ${card.name} — ${card.keywords.slice(0, 3).join(', ')}. Explore all 78 tarot cards on Spellful.`}
               url={`${siteUrl}/tarot/cards/${cardToSlug(card.name)}`}

@@ -1,5 +1,6 @@
+import { suggestPublicTopic } from '@/lib/spark-topics';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, X } from 'lucide-react';
@@ -19,6 +20,7 @@ function Directory({viewer}:{viewer?:string}) {
   const positionKey=identity+':'+location.key;
   const restoreY=useRef(back ? positions.get(positionKey) : undefined);
   const q=params.get('q')||'';
+  const suggestion = suggestPublicTopic(q);
   const area=params.get('area')||'';
   const topic=params.get('topic')||'';
   const tab=params.get('tab')==='area'?'area':params.get('tab')==='interests'?'interests':'suggested';
@@ -73,7 +75,7 @@ function Directory({viewer}:{viewer?:string}) {
   const unique=new Map(query.data?.pages.flatMap(batch=>batch.people).map(p=>[p.id,p]));
   const people=[...unique.values()].filter(p=>q || viewer || !guestDismissed(p.id));
   return <main className="people-page">
-
+    <Helmet><title>People · Explore Spellful</title></Helmet>
     <header className="people-title">
       <h1>
         <img src={peopleWordmark} alt="People" width={640} height={201} className="block h-auto w-36 max-w-full" />
@@ -91,9 +93,12 @@ function Directory({viewer}:{viewer?:string}) {
       {viewer&&<button className="people-link" onClick={()=>setEditing('area')}>My area listing</button>}</div></section>}
     {topic&&<div className="people-toolbar"><button className="people-link" onClick={()=>update({topic:''})}>Clear {topic} filter</button></div>}
     {query.isPending ? <p role="status">Finding people…</p> : query.isError ? <p role="alert">Couldn’t load people. <button className="people-link" onClick={()=>void query.refetch()}>Retry</button></p> : <>
+      {query.data?.pages[0]?.showingExisting && !q && tab==='suggested' && <p className="people-help" role="status">You’re caught up with new suggestions. Here are discoverable members you already follow.</p>}
       {people.map(p=><PersonRow person={p} key={p.id} onHide={member=>void hide(member)} onEdit={viewer?()=>setEditing('interests'):undefined}/>)}
-      {!people.length&&<div className="people-empty"><p>{q?'No matches for “'+q+'”.':tab==='area' ? area?'No discoverable members are listed in this area yet.':'Choose a broad area to browse.':tab==='interests'&&!topic?'Choose an interest to find people.':'No suggestions here yet.'}</p>
-        {q?<button className="people-link" onClick={()=>{setInput('');update({q:''});}}>Clear search</button>:tab!=='interests'&&<button className="people-link" onClick={()=>update({tab:'interests',area:''})}>Browse all interests</button>}</div>}
+      {!people.length&&<div className="people-empty"><p>{q?'No matches for “'+q+'”.':tab==='area' ? area?'No discoverable members are listed in this area yet.':'Choose a broad area to browse.':tab==='interests'&&!topic?'Choose an interest to find people.':'No public, discoverable members match yet.'}</p>
+        {suggestion && <button className="people-link" onClick={() => { setInput(suggestion); update({q:suggestion}); }}>Try {suggestion}</button>}
+        {q?<button className="people-link" onClick={()=>{setInput('');update({q:''});}}>Clear search</button>:tab!=='interests'&&<button className="people-link" onClick={()=>update({tab:'interests',area:''})}>Browse all interests</button>}
+        {!q&&tab==='suggested'&&<button className="people-link" onClick={()=>void query.refetch()}>Refresh suggestions</button>}</div>}
       {query.hasNextPage&&<button className="people-link" disabled={query.isFetchingNextPage} onClick={()=>void query.fetchNextPage()}>{query.isFetchingNextPage?'Loading…':'Show more people'}</button>}
     </>}
     <div role="status" className="people-notice">{notice} {lastHidden&&<button className="people-link" onClick={()=>void hide(lastHidden,true)}>Undo</button>}</div>
@@ -104,13 +109,9 @@ function Directory({viewer}:{viewer?:string}) {
 }
 
 export default function DiscoverPage(){
-  return <><Helmet><title>People · Explore Spellful</title>
-    <meta name="description" content="Discover Spellful members who have chosen to be visible and find people who share your interests in tarot, astrology and the craft."/>
-    <meta property="og:title" content="People · Explore Spellful"/>
-  </Helmet><DiscoverDirectory /></>;
-}
-function DiscoverDirectory(){
   const {session,isPending}=useSession();
+  const location=useLocation();
   if(isPending) return <main className="people-page"><p role="status">Loading People…</p></main>;
-  return <Directory key={session?.user.id??'guest'} viewer={session?.user.id}/>;
+  if (!session?.user.id) return <Navigate replace to={'/login?redirect=' + encodeURIComponent('/community/discover' + location.search)} />;
+  return <Directory key={session.user.id} viewer={session.user.id}/>;
 }

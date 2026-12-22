@@ -1,80 +1,45 @@
-/* Spellful PWA Service Worker */
-const CACHE_NAME = 'spellful-v1';
-const OFFLINE_URL = '/messages';
-
-// ── Install: cache the messages shell ────────────────────────────────────────
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(['/messages'])
-    ).then(() => self.skipWaiting())
-  );
-});
-
-// ── Activate: clean old caches ────────────────────────────────────────────────
+/* Spellful Web Push. No signed-in navigation, private message or API response is cached. */
+self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+  event.waitUntil(Promise.all([caches.delete('spellful-v1'), self.clients.claim()]));
 });
 
-// ── Fetch: network-first, fall back to cache for navigation ──────────────────
-self.addEventListener('fetch', (event) => {
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request).catch(() =>
-        caches.match(OFFLINE_URL)
-      )
-    );
+function inboxUrl(value) {
+  if (typeof value !== 'string' ||
+      !/^\/messages(?:\?(?:conversation=[1-9]\d*(?:&message=[1-9]\d*)?|group=[1-9]\d*|folder=requests))?$/.test(value)) {
+    return '/messages';
   }
-});
+  return value;
+}
 
-// ── Push: show notification ───────────────────────────────────────────────────
 self.addEventListener('push', (event) => {
-  let data = { title: 'Spellful', body: 'You have a new message ✨', url: '/messages' };
-  try {
-    if (event.data) data = { ...data, ...event.data.json() };
-  } catch (_) {}
-
-  event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      icon: '/assets/media/spellful-icon-192.png',
-      badge: '/assets/media/spellful-icon-192.png',
-      tag: 'spellful-message',
-      renotify: true,
-      vibrate: [200, 100, 200],
-      data: { url: data.url },
-      actions: [
-        { action: 'open', title: 'Open Messages' },
-        { action: 'dismiss', title: 'Dismiss' }
-      ]
-    })
-  );
+  let payload;
+  try { payload = event.data?.json(); } catch { /* Use the neutral fallback. */ }
+  const allowed = [
+    'You have a new message.', 'You have a new message request.',
+    'You have a new group message.', 'Your test notification arrived.',
+  ];
+  const url = inboxUrl(payload?.url);
+  event.waitUntil(self.registration.showNotification('Spellful', {
+    body: allowed.includes(payload?.body) ? payload.body : 'You have a new notification',
+    icon: '/assets/media/spellful-icon-192.png',
+    badge: '/assets/media/spellful-icon-192.png',
+    tag: 'spellful-message',
+    renotify: true,
+    data: { url },
+    actions: [{ action: 'open', title: 'Open Messages' }, { action: 'dismiss', title: 'Dismiss' }],
+  }));
 });
 
-// ── Notification click: open or focus the messages tab ───────────────────────
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   if (event.action === 'dismiss') return;
-
-  const candidate = new URL(event.notification.data?.url || '/messages', self.location.origin);
-  const targetUrl = candidate.origin === self.location.origin ? candidate.href : new URL('/messages', self.location.origin).href;
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      // Focus an existing messages tab if open
-      for (const client of clients) {
-        if (client.url === targetUrl && 'focus' in client) {
-          return client.focus();
-        }
-      }
-      // Otherwise open a new window
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
-      }
-    })
-  );
+  const target = new URL(inboxUrl(event.notification.data?.url), self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const match = windows.find(client => client.url === target);
+    if (match) return match.focus();
+    // Avoid replacing a different open thread and destroying an unsent draft.
+    return self.clients.openWindow(target);
+  })());
 });

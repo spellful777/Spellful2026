@@ -1,3 +1,9 @@
+import { ensurePeerSchema } from './peer-migration.js';
+import { ensureInboxSchema } from './inbox-migration.js';
+import { ensureConversationStateKey } from './conversation-state.js';
+import { initializeCommunityHelp } from './community-help.mjs';
+import { OWL_ID, OWL_NAME, OWL_HANDLE, OWL_AVATAR, OWL_BIO } from '@/lib/owl-identity';
+import { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/lib/team-identity';
 /**
  * Startup migration — adds any missing user-table columns.
  *
@@ -7,16 +13,18 @@
  * This handles the case where a project restore rolls back schema.ts changes
  * without touching the live database, leaving the two out of sync.
  */
-import { databaseTls } from './tls.mjs';
 import mysql from 'mysql2/promise';
 import categories from './community-categories.json';
 import { getDatabaseCredentials } from './config.js';
+import { QA_EMAIL_PATTERN, QA_NAME_PATTERN, QA_USERNAME_PATTERN } from '../lib/qa-privacy.js';
 
 interface ColumnRow {
   Field: string;
+  Collation: string | null;
 }
 
-export async function runStartupMigration(): Promise<void> {
+export async function runStartupMigration(): Promise<boolean> {
+  let inboxReady = false;
   const cfg = getDatabaseCredentials();
   let conn: mysql.Connection | null = null;
   let step = 'connect';
@@ -28,13 +36,32 @@ export async function runStartupMigration(): Promise<void> {
       password: cfg.password,
       database: cfg.database,
       port: cfg.port,
-      ssl: databaseTls,
+      ssl: { rejectUnauthorized: false },
     });
+
+    try {
+      await conn.execute(`CREATE TABLE IF NOT EXISTS academy_daily_counts (
+        day DATE NOT NULL, metric VARCHAR(40) NOT NULL, total INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, metric)
+      )`);
+    } catch { console.error('Academy aggregate counters could not be initialized'); }
 
     // ── user table ────────────────────────────────────────────────────────────
     step = 'read-user-schema';
-    const [cols] = await (conn.execute('SHOW COLUMNS FROM user') as unknown as Promise<[ColumnRow[], unknown]>);
+    const [cols] = await (conn.execute('SHOW FULL COLUMNS FROM user') as unknown as Promise<[ColumnRow[], unknown]>);
     const existing = new Set(cols.map((c) => c.Field));
+    // MySQL requires matching collations on both sides of a text foreign key.
+    // Only new tables inherit this definition. Never convert existing user IDs.
+    const idCollation = cols.find(col => col.Field === 'id')?.Collation;
+    if (!idCollation || !/^[a-zA-Z0-9]+_[a-zA-Z0-9_]+$/.test(idCollation)) {
+      throw new Error('Missing account ID collation');
+    }
+    const accountIdType = `VARCHAR(36) CHARACTER SET ${idCollation.split('_')[0]} COLLATE ${idCollation}`;
+    // Rename the existing official account before later schema work can fail.
+    // Its stable ID preserves all previous posts, replies and conversations.
+    step = 'update-team-identity';
+    await conn.execute('UPDATE user SET name = ? WHERE id = ? AND NOT (name <=> ?)',
+      [SPELLFUL_TEAM_NAME, SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME]);
     step = 'apply-schema';
 
     const userAlters: Array<{ col: string; sql: string }> = [
@@ -58,6 +85,8 @@ export async function runStartupMigration(): Promise<void> {
       { col: 'witch_path',          sql: "ALTER TABLE user ADD COLUMN witch_path VARCHAR(100) DEFAULT ''" },
       { col: 'profile_visibility',  sql: "ALTER TABLE user ADD COLUMN profile_visibility VARCHAR(20) DEFAULT 'private'" },
       { col: 'avatar_style',        sql: "ALTER TABLE user ADD COLUMN avatar_style VARCHAR(50) DEFAULT 'mystic-purple'" },
+      { col: 'member_tour_pending', sql: 'ALTER TABLE user ADD COLUMN member_tour_pending BOOLEAN NOT NULL DEFAULT FALSE' },
+      { col: 'spellbot_signup_pending', sql: 'ALTER TABLE user ADD COLUMN spellbot_signup_pending BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'welcome_sent',        sql: 'ALTER TABLE user ADD COLUMN welcome_sent BOOLEAN DEFAULT FALSE' },
       { col: 'cover_image',         sql: 'ALTER TABLE user ADD COLUMN cover_image TEXT NULL DEFAULT NULL' },
       { col: 'cover_preset',        sql: "ALTER TABLE user ADD COLUMN cover_preset VARCHAR(50) NOT NULL DEFAULT ''" },
@@ -67,7 +96,7 @@ export async function runStartupMigration(): Promise<void> {
       { col: 'social_links',        sql: 'ALTER TABLE user ADD COLUMN social_links JSON NULL DEFAULT NULL' },
       { col: 'share_following',           sql: 'ALTER TABLE user ADD COLUMN share_following BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'hide_online_status',        sql: 'ALTER TABLE user ADD COLUMN hide_online_status BOOLEAN DEFAULT FALSE' },
-      { col: 'message_permission',         sql: "ALTER TABLE user ADD COLUMN message_permission VARCHAR(20) NOT NULL DEFAULT 'everyone'" },
+      { col: 'message_permission',         sql: "ALTER TABLE user ADD COLUMN message_permission VARCHAR(20) NOT NULL DEFAULT 'coven'" },
       { col: 'invite_permission',          sql: "ALTER TABLE user ADD COLUMN invite_permission VARCHAR(20) NOT NULL DEFAULT 'everyone'" },
       { col: 'notification_preferences',   sql: 'ALTER TABLE user ADD COLUMN notification_preferences JSON NULL DEFAULT NULL' },
       // Profile 3.0
@@ -89,6 +118,7 @@ export async function runStartupMigration(): Promise<void> {
       // Social links — public opt-in
       { col: 'instagram_handle',            sql: "ALTER TABLE user ADD COLUMN instagram_handle VARCHAR(100) NOT NULL DEFAULT ''" },
       { col: 'show_instagram_public',       sql: 'ALTER TABLE user ADD COLUMN show_instagram_public BOOLEAN NOT NULL DEFAULT FALSE' },
+      { col: 'is_internal_qa', sql: 'ALTER TABLE user ADD COLUMN is_internal_qa BOOLEAN NOT NULL DEFAULT FALSE' },
       // Privacy Sanctuary columns (preflight Phase 1)
       { col: 'discoverable',          sql: 'ALTER TABLE user ADD COLUMN discoverable BOOLEAN NOT NULL DEFAULT TRUE' },
       { col: 'search_indexed',        sql: 'ALTER TABLE user ADD COLUMN search_indexed BOOLEAN NOT NULL DEFAULT TRUE' },
@@ -146,12 +176,22 @@ export async function runStartupMigration(): Promise<void> {
       }
     }
 
+    // Device alerts are opt-in and expire with the authenticated session.
+    try {
+      await conn.execute(`CREATE TABLE IF NOT EXISTS spellful_apple_devices (
+        session_id VARCHAR(36) PRIMARY KEY,
+        token VARCHAR(256) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (session_id) REFERENCES session(id) ON DELETE CASCADE
+      )`);
+    } catch { console.error('Apple device registration unavailable'); }
+
     // ── push_subscriptions table ──────────────────────────────────────────────
     try {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS push_subscriptions (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           endpoint TEXT NOT NULL,
           p256dh TEXT NOT NULL,
           auth VARCHAR(255) NOT NULL,
@@ -218,7 +258,7 @@ export async function runStartupMigration(): Promise<void> {
     try {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS typing_indicators (
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           conversation_id INT NOT NULL,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           PRIMARY KEY (user_id, conversation_id),
@@ -235,7 +275,6 @@ export async function runStartupMigration(): Promise<void> {
       `ALTER TABLE messages ADD COLUMN reply_to_id INT NULL DEFAULT NULL`,
       `ALTER TABLE messages ADD COLUMN edited_at TIMESTAMP NULL DEFAULT NULL`,
       `ALTER TABLE messages ADD COLUMN deleted_at TIMESTAMP NULL DEFAULT NULL`,
-      `ALTER TABLE messages ADD COLUMN trashed_from_status VARCHAR(16) NULL`,
       `ALTER TABLE messages ADD COLUMN idempotency_key VARCHAR(128) NULL DEFAULT NULL`,
     ]) {
       try {
@@ -255,7 +294,7 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS message_reactions (
           id INT NOT NULL AUTO_INCREMENT,
           message_id INT NOT NULL,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           emoji VARCHAR(16) NOT NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY (id),
@@ -350,8 +389,8 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS message_requests (
           id INT AUTO_INCREMENT PRIMARY KEY,
           conversation_id INT NOT NULL,
-          requester_id VARCHAR(36) NOT NULL,
-          recipient_id VARCHAR(36) NOT NULL,
+          requester_id ${accountIdType} NOT NULL,
+          recipient_id ${accountIdType} NOT NULL,
           status VARCHAR(20) NOT NULL DEFAULT 'pending',
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -643,8 +682,8 @@ export async function runStartupMigration(): Promise<void> {
           id INT AUTO_INCREMENT PRIMARY KEY,
           message_id INT NOT NULL,
           conversation_id INT NOT NULL,
-          reporter_id VARCHAR(36) NOT NULL,
-          reported_user_id VARCHAR(36) NOT NULL,
+          reporter_id ${accountIdType} NOT NULL,
+          reported_user_id ${accountIdType} NOT NULL,
           reason VARCHAR(50) NOT NULL,
           details VARCHAR(500) NULL,
           status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -779,6 +818,32 @@ export async function runStartupMigration(): Promise<void> {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.user_badges.error', msg: msg.slice(0, 120) }));
+    }
+
+    // Internal QA cleanup: retain accounts and conversations, but make
+    // known fixtures private before they can appear in member search.
+    // Only standard members with the reserved fixture email or the exact
+    // numbered QA name and generated/missing username are classified.
+    try {
+      const [result] = await conn.execute<mysql.ResultSetHeader>(`
+        UPDATE user SET is_internal_qa = TRUE,
+          profile_visibility = 'private', discoverable = FALSE, search_indexed = FALSE
+        WHERE (is_internal_qa = TRUE OR (
+          COALESCE(is_admin, FALSE) = FALSE
+          AND COALESCE(platform_role, 'member') = 'member'
+          AND COALESCE(account_type, 'community_member') = 'community_member'
+          AND (LOWER(email) REGEXP ? OR (
+            LOWER(TRIM(name)) REGEXP ?
+            AND (username IS NULL OR username = '' OR LOWER(username) REGEXP ?)
+          ))
+        ))
+        AND (is_internal_qa = FALSE OR NOT (profile_visibility <=> 'private')
+          OR NOT (discoverable <=> FALSE) OR NOT (search_indexed <=> FALSE))
+      `, [QA_EMAIL_PATTERN, QA_NAME_PATTERN, QA_USERNAME_PATTERN]);
+      console.log(JSON.stringify({ event: 'startup.migration.qa_privacy', updated: result.affectedRows }));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error(JSON.stringify({ event: 'startup.migration.qa_privacy.error', msg: msg.slice(0, 120) }));
     }
 
     // ── account_type_history table ────────────────────────────────────────────
@@ -1141,6 +1206,13 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.friend_feed_hidden.error', msg: msg.slice(0, 120) }));
     }
 
+    await conn.execute(`CREATE TABLE IF NOT EXISTS google_play_subscriptions (
+      token_hash VARCHAR(64) PRIMARY KEY, user_id VARCHAR(36) NOT NULL,
+      is_test BOOLEAN NOT NULL, status VARCHAR(30) NOT NULL, expires_at TIMESTAMP NULL,
+      checked_at BIGINT NOT NULL, INDEX idx_google_play_user (user_id),
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB`);
+
     // ── plus_subscriptions table ──────────────────────────────────────────────
     try {
       await conn.execute(`
@@ -1337,6 +1409,17 @@ export async function runStartupMigration(): Promise<void> {
       }
     }
 
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS email_events (
+        id INT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(36) NOT NULL, event_type VARCHAR(60) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'queued', attempts INT NOT NULL DEFAULT 0,
+        message_id VARCHAR(255), last_error VARCHAR(500), queued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        sent_at TIMESTAMP NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY email_events_user_event_uidx (user_id, event_type),
+        FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
     // ── marketing_consent table ──────────────────────────────────────────────
     // One row per (userId, category). Upserted on every preference change.
     try {
@@ -1392,6 +1475,18 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.moments_email_sends.error', msg: msg.slice(0, 120) }));
     }
 
+    // Existing installations retain their historical receipts and get a bounded retry counter.
+    const [sendColumns] = await conn.query<mysql.RowDataPacket[]>('SHOW COLUMNS FROM moments_email_sends');
+    const sendLogAdditions = [
+      ['attempts', 'ALTER TABLE moments_email_sends ADD COLUMN attempts INT NOT NULL DEFAULT 0'],
+      ['last_attempt_at', 'ALTER TABLE moments_email_sends ADD COLUMN last_attempt_at TIMESTAMP NULL'],
+    ] as const;
+    for (const [column, alter] of sendLogAdditions) {
+      if (sendColumns.some(row => row.Field === column)) continue;
+      try { await conn.execute(alter); }
+      catch (err) { if ((err as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw err; }
+    }
+
     // ── moments_scheduler_state table ────────────────────────────────────────
     // Singleton row (id=1) tracking the scheduler's operational state.
     try {
@@ -1422,7 +1517,7 @@ export async function runStartupMigration(): Promise<void> {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS conversation_user_state (
           id            INT AUTO_INCREMENT PRIMARY KEY,
-          user_id       VARCHAR(36) NOT NULL,
+          user_id       ${accountIdType} NOT NULL,
           conversation_id INT NOT NULL,
           is_archived   TINYINT(1) NOT NULL DEFAULT 0,
           is_pinned     TINYINT(1) NOT NULL DEFAULT 0,
@@ -1447,12 +1542,14 @@ export async function runStartupMigration(): Promise<void> {
       if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
     }
 
+    await ensureConversationStateKey(conn);
+
     // ── community_notifications table ─────────────────────────────────────────
     try {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS community_notifications (
           id          INT AUTO_INCREMENT PRIMARY KEY,
-          user_id     VARCHAR(36) NOT NULL,
+          user_id     ${accountIdType} NOT NULL,
           type        VARCHAR(40) NOT NULL,
           actor_id    VARCHAR(36) NULL,
           post_id     INT NULL,
@@ -1560,65 +1657,11 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.community_appeals.error', msg: msg.slice(0, 120) }));
     }
 
-    // ── community_rules table ─────────────────────────────────────────────────
     try {
-      await conn.execute(`
-        CREATE TABLE IF NOT EXISTS community_rules (
-          id          INT AUTO_INCREMENT PRIMARY KEY,
-          rule_number INT NOT NULL,
-          title       VARCHAR(255) NOT NULL,
-          description TEXT NOT NULL,
-          is_active   TINYINT(1) NOT NULL DEFAULT 1,
-          created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          UNIQUE KEY uq_rule_number (rule_number)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-      `);
+      await initializeCommunityHelp(conn);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      console.error(JSON.stringify({ event: 'startup.migration.community_rules.error', msg: msg.slice(0, 120) }));
-    }
-
-    // ── community_faq table ───────────────────────────────────────────────────
-    try {
-      await conn.execute(`
-        CREATE TABLE IF NOT EXISTS community_faq (
-          id         INT AUTO_INCREMENT PRIMARY KEY,
-          question   VARCHAR(500) NOT NULL,
-          answer     TEXT NOT NULL,
-          category   VARCHAR(80) NOT NULL DEFAULT 'general',
-          sort_order INT NOT NULL DEFAULT 0,
-          is_active  TINYINT(1) NOT NULL DEFAULT 1,
-          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          INDEX idx_faq_category (category),
-          INDEX idx_faq_sort (sort_order)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-      `);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.error(JSON.stringify({ event: 'startup.migration.community_faq.error', msg: msg.slice(0, 120) }));
-    }
-
-    // ── community_glossary table ──────────────────────────────────────────────
-    try {
-      await conn.execute(`
-        CREATE TABLE IF NOT EXISTS community_glossary (
-          id          INT AUTO_INCREMENT PRIMARY KEY,
-          term        VARCHAR(255) NOT NULL,
-          definition  TEXT NOT NULL,
-          category    VARCHAR(80) NOT NULL DEFAULT 'general',
-          sort_order  INT NOT NULL DEFAULT 0,
-          is_active   TINYINT(1) NOT NULL DEFAULT 1,
-          created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-          updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          INDEX idx_gloss_term (term),
-          INDEX idx_gloss_category (category)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-      `);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.error(JSON.stringify({ event: 'startup.migration.community_glossary.error', msg: msg.slice(0, 120) }));
+      console.error(JSON.stringify({ event: 'startup.migration.community_help.error', msg: msg.slice(0, 120) }));
     }
 
     // ── group_conversations table ──────────────────────────────────────────────
@@ -1629,7 +1672,7 @@ export async function runStartupMigration(): Promise<void> {
           name VARCHAR(120) NOT NULL,
           description VARCHAR(300) NOT NULL DEFAULT '',
           avatar_url TEXT NULL,
-          created_by VARCHAR(36) NOT NULL,
+          created_by ${accountIdType} NOT NULL,
           coven_connection_id INT NULL,
           history_policy VARCHAR(20) NOT NULL DEFAULT 'from_join',
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -1649,7 +1692,7 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS group_members (
           id INT AUTO_INCREMENT PRIMARY KEY,
           group_id INT NOT NULL,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           role VARCHAR(20) NOT NULL DEFAULT 'member',
           joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           history_visible_from TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1672,7 +1715,7 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS group_messages (
           id INT AUTO_INCREMENT PRIMARY KEY,
           group_id INT NOT NULL,
-          sender_id VARCHAR(36) NOT NULL,
+          sender_id ${accountIdType} NOT NULL,
           content TEXT NOT NULL,
           system_message TEXT NULL,
           reply_to_id INT NULL,
@@ -1698,8 +1741,8 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS group_invitations (
           id INT AUTO_INCREMENT PRIMARY KEY,
           group_id INT NOT NULL,
-          inviter_id VARCHAR(36) NOT NULL,
-          invitee_id VARCHAR(36) NOT NULL,
+          inviter_id ${accountIdType} NOT NULL,
+          invitee_id ${accountIdType} NOT NULL,
           status VARCHAR(20) NOT NULL DEFAULT 'pending',
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -1716,18 +1759,12 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.group_invitations.error', msg: msg.slice(0, 120) }));
     }
 
-    try {
-      await conn.execute('ALTER TABLE group_members ADD COLUMN last_read_message_id INT NOT NULL DEFAULT 0');
-    } catch (error) {
-      if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
-    }
-
     // ── group_user_state table ────────────────────────────────────────────────
     try {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS group_user_state (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           group_id INT NOT NULL,
           is_archived TINYINT(1) NOT NULL DEFAULT 0,
           is_pinned TINYINT(1) NOT NULL DEFAULT 0,
@@ -1748,7 +1785,7 @@ export async function runStartupMigration(): Promise<void> {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS conversation_drafts (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           conversation_id INT NULL,
           group_id INT NULL,
           content TEXT NOT NULL,
@@ -1770,7 +1807,7 @@ export async function runStartupMigration(): Promise<void> {
     try {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS messaging_privacy_settings (
-          user_id VARCHAR(36) PRIMARY KEY,
+          user_id ${accountIdType} PRIMARY KEY,
           who_can_message VARCHAR(20) NOT NULL DEFAULT 'everyone',
           presence_visibility VARCHAR(20) NOT NULL DEFAULT 'everyone',
           show_typing_indicators TINYINT(1) NOT NULL DEFAULT 1,
@@ -1793,7 +1830,7 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS group_message_reactions (
           id INT AUTO_INCREMENT PRIMARY KEY,
           message_id INT NOT NULL,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           emoji VARCHAR(16) NOT NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           UNIQUE KEY uq_gmr (message_id, user_id, emoji),
@@ -1821,6 +1858,8 @@ export async function runStartupMigration(): Promise<void> {
       }
     }
 
+    step = 'inbox-safety';
+
     // ── platform_settings table ──────────────────────────────────────────────
     // Key-value store for platform-level configuration (messaging config, etc.)
     try {
@@ -1835,6 +1874,16 @@ export async function runStartupMigration(): Promise<void> {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.platform_settings.error', msg: msg.slice(0, 120) }));
     }
+    await ensureInboxSchema(conn);
+    await ensurePeerSchema(conn);
+    // Some older table creation steps are best effort. Check the actual
+    // columns required by the permission and moderation paths before opening.
+    await conn.query(`SELECT p.who_can_message, p.group_invite_permission, p.notification_preview,
+      p.show_read_receipts, p.show_typing_indicators, p.presence_visibility,
+      r.reported_user_id, r.status, s.key_name, s.value
+      FROM messaging_privacy_settings p, message_reports r, platform_settings s LIMIT 0`);
+    inboxReady = true;
+    step = 'community-schema';
     for (const statement of [
       'ALTER TABLE community_categories ADD COLUMN members_only BOOLEAN NOT NULL DEFAULT FALSE',
       'ALTER TABLE community_posts ADD COLUMN reply_policy VARCHAR(12) NULL',
@@ -1927,6 +1976,12 @@ export async function runStartupMigration(): Promise<void> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
+    step = 'community-conversation-sources';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS community_conversation_sources (
+      source_key VARCHAR(160) PRIMARY KEY, post_id INT NULL UNIQUE, published BOOLEAN NOT NULL DEFAULT FALSE,
+      FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+
     step = 'people-discovery';
     await conn.execute(`CREATE TABLE IF NOT EXISTS people_preferences (
       user_id VARCHAR(36) PRIMARY KEY, topics JSON NULL, personalized BOOLEAN NOT NULL DEFAULT TRUE,
@@ -1953,8 +2008,64 @@ export async function runStartupMigration(): Promise<void> {
         [rows]
       );
     }
+    step = 'community-owl';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_used_intros (
+      intro_hash VARCHAR(64) CHARACTER SET ascii PRIMARY KEY
+    ) ENGINE=InnoDB`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_welcome_sequence (
+      id INT PRIMARY KEY, issued INT UNSIGNED NOT NULL
+    ) ENGINE=InnoDB`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_welcomes (
+      member_id VARCHAR(36) PRIMARY KEY, FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_report_locks (
+      member_id VARCHAR(36) PRIMARY KEY, FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.beginTransaction();
+    const [backfill] = await conn.execute<mysql.ResultSetHeader>(
+      "INSERT IGNORE INTO spellful_data_migrations (name) VALUES ('owl_existing_posters')"
+    );
+    if (backfill.affectedRows) await conn.execute(`INSERT IGNORE INTO owl_welcomes (member_id)
+      SELECT DISTINCT user_id FROM community_posts WHERE type='spark' AND reshare_of IS NULL`);
+    await conn.commit();
+    await conn.execute(`CREATE TABLE IF NOT EXISTS owl_interactions (
+      id INT PRIMARY KEY AUTO_INCREMENT, member_id VARCHAR(36) NOT NULL, kind VARCHAR(20) NOT NULL,
+      status VARCHAR(16) NOT NULL, post_id INT NULL, reply_id INT NULL, report_id INT UNIQUE,
+      question TEXT, answer TEXT NOT NULL, path VARCHAR(250), staff_id VARCHAR(36), staff_note TEXT,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_owl_status(status,id), INDEX idx_owl_member(member_id,kind,created_at),
+      FOREIGN KEY (member_id) REFERENCES user(id) ON DELETE CASCADE,
+      FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE SET NULL,
+      FOREIGN KEY (reply_id) REFERENCES community_replies(id) ON DELETE SET NULL,
+      FOREIGN KEY (report_id) REFERENCES community_reports(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await conn.beginTransaction();
+    const [introMigration] = await conn.execute<mysql.ResultSetHeader>(
+      "INSERT IGNORE INTO spellful_data_migrations (name) VALUES ('owl_reserve_earlier_intros')"
+    );
+    if (introMigration.affectedRows) await conn.execute(`INSERT IGNORE INTO owl_used_intros (intro_hash)
+      SELECT SHA2(LOWER(REGEXP_SUBSTR(answer,'^[^.!?]+[.!?]')),256) FROM owl_interactions
+      WHERE kind='welcome' OR answer LIKE 'Welcome to the Coven!%'`);
+    await conn.commit();
+    // Preserve the owl's ID so its existing conversations, cases and friendships stay linked.
+    // Only the system row may be renamed. A collision with a member must fail visibly.
+    const [owlRows] = await conn.execute<mysql.RowDataPacket[]>('SELECT id FROM user WHERE id = ?', [OWL_ID]);
+    if (owlRows.length) {
+      await conn.execute(`UPDATE user SET name=?, username=?, username_normalized=?, image=?, bio=?, profile_visibility='public',
+        bio_visibility='public', cover_image=NULL, cover_preset='spellful-default' WHERE id=?`,
+        [OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO, OWL_ID]);
+    } else {
+      await conn.execute(`INSERT INTO user
+        (id,name,email,username,username_normalized,image,bio,profile_visibility,bio_visibility,cover_preset,
+         account_type,guestbook_enabled,invite_permission,message_permission,hide_online_status)
+        VALUES (?, ?, 'community-owl@spellful.invalid',?,?,?,?,
+         'public','public','spellful-default','official',FALSE,'nobody','nobody',TRUE)`,
+        [OWL_ID, OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO]);
+    }
+
+
   } catch (e) {
-    // Non-fatal — log and continue; the server still starts
+    // Never log raw SQL values. Only a completed inbox upgrade may serve messages.
     const code = e instanceof Error && 'code' in e && typeof e.code === 'string'
       && /^[A-Z0-9_]{1,64}$/.test(e.code) ? e.code : 'UNKNOWN';
     // The hosting dashboard displays the event name and omits structured fields.
@@ -1970,4 +2081,5 @@ export async function runStartupMigration(): Promise<void> {
   } finally {
     if (conn) await conn.end().catch(() => undefined);
   }
+  return inboxReady;
 }

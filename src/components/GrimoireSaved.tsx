@@ -26,6 +26,7 @@ import { getLesson } from '@/lib/academy-data';
 import { sparkReplyPath } from '@/lib/spark-comments';
 
 type Detail = {
+  resourceSpread?: string;
   author?: string;
   context?: string;
   content?: string;
@@ -68,7 +69,7 @@ export function itemTitle(item: LibraryItem) {
   if (item.kind === 'reply') return 'Reply from ' + (item.detail?.author || 'a Coven member');
   return item.title || labels[item.kind];
 }
-function itemLink(item: LibraryItem) {
+export function itemLink(item: LibraryItem) {
   const destination = encodeURIComponent(item.destination || '');
   switch (item.kind) {
     case 'post':
@@ -131,6 +132,7 @@ export function ReadingDetail({ item }: { item: LibraryItem }) {
           </section>
         ) : null,
       )}
+      {detail.resourceSpread && <Link to={'/resources#spread-' + encodeURIComponent(detail.resourceSpread)}>View spread diagram</Link>}
       {detail.notes && <p>{detail.notes}</p>}
       {detail.tags && <small>{detail.tags}</small>}
     </div>
@@ -193,7 +195,7 @@ export function GrimoireCard({ item, onRead, onOrganize, onStar, onEdit, onDelet
   }
   const url = itemLink(item);
   const title = itemTitle(item);
-  const type = item.kind === 'entry' ? item.destination : labels[item.kind];
+  const type = item.kind === 'entry' ? (item.destination === 'shadow-work' ? 'Shadow Work' : item.destination) : labels[item.kind];
   const detail = item.detail || {};
   const firstDraw = detail.cards?.[0];
   const card = firstDraw && getCardById(firstDraw.cardId);

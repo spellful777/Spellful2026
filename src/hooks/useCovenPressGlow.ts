@@ -1,3 +1,4 @@
+import { getSensory } from '@/lib/sensory';
 import { useEffect } from 'react';
 
 const covenControl = [
@@ -14,7 +15,7 @@ export function useCovenPressGlow() {
     const activeGlows = new WeakMap<HTMLElement, Animation>();
 
     function glowOnClick(event: MouseEvent) {
-      if (reducedMotion.matches || !(event.target instanceof Element)) return;
+      if (reducedMotion.matches || !getSensory().animations || !(event.target instanceof Element)) return;
       const control = event.target.closest<HTMLElement>(covenControl);
       if (!control || control.matches(':disabled, [aria-disabled="true"]') || !control.animate) return;
 

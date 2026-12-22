@@ -1,6 +1,7 @@
+import { natalWheelSvg } from './natal-wheel';
 import { describe, expect, it } from 'vitest';
 import { findTopic, topicPath } from './spark-topics';
-import { natalWheelSvg, parseSparkReading } from './spark-reading';
+import { parseSparkReading, readingTopic, defaultReadingAudience, horoscopeSnapshot } from './spark-reading';
 import { projectTarot } from './shared-reading';
 
 const chart = { type: 'natal', ascendant: 22, houses: Array.from({ length: 12 }, (_, index) => index * 30),
@@ -17,8 +18,9 @@ describe('Spark reading projections', () => {
     if (approved?.type !== 'natal') throw Error('Missing natal projection');
     const svg = natalWheelSvg(approved);
     expect(svg).toMatch(/^<svg /);
-    expect(svg).toContain('♈');
-    expect(svg).not.toMatch(/metadata|latitude|longitude|birth|date|location|<script/i);
+    expect(svg.match(/<image /g)).toHaveLength(12);
+    expect(svg).toContain('<title>Aries</title>');
+    expect(svg.replace(/href="[^"]*"/g, '')).not.toMatch(/metadata|latitude|longitude|birth|date|location|<script/i);
   });
 
   it('uses the canonical spread, reversal and optional standard meaning, never private text', () => {
@@ -49,4 +51,25 @@ describe('Spark reading projections', () => {
     expect(topicPath('Shadow Work')).toBe('/explore/topics/shadow-work');
     expect(findTopic('Unknown')).toBeUndefined();
   });
+});
+
+it('accepts public resource cards and rejects private paths, external URLs and extra personal data', () => {
+  const resource = { type:'resource', title:'A candle ritual', path:'/spells/candle-ritual' };
+  expect(parseSparkReading(resource)).toEqual(resource);
+  for (const path of ['/dream-journal','/grimoire?entry=42','/account','/messages','/spells/submit','//evil.test/a','https://evil.test/a','/spells/../grimoire','/spells/abc?token=private','/herbs?tab=herbs&q=Rose&secret=x']) {
+    expect(parseSparkReading({...resource,path})).toBeNull();
+  }
+  expect(parseSparkReading({...resource,notes:'private'})).toBeNull();
+  expect(parseSparkReading({...resource,path:'/herbs?tab=herbs&q=Rose+mary'})).not.toBeNull();
+  expect(readingTopic(parseSparkReading(resource))).toBe('Spellwork');
+  expect(defaultReadingAudience(parseSparkReading(resource))).toBe('public');
+});
+it('labels all supported reading types and defaults personal charts and tarot to Coven', () => {
+  const forecast = horoscopeSnapshot({sign:'Sagittarius',date:'2026-12-01',headline:'A little magic',body:'Take a moment to reflect.'});
+  expect(readingTopic(parseSparkReading(forecast))).toBe('Astrology');
+  expect(defaultReadingAudience(parseSparkReading(forecast))).toBe('public');
+  expect(defaultReadingAudience(parseSparkReading(chart))).toBe('coven');
+  expect(defaultReadingAudience(parseSparkReading(tarot))).toBe('coven');
+  expect(readingTopic(parseSparkReading({type:'runes',spread:'daily',stones:[{symbol:'ᚠ',reversed:false}]}))).toBe('Runes');
+  expect(readingTopic(parseSparkReading({type:'numerology',label:'Expression',number:11}))).toBe('Numerology');
 });

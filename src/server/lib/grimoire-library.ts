@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { postAudienceAllows, readableReplies } from './community-post-access.js';
 
 export function librarySources(viewer: string) {
-  const entryDetail = sql`json_object('content',content,'notes',notes,'tags',tags,'moonPhase',moon_phase)`;
+  const entryDetail = sql`json_object('content',content,'notes',notes,'tags',tags,'moonPhase',moon_phase,'resourceSpread',json_unquote(json_extract(metadata,'$.resourceSpread')))`;
   // Unedited mirrors are represented by the original save. Keep independently edited copies.
   const independentEntry = sql`((json_extract(metadata,'$.sourceSpellId') is null and json_extract(metadata,'$.spellSlug') is null
     and json_extract(metadata,'$.sourceReadingId') is null) or updated_at > created_at or is_favorite=true)`;
@@ -34,7 +34,7 @@ export function librarySources(viewer: string) {
       0 ownEntry,0 favorite from moon_rituals where user_id=${viewer}`,
     entry: sql`select 'entry' kind,id,created_at savedAt,title,type destination,${entryDetail} detail,
       case when (type='rune' and json_extract(metadata,'$.runes') is not null) or (type='numerology' and json_extract(metadata,'$.mode') is not null)
-        or json_unquote(json_extract(metadata,'$.source')) in ('horoscope','solar-return','natal-chart') then 0 else 1 end ownEntry,
+        or json_unquote(json_extract(metadata,'$.source')) in ('horoscope','solar-return','natal-chart','resource-spread') then 0 else 1 end ownEntry,
       is_favorite favorite from grimoire_entries where user_id=${viewer} and type not in ('dream','dream_vault_config') and ${independentEntry}`,
     dream: sql`select 'dream' kind,id,created_at savedAt,'Dream journal entry' title,null destination,null detail,1 ownEntry,is_favorite favorite
       from grimoire_entries where user_id=${viewer} and type='dream'`,

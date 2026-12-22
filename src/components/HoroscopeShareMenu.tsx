@@ -1,3 +1,4 @@
+import { zodiacIconUrl } from '@/lib/zodiac-icon';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -25,6 +26,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
+import { formatHoroscopeDate } from '@/lib/horoscope-date';
 
 // ── Sign data ─────────────────────────────────────────────────────────────────
 
@@ -175,10 +177,15 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 // ── Main story generator ──────────────────────────────────────────────────────
 
 async function generateStoryCanvas(horoscope: DailyHoroscope): Promise<Blob> {
-  const start = new Date(new Date().getFullYear(), 0, 0).getTime();
-  const dayOfYear = Math.floor((Date.now() - start) / 86400000);
-  const template = await loadImage(STORY_TEMPLATES[dayOfYear % STORY_TEMPLATES.length]);
-  const canvas = renderStory(horoscope, template);
+  const readingDay = new Date(horoscope.date + 'T00:00:00Z');
+  const start = Date.UTC(readingDay.getUTCFullYear(), 0, 0);
+  const dayOfYear = Math.floor((readingDay.getTime() - start) / 86400000);
+  const iconUrl = zodiacIconUrl(horoscope.sign);
+  const [template, signImage] = await Promise.all([
+    loadImage(STORY_TEMPLATES[dayOfYear % STORY_TEMPLATES.length]),
+    iconUrl ? loadImage(iconUrl) : null,
+  ]);
+  const canvas = renderStory(horoscope, template, signImage);
   return new Promise((resolve, reject) => {
     canvas.toBlob(blob => {
       if (blob) resolve(blob);
@@ -187,7 +194,7 @@ async function generateStoryCanvas(horoscope: DailyHoroscope): Promise<Blob> {
   });
 }
 
-function renderStory(horoscope: DailyHoroscope, bgImg: HTMLImageElement | null) {
+function renderStory(horoscope: DailyHoroscope, bgImg: HTMLImageElement | null, signImage: HTMLImageElement | null) {
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
@@ -262,11 +269,7 @@ function renderStory(horoscope: DailyHoroscope, bgImg: HTMLImageElement | null) 
   const contentStartY = PANEL_TOP + 40 + Math.max(0, Math.floor((availableH - estimatedH) / 2));
 
   // ── 5. Sign symbol + name header ─────────────────────────────────────────────
-  const symbol = (SIGN_SYMBOLS[horoscope.sign] ?? '✦') + '\uFE0E';
-  ctx.font = '80px "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols", serif';
-  ctx.fillStyle = 'rgba(245,245,245,0.92)';
-  ctx.textAlign = 'center';
-  ctx.fillText(symbol, CX, contentStartY + 80);
+  if (signImage) ctx.drawImage(signImage, CX - 48, contentStartY, 96, 96);
 
   // Sign name in sign accent colour
   ctx.font = 'italic 300 96px "Cormorant Garamond", Georgia, serif';
@@ -275,9 +278,7 @@ function renderStory(horoscope: DailyHoroscope, bgImg: HTMLImageElement | null) 
   ctx.fillText(horoscope.sign, CX, contentStartY + 180);
 
   // Date label in gold
-  const dateLabel = new Date().toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric',
-  });
+  const dateLabel = formatHoroscopeDate(horoscope.date);
   ctx.font = '400 38px "Raleway", sans-serif';
   ctx.fillStyle = goldHex;
   ctx.textAlign = 'center';
@@ -466,12 +467,19 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
   const [generatingStory, setGeneratingStory] = useState(false);
   const [storyError, setStoryError] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
-  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
+  const [menuPos, setMenuPos] = useState<React.CSSProperties | null>(null);
 
   const openMenu = useCallback(() => {
     if (btnRef.current) {
       const r = btnRef.current.getBoundingClientRect();
-      setMenuPos({ top: r.bottom + 8, right: window.innerWidth - r.right });
+      const gap = 8;
+      const spaceBelow = window.innerHeight - r.bottom;
+      const openAbove = spaceBelow < 260 && r.top > spaceBelow;
+      setMenuPos({
+        ...(openAbove ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
+        maxHeight: Math.max(0, (openAbove ? r.top : spaceBelow) - 2 * gap),
+        right: Math.max(gap, Math.min(window.innerWidth - r.right, window.innerWidth - 200 - gap)),
+      });
     }
     setOpen(true);
   }, []);
@@ -480,7 +488,11 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
     if (!open) return;
     const close = () => setOpen(false);
     window.addEventListener('scroll', close, { passive: true });
-    return () => window.removeEventListener('scroll', close);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close);
+      window.removeEventListener('resize', close);
+    };
   }, [open]);
 
   const location = useLocation();
@@ -574,15 +586,14 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
             className="shadow-xl"
             style={{
               position: 'fixed',
-              top: menuPos.top,
-              right: menuPos.right,
+              ...menuPos,
               zIndex: 9999,
               minWidth: 200,
               borderRadius: 14,
               background: 'hsl(var(--card))',
               border: '1px solid hsl(var(--border))',
               padding: '6px 0',
-              overflow: 'hidden',
+              overflowY: 'auto',
             }}
             role="menu"
             aria-label="Share horoscope"

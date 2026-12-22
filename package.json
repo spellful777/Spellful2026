@@ -15,6 +15,7 @@
     "start": "node scripts/ensure-production-build.mjs && node dist/server.bundle.mjs",
     "preview": "vite preview",
     "test": "vitest",
+    "test:all": "vitest run && node --test scripts/app-store-select-build.test.mjs scripts/app-store-status.test.mjs scripts/ios-release-manifest.test.mjs",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
     "audit": "better-npm-audit audit --level high --registry=https://registry.npmjs.org",
@@ -33,7 +34,7 @@
     "cap:sync:android:standalone": "npm run build:standalone && npx cap sync android",
     "cap:open": "npx cap open ios",
     "cap:open:android": "npx cap open android",
-    "capacitor:copy:after": "node scripts/prepare-ios-media.mjs",
+    "capacitor:copy:after": "node scripts/prepare-native-media.mjs",
     "pack:hosted": "vite build && vite build --ssr src/server/entry.ts && node scripts/hosted-build.mjs --pack-hosted-build"
   },
   "dependencies": {
@@ -114,6 +115,7 @@
     "mysql2": "^3.24.6",
     "otpauth": "^9.6.0",
     "parse5": "8.0.1",
+    "pdf-lib": "1.17.1",
     "postcss": "^8.5.18",
     "qrcode": "^1.5.4",
     "react": "^19.3.0",

@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link, useParams } from 'react-router';
 import DreamSymbolLibrary, { SymbolReading } from '@/components/DreamSymbolLibrary';
@@ -10,18 +11,12 @@ export default function DreamSymbolsPage() {
   const symbol = slug ? dreamSymbols.find(entry => entry.slug === slug) : undefined;
   const title = symbol ? symbol.name + ' in Dreams | Spellful Dream Symbol Library' : 'Dream Symbol Library | Spellful';
   const description = symbol?.reflection ?? 'Explore dream symbols, cultural traditions, historical dream accounts, and journal prompts in Spellful’s free dream symbol library.';
-  const canonical = base ? base + '/dream-symbols' + (symbol ? '/' + symbol.slug : '') : undefined;
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-12">
       <Helmet>
         <title>{title}</title>
         <meta name="description" content={description} />
-        <meta property="og:title" content={title} />
-        <meta property="og:description" content={description} />
-        <meta property="og:type" content={symbol ? 'article' : 'website'} />
-        <meta name="twitter:card" content="summary" />
-        {canonical && <link rel="canonical" href={canonical} />}
-        {canonical && <meta property="og:url" content={canonical} />}
+        {base && <link rel="canonical" href={base + '/dream-symbols' + (symbol ? '/' + symbol.slug : '')} />}
       </Helmet>
       {symbol ? (
         <article className="space-y-6">
@@ -34,6 +29,7 @@ export default function DreamSymbolsPage() {
           <SymbolReading symbol={symbol} />
         </article>
       ) : <DreamSymbolLibrary />}
-    </main>
+    <FolkloreLink query="dreams" description="Explore cultural stories behind animals, mythical creatures and dream imagery." />
+      </main>
   );
 }

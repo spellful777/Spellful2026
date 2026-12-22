@@ -1,7 +1,10 @@
 import { PlusLink, PlusNote } from '@/components/PlusNote';
-import { HOME_FEED, COMMUNITY_FEED } from '@/lib/community-navigation';
-import { useRef, useState, useEffect } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { HOME_FEED, COMMUNITY_FEED, isWelcomeHome } from '@/lib/community-navigation';
+import { useRef } from 'react';
+import PublicHome from '@/components/WelcomePage';
+export { default as PublicHome } from '@/components/WelcomePage';
+import CommunityPage from './community/index';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Sparkles, BookOpen, Moon, Star, Leaf, Users, ArrowRight, Lock } from 'lucide-react';
@@ -12,7 +15,8 @@ import { ContentListContext } from '@airo/content';
 import AstroFeed from '@/components/AstroFeed';
 import CommandCenter from '@/components/CommandCenter';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client.tsx';
-import { getMoonPhase, moonGlyph } from '@/lib/moon-phase-engine';
+import { useHomeMoon } from '@/components/HomeMoonCycle';
+import { moonGlyph } from '@/lib/moon-phase-engine';
 import { InstallBanner } from '@/components/InstallSpellful';
 
 // ─── Seeded stars (SSR-safe) ──────────────────────────────────────────────────
@@ -41,20 +45,6 @@ const FEATURE_ACCENTS: Record<string, string> = {
   journal: '--grimoire-dream',
   academy: '--accent',
 };
-
-// ─── Live moon data hook ──────────────────────────────────────────────────────
-function useLiveMoon() {
-  const [data, setData] = useState<{ phaseName: string; illumination: number } | null>(null);
-  useEffect(() => {
-    try {
-      const result = getMoonPhase(new Date());
-      setData({ phaseName: result.phase, illumination: Math.round(result.illumination) });
-    } catch {
-      // fall back to content layer value
-    }
-  }, []);
-  return data;
-}
 
 // ─── Section label ────────────────────────────────────────────────────────────
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -154,7 +144,16 @@ export default function HomePage() {
   const [params] = useSearchParams();
   const { session, isPending, sessionCheckFailed } = useSession();
   const feed = params.get('feed');
-  if (feed !== 'following' && feed !== 'explore') return <SpellfulHome />;
+  const { pathname, search } = useLocation();
+  if (pathname === '/command-center') {
+    if (isPending) return <p role="status" className="p-5">Loading My Altar…</p>;
+    if (sessionCheckFailed && !session) return <SessionCheckRetry />;
+    return <SpellfulHome />;
+  }
+  // Render the public welcome on the server and before the auth lookup completes.
+  // Explicit feed/composer URLs keep their existing session guards and destinations.
+  if (!session && isWelcomeHome(pathname, search)) return <PublicHome trackView={!isPending} />;
+  if (feed !== 'following' && feed !== 'explore') return <CommunityPage />;
   if (isPending) return <p role="status" className="p-5">Loading Coven…</p>;
   if (!session) {
     if (feed === 'explore') return <Navigate replace to="/community" />;
@@ -164,10 +163,13 @@ export default function HomePage() {
   return <Navigate replace to={feed === 'following' ? '/community?filter=following' : '/community'} />;
 }
 
+const homeTitle = 'My Altar | Spellful';
+const homeDescription = 'Try a free tarot reading, explore your birth chart, and learn witchcraft with Spellful. Join a spiritual community where you can share readings and build your Coven.';
+
 function SpellfulHome() {
   const { session } = useSession();
   const heroRef = useRef<HTMLDivElement>(null);
-  const liveMoon = useLiveMoon();
+  const liveMoon = useHomeMoon();
   const siteUrl = 'https://spellful.com';
 
   const moon = home.moon;
@@ -182,19 +184,19 @@ function SpellfulHome() {
   return (
     <>
       <Helmet>
-        <title>Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals</title>
-        <meta name="description" content="Free witchcraft tools, tarot readings, birth chart calculator, spell library, moon ritual planner, dream journal, and the Spellful Academy — 22 free guided lessons in astrology, tarot, numerology, witchcraft, and more. No ads, no paywalls." />
-        <link rel="canonical" href={siteUrl} />
-        <meta property="og:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
-        <meta property="og:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. No signup, no ads, no app needed." />
+        <title>{homeTitle}</title>
+        <meta name="description" content={homeDescription} />
+        <meta name="robots" content="noindex" />
+        <meta property="og:title" content={homeTitle} />
+        <meta property="og:description" content={homeDescription} />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content={siteUrl} />
+        <meta property="og:url" content={siteUrl + '/command-center'} />
 
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
-        <meta name="twitter:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. No signup, no ads, no app needed." />
+        <meta name="twitter:title" content={homeTitle} />
+        <meta name="twitter:description" content={homeDescription} />
         <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/og-image" />
-        <meta name="twitter:image:alt" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
+        <meta name="twitter:image:alt" content={homeTitle} />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',
           '@graph': [
@@ -203,7 +205,7 @@ function SpellfulHome() {
               '@id': `${siteUrl}/#website`,
               url: siteUrl,
               name: 'Spellful',
-              description: 'Free witchcraft tools — tarot readings, birth charts, spell library, moon rituals, dream journal, and daily cosmic dashboard.',
+              description: homeDescription,
             },
             {
               '@type': 'Organization',
@@ -228,13 +230,13 @@ function SpellfulHome() {
         }).replace(/</g, '\\u003c')}</script>
       </Helmet>
 
-      <main>
+      {!session ? <PublicHome showSeo={false} /> : <main>
 
         {/* ══════════════════════════════════════════════════════════════
-            SIGNED-IN: Command Center shortcut
+            SIGNED-IN: My Altar shortcut
         ══════════════════════════════════════════════════════════════ */}
         {session && (
-          <div className="px-6">
+          <div className="sm:px-6">
             <CommandCenter key={session.user.id} name={session.user.name} />
           </div>
         )}
@@ -646,7 +648,7 @@ function SpellfulHome() {
               >
                 <Lock size={18} style={{ color: 'hsl(var(--muted-foreground))', flexShrink: 0 }} />
                 <p className="text-sm leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
-                  All tools on Spellful are free to explore without an account. You can read public Community posts as a guest. A free account lets you post, follow members, and save items in your private Grimoire — no credit card, no subscription required.
+                  Some resources are available without an account; other free features require registration. You can read public Community posts as a guest. A free account lets you post, follow members, and save items in your private Grimoire — no credit card, no subscription required.
                 </p>
               </motion.div>
 
@@ -834,7 +836,7 @@ function SpellfulHome() {
                 Your magic begins here.
               </h2>
               <p className="text-sm leading-relaxed mb-10 mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300, maxWidth: '32rem' }}>
-                Join thousands of witches, pagans, and seekers who have made Spellful their sacred digital home. Free forever.
+                Join witches, pagans, and seekers who are building their sacred digital home. Free forever.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <Link
@@ -860,7 +862,7 @@ function SpellfulHome() {
           </section>
         )}
 
-      </main>
+      </main>}
     </>
   );
 }

@@ -1,10 +1,14 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
+import FolkloreLink from '@/components/FolkloreLink';
+import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState } from 'react';
 import GlossaryTerm from '@/components/GlossaryTerm';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
 import { astrology_index } from 'virtual:content';
-import { ZODIAC_SIGNS } from '@/lib/zodiac-data';
+import { signRulers, ZODIAC_SIGNS } from '@/lib/zodiac-data';
 
 const siteUrl = 'https://spellful.com';
 const pageUrl = `${siteUrl}/astrology`;
@@ -86,6 +90,7 @@ export default function AstrologyIndexPage() {
             >
               {astrology_index.hero.title}
             </motion.h1>
+            <div className="mb-4 flex justify-center"><ResourceFeedShare path="/astrology" title="Astrology guide" /></div>
             <motion.p
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -128,6 +133,18 @@ export default function AstrologyIndexPage() {
             <h2 className="text-2xl mb-6 text-center" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
               {astrology_index.sections.zodiac_heading}
             </h2>
+            <details className="mx-auto mb-6 max-w-2xl text-sm text-muted-foreground">
+              <summary className="cursor-pointer py-2 text-center font-medium text-foreground">Where did the twelve signs come from?</summary>
+              <div className="mt-2 space-y-3 text-base leading-relaxed">
+                <p>By the fifth century BCE, Babylonian sky watchers were dividing the Sun’s apparent path into twelve equal parts. Each spans 30 degrees. The star patterns that gave the signs their names take up different amounts of sky.</p>
+                <p>Greek-speaking astronomers adopted the system, and storytellers attached local myths to its figures. Astrologers also gave the signs roles in a birth chart. In the second century CE, Ptolemy described which signs belonged to which planets. Centuries later, newspaper columns helped popularize the habit of looking up one sign by birthday.</p>
+                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-primary">
+                  <a className="underline" href="https://www.csmc.uni-hamburg.de/publications/mesopotamia/2026-01-17.html">University of Hamburg on the Babylonian zodiac</a>
+                  <a className="underline" href="https://penelope.uchicago.edu/Thayer/E/Roman/Texts/Ptolemy/Tetrabiblos/1B*.html">Ptolemy on planetary rulership</a>
+                  <a className="underline" href="https://www.smithsonianmag.com/history/how-are-horoscopes-still-thing-180957701/">Smithsonian on newspaper horoscopes</a>
+                </p>
+              </div>
+            </details>
             {/* Element filter */}
             <div className="flex flex-wrap justify-center gap-2 mb-8" role="group" aria-label="Filter zodiac signs by element">
               {ELEMENTS.map((el) => {
@@ -166,13 +183,13 @@ export default function AstrologyIndexPage() {
                     style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
                   >
                     <div className="flex items-center gap-3 mb-3">
-                      <span className="text-3xl" aria-hidden="true">{sign.symbol}</span>
+                      <ZodiacIcon sign={sign.name} size={40} className="block" />
                       <div>
                         <div className="font-semibold" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{sign.name}</div>
                         <div className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{sign.dates}</div>
                       </div>
                     </div>
-                    <div className="flex gap-2 mb-3">
+                    <div className="flex flex-wrap gap-2 mb-3">
                       <span className="px-2 py-0.5 rounded-full text-xs" style={{ background: `hsl(var(${ELEMENT_COLORS[sign.element]}) / 0.15)`, color: `hsl(var(${ELEMENT_COLORS[sign.element]}))`, fontFamily: 'var(--font-sans)' }}>
                         <GlossaryTerm termKey="element">{sign.element}</GlossaryTerm>
                       </span>
@@ -180,7 +197,7 @@ export default function AstrologyIndexPage() {
                         <GlossaryTerm termKey="modality">{sign.modality}</GlossaryTerm>
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-xs" style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                        ♟ {sign.ruler}
+                        {signRulers(sign)}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -215,6 +232,8 @@ export default function AstrologyIndexPage() {
             </div>
           </div>
         </section>
+      <FolkloreLink query="zodiac" description="Discover the historical stories and symbols behind the zodiac." />
+        <RelatedSeoGuides group="Astrology & birth charts" />
       </main>
     </>
   );

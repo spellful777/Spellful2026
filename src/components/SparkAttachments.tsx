@@ -3,8 +3,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useEffect, useId, useRef, useState } from 'react';
-import { isSparkMediaId, sparkMediaPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { isSparkMediaId, sparkMediaPath, sparkMediaConfigPath, type SparkMediaKind, type SparkMediaLimits } from '@/lib/spark-media';
 
 type Upload = {
   id: string;
@@ -14,6 +14,7 @@ type Upload = {
   progress: number;
   error?: string;
   duration?: number;
+  description?: string;
 };
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
@@ -45,21 +46,43 @@ export function useSparkAttachments(enabled: boolean) {
   const [error, setError] = useState('');
   const [replacement, setReplacement] = useState<Upload[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [configRevision, setConfigRevision] = useState(0);
   const removing = useRef(false);
   const active = useRef<{ id: string; request: XMLHttpRequest } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const abort = new AbortController();
-    fetch('/api/community/spark-media/config', { signal: abort.signal })
+    setChecking(true);
+    setError('');
+    fetch(sparkMediaConfigPath(), { signal: abort.signal, credentials: 'include', cache: 'no-store' })
       .then(response => {
         if (!response.ok) throw new Error();
         return response.json();
-      }).then(setLimits).catch(() => {
+      }).then(value => {
+        if (!value || typeof value.enabled !== 'boolean' ||
+            !['photos', 'photoBytes', 'videoBytes', 'videoSeconds'].every(key =>
+              Number.isSafeInteger(value[key]) && value[key] > 0)) throw new Error();
+        if (!abort.signal.aborted) setLimits(value);
+      }).catch(() => {
         if (!abort.signal.aborted) setError('Couldn’t load upload limits.');
+      }).finally(() => {
+        if (!abort.signal.aborted) setChecking(false);
       });
     return () => abort.abort();
-  }, [enabled]);
+  }, [enabled, configRevision]);
+
+  useEffect(() => {
+    if (!enabled || limits?.enabled) return;
+    const refresh = () => setConfigRevision(value => value + 1);
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [enabled, limits?.enabled]);
 
   useEffect(() => () => {
     const request = active.current?.request;
@@ -166,10 +189,11 @@ export function useSparkAttachments(enabled: boolean) {
   function restoreReady(value: unknown) {
     if (!Array.isArray(value)) return;
     setUploads(value.filter(item => item && isSparkMediaId(item.id) && ['photo', 'video'].includes(item.kind))
-      .map(item => ({id:item.id,kind:item.kind,file:new File([], String(item.name || 'Attachment')), state:'ready',progress:100})));
+      .map(item => ({id:item.id,kind:item.kind,description:typeof item.description==='string' ? item.description.slice(0,1000) : '',file:new File([], String(item.name || 'Attachment')), state:'ready',progress:100})));
   }
   return {
-    restoreReady, limits, uploads, error, select, discard, retry, busy,
+    restoreReady, limits, uploads, describe: (id: string, description: string) => update(id, { description }), error, select, discard, retry, busy, checking,
+    refreshAvailability: () => setConfigRevision(value => value + 1),
     replacement, confirmReplacement, cancelReplacement: () => setReplacement(null),
   };
 }
@@ -211,19 +235,22 @@ function AttachmentThumbnail({ upload, disabled, onRemove, onRetry }: {
   );
 }
 
-export function SparkAttachments({ attachments, disabled, photosOnly = false }: {
+export function SparkAttachments({ attachments, disabled, photosOnly = false, actions, ariaLabel }: {
   attachments: ReturnType<typeof useSparkAttachments>;
   photosOnly?: boolean;
   disabled: boolean;
+  actions?: ReactNode;
+  ariaLabel?: string;
 }) {
-  const { limits, uploads, error, select, discard, retry, busy, replacement, confirmReplacement, cancelReplacement } = attachments;
+  const { limits, uploads, error, select, discard, retry, busy, checking, refreshAvailability,
+    replacement, confirmReplacement, cancelReplacement } = attachments;
   const labelId = useId();
   const photos = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLInputElement>(null);
   const kind = uploads[0]?.kind;
   const unavailable = disabled || busy || !limits?.enabled;
   const mb = 1024 * 1024;
-  return <section className="spark-draft-media" aria-label={photosOnly ? 'Reply photos' : 'Post attachments'}>
+  return <section className="spark-draft-media" aria-label={ariaLabel ?? (photosOnly ? 'Reply photos' : 'Post attachments')}>
     {uploads.length > 0 && <div className="spark-draft-preview">
       <div className="spark-draft-thumbnails" data-single={uploads.length === 1}>
         {uploads.map(upload => <AttachmentThumbnail key={upload.id} upload={upload} disabled={disabled || busy}
@@ -231,6 +258,13 @@ export function SparkAttachments({ attachments, disabled, photosOnly = false }: 
       </div>
       {kind === 'photo' && <span className="spark-draft-count">{uploads.length} / {limits?.photos} photos</span>}
     </div>}
+    {uploads.map((upload, index) => <label key={upload.id} className="grid gap-1 text-sm">
+      {upload.kind === 'video' ? 'Video captions or transcript' : 'Alt text for photo ' + (index + 1)}
+      {upload.kind === 'video' && <small>Start each line with seconds, such as [0] Hello or [3] Wind chimes.</small>}
+      <textarea className="w-full rounded border border-border bg-muted p-2 text-base text-foreground"
+        value={upload.description ?? ''} rows={upload.kind === 'video' ? 3 : 1} maxLength={1000}
+        readOnly={disabled} onChange={event => attachments.describe(upload.id, event.target.value)} />
+    </label>)}
     <div className="spark-draft-media-buttons">
       <button type="button" disabled={unavailable || (kind === 'photo' && uploads.length === limits?.photos)}
         data-selected={kind === 'photo'} aria-describedby={labelId + '-limits ' + labelId + '-photos'} onClick={() => photos.current?.click()}>
@@ -240,6 +274,7 @@ export function SparkAttachments({ attachments, disabled, photosOnly = false }: 
         aria-describedby={labelId + '-limits ' + labelId + '-video'} onClick={() => video.current?.click()}>
         <Video className="size-5" aria-hidden="true" /> Video
       </button>}
+      {actions}
       <input type="file" hidden ref={photos} multiple accept={[...photoTypes, 'image/heic', 'image/heif', ...photoExtensions].join(',')}
         onChange={event => { select(event.currentTarget.files, 'photo'); event.currentTarget.value = ''; }} />
       {!photosOnly && <input type="file" hidden ref={video} accept={[...videoTypes, ...videoExtensions].join(',')}
@@ -252,7 +287,14 @@ export function SparkAttachments({ attachments, disabled, photosOnly = false }: 
       <span id={labelId + '-photos'} className="sr-only">Up to {limits.photoBytes / mb} MB per photo.</span>
       <span id={labelId + '-video'} className="sr-only">Up to {limits.videoBytes / mb} MB per video.</span>
     </>}
-    {limits && !limits.enabled && <p>Uploads are currently unavailable.</p>}
+    {!limits?.enabled && (limits || error) && <div role="status">
+      <p>Photo and video uploads are temporarily unavailable.</p>
+      <button type="button" onClick={refreshAvailability} disabled={disabled || checking}
+        className="inline-flex min-h-11 items-center gap-2 text-sm underline underline-offset-4">
+        <RotateCcw className="size-4" aria-hidden="true" />
+        {checking ? 'Checking uploads…' : 'Try uploads again'}
+      </button>
+    </div>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {uploads.filter(upload => upload.error).map(upload =>
       <p key={upload.id} role="alert" className="text-destructive">{upload.file.name}: {upload.error}</p>)}

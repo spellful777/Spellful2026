@@ -2,7 +2,6 @@
  * Migration: create all Spellful Community tables and seed the 8 categories.
  * Safe to re-run — every CREATE uses IF NOT EXISTS.
  */
-import { databaseTls } from './tls.mjs';
 import { createConnection } from 'mysql2/promise';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +14,7 @@ const cfg = JSON.parse(readFileSync(configPath, 'utf-8')).DATABASE.VALUE; // saf
 const conn = await createConnection({
   host: cfg.HOST, user: cfg.USERNAME, password: cfg.PASSWORD,
   database: cfg.NAME, port: parseInt(cfg.PORT),
-  ssl: databaseTls,
+  ssl: { rejectUnauthorized: false },
   multipleStatements: true,
 });
 

@@ -1,3 +1,5 @@
+import { saveMemberSettings } from '@/server/lib/dm-settings.js';
+import { accountMessageOptions } from '@/server/lib/dm-permissions.js';
 import { findDefaultAvatar } from '@/lib/default-avatars';
 import { getEntitlement } from '@/server/lib/plus-entitlement.js';
 import { parseProfileFeature } from '@/lib/profile-feature';
@@ -7,6 +9,8 @@ import { user, communityPosts, profilePlaylists } from '@/server/db/schema.js';
 import { and, eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { validateUsernameFormat, normalizeUsername, usernameErrorMessage } from '@/server/lib/username-rules.js';
+
+import { COVER_PRESETS } from '@/lib/profile-look';
 
 const VALID_ACCENTS = ['', 'gold', 'lavender', 'rose', 'sage', 'sky', 'ember', 'violet', 'moon'];
 const VALID_THEMES = ['', 'celestial', 'forest', 'lunar', 'gothic', 'cottage', 'crystal'];
@@ -74,6 +78,11 @@ export default async function handler(req: Request, res: Response) {
       socialLinksVisibility?: string;
     };
 
+    if (body.profileVisibility !== undefined && body.profileVisibility !== 'private') {
+      const [account] = await db.select({ isInternalQa: user.isInternalQa }).from(user).where(eq(user.id, session.user.id)).limit(1);
+      if (account?.isInternalQa) return res.status(403).json({ error: 'Internal QA accounts must remain private' });
+    }
+
     const featuredAbout = parseProfileFeature(body.featuredAbout);
     if (body.featuredAbout !== undefined && body.featuredAbout !== null && !featuredAbout)
       return res.status(400).json({ error: 'Choose a valid featured item.' });
@@ -99,16 +108,22 @@ export default async function handler(req: Request, res: Response) {
             eq(communityPosts.type, 'spark'), eq(communityPosts.isHidden, false))).limit(1);
       if (!item) return res.status(400).json({ error: 'Choose one of your available items.' });
     }
-    if ((avatarFrame && /^frame-\d+$/.test(avatarFrame)) || coverImage) {
-      const [saved] = await db.select({ avatarFrame: user.avatarFrame, coverImage: user.coverImage }).from(user)
+    if (coverPreset !== undefined && coverPreset !== '' && !COVER_PRESETS.some(p => p.key === coverPreset))
+      return res.status(400).json({ error: 'Choose a Spellful banner preset.' });
+    if (coverImage || coverPreset || accentColor || avatarFrame) {
+      const [saved] = await db.select({ coverImage: user.coverImage, coverPreset: user.coverPreset, accentColor: user.accentColor, avatarFrame: user.avatarFrame }).from(user)
         .where(eq(user.id, session.user.id)).limit(1);
-      const changesPremium = (avatarFrame && /^frame-\d+$/.test(avatarFrame) && avatarFrame !== saved?.avatarFrame) ||
-        (coverImage && coverImage !== saved?.coverImage);
-      if (changesPremium && !(await getEntitlement(session.user.id)).isPlus)
-        return res.status(403).json({ error: 'Spellful Plus is required to apply this frame or cover.' });
+      if (coverImage && coverImage !== saved?.coverImage)
+        return res.status(400).json({ error: 'Custom banner uploads are not available.' });
+      if (avatarFrame && /^frame-\d+$/.test(avatarFrame) && avatarFrame !== saved?.avatarFrame)
+        return res.status(400).json({ error: 'This legacy frame is not available.' });
+      const premium = (coverPreset && coverPreset !== 'spellful-default' && coverPreset !== saved?.coverPreset) ||
+        (accentColor && accentColor !== 'gold' && accentColor !== saved?.accentColor);
+      if (premium && !(await getEntitlement(session.user.id)).isPlus)
+        return res.status(403).json({ error: 'Spellful Plus is required for this banner or accent.' });
     }
 
-    const VALID_MSG_PERMS = ['everyone', 'coven', 'nobody'];
+    const VALID_MSG_PERMS = accountMessageOptions;
     const VALID_INVITE_PERMS = ['everyone', 'nobody'];
     if (messagePermission && !VALID_MSG_PERMS.includes(messagePermission))
       return res.status(400).json({ error: 'Invalid messagePermission' });
@@ -186,7 +201,7 @@ export default async function handler(req: Request, res: Response) {
       }
     }
 
-    await db.update(user).set({
+    await saveMemberSettings(session.user.id, {
       ...(name !== undefined ? { name: name.slice(0, 80) } : {}),
       ...(username !== undefined ? { username, usernameNormalized: normalizeUsername(username) } : {}),
       ...(bio !== undefined ? { bio } : {}),
@@ -218,7 +233,7 @@ export default async function handler(req: Request, res: Response) {
       ...(locationVisibility !== undefined ? { locationVisibility } : {}),
       ...(zodiacVisibility !== undefined ? { zodiacVisibility } : {}),
       ...(socialLinksVisibility !== undefined ? { socialLinksVisibility } : {}),
-    }).where(eq(user.id, session.user.id));
+    });
 
     res.json({ ok: true });
   } catch (err) {

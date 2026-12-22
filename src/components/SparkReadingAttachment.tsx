@@ -1,32 +1,49 @@
-import { useState } from 'react';
+import { Link } from 'react-router';
+import { resourceTopic } from '@/lib/feed-resource';
+import { lazy, Suspense, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { MEANINGS } from '@/lib/number-meanings';
 import { ALL_RUNES, SPREADS } from '@/lib/rune-data';
 import { PLANET_INTERPRETATIONS,SIGN_INTERPRETATIONS } from '@/lib/astro-interpretations';
-import { apiOrigin } from '@/lib/native-api';
 import { projectTarot } from '@/lib/shared-reading';
-import { natalWheelSvg, type SparkReading } from '@/lib/spark-reading';
+import { parseSparkReading, type SparkReading } from '@/lib/spark-reading';
+
+import { comparisonWheelSvg } from '@/lib/comparison-wheel';
+
+const NatalWheelPreview = lazy(() => import('./NatalWheelPreview'));
 
 type ReadingProps = { reading: SparkReading; postId?: number };
 
 export function SparkReadingAttachment({ reading, postId }: ReadingProps) {
   const [open, setOpen] = useState(false);
-  if (!postId) return <ReadingCard reading={reading} />;
+  const approved = parseSparkReading(reading);
+  if (!approved) return <p className="text-sm text-muted-foreground">Shared result unavailable.</p>;
+  if (!postId || approved.type === 'resource') return <ReadingCard reading={approved} postId={postId} />;
   return <>
     <div className="relative">
-      <ReadingCard reading={reading} postId={postId} />
+      <ReadingCard reading={approved} postId={postId} />
       <button type="button" aria-label="Open shared reading preview" onClick={() => setOpen(true)}
         className="absolute inset-0 min-h-11 w-full rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
     </div>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[85dvh] overflow-auto">
       <DialogTitle>Shared reading</DialogTitle>
       <DialogDescription className="sr-only">The result shared with this post.</DialogDescription>
-      <ReadingCard reading={reading} postId={postId} expanded />
+      <ReadingCard reading={approved} postId={postId} expanded />
     </DialogContent></Dialog>
   </>;
 }
 
 function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: boolean }) {
+  if (reading.type === 'resource') {
+    const topic = resourceTopic(reading.path);
+    if (!topic) return null;
+    return <figure className="my-2 min-w-0 rounded-lg border border-border bg-background/60 p-3">
+      <figcaption className="text-xs text-muted-foreground">Spellful library · {topic}</figcaption>
+      <p className="my-1 break-words font-heading text-lg">{reading.title}</p>
+      {postId ? <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to={reading.path}>Explore this resource →</Link>
+        : <p className="text-xs text-muted-foreground">Links to {reading.path}</p>}
+    </figure>;
+  }
   if (reading.type === 'runes') {
     const spread = SPREADS.find(s => s.id === reading.spread);
     return <figure className="number-reading"><figcaption>Rune pull · {spread?.name}</figcaption><ol>
@@ -49,13 +66,20 @@ function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: 
       <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{reading.body}</p>
     </figure>;
   }
+  if (reading.type === 'synastry') {
+    return <figure className="my-2 rounded-lg border border-border bg-background/60 p-3 text-center">
+      <figcaption className="font-heading">{reading.mode === 'romantic' ? 'Romantic' : 'Friendship'} compatibility chart</figcaption>
+      <img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(comparisonWheelSvg(reading))}
+        alt="Two natal charts on one zodiac wheel" width="360" height="360" className="mx-auto my-2 h-auto w-full max-w-64" />
+      <p className="text-sm text-muted-foreground">Person A · inner gold ring. Person B · outer lavender ring.</p>
+    </figure>;
+  }
   if (reading.type === 'natal') {
-    const imageUrl = postId ? apiOrigin + '/api/community/posts/' + postId + '/chart.svg'
-      : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(natalWheelSvg(reading));
     return <figure className="my-2 rounded-lg border border-border bg-background/60 p-2 text-center">
       <figcaption className="text-sm font-medium">Natal chart wheel</figcaption>
-      <img src={imageUrl} alt="Natal chart wheel showing zodiac signs, houses, and planet placements" className="mx-auto max-h-56 w-auto max-w-full" loading="lazy" />
-      {postId && expanded && <a href={imageUrl} download="spellful-natal-wheel.svg" className="inline-flex min-h-9 items-center text-xs text-primary">Download wheel</a>}
+      <Suspense fallback={<p role="status" className="text-xs">Drawing chart…</p>}>
+        <NatalWheelPreview reading={reading} expanded={!!expanded} />
+      </Suspense>
     </figure>;
   }
   const cards = projectTarot(reading);

@@ -1,4 +1,4 @@
-import { useEffect, useState, type Ref } from 'react';
+import type { Ref } from 'react';
 import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import AvatarWithFrame from './AvatarWithFrame';
@@ -6,25 +6,16 @@ import CosmicPulse from './CosmicPulse';
 import cosmicPulseWordmark from '@/assets/cosmic-pulse-wordmark.png';
 import socialLogo from '@/assets/spellful-social.webp';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
-import { getMoonPhase, moonGlyph, type MoonPhaseName } from '@/lib/moon-phase-engine';
+import { MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
+import { moonGlyph } from '@/lib/moon-phase-engine';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import SparkItLink from '@/components/SparkItLink';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { COMMUNITY_CONNECTIONS, HOME_FEED, COMMUNITY_REQUESTS, COMMUNITY_FAVORITES, HOME_EXPLORE } from '@/lib/community-navigation';
 
 function HomeMoonLink({ community = false }: { community?: boolean }) {
-  const [phase, setPhase] = useState<MoonPhaseName | null>(null);
-
-  useEffect(() => {
-    const updateMoon = () => setPhase(getMoonPhase().phase);
-    updateMoon();
-    const timer = setInterval(updateMoon, 60_000);
-    window.addEventListener('focus', updateMoon);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', updateMoon);
-    };
-  }, []);
+  const moon = useHomeMoon();
+  const phase = moon?.phaseName;
 
   const contents = <>
       <span className="flex size-6 shrink-0 items-center justify-center text-xl leading-none" aria-hidden="true">{moonGlyph(phase ?? undefined)}</span>
@@ -34,11 +25,21 @@ function HomeMoonLink({ community = false }: { community?: boolean }) {
   const className = "home-social-surface coven-press flex min-h-11 items-center gap-2 rounded-lg px-3 py-1.5 text-sm focus-visible:outline focus-visible:outline-primary";
   if (!community) return <Link to="/moon-calendar" className={className}>{contents}</Link>;
   return <Dialog>
-    <DialogTrigger asChild><button type="button" className={className + ' w-full text-left'} aria-label={`Open Cosmic Pulse, ${phase ?? 'current moon phase'}`}>{contents}</button></DialogTrigger>
+    <DialogTrigger asChild>
+      <button type="button" className="home-social-surface coven-press flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left focus-visible:outline focus-visible:outline-primary">
+        <span className="shrink-0 text-2xl" aria-hidden="true">{moonGlyph(phase)}</span>
+        <span className="sr-only">Tonight’s moon, </span>
+        <span className="min-w-0 font-heading text-base">{phase ?? 'Moon calendar'}</span>
+        {moon && <span className="ml-auto hidden text-xs text-accent sm:inline">{moon.illumination}% illuminated</span>}
+        <span className="sr-only">Open Cosmic Pulse</span>
+        <ChevronRight className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      </button>
+    </DialogTrigger>
     <DialogContent className="max-h-[80dvh] overflow-auto">
       <DialogTitle className="min-w-0 pr-8">
         <img src={cosmicPulseWordmark} alt="Cosmic Pulse" width={832} height={107} className="block h-auto w-52 max-w-full" />
       </DialogTitle>
+      <MoonCycleStrip moon={moon} />
       <CosmicPulse expanded />
     </DialogContent>
   </Dialog>;
@@ -89,6 +90,8 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
               <AvatarWithFrame size={30} src={image} alt="" />
             </button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="home-social-menu [&_[role=menuitem]]:min-h-11">
+              <DropdownMenuItem asChild><Link to="/grimoire">My Grimoire</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/horoscope">Daily horoscope</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={profile}><User aria-hidden="true" />View my profile</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to="/account/edit-profile"><Pencil aria-hidden="true" />Edit my profile</Link></DropdownMenuItem>
             </DropdownMenuContent>
@@ -96,7 +99,12 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
         </>}
       </div>
     </div>
-    <HomeMoonLink community />
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1"><HomeMoonLink community /></div>
+      <Link className="home-social-surface coven-press inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-medium text-primary" to="/command-center">
+        <Compass size={16} aria-hidden="true" />My Altar
+      </Link>
+    </div>
   </header>;
   return (
     <header className="space-y-2">

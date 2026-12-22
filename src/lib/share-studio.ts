@@ -49,10 +49,10 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
   if (hasNativeShare()) {
     try {
       const { Share } = await import('@capacitor/share');
-      await Share.share({ title, text, url, ...(payload.files?.length && { files: payload.files }), dialogTitle: title });
+      await Share.share({ title, text, url, files: payload.files, dialogTitle: title });
       return { method: 'native' };
     } catch (error) {
-      if (error && typeof error === 'object' && (('name' in error && error.name === 'AbortError') || ('message' in error && /cancel|abort/i.test(String(error.message))))) return { method: 'cancelled' };
+      if (error instanceof Error && (error.name === 'AbortError' || /cancel|abort/i.test(error.message))) return { method: 'cancelled' };
       if (payload.files?.length) throw error;
     }
   }
@@ -63,7 +63,7 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
       await navigator.share({ title, text, url });
       return { method: 'web-share-api' };
     } catch (error) {
-      if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') return { method: 'cancelled' };
+      if (error instanceof Error && error.name === 'AbortError') return { method: 'cancelled' };
     }
   }
 
@@ -78,17 +78,15 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
     }
   }
 
-  // Keep the destination under the member's control when clipboard access fails.
-  window.prompt('Copy this link to share it', url);
+  if (typeof window !== 'undefined') window.prompt('Copy this link to share it', url);
   return { method: 'manual' };
 }
 
 /** Translate a bundled app route into a link recipients can open. */
 export function publicShareUrl(value: string): string {
-  const nativeOrigin = import.meta.env.VITE_IOS_API_ORIGIN || 'https://spellful.com';
-  const url = new URL(value, typeof window === 'undefined' ? nativeOrigin : window.location.href);
-  if (url.protocol === 'capacitor:' || url.protocol === 'ionic:') {
-    return new URL(nativeOrigin).origin + url.pathname + url.search + url.hash;
+  const url = new URL(value, 'https://spellful.com');
+  if (url.protocol === 'capacitor:' || url.protocol === 'ionic:' || url.origin === 'https://localhost') {
+    return 'https://spellful.com' + url.pathname + url.search + url.hash;
   }
   return url.href;
 }
@@ -96,8 +94,8 @@ export function publicShareUrl(value: string): string {
 /**
  * Build a canonical share URL for common Spellful content types.
  */
-export function buildShareUrl(type: 'tarot' | 'profile' | 'spell' | 'horoscope' | 'moon', slug?: string): string {
-  const base = new URL(publicShareUrl('/')).origin;
+export function buildShareUrl(type: 'tarot' | 'profile' | 'spell' | 'horoscope', slug?: string): string {
+  const base = 'https://spellful.com';
   switch (type) {
     case 'tarot':
       return `${base}/tarot`;
@@ -105,8 +103,6 @@ export function buildShareUrl(type: 'tarot' | 'profile' | 'spell' | 'horoscope' 
       return slug ? `${base}/u/${slug}` : base;
     case 'spell':
       return slug ? `${base}/spells/${slug}` : `${base}/spells`;
-    case 'moon':
-      return base + '/moon-calendar';
     case 'horoscope':
       return `${base}/horoscope`;
     default:

@@ -1,3 +1,6 @@
+import ZodiacIcon from '@/components/ZodiacIcon';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
+import { zodiacIconUrl } from '@/lib/zodiac-icon';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
@@ -104,7 +107,6 @@ function ChartWheel({ chart }: { chart: ChartData }) {
   const signR = 120;
   const innerR = 90;
   const planetR = 70;
-  const signSymbols = ['\u2648','\u2649','\u264A','\u264B','\u264C','\u264D','\u264E','\u264F','\u2650','\u2651','\u2652','\u2653'];
   const signNames = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 
   function toRad(d: number) { return d * Math.PI / 180; }
@@ -125,7 +127,7 @@ function ChartWheel({ chart }: { chart: ChartData }) {
       <circle cx={cx} cy={cy} r={signR} fill="none" stroke="hsl(var(--border))" strokeWidth="0.5" />
       <circle cx={cx} cy={cy} r={innerR} fill="none" stroke="hsl(var(--border))" strokeWidth="1" />
       <circle cx={cx} cy={cy} r={planetR - 10} fill="hsl(var(--card))" stroke="hsl(var(--border))" strokeWidth="0.5" />
-      {Array.from({ length: 12 }, (_, i) => {
+      {signNames.map((sign, i) => {
         const startAngle = chartAngle(i * 30) - 90;
         const startRad = toRad(startAngle);
         const x1 = cx + outerR * Math.cos(startRad);
@@ -137,13 +139,10 @@ function ChartWheel({ chart }: { chart: ChartData }) {
         const symR = (outerR + signR) / 2;
         const sx = cx + symR * Math.cos(midRad);
         const sy = cy + symR * Math.sin(midRad);
-        // eslint-disable-next-line security/detect-object-injection
-        const col = SIGN_COLOR_VARS[signNames[i]];
         return (
           <g key={i}>
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="hsl(var(--border))" strokeWidth="0.5" />
-            {/* eslint-disable-next-line security/detect-object-injection */}
-            <text x={sx} y={sy} textAnchor="middle" dominantBaseline="middle" fontSize="10" fill={col} style={{ fontFamily: 'serif' }}>{signSymbols[i]}</text>
+            <image href={zodiacIconUrl(sign)} x={sx - 9} y={sy - 9} width={18} height={18}><title>{sign}</title></image>
           </g>
         );
       })}
@@ -592,22 +591,22 @@ export default function BirthChartPage() {
   return (
     <>
       <Helmet>
-        <title>{chart && form.name ? `${form.name}'s Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'}</title>
-        <meta name="description" content={chart ? `${form.name ? form.name + "'s" : 'Your'} natal chart: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign}. Discover your planetary positions, houses, and astrological interpretations.` : 'Calculate your full natal birth chart. Enter your birth date, time, and location to reveal your planetary positions, houses, aspects, and personalized astrological interpretations.'} />
+        <title>Free Birth Chart Calculator — Natal Astrology | Spellful</title>
+        <meta name="description" content="Calculate your free natal birth chart, explore planetary positions, houses, aspects and sun, moon and rising signs. Discover the astrology behind your chart." />
         <link rel="canonical" href="https://spellful.com/birth-chart" />
-        <meta property="og:title" content={chart ? `${form.name ? form.name + "'s" : 'My'} Big Three: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign} — Spellful` : 'Birth Chart Calculator — Spellful'} />
-        <meta property="og:description" content={chart ? `Cast your natal chart at Spellful. Sun in ${chart.sun.sign}, Moon in ${chart.moon.sign}, ${chart.ascendant.sign} Rising.` : 'Reveal your natal chart — planetary positions, houses, aspects, and deep astrological interpretations.'} />
+        <meta property="og:title" content="Free Birth Chart Calculator — Natal Astrology | Spellful" />
+        <meta property="og:description" content="Explore your free natal chart: planetary positions, houses, aspects, sun, moon and rising signs." />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://spellful.com/birth-chart" />
-        <meta property="og:image" content={chart ? ogImageUrl() : 'https://spellful.com/airo-assets/images/pages/birth-chart/og-image'} />
+        <meta property="og:image" content="https://spellful.com/airo-assets/images/pages/birth-chart/og-image" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content={chart ? `${form.name ? form.name + "'s" : 'My'} Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'} />
+        <meta property="og:image:alt" content="Spellful Birth Chart Calculator" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={chart ? `${form.name ? form.name + "'s" : 'My'} Big Three: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign} — Spellful` : 'Birth Chart Calculator — Spellful'} />
-        <meta name="twitter:description" content={chart ? `Cast your natal chart at Spellful. Sun in ${chart.sun.sign}, Moon in ${chart.moon.sign}, ${chart.ascendant.sign} Rising.` : 'Reveal your natal chart — planetary positions, houses, aspects, and deep astrological interpretations.'} />
-        <meta name="twitter:image" content={chart ? ogImageUrl() : 'https://spellful.com/airo-assets/images/pages/birth-chart/og-image'} />
-        <meta name="twitter:image:alt" content={chart ? `${form.name ? form.name + "'s" : 'My'} Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'} />
+        <meta name="twitter:title" content="Free Birth Chart Calculator — Natal Astrology | Spellful" />
+        <meta name="twitter:description" content="Explore your free natal chart: planetary positions, houses, aspects, sun, moon and rising signs." />
+        <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/birth-chart/og-image" />
+        <meta name="twitter:image:alt" content="Spellful Birth Chart Calculator" />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
@@ -820,17 +819,17 @@ export default function BirthChartPage() {
               {/* Big 3 */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
                 {([
-                  { label: 'Sun Sign', symbol: '\u2609', pos: chart.sun, desc: 'Your core identity' },
-                  { label: 'Moon Sign', symbol: '\u263D', pos: chart.moon, desc: 'Your emotional nature' },
-                  { label: 'Rising Sign', symbol: '\u2191', pos: chart.ascendant, desc: 'How the world sees you' },
-                ] as { label: string; symbol: string; pos: PlanetPosition; desc: string }[])
+                  { label: 'Sun Sign', pos: chart.sun, desc: 'Your core identity' },
+                  { label: 'Moon Sign', pos: chart.moon, desc: 'Your emotional nature' },
+                  { label: 'Rising Sign', pos: chart.ascendant, desc: 'How the world sees you' },
+                ] as { label: string; pos: PlanetPosition; desc: string }[])
                 .filter((_, idx) => idx < 2 || !unknownTime)
-                .map(({ label, symbol, pos, desc }) => {
+                .map(({ label, pos, desc }) => {
                   const signColor = SIGN_COLOR_VARS[pos.sign] || 'hsl(var(--foreground))';
                   const signInterp = SIGN_INTERPRETATIONS[pos.sign];
                   return (
                     <div key={label} className="rounded-2xl p-6 text-center" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}>
-                      <div className="text-4xl mb-2" style={{ color: 'hsl(var(--primary))' }}>{symbol}</div>
+                      <ZodiacIcon sign={pos.sign} size={48} className="mx-auto mb-2 block" />
                       <p className="text-xs tracking-widest uppercase mb-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}>{label}</p>
                       <h3 className="text-3xl mb-1" style={{ fontFamily: 'var(--font-heading)', color: signColor }}>{pos.sign}</h3>
                       <p className="text-sm mb-3" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{desc}</p>
@@ -1685,6 +1684,7 @@ export default function BirthChartPage() {
             </div>
           </div>
         </section>
+        <RelatedSeoGuides group="Astrology & birth charts" />
       </main>
 
       {/* Share Modal */}

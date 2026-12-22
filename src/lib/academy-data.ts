@@ -410,6 +410,54 @@ export const ACADEMY_TOPICS: Topic[] = [
           },
         ],
       },
+      {
+        "slug": "three-card-story",
+        "title": "Read three tarot cards as one story",
+        "subtitle": "Connect situation, challenge, and advice in a three-card spread.",
+        "level": "beginner",
+        "durationMinutes": 12,
+        "introduction": "Ask a question that leaves room for action. Try “How can I make time for a creative project?” Before drawing, give each position a job: the situation, a challenge, and one piece of advice.",
+        "history": "Readers use many different spreads. For this exercise, position gives each image a role. You can use the same cards with different positions and get a different reading.",
+        "vocabulary": [
+          {
+            "term": "Spread",
+            "definition": "An arrangement in which each card answers a particular part of a question."
+          },
+          {
+            "term": "Synthesis",
+            "definition": "Connecting details across cards to form a single interpretation."
+          }
+        ],
+        "meaning": "A busy figure in the challenge position might suggest divided attention. That same figure in the advice position might invite you to experiment. Start with what you see, then consider its position.",
+        "howToRead": "Draw three cards in the Tarot Reading tool. Name one visible detail on each. Complete this sentence: “I am facing ___, it gets harder when ___, and one thing I could try is ___.” Choose an action small enough to try this week.",
+        "example": "The Magician, Two of Pentacles, and Eight of Pentacles could read like this: “I already have the materials. Switching between projects keeps interrupting me. I could give one sketch fifteen uninterrupted minutes.” Which detail in the pictures would lead you to a different reading?",
+        "relatedTool": {
+          "label": "Try a three-card reading",
+          "href": "/tarot"
+        },
+        "quiz": [
+          {
+            "question": "What gives a card its job in this exercise?",
+            "options": [
+              "Its price",
+              "The position assigned before drawing",
+              "Whether it is a Major Arcana card"
+            ],
+            "correctIndex": 1,
+            "explanation": "Each position answers a different part of the question."
+          },
+          {
+            "question": "Which statement connects all three positions?",
+            "options": [
+              "I have supplies, interruptions distract me, so I will try one short session.",
+              "The first card is my favorite.",
+              "This result is guaranteed."
+            ],
+            "correctIndex": 0,
+            "explanation": "This reading connects the situation and obstacle to a concrete action."
+          }
+        ]
+      },
     ],
   },
   {
@@ -478,7 +526,7 @@ export const ACADEMY_TOPICS: Topic[] = [
         relatedTool: { label: 'Moon Ritual Planner', href: '/moon-ritual' },
         quiz: [
           {
-            question: "Which lunar phase is traditionally associated with release and letting go?",
+            question: "Which part of the lunar cycle follows the Full Moon as the visible light decreases?",
             options: ['New Moon', 'Waxing Crescent', 'Full Moon', 'Waning phases'],
             correctIndex: 3,
             explanation: "The waning phases — from Full Moon back to New Moon — are traditionally associated with release, banishing, reflection, and clearing what no longer serves.",
@@ -490,6 +538,54 @@ export const ACADEMY_TOPICS: Topic[] = [
             explanation: "The Full Moon is associated with culmination, completion, release, and heightened energy. It is the peak of the lunar cycle — a time to celebrate what has grown and release what is ready to go.",
           },
         ],
+      },
+      {
+        "slug": "one-complete-moon-cycle",
+        "title": "Work with one complete moon cycle",
+        "subtitle": "Set an intention, schedule a check-in, and reflect at the next new moon.",
+        "level": "beginner",
+        "durationMinutes": 8,
+        "introduction": "Take eight minutes to plan a practice you can return to over one lunar cycle. Choose an intention whose progress you can observe, such as making time to write.",
+        "history": "This exercise uses lunar phases as a modern journaling rhythm. Choose an association that suits your practice and record what you actually observe during the cycle.",
+        "vocabulary": [
+          {
+            "term": "Check-in",
+            "definition": "A date you choose in advance to revisit your intention."
+          },
+          {
+            "term": "Lunation",
+            "definition": "One cycle from a new moon to the next new moon."
+          }
+        ],
+        "meaning": "Let the changing light give your practice a rhythm. The result can be modest: a date kept, a small adjustment, or a better understanding of what you want.",
+        "howToRead": "Use the Moon Calendar to find the next new moon, full moon, and following new moon. In the Moon Ritual Planner choose your intention and save a ritual. Add your dates to its notes. At the full moon, record what you tried. At the following new moon, decide what to carry forward.",
+        "example": "Intention: write a page. At the first new moon you leave a notebook by the kettle. At the full moon you notice mornings worked twice and evenings did not. At the next new moon you keep the notebook there and choose a shorter prompt.",
+        "relatedTool": {
+          "label": "Open the Moon Ritual Planner",
+          "href": "/moon-ritual"
+        },
+        "quiz": [
+          {
+            "question": "When does this exercise end?",
+            "options": [
+              "At the first quarter",
+              "At the following new moon",
+              "After seven days"
+            ],
+            "correctIndex": 1,
+            "explanation": "The exercise follows a full new-moon-to-new-moon cycle."
+          },
+          {
+            "question": "Which check-in is easiest to revisit?",
+            "options": [
+              "Something will change eventually",
+              "The moon will solve it",
+              "On my chosen date I will record what I tried"
+            ],
+            "correctIndex": 2,
+            "explanation": "A specific date and observable action give you something to reflect on."
+          }
+        ]
       },
     ],
   },
@@ -804,6 +900,54 @@ export const ACADEMY_TOPICS: Topic[] = [
             explanation: "Projection is attributing your own unconscious qualities to others. What strongly irritates or attracts you in other people often reflects something in your own shadow.",
           },
         ],
+      },
+      {
+        "slug": "personal-symbol-dictionary",
+        "title": "Build your personal dream-symbol dictionary",
+        "subtitle": "Compare two entries and write a working definition for a recurring symbol.",
+        "level": "beginner",
+        "durationMinutes": 10,
+        "introduction": "Choose an image that appears in two dreams. If you have only one entry, work with the pair below, then revisit the exercise when another dream comes along.",
+        "history": "Dream dictionaries organize images into entries. In a personal dictionary, your starting evidence is the dream as you remember it and the associations you bring to it. If you borrow an interpretation from a tradition, record its source alongside your own.",
+        "vocabulary": [
+          {
+            "term": "Association",
+            "definition": "A memory, feeling, or idea that an image brings to mind."
+          },
+          {
+            "term": "Working definition",
+            "definition": "A description you can revise when another example changes your understanding."
+          }
+        ],
+        "meaning": "Look for one repeated detail and one difference. How did the image make you feel? What did you do next? A familiar symbol can carry different meanings on different nights.",
+        "howToRead": "Open two Dream Journal entries. Write the date, the image, its setting, and one feeling for each. In a new entry, name the symbol and finish “For me, this sometimes means …”. Include both dates so you can find the originals. Revisit the definition after the next appearance.",
+        "example": "In one dream a locked door leaves you frustrated outside your studio. In another you lock a door yourself and feel relief. Your entry might say “Doors seem to show up when I am thinking about access. What changes is who holds the key.”",
+        "relatedTool": {
+          "label": "Open your private Dream Journal",
+          "href": "/dream-journal"
+        },
+        "quiz": [
+          {
+            "question": "What belongs in a working definition?",
+            "options": [
+              "A fixed meaning for everyone",
+              "One universal prediction",
+              "Your interpretation and the observations behind it"
+            ],
+            "correctIndex": 2,
+            "explanation": "Recording your evidence makes the entry easier to revisit."
+          },
+          {
+            "question": "A symbol feels different in a later dream. What can you do?",
+            "options": [
+              "Add the new context and revise the entry",
+              "Discard the newer dream",
+              "Remove the original observation"
+            ],
+            "correctIndex": 0,
+            "explanation": "Keeping both examples lets you see how the association changes."
+          }
+        ]
       },
     ],
   },

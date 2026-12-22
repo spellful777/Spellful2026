@@ -13,8 +13,6 @@ import { useLoaderData, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
-import { useJsonLdSiteUrl } from '@/lib/json-ld-site-url-context';
-import { publicShareUrl } from '@/lib/share-studio';
 import { tarot_share } from 'virtual:content';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -44,15 +42,14 @@ interface LoaderData {
 
 // ── Loader ────────────────────────────────────────────────────────────────────
 
-export const loader = async ({ params, context }: LoaderFunctionArgs) => {
+export const loader = async ({ params }: LoaderFunctionArgs) => {
   const { publicId } = params as { publicId: string };
+  const base = typeof window === 'undefined'
+    ? 'http://localhost:3000'
+    : window.location.origin;
+
   try {
-    if (typeof window === 'undefined') {
-      const server = context as {publicTarotShare: (id: string) => Promise<ShareData | null>};
-      const share = await server.publicTarotShare(publicId);
-      return {share, error: share ? undefined : 'This reading share is no longer available.'};
-    }
-    const res = await fetch('/api/tarot/shares/' + encodeURIComponent(publicId), {cache:'no-store'});
+    const res = await fetch(`${base}/api/tarot/shares/${publicId}`);
     if (!res.ok) {
       return { share: null, error: 'This reading share is no longer available.' };
     }
@@ -90,8 +87,7 @@ export default function TarotSharePage() {
   const { publicId } = useParams<{ publicId: string }>();
   const { share, error } = useLoaderData() as LoaderData;
 
-  const renderOrigin = useJsonLdSiteUrl();
-  const siteUrl = typeof window === 'undefined' ? renderOrigin : new URL(publicShareUrl('/')).origin;
+  const siteUrl = 'https://spellful.com';
   const pageUrl = `${siteUrl}/tarot/share/${publicId ?? ''}`;
   const ogImageUrl = `${siteUrl}/api/tarot/shares/${publicId ?? ''}/og-image`;
 

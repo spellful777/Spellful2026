@@ -1,8 +1,14 @@
+import { PeerSafety } from '@/components/PeerSafety';
+import { GUESTBOOK_LIMIT, maySignGuestbook } from '@/lib/guestbook';
+import type { PeerAction } from '@/lib/peer-safety';
+import { feel } from '@/lib/sensory';
+import BigThreeSummary from '@/components/BigThreeSummary';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import FollowMember from '@/components/FollowMember';
 import { findTopic, topicPath } from '@/lib/spark-topics';
+import { interests } from '@/lib/people-discovery';
 import { ProfileActivity, type ProfileTab } from '@/components/ProfileActivity';
-import { ACCENTS } from '@/lib/profile-look';
+import { profileAppearance } from '@/lib/profile-appearance';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import { ChevronDown, Bookmark, Bell, Pencil, SlidersHorizontal, CirclePlus, Play } from 'lucide-react';
 /**
@@ -28,7 +34,7 @@ import { ChevronDown, Bookmark, Bell, Pencil, SlidersHorizontal, CirclePlus, Pla
  * Preview mode: ?preview=guest|member|blocked  (owner-only; forwarded to API)
  */
 import { uploadedMediaUrl } from '@/lib/native-api';
-import { useState, useEffect, useRef, useCallback, type CSSProperties } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, Link, useLoaderData, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
@@ -89,6 +95,7 @@ type Profile = {
 };
 
 type ProfileData = {
+  starterProfile?: boolean;
   latestPosts?: FeaturedPost[];
   profile: Profile;
   connectionStatus: string | null;
@@ -144,7 +151,8 @@ type Soundscape = {
 };
 
 type GuestbookEntry = {
-  id: string;
+  id: number;
+  authorId: string;
   authorName: string | null;
   authorImage: string | null;
   authorUsername: string | null;
@@ -156,15 +164,16 @@ type GuestbookData = {
   enabled: boolean;
   settings?: { allowedSubmitters?: string | null; visibility?: string | null };
   entries: GuestbookEntry[];
+  hasMore?: boolean;
 };
+
+function guestbookEntries(data: GuestbookData) {
+  return data.entries.map((entry: GuestbookEntry & { text?: string }) => ({
+    ...entry, content: entry.content ?? entry.text ?? '', authorName: entry.authorName ?? entry.authorUsername,
+  }));
+}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
-const ZODIAC_SYMBOLS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 const ELEMENT_ICONS: Record<string, string> = {
   Fire: '🔥', Water: '💧', Earth: '🌿', Air: '💨', Spirit: '✨', Aether: '🌌',
@@ -200,15 +209,6 @@ const COVER_PRESET_IMAGES: Record<string, string> = {
   void:      DEFAULT_COVER,
 };
 
-// Profile theme CSS variable overrides — must match THEME_OVERRIDES in account/profile.tsx
-const THEME_OVERRIDES: Record<string, CSSProperties> = {
-  celestial: { '--profile-accent': 'hsl(259 39% 76%)',  '--profile-bg': 'hsl(259 39% 10%)' } as CSSProperties,
-  forest:    { '--profile-accent': 'hsl(74 54% 54%)',   '--profile-bg': 'hsl(120 20% 8%)' } as CSSProperties,
-  lunar:     { '--profile-accent': 'hsl(259 20% 64%)',  '--profile-bg': 'hsl(248 30% 8%)' } as CSSProperties,
-  gothic:    { '--profile-accent': 'hsl(0 0% 80%)',     '--profile-bg': 'hsl(0 0% 5%)' } as CSSProperties,
-  cottage:   { '--profile-accent': 'hsl(74 54% 54%)',   '--profile-bg': 'hsl(80 15% 8%)' } as CSSProperties,
-  crystal:   { '--profile-accent': 'hsl(44 54% 54%)',   '--profile-bg': 'hsl(270 30% 9%)' } as CSSProperties,
-};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -392,6 +392,14 @@ function ProfileRequests() {
 
 export default function UserProfilePage() {
   const { username } = useParams<{ username: string }>();
+  const { data: session } = useSession();
+  const [params] = useSearchParams();
+  // Never carry a pending note, lightbox or late response into another member’s profile.
+  return <MemberProfile key={JSON.stringify([username, session?.user.id, params.get('preview')])} />;
+}
+
+function MemberProfile() {
+  const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
   const { data: session } = useSession();
   const loaderData = useLoaderData() as { seoProfile: { name?: string | null; username?: string | null; bio?: string | null } | null } | null;
@@ -429,7 +437,13 @@ export default function UserProfilePage() {
   const [covenError, setCovenError] = useState('');
   const [guestbookText, setGuestbookText] = useState('');
   const [guestbookSubmitting, setGuestbookSubmitting] = useState(false);
-  const [guestbookSuccess, setGuestbookSuccess] = useState(false);
+  const [guestbookSuccess, setGuestbookSuccess] = useState('');
+  const [guestbookError, setGuestbookError] = useState('');
+  const [pagingNotes, setPagingNotes] = useState(false);
+  const [panelError, setPanelError] = useState(false);
+  const [panelVersion, setPanelVersion] = useState(0);
+  const [pendingPanels, setPendingPanels] = useState(false);
+  const knownHidden = useRef(new Set<string>());
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [activeSoundscape, setActiveSoundscape] = useState<string | null>(null);
   const [showBlockSheet, setShowBlockSheet] = useState(false);
@@ -450,48 +464,42 @@ export default function UserProfilePage() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
-  // Fetch all profile data in parallel
+  useEffect(() => {
+    function changed(event: Event) {
+      const { userId, action } = (event as CustomEvent<PeerAction>).detail;
+      if (action === 'show' || action === 'unblock') {
+        knownHidden.current.delete(userId);
+        setPanelVersion(n => n + 1);
+        return;
+      }
+      knownHidden.current.add(userId);
+      if (userId === profileData?.profile.id) navigate('/community/discover', { replace: true });
+      setGuestbook(current => current && { ...current, entries: current.entries.filter(note => note.authorId !== userId) });
+    }
+    window.addEventListener('spellful:peer-safety', changed);
+    return () => window.removeEventListener('spellful:peer-safety', changed);
+  }, [navigate, profileData?.profile.id]);
+
+  // Resolve the member first; only customized profiles need section requests.
   useEffect(() => {
     if (!username) return;
     setLoading(true);
     setError(null);
+    setProfileData(null);
     setCovenError('');
     const controller = new AbortController();
     const { signal } = controller;
-    const u = encodeURIComponent(username);
     const pq = previewMode ? `?preview=${encodeURIComponent(previewMode)}` : '';
 
-    Promise.all([
-      fetch(`/api/profile/${u}${pq}`, { signal }).then(response => {
-        if (!response.ok && response.status !== 403 && response.status !== 404) throw Error('Profile service unavailable');
-        return response.json();
-      }),
-      fetch(`/api/profile/${u}/identity${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/gallery${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/featured${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/collections${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/milestones${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/soundscapes${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/guestbook${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-    ]).then(([pd, id, gal, feat, col, mil, snd, gb]) => {
+    fetch(`/api/profile/${encodeURIComponent(username)}${pq}`, { signal }).then(response => {
+      if (!response.ok && response.status !== 403 && response.status !== 404) throw Error('Profile service unavailable');
+      return response.json();
+    }).then(async pd => {
       if (signal.aborted) return;
       if (pd?.error) { setError(pd.error); setLoading(false); return; }
+      if (!pd?.profile) throw Error('Invalid profile response');
       setProfileData(pd);
-      const identityFields = Object.fromEntries((id?.fields ?? []).map((field: { fieldKey: string; value: string }) => [field.fieldKey, field.value]));
-      setIdentity(id?.identity ?? {
-        magicalName: identityFields.magical_name, magicalPath: identityFields.magical_path,
-        personalMotto: identityFields.personal_motto, experienceLevel: identityFields.experience_level,
-        favoriteElement: identityFields.favorite_element,
-      });
-      setGallery(gal?.items ?? []);
-      setFeaturedPosts(feat?.posts ?? []);
       setLatestPosts(pd.latestPosts ?? []);
-      setCollections((col?.collections ?? []).map((item: Collection & { title?: string }) => ({ ...item, name: item.name ?? item.title ?? "Collection" })));
-      setMilestones(mil?.milestones ?? []);
-      setSoundscapes((snd?.playlists ?? snd?.soundscapes ?? []).map((item: Soundscape & { customTitle?: string; canonicalUrl?: string }) => ({
-        ...item, title: item.title || item.customTitle || 'Playlist', url: item.url || item.canonicalUrl || '',
-      })));
-      setGuestbook(gb ? { ...gb, entries: (gb.entries ?? []).map((entry: GuestbookEntry & { text?: string }) => ({ ...entry, content: entry.content ?? entry.text ?? "", authorName: entry.authorName ?? entry.authorUsername })) } : null);
       setLoading(false);
     }).catch(() => {
       if (!signal.aborted) { setError('Failed to load profile'); setLoading(false); }
@@ -500,6 +508,52 @@ export default function UserProfilePage() {
   }, [username, previewMode, viewerId, audienceVersion]);
 
   const acceptedConnection = profileData?.connectionStatus === 'accepted';
+  const starterProfile = !!profileData?.starterProfile;
+
+  // About panels are independent. A slow gallery cannot delay Follow, Message or the guestbook.
+  const sectionUser = profileData && !starterProfile && tab === 'about' ? profileData.profile.username || username : null;
+  useEffect(() => {
+    if (!sectionUser) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const path = '/api/profile/' + encodeURIComponent(sectionUser) + '/';
+    const query = previewMode ? '?preview=' + encodeURIComponent(previewMode) : '';
+    setPanelError(false);
+    setPendingPanels(true);
+    setIdentity(null); setGallery([]); setFeaturedPosts([]); setCollections([]);
+    setMilestones([]); setSoundscapes([]); setGuestbook(null);
+    const jobs = [
+      ['identity', (id: { identity?: IdentityData; fields?: {fieldKey: string; value: string}[] }) => {
+        const fields = Object.fromEntries((id.fields ?? []).map(field => [field.fieldKey, field.value]));
+        setIdentity(id.identity ?? { magicalName: fields.magical_name, magicalPath: fields.magical_path,
+          personalMotto: fields.personal_motto, experienceLevel: fields.experience_level, favoriteElement: fields.favorite_element });
+      }],
+      ['gallery', (gal: {items?: GalleryItem[]}) => setGallery(Array.isArray(gal.items) ? gal.items : [])],
+      ['featured', (feat: {posts?: FeaturedPost[]}) => setFeaturedPosts(Array.isArray(feat.posts) ? feat.posts : [])],
+      ['collections', (col: {collections?: (Collection & { title?: string })[]}) =>
+        setCollections((col.collections ?? []).map(item => ({...item, name: item.name ?? item.title ?? 'Collection'})))],
+      ['milestones', (mil: {milestones?: Milestone[]}) => setMilestones(Array.isArray(mil.milestones) ? mil.milestones : [])],
+      ['soundscapes', (snd: {playlists?: Soundscape[]; soundscapes?: Soundscape[]}) =>
+        setSoundscapes((snd.playlists ?? snd.soundscapes ?? []).map((item: Soundscape & { customTitle?: string; canonicalUrl?: string }) =>
+          ({...item, title: item.title || item.customTitle || 'Playlist', url: item.url || item.canonicalUrl || ''})))],
+      ['guestbook', (gb: GuestbookData) =>
+        setGuestbook({...gb, entries: guestbookEntries(gb).filter(note => !knownHidden.current.has(note.authorId))})],
+    ] as const;
+    void Promise.allSettled(jobs.map(async ([name, apply]) => {
+      const response = await fetch(path + name + query, {signal, cache:'no-store'});
+      if (response.status === 403 || response.status === 404) return;
+      if (!response.ok) throw Error();
+      const panel = await response.json();
+      if (!signal.aborted) apply(panel);
+    })).then(results => {
+      if (!signal.aborted) {
+        setPendingPanels(false);
+        setPanelError(results.some(result => result.status === 'rejected'));
+      }
+    });
+    return () => controller.abort();
+  }, [sectionUser, previewMode, panelVersion, audienceVersion]);
+
 
   useEffect(() => {
     if (!profileUrl || loading || error || covenActionLoading || previewMode) return;
@@ -513,7 +567,7 @@ export default function UserProfilePage() {
         const updated = response.ok ? await response.json() as ProfileData : null;
         if (controller.signal.aborted) return;
         if (updated) {
-          if ((updated.connectionStatus === 'accepted') !== acceptedConnection) {
+          if (!!updated.starterProfile !== starterProfile || (updated.connectionStatus === 'accepted') !== acceptedConnection) {
             setLoading(true);
             setAudienceVersion(version => version + 1);
           } else {
@@ -536,7 +590,7 @@ export default function UserProfilePage() {
       clearInterval(timer);
       window.removeEventListener('focus', updateRelationships);
     };
-  }, [profileUrl, viewerId, loading, error, covenActionLoading, previewMode, acceptedConnection]);
+  }, [profileUrl, viewerId, loading, error, covenActionLoading, previewMode, acceptedConnection, starterProfile]);
 
   async function handleCovenAction() {
     if (!profileData || covenActionLoading) return;
@@ -569,6 +623,7 @@ export default function UserProfilePage() {
           method: 'POST', headers, body: JSON.stringify({ connectionId, action: 'accept' }),
         });
         if (!response.ok) throw new Error('Could not accept Coven request');
+        feel('invite');
         updated = { connectionStatus: 'accepted', covenCount: profileData.covenCount + 1 };
         setAudienceVersion(version => version + 1);
       } else {
@@ -582,21 +637,44 @@ export default function UserProfilePage() {
     }
   }
 
-  // Guestbook submit
+  async function loadMoreNotes() {
+    const before = guestbook?.entries.at(-1)?.id;
+    if (!sectionUser || !before || pagingNotes) return;
+    const params = new URLSearchParams({ before: String(before) });
+    if (previewMode) params.set('preview', previewMode);
+    setPagingNotes(true); setGuestbookError('');
+    try {
+      const response = await fetch('/api/profile/' + encodeURIComponent(sectionUser) + '/guestbook?' + params, {cache:'no-store'});
+      if (!response.ok) throw Error();
+      const data = await response.json() as GuestbookData;
+      const notes = guestbookEntries(data);
+      setGuestbook(current => !current || current.entries.at(-1)?.id !== before ? current : {
+        ...data, entries: [...current.entries, ...notes.filter(note => !knownHidden.current.has(note.authorId))],
+      });
+    } catch { setGuestbookError('Could not load more notes. Try again.'); }
+    finally { setPagingNotes(false); }
+  }
+
   async function handleGuestbookSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!guestbookText.trim() || !username) return;
-    setGuestbookSubmitting(true);
+    if (!guestbookText.trim() || !sectionUser || guestbookSubmitting) return;
+    setGuestbookSubmitting(true); setGuestbookError('');
     try {
-      const r = await fetch(`/api/profile/${encodeURIComponent(username)}/guestbook`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const r = await fetch('/api/profile/' + encodeURIComponent(sectionUser) + '/guestbook', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: guestbookText.trim() }),
       });
-      if (r.ok) { setGuestbookSuccess(true); setGuestbookText(''); }
-    } finally {
-      setGuestbookSubmitting(false);
-    }
+      const result = await r.json();
+      if (!r.ok) {
+        setGuestbookError(result.error || 'Could not submit this note. Try again.');
+        return;
+      }
+      if (!result.id || !['approved', 'pending'].includes(result.moderationState)) throw Error();
+      setGuestbookSuccess(result.moderationState === 'pending' ? 'Your note is awaiting approval.' : 'Your note was published.');
+      setGuestbookText('');
+      if (result.moderationState === 'approved') setPanelVersion(n => n + 1);
+    } catch { setGuestbookError('Could not confirm your note. Check before retrying.'); }
+    finally { setGuestbookSubmitting(false); }
   }
 
   // ── Loading state ───────────────────────────────────────────────────────────
@@ -635,6 +713,33 @@ export default function UserProfilePage() {
     );
   }
 
+  if (profileData.starterProfile) {
+    const basic = profileData.profile;
+    const name = basic.name || 'Spellful member';
+    return (
+      <main className="min-h-screen bg-background px-4 pt-12">
+        <Helmet>
+          <title>Member profile — Spellful</title>
+          <meta name="robots" content="noindex,nofollow" />
+        </Helmet>
+        <section className="mx-auto max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+          <div className="mb-4 flex justify-center"><AvatarWithFrame src={basic.image} size={88} alt="" /></div>
+          <h1 className="break-words font-heading text-2xl text-foreground">{name}</h1>
+          {profileData.isOwn && <Button asChild className="mt-6"><Link to="/account/edit-profile">Edit profile</Link></Button>}
+          {!profileData.isOwn && viewerId && <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setShowReportModal(true)}>Report</Button>
+            <PeerSafety userId={basic.id} />
+          </div>}
+          <div className="mt-4"><Button variant="outline" onClick={() => navigate(-1)}>Go Back</Button></div>
+        </section>
+        {showBlockSheet && <BlockUserSheet open={showBlockSheet} onOpenChange={setShowBlockSheet}
+          userId={basic.id} displayName={name} onBlocked={() => navigate('/')} />}
+        {showReportModal && <ReportModal open={showReportModal} onClose={() => setShowReportModal(false)}
+          targetType="profile" targetId={basic.id} />}
+      </main>
+    );
+  }
+
   const { profile, connectionStatus, isOwn, covenCount, followerCount, followingCount, isFollowing, canViewFollowing, canRequestCoven } = profileData;
   const isCovenMember = connectionStatus === 'accepted';
 
@@ -666,11 +771,14 @@ export default function UserProfilePage() {
   }) : [];
   const renderSocial = (items: typeof links) => items.map(({ platform, url }) => <a key={platform} href={url}
     target="_blank" rel="noopener noreferrer"><SocialIcon platform={platform} /><span>{platform}</span></a>);
-  const theme = THEME_OVERRIDES[profile.profileTheme ?? ''];
-  const chosenAccent = ACCENTS.find(item => item.key === profile.accentColor)?.color;
+  const appearance = profileAppearance(profile.profileTheme, profile.accentColor, profile.profileLayout);
   const featured = profile.featuredAbout;
   const playlist = featured?.kind === 'playlist' && (isOwn || profile.profileSections?.find(item => item.id === 'soundscapes')?.enabled !== false) ? soundscapes.find(item => Number(item.id) === featured.id && item.url) : null;
   const canInteract = !!viewerId && !previewMode;
+  // Link only known directory topics. Free-form profile labels stay on the profile.
+  const profileTopics = new Set([...(profile.interestTags ?? []), ...(profile.practiceLabels ?? [])]
+    .map(label => label.trim().toLowerCase()));
+  const discoverableTopics = interests.filter(topic => profileTopics.has(topic.toLowerCase()));
 
   const seoName = loaderData?.seoProfile?.name ?? displayName;
   const seoBio = loaderData?.seoProfile?.bio ?? '';
@@ -690,19 +798,22 @@ export default function UserProfilePage() {
         <meta name="twitter:card" content="summary" />
       </Helmet>
 
-      <main className="member-profile" data-layout={profile.profileLayout}
-        style={{ ...theme, ...(chosenAccent ? { '--profile-accent': chosenAccent } : {}) } as CSSProperties}>
+      <main className="member-profile" data-theme={appearance.theme} data-layout={appearance.layout}
+        style={appearance.style}>
         <header className="profile-hero">
           <div className="profile-cover" style={coverStyle} />
           <div className="profile-hero-options">
             {isOwn && <button type="button" className="profile-share bg-card/70" aria-label="Share profile"
               onClick={() => setShowShareSheet(true)}><Share2 className="size-4" /></button>}
               {!isOwn && (
-                <div className="relative" ref={menuRef}>
+                <div className="relative" ref={menuRef} onKeyDown={event => {
+                  if (event.key === 'Escape') { setShowMenu(false); menuRef.current?.querySelector('button')?.focus(); }
+                }}>
                   <button
                     onClick={() => setShowMenu(v => !v)}
                     className="w-9 h-9 rounded-full bg-black/40 flex items-center justify-center text-white backdrop-blur-sm"
-                    aria-label="More options"
+                    aria-label="More options" aria-expanded={showMenu}
+                    onKeyDown={e => { if (e.key === 'Escape') setShowMenu(false); }}
                   >
                     <MoreHorizontal className="w-4 h-4" />
                   </button>
@@ -717,7 +828,7 @@ export default function UserProfilePage() {
                       >
                         <button type="button" className="w-full px-4 py-3 text-left text-sm hover:bg-muted" onClick={() => { setShowMenu(false); setShowShareSheet(true); }}>Share profile</button>
                         {canInteract && <button type="button" className="w-full text-left px-4 py-3 text-sm hover:bg-muted"
-                          onClick={() => navigate(`/messages?user=${profile.id}`)}>Message</button>}
+                          onClick={() => navigate(`/messages?with=${encodeURIComponent(profile.username || username || '')}`)}>Message</button>}
                         <button
                           onClick={() => { setShowReportModal(true); setShowMenu(false); }}
                           className="w-full text-left px-4 py-3 text-sm text-foreground hover:bg-muted transition-colors"
@@ -742,7 +853,7 @@ export default function UserProfilePage() {
           <div className="profile-identity">
             <div className="profile-framed-avatar">
               <AvatarWithFrame src={profile.image} avatarPreset={profile.avatarPreset ?? undefined}
-                frameKey={profile.avatarFrame ?? ''} size={66} isPlus alt={displayName} />
+                frameKey={profile.avatarFrame ?? ''} size={appearance.layout === 'compact' ? 58 : appearance.layout === 'immersive' ? 96 : 66} isPlus alt={displayName} />
               {!profile.hideOnlineStatus && !previewMode && <span className="absolute bottom-1 right-1"><OnlineDot userId={profile.id} /></span>}
             </div>
             <div className="profile-title-row">
@@ -755,6 +866,7 @@ export default function UserProfilePage() {
             {handle && <p className="profile-handle">{handle}</p>}
             {profile.pronouns && <p className="profile-handle">{profile.pronouns}</p>}
             {showBio && <p className="profile-bio">{profile.bio}</p>}
+            {profile.id === "spellful-community-owl" && <details id="hexley-commands" className="rounded-xl border border-border bg-card p-3 text-sm"><summary className="cursor-pointer font-semibold text-primary">Summon Hexley · Commands</summary><p className="my-2 text-muted-foreground">Tag @hexley or @spellbot in a post or reply. Type one of these commands and send it when you’re ready.</p><div className="grid gap-2 sm:grid-cols-2"><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley wisdom</code><p className="text-xs text-muted-foreground">Cheeky advice</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley roast me</code><p className="text-xs text-muted-foreground">A friendly roast</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley blessing</code><p className="text-xs text-muted-foreground">A little encouragement</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley fact</code><p className="text-xs text-muted-foreground">Magical history</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley tarot</code><p className="text-xs text-muted-foreground">A Major Arcana card</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley moon</code><p className="text-xs text-muted-foreground">Moon calendar</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley spell</code><p className="text-xs text-muted-foreground">Witchcraft resources</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley surprise me</code><p className="text-xs text-muted-foreground">A mystery reply</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley help</code><p className="text-xs text-muted-foreground">Command guide</p></div></div><p className="mt-3 text-xs text-muted-foreground">For sensitive concerns, use the private Report option rather than posting personal details.</p></details>}
             <div className="profile-stats">
               {isOwn ? <Link className="profile-stat" to={COMMUNITY_CONNECTIONS}><strong>{covenCount}</strong>Coven</Link>
                 : <button className="profile-stat" disabled={!covenCount} onClick={() => openTab('about', 'coven')}><strong>{covenCount}</strong>Coven</button>}
@@ -768,6 +880,7 @@ export default function UserProfilePage() {
             {!isOwn && canInteract && (
               <>
                 <div data-coven-controls className="mb-1 flex flex-wrap gap-2">
+                  <PeerSafety userId={profile.id} />
                   {profile.profileVisibility === 'public' && <FollowMember author={profile.id} name={profile.name || 'this member'} initial={isFollowing}
                     onChanged={state => setProfileData(current => current ? {...current,isFollowing:state.following,followerCount:state.followersCount ?? current.followerCount} : current)} />}
                   {connectionStatus === 'accepted' ? (
@@ -814,6 +927,8 @@ export default function UserProfilePage() {
         {tab !== 'about' ? <ProfileActivity key={profile.id + tab + previewMode + viewerId + audienceVersion}
           author={{ authorName: profile.name, authorOfficial: profile.authorOfficial, authorUsername: profile.username, authorImage: profile.image, authorPreset: profile.avatarPreset, authorFrame: profile.avatarFrame, userId: profile.id }}
           discoveryViewer={viewerId || undefined} endpoint={profileUrl} tab={tab} preview={previewMode} canInteract={canInteract} /> : <div className="profile-about">
+          {pendingPanels && <p role="status">Loading profile sections…</p>}
+          {panelError && <p role="status">Some sections could not load. <button className="underline" onClick={() => setPanelVersion(n => n + 1)}>Retry sections</button></p>}
           {playlist && <div className="profile-about-feature">
             {playlist.coverImage ? <img src={playlist.coverImage} alt="" /> : <img className="profile-playlist-art" src="/airo-assets/images/pages/home/resource-moon-cycles" alt="" />}
             <div><span className="profile-feature-label">Featured playlist</span><strong>{playlist.title}</strong>
@@ -830,31 +945,13 @@ export default function UserProfilePage() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35 }}
-              className="rounded-2xl border border-border bg-card px-2 py-3"
             >
-              <div className="grid grid-cols-3 divide-x divide-border">
-                {[
-                  { label: 'Sun', value: profile.sunSign, icon: '☀️' },
-                  { label: 'Moon', value: profile.moonSign, icon: '🌙' },
-                  { label: 'Rising', value: profile.risingSign, icon: '↑' },
-                ].map(({ label, value, icon }) => (
-                  <div key={label} className="flex flex-col items-center gap-0.5 px-2 py-1">
-                    {value ? (
-                      <>
-                        <span className="text-xs text-muted-foreground">{icon} {label}</span>
-                        <span className="text-xs font-semibold text-foreground">{ZODIAC_SYMBOLS[value] ?? ''} {value}</span>
-                      </>
-                    ) : (
-                      <span className="text-xs text-muted-foreground/30">—</span>
-                    )}
-                  </div>
-                ))}
-              </div>
+              <BigThreeSummary sunSign={profile.sunSign} moonSign={profile.moonSign} risingSign={profile.risingSign} />
             </motion.div>
           )}
 
           {/* ── MODULE 1 + Magical Identity ─────────────────────────────── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="profile-about-inner grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* About My Path */}
             {(showBio || showLocation || profile.profileStatus || profile.witchPath) && (
               <RealmSection title="About My Path ✨" icon={<BookOpen className="w-4 h-4" />} id="about-path">
@@ -914,6 +1011,19 @@ export default function UserProfilePage() {
                   </span>
                 ))}
               </div>
+              {canInteract && discoverableTopics.length > 0 && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer py-3 text-sm font-medium text-primary">Find people with these interests</summary>
+                  <div className="flex flex-wrap gap-x-4">
+                    {discoverableTopics.map(topic => (
+                      <Link key={topic} className="inline-flex min-h-11 items-center gap-1.5 text-sm text-primary underline"
+                        to={'/community/discover?' + new URLSearchParams({ tab: 'interests', topic })}>
+                        <Users size={15} aria-hidden="true" />{topic}
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              )}
             </RealmSection>
           )}
 
@@ -1089,27 +1199,22 @@ export default function UserProfilePage() {
 
 
 </> },
-{ id: 'guestbook', title: 'Guestbook', show: !!guestbook?.enabled && (!!guestbook.entries.length || (canInteract && !isOwn && (guestbook.settings?.allowedSubmitters === "members" || (guestbook.settings?.allowedSubmitters === "coven" && isCovenMember)))), body: <>
+{ id: 'guestbook', title: 'Guestbook', show: !!guestbook?.enabled && (!!guestbook.entries.length || (canInteract && !isOwn && maySignGuestbook(guestbook.settings?.allowedSubmitters, isCovenMember))), body: <>
             {/* Guestbook */}
             {guestbook?.enabled && (
               <RealmSection
                 title="🍃 Guestbook"
                 icon={<Scroll className="w-4 h-4" />}
                 id="guestbook"
-                headerRight={
-                  (guestbook.entries?.length ?? 0) > 3
-                    ? <span className="text-xs text-primary cursor-pointer">View all →</span>
-                    : undefined
-                }
               >
                 {/* Entries */}
                 {(guestbook.entries?.length ?? 0) > 0 && (
                   <div className="space-y-3 mb-3">
-                    {guestbook.entries.slice(0, 3).map(entry => (
+                    {guestbook.entries.map(entry => (
                       <div key={entry.id} className="flex items-start gap-2">
                         <div className="w-7 h-7 rounded-full bg-muted overflow-hidden shrink-0">
                           {entry.authorImage ? (
-                            <img src={entry.authorImage} alt={entry.authorName ?? ''} className="w-full h-full object-cover" width={28} height={28} />
+                            <img src={uploadedMediaUrl(entry.authorImage)} alt={entry.authorName ?? ''} className="w-full h-full object-cover" width={28} height={28} />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center">
                               <Wand2 className="w-3 h-3 text-muted-foreground" />
@@ -1118,7 +1223,8 @@ export default function UserProfilePage() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-semibold text-foreground">{entry.authorName ?? 'Anonymous'}</span>
+                            {entry.authorUsername ? <Link className="text-xs font-semibold text-foreground underline" to={'/u/' + encodeURIComponent(entry.authorUsername)}>@{entry.authorUsername}</Link> : 'Member'}
+                            {canInteract && entry.authorId !== viewerId && <PeerSafety userId={entry.authorId} targetType="guestbook" targetId={entry.id} />}
                             <span className="text-xs text-muted-foreground">· {getTimeAgo(entry.createdAt)}</span>
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{entry.content}</p>
@@ -1128,10 +1234,13 @@ export default function UserProfilePage() {
                   </div>
                 )}
 
+                {guestbook.hasMore && <Button type="button" variant="outline" disabled={pagingNotes} onClick={loadMoreNotes}>
+                  {pagingNotes ? 'Loading…' : 'Show more notes'}
+                </Button>}
+                {guestbookError && <p role="alert">{guestbookError}</p>}
                 {/* Submit form */}
                 {canInteract && !isOwn && !guestbookSuccess && (() => {
-                  const allowed = guestbook.settings?.allowedSubmitters ?? 'members';
-                  const canSubmit = allowed === 'members' || (allowed === 'coven' && isCovenMember);
+                  const canSubmit = maySignGuestbook(guestbook.settings?.allowedSubmitters, isCovenMember);
                   return canSubmit ? (
                     <form onSubmit={handleGuestbookSubmit} className="space-y-2">
                       <textarea
@@ -1139,9 +1248,11 @@ export default function UserProfilePage() {
                         onChange={e => setGuestbookText(e.target.value)}
                         placeholder={pageContent.leaveNotePlaceholder}
                         rows={2}
-                        maxLength={500}
+                        aria-label="Guestbook note" aria-describedby="guestbook-limit" disabled={guestbookSubmitting}
+                        maxLength={GUESTBOOK_LIMIT}
                         className="w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
                       />
+                      <p id="guestbook-limit" className="text-sm">{guestbookText.length} / {GUESTBOOK_LIMIT}</p>
                       <Button type="submit" size="sm" disabled={guestbookSubmitting || !guestbookText.trim()} className="w-full">
                         {guestbookSubmitting ? pageContent.sendingText : pageContent.leaveNoteButton}
                       </Button>
@@ -1152,7 +1263,7 @@ export default function UserProfilePage() {
                 {guestbookSuccess && (
                   <p className="text-xs text-success flex items-center gap-1">
                     <Check className="w-3.5 h-3.5" />
-                    <span>{pageContent.noteSuccessText}</span>
+                    <span role="status">{guestbookSuccess}</span>
                   </p>
                 )}
 

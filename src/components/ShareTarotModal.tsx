@@ -1,4 +1,4 @@
-import { publicShareUrl } from '@/lib/share-studio';
+import { ReadingFeedShare } from './ReadingFeedShare';
 /**
  * ShareTarotModal — simplified single-screen tarot reading share modal.
  *
@@ -524,7 +524,7 @@ export default function ShareTarotModal({ payload, onClose }: Props) {
       }
       const data = await res.json() as { publicId: string; url: string };
       setPublicId(data.publicId);
-      setPublicUrl(publicShareUrl('/tarot/share/' + encodeURIComponent(data.publicId)));
+      setPublicUrl(data.url);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
     } finally {
@@ -655,14 +655,10 @@ export default function ShareTarotModal({ payload, onClose }: Props) {
               )}
             </div>
 
-            {session && (
-              <Link
-                to={followUpPostId ? `/community/new?followUp=${followUpPostId}` : "/community/new"}
-                state={{ reading }}
-                className="block rounded-lg border border-primary px-4 py-2 text-center text-sm font-semibold text-primary focus-visible:outline focus-visible:outline-primary"
-              >
-                {followUpPostId ? "Attach to follow-up" : "Share to Coven feed"}
-              </Link>
+            <ReadingFeedShare reading={reading} />
+            {session && followUpPostId && (
+              <Link to={`/community/new?followUp=${followUpPostId}`} state={{ reading }}
+                className="block rounded-lg border border-primary px-4 py-2 text-center text-sm font-semibold text-primary focus-visible:outline focus-visible:outline-primary">Attach to follow-up</Link>
             )}
 
             {/* ── Privacy note ───────────────────────────────────────── */}

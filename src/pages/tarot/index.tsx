@@ -1,4 +1,3 @@
-import { cardToSlug } from '@/lib/tarot-data';
 /**
  * /tarot — Interactive Tarot Reading page
  * Spreads: one-card, three-card, love, career, celtic-cross
@@ -79,7 +78,7 @@ function CardFace({ drawn, index, revealed }: { drawn: DrawnCard; index: number;
   const reduced = useReducedMotion() ?? false;
   const revealDelay = index * 0.22;
 
-  const cardSlug = cardToSlug(drawn.card.name);
+  const cardSlug = drawn.card.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   return (
     <motion.div
@@ -873,7 +872,7 @@ export default function TarotPage() {
                             {drawn.reversed ? drawn.card.reversedMeaning : drawn.card.uprightMeaning}
                           </p>
                           <Link
-                            to={`/tarot/cards/${cardToSlug(drawn.card.name)}`}
+                            to={`/tarot/cards/${drawn.card.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`}
                             className="inline-block mt-3 text-xs underline underline-offset-2"
                             style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}
                           >

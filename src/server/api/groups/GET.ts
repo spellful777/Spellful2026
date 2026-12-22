@@ -1,3 +1,4 @@
+import { visibleGroupAuthor } from '@/server/lib/message-alert-policy.js';
 import { selectRows } from '@/server/db/select-rows';
 // GET /api/groups — list group conversations the current user is a member of
 import type { Request, Response } from 'express';
@@ -34,6 +35,8 @@ export default async function handler(req: Request, res: Response): Promise<void
         SELECT lm.content
         FROM group_messages lm
         WHERE lm.group_id = gc.id AND lm.deleted_at IS NULL
+          AND lm.id > gm.history_after_id AND lm.created_at >= gm.history_visible_from
+          AND ${visibleGroupAuthor(userId,sql`lm.sender_id`)}
         ORDER BY lm.id DESC
         LIMIT 1
       ) AS lastMessageContent,
@@ -41,6 +44,8 @@ export default async function handler(req: Request, res: Response): Promise<void
         SELECT lm.created_at
         FROM group_messages lm
         WHERE lm.group_id = gc.id AND lm.deleted_at IS NULL
+          AND lm.id > gm.history_after_id AND lm.created_at >= gm.history_visible_from
+          AND ${visibleGroupAuthor(userId,sql`lm.sender_id`)}
         ORDER BY lm.id DESC
         LIMIT 1
       ) AS lastMessageAt,
@@ -49,14 +54,14 @@ export default async function handler(req: Request, res: Response): Promise<void
         WHERE unread.group_id = gc.id
           AND unread.sender_id != ${userId}
           AND unread.deleted_at IS NULL
-          AND unread.system_message IS NULL
-          AND unread.id > gm.last_read_message_id
-          AND unread.created_at >= gm.joined_at
+          AND unread.id > gm.last_read_message_id AND unread.id > gm.history_after_id
+          AND unread.created_at >= gm.history_visible_from
+          AND ${visibleGroupAuthor(userId,sql`unread.sender_id`)}
       ) AS unreadCount
     FROM group_conversations gc
     INNER JOIN group_members gm ON gm.group_id = gc.id AND gm.user_id = ${userId} AND gm.left_at IS NULL
     LEFT JOIN group_user_state gus ON gus.group_id = gc.id AND gus.user_id = ${userId}
-    ORDER BY gc.updated_at DESC
+    ORDER BY isPinned DESC, gc.updated_at DESC, gc.id DESC
   `);
 
   const groups = (selectRows<Record<string, unknown>>(rows)).map(r => ({

@@ -49,7 +49,7 @@
     "sectionTitle": "Bluesky Post",
     "sectionNote": "300 chars max per post — thread of 3 posts for full announcement",
     "post1": "✨ Spellful is live on iOS & Android ✨\n\nPersonalized daily horoscopes. 78-card tarot with original artwork. Moon rituals. A private grimoire. Your complete witchcraft companion is finally here.\n\nFree to download 🌙",
-    "post2": "What's inside Spellful:\n\n🃏 78-card tarot deck — 5 spreads, original artwork\n⭐ Birth chart & synastry (VSOP87 accuracy)\n🌙 Moon ritual planner — 48 rituals\n📖 Personal grimoire & dream journal\n🔮 Spellful Academy — 22 lessons\n\nAll free. No ads.",
+    "post2": "What's inside Spellful:\n\n🃏 78-card tarot deck — 5 spreads, original artwork\n⭐ Birth chart & synastry (VSOP87 accuracy)\n🌙 Moon ritual planner — 48 rituals\n📖 Personal grimoire & dream journal\n🔮 Spellful Academy — 25 lessons\n\nAll free. No ads.",
     "post3": "We built Spellful for practitioners of every level — curious beginners to seasoned witches.\n\nAstronomically accurate. Original artwork. Private & secure.\n\nDownload at spellful.com 🌙\n\n#Spellful #Witchcraft #Tarot #Astrology #MoonMagic"
   },
   "email": {
@@ -90,7 +90,7 @@
         "id": "feat-academy",
         "emoji": "🔮",
         "title": "Spellful Academy",
-        "desc": "22 lessons across 9 topics to deepen your practice"
+        "desc": "25 lessons across 9 topics to deepen your practice"
       },
       {
         "id": "feat-community",

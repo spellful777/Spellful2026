@@ -1,3 +1,4 @@
+import {PeerTriage,QueuePages} from '@/components/admin/PeerTriage';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -17,6 +18,7 @@ import { admin_community } from 'virtual:content';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface Report {
+  ownerId?:string|null; firstResponseAt?:string|null; elapsedHours?:number; priority?:number;
   id: number;
   targetType: string;
   targetId: number;
@@ -102,6 +104,7 @@ function StatusPill({ status }: { status: string }) {
 
 function ReportsTab() {
   const [filter, setFilter] = useState<'pending' | 'resolved' | 'dismissed'>('pending');
+  const [offset,setOffset]=useState(0),[more,setMore]=useState(false);
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [resolving, setResolving] = useState<number | null>(null);
@@ -109,50 +112,30 @@ function ReportsTab() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await fetch(`/api/admin/community/reports?status=${filter}`).catch(() => null);
-    if (r?.ok) setReports(await r.json() as Report[]);
+    const r = await fetch(`/api/admin/community/reports?status=${filter}&limit=25&offset=${offset}`).catch(() => null);
+    if (r?.ok) { setReports(await r.json() as Report[]);setMore(r.headers.get('X-Has-More')==='true'); }
+    else {setReports([]);setMsg('Could not load reports. Refresh to retry.')}
     setLoading(false);
-  }, [filter]);
+  }, [filter,offset]);
 
   useEffect(() => { load(); }, [load]);
 
-  const act = async (id: number, status: 'resolved' | 'dismissed') => {
+  const act = async (id:number,status:'resolved'|'dismissed',hide?:Report)=>{
     setResolving(id);
-    await fetch(`/api/admin/community/reports/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    setMsg(`Report ${status}`);
-    setTimeout(() => setMsg(''), 2500);
-    setResolving(null);
-    load();
+    try {
+      if(hide){
+        const kind=hide.targetType==='post'?'posts':'replies';
+        const hidden=await fetch('/api/admin/community/'+kind+'/'+hide.targetId,{method:'PATCH',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({isHidden:true,reason:hide.reason})});
+        if(!hidden.ok)throw Error();
+      }
+      const r=await fetch('/api/admin/community/reports/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
+      if(!r.ok || (await r.json()).ok!==true)throw Error();
+      setMsg('Report '+status);await load();
+    }catch{setMsg('Could not confirm the decision. Refresh the case before retrying.')}
+    finally{setResolving(null)}
   };
-
-  const hideContent = async (r: Report) => {
-    setResolving(r.id);
-    const endpoint = r.targetType === 'post'
-      ? `/api/admin/community/posts/${r.targetId}`
-      : `/api/admin/community/replies/${r.targetId}`;
-    const body = r.targetType === 'post'
-      ? { isHidden: true, reason: r.reason }
-      : { isHidden: true, reason: r.reason };
-    await fetch(endpoint, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    // Also resolve the report
-    await fetch(`/api/admin/community/reports/${r.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'resolved' }),
-    });
-    setMsg('Content hidden & report resolved');
-    setTimeout(() => setMsg(''), 2500);
-    setResolving(null);
-    load();
-  };
+  const hideContent=(r:Report)=>act(r.id,'resolved',r);
 
   return (
     <div>
@@ -161,7 +144,7 @@ function ReportsTab() {
         {(['pending', 'resolved', 'dismissed'] as const).map((s) => (
           <button
             key={s}
-            onClick={() => setFilter(s)}
+            onClick={() => {setOffset(0);setFilter(s)}}
             className="text-xs px-3 py-1 rounded-full border transition-colors"
             style={{
               borderColor: filter === s ? 'hsl(var(--primary))' : 'hsl(var(--border))',
@@ -177,7 +160,9 @@ function ReportsTab() {
         </button>
       </div>
 
-      {msg && <p className="text-xs text-[hsl(var(--success))] mb-3">{msg}</p>}
+      <QueuePages offset={offset} more={more} go={setOffset} />
+      <Button onClick={()=>void load()}>Refresh reports</Button>
+      {msg&&<p role="status">{msg}</p>}
 
       {loading ? (
         <div className="space-y-2">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
@@ -234,7 +219,7 @@ function ReportsTab() {
                   </div>
                 )}
 
-                {/* Action buttons */}
+                <PeerTriage row={r} reload={()=>void load()} removal/>
                 {r.status === 'pending' && (
                   <div className="flex flex-wrap gap-2">
                     {(r.targetType === 'post' || r.targetType === 'reply') && !r.targetIsHidden && (
