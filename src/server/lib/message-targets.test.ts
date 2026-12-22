@@ -12,6 +12,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock('./auth-session.js', () => ({ getAuthSession: async () => fixture.viewer ? { user: { id: fixture.viewer } } : null }));
 vi.mock('./welcome-message.js', () => ({ SPELLFUL_TEAM_ID: 'team', SPELLFUL_TEAM_NAME: 'Spellful' }));
 vi.mock('./messaging-enforcement.js', () => ({ messagingDenial: async () => null }));
+vi.mock('./peer-metrics.js', () => ({ delivered: vi.fn(), productCount: vi.fn() }));
 vi.mock('./push-notify.js', () => ({ sendPushToUser: async () => undefined }));
 vi.mock('@/server/db/client.js', async () => {
   const { drizzle } = await import('drizzle-orm/mysql-proxy');
@@ -44,6 +45,7 @@ vi.mock('@/server/db/client.js', async () => {
   return { db: { ...connection, transaction: (work: (conn: typeof connection) => unknown) => work(connection) } };
 });
 
+import start from '../api/conversations/POST';
 import handler from '../api/conversations/[id]/messages/GET';
 import typing from '../api/conversations/[id]/typing/POST';
 import accept from '../api/message-requests/[id]/accept/POST';
@@ -78,12 +80,17 @@ beforeEach(() => {
     const definitions = Object.values(getTableColumns(table)).map(column => `\`${column.name}\` ${column.dataType === 'number' || column.dataType === 'boolean' ? 'INTEGER' : 'TEXT'}`);
     fixture.database.exec(`CREATE TABLE \`${getTableName(table)}\` (${definitions.join(',').replace('id` INTEGER', 'id` INTEGER PRIMARY KEY AUTOINCREMENT')})`);
   }
+  if (!Object.values(getTableColumns(messages)).some(column => column.name === 'source_draft_id')) {
+    fixture.database.exec('ALTER TABLE messages ADD COLUMN source_draft_id INTEGER');
+  }
   fixture.database.exec(`
+    CREATE UNIQUE INDEX uq_dm_draft_send ON messages (conversation_id, sender_id, source_draft_id);
     CREATE TABLE user (id TEXT, message_permission TEXT, deletion_requested_at TEXT, name TEXT, username TEXT, image TEXT);
     INSERT INTO user(id,message_permission) VALUES ('sender','open'), ('recipient','requests'), ('someone-else','coven');
     CREATE TABLE user_public_keys(user_id TEXT, public_key TEXT);
     CREATE TABLE community_blocks(blocker_id TEXT, blocked_id TEXT);
-    CREATE TABLE coven_connections(requester_id TEXT, receiver_id TEXT, status TEXT);
+    CREATE TABLE user_follows(follower_id TEXT, following_id TEXT);
+    CREATE TABLE coven_connections(id INTEGER PRIMARY KEY, requester_id TEXT, receiver_id TEXT, status TEXT);
     CREATE TABLE messaging_privacy_settings(user_id TEXT, who_can_message TEXT, show_typing_indicators INTEGER, show_read_receipts INTEGER);
     CREATE TABLE message_user_hidden(user_id TEXT, message_id INTEGER);
     CREATE TABLE message_reactions (message_id INTEGER, emoji TEXT, user_id TEXT, created_at TEXT);
@@ -156,6 +163,41 @@ describe('member-specific inbox lifecycle', () => {
     expect(contactPolicy('nobody', true)).toBe('deny');
   });
 
+  it('distinguishes mutual followers from accepted Coven connections and fails closed on conflicting audiences', async () => {
+    expect(inboxPermission('mutuals','connections')).toBe('nobody');
+    expect(inboxPermission('coven','mutuals')).toBe('nobody');
+    expect(inboxPermission('open','mutuals')).toBe('mutuals');
+    expect(inboxPermission('mutuals','everyone')).toBe('mutuals');
+    expect(inboxPermission('mutuals','requests')).toBe('nobody');
+    expect(accountPermission('mutuals')).toBe('mutuals');
+    expect(contactPolicy('connections',false,true)).toBe('deny');
+    expect(contactPolicy('mutuals',true,false)).toBe('deny');
+    expect(contactPolicy('mutuals',false,true)).toBe('allow');
+    fixture.database!.exec(`
+      UPDATE user SET message_permission='mutuals' WHERE id='recipient';
+      INSERT INTO messaging_privacy_settings VALUES ('recipient','mutuals',1,1);
+      INSERT INTO coven_connections(requester_id,receiver_id,status) VALUES('sender','recipient','accepted');
+      INSERT INTO user_follows VALUES('sender','recipient');
+    `);
+    fixture.viewer='sender';
+    const startChat=()=>request({},'1',start,{recipientId:'recipient'});
+    expect((await startChat()).status).toBe(403);
+    expect((await request({},'1',send,encrypted)).status).toBe(403);
+    fixture.database!.exec("INSERT INTO user_follows VALUES('recipient','sender')");
+    expect((await startChat()).status).toBe(200);
+    expect((await request({},'1',send,encrypted)).status).toBe(201);
+    fixture.database!.exec("DELETE FROM user_follows WHERE follower_id='sender'");
+    expect((await request({},'1',send,encrypted)).status).toBe(403);
+    fixture.viewer='recipient';
+    expect((await request({},'1',inbox)).body.conversations[0].unreadCount).toBe(0);
+    fixture.database!.exec("INSERT INTO message_requests(id,conversation_id,requester_id,recipient_id,status) VALUES (1,1,'sender','recipient','pending')");
+    expect((await request({},'1',requests)).body.requests).toHaveLength(0);
+    expect((await request({},'1',accept)).status).toBe(404);
+    fixture.database!.exec("INSERT INTO user_follows VALUES('sender','recipient')");
+    expect((await request({},'1',requests)).body.requests).toHaveLength(1);
+    expect((await request()).status).toBe(200);
+  });
+
   it('never sends a restored draft, including via the old restore action', async () => {
     const saved = await request({}, '1', send, { ...encrypted, status: 'draft' });
     expect(saved.status).toBe(201);
@@ -182,6 +224,20 @@ describe('member-specific inbox lifecycle', () => {
     expect(sent.status).toBe(201);
     expect((await request({}, '1', send, payload)).body).toMatchObject({ id: sent.body.id, duplicate: true });
     expect((await request({ status: 'draft' })).body.messages[0]?.id).toBe(newer.body.id);
+  });
+
+  it('uses a durable draft receipt across different tabs, a lost response and a move to trash', async () => {
+    const saved = await request({}, '1', send, { ...encrypted, status: 'draft' });
+    const first = await request({}, '1', send, { ...encrypted, draftId: saved.body.id, idempotencyKey: 'tab-one' });
+    expect(first.status).toBe(201);
+    const again = await request({}, '1', send, { ...encrypted, draftId: saved.body.id, idempotencyKey: 'tab-two' });
+    expect(again.body).toMatchObject({ id: first.body.id, duplicate: true });
+    expect((await request({}, String(saved.body.id), mutate, {status:'sent'})).body).toMatchObject({ id:first.body.id, duplicate:true });
+    expect((await request({}, String(first.body.id), mutate, {status:'trashed'})).status).toBe(200);
+    const late = await request({}, '1', send, { ...encrypted, draftId: saved.body.id, idempotencyKey: 'tab-one' });
+    expect(late.body).toMatchObject({id:first.body.id, duplicate:true});
+    fixture.viewer='sender';
+    expect((await request({afterId:'300'}, '1', since)).body).toHaveLength(0);
   });
 
   it('retries an explicit Send now safely and creates exactly one visible message', async () => {

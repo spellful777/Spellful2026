@@ -126,6 +126,7 @@ function createAuth() {
     emailVerification: {
       afterEmailVerification: async verified => {
         const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
+        await import('@/server/lib/peer-metrics.js').then(m=>m.verifiedAt(verified.id)).catch(()=>{});
         await sendWelcomeEmail(verified.id);
       },
     },
@@ -240,6 +241,7 @@ function createAuth() {
             // Queue the welcome email server-side without depending on the browser.
             if (createdUser.emailVerified) {
               const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
+              if(createdUser.emailVerified) await import('@/server/lib/peer-metrics.js').then(m=>m.verifiedAt(createdUser.id)).catch(()=>{});
               await sendWelcomeEmail(createdUser.id);
             }
           },

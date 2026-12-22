@@ -13,7 +13,8 @@ import {
   communityPosts,
   communityCategories,
 } from '@/server/db/schema.js';
-import { eq, and, desc } from 'drizzle-orm';
+import {activeScope,priority,elapsedHours,queuePage} from '@/server/lib/peer-triage.js';
+import { eq, and, asc, sql, or,gt,isNull } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { hasRole } from '@/server/lib/require-role.js';
 
@@ -28,23 +29,22 @@ export default async function handler(req: Request, res: Response) {
   const isAdmin = hasRole(session as { user?: Record<string, unknown> }, 'admin');
 
   const statusFilter = typeof req.query.status === 'string' ? req.query.status : 'pending';
-  const limit = Math.min(Number(req.query.limit) || 25, 100);
-  const offset = Number(req.query.offset) || 0;
-
+  const {limit,offset}=queuePage(req.query);
+  res.set('Cache-Control','private, no-store');
   // For moderators (not admin), restrict to assigned forums
   let assignedForumSlugs: string[] | null = null;
   if (!isAdmin) {
     const assignments = await db
       .select({ forumSlug: communityModeratorAssignments.forumSlug })
       .from(communityModeratorAssignments)
-      .where(eq(communityModeratorAssignments.userId, userId));
+      .where(and(eq(communityModeratorAssignments.userId, userId),or(isNull(communityModeratorAssignments.expiresAt),gt(communityModeratorAssignments.expiresAt,new Date()))));
     assignedForumSlugs = assignments.map((a) => a.forumSlug);
     if (assignedForumSlugs.length === 0) {
       return res.json({ reports: [], hasMore: false, assignedForums: [] });
     }
   }
 
-  const conditions = [];
+  const conditions = [activeScope(userId,isAdmin)];
   if (['pending', 'resolved', 'dismissed'].includes(statusFilter)) {
     conditions.push(eq(communityReports.status, statusFilter));
   }
@@ -52,7 +52,7 @@ export default async function handler(req: Request, res: Response) {
   // Join posts → categories to get the category slug for scope filtering
   const rows = await db
     .select({
-      id: communityReports.id,
+      id: communityReports.id, ownerId:communityReports.ownerId,firstResponseAt:communityReports.firstResponseAt,elapsedHours,priority,alertHours:communityReports.alertHours,
       targetType: communityReports.targetType,
       targetId: communityReports.targetId,
       targetStringId: communityReports.targetStringId,
@@ -64,28 +64,14 @@ export default async function handler(req: Request, res: Response) {
     })
     .from(communityReports)
     .leftJoin(communityPosts, and(
-      eq(communityReports.targetType, 'post'),
-      eq(communityReports.targetId, communityPosts.id),
+      or(and(eq(communityReports.targetType,'post'),eq(communityReports.targetId,communityPosts.id)),
+        and(eq(communityReports.targetType,'reply'),sql`${communityPosts.id}=(select post_id from community_replies where id=${communityReports.targetId})`)),
     ))
     .leftJoin(communityCategories, eq(communityPosts.categoryId, communityCategories.id))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(communityReports.createdAt))
+    .orderBy(priority,asc(communityReports.createdAt),asc(communityReports.id))
     .limit(limit + 1)
     .offset(offset);
 
-  // Filter by assigned forums for non-admins
-  const filtered = assignedForumSlugs
-    ? rows.filter((r) =>
-        r.targetType === 'post'
-          ? assignedForumSlugs!.includes(r.categorySlug ?? '')
-          : true // replies/profile reports: include if moderator has any assignment
-      )
-    : rows;
-
-  const hasMore = filtered.length > limit;
-  return res.json({
-    reports: filtered.slice(0, limit),
-    hasMore,
-    assignedForums: assignedForumSlugs ?? 'all',
-  });
+  return res.json({reports:rows.slice(0,limit),hasMore:rows.length>limit,assignedForums:assignedForumSlugs??'all'});
 }

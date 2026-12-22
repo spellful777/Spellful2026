@@ -4,7 +4,7 @@ import FeedReplies from './FeedReplies';
 import { SparkThreadAuthor } from './SparkThreadAuthor';
 import { ReplyGif } from './ReplyGif';
 import { useSession } from '@/lib/auth/auth-client';
-import FollowMember from './FollowMember';
+import FollowMember, { type FollowPosition } from './FollowMember';
 import { useEffect, useRef, useState } from 'react';
 import { CommunityPostBody } from './CommunityPostBody';
 import { type ReplyTarget } from './CommunityReplyComposer';
@@ -18,7 +18,7 @@ import { SparkActions, SparkPostMenu } from '@/components/SparkActions';
 import { commentGifUrl, sparkReplyPath } from '@/lib/spark-comments';
 import type { CommunityPost, FeedReply } from '@/hooks/useCommunity';
 
-export default function SparkCard({ post, compact = false, canInteract = true, onFavorite, onSave, onDeleted }: { post: CommunityPost; compact?: boolean; canInteract?: boolean; onFavorite?: (value: { liked: boolean; likeCount: number }) => void; onSave?: (value: boolean) => void; onDeleted?: (id: number) => void }) {
+export default function SparkCard({ post, compact = false, canInteract = true, onFavorite, onSave, onDeleted, feedPosition }: { feedPosition?: () => FollowPosition; post: CommunityPost; compact?: boolean; canInteract?: boolean; onFavorite?: (value: { liked: boolean; likeCount: number }) => void; onSave?: (value: boolean) => void; onDeleted?: (id: number) => void }) {
   const navigate = useNavigate();
   const source = post.originalSpark;
   const [deleted, setDeleted] = useState(false);
@@ -73,9 +73,9 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
       {post.welcomePinned && <p className="pb-1 text-xs text-primary">Pinned welcome</p>}
       <div className="spark-heading">
         <SparkByline author={post} createdAt={post.createdAt} stacked={compact} community={(post.forumPost || post.type !== 'spark') && post.categorySlug ? {slug:post.categorySlug, name:post.categoryName || post.categorySlug} : undefined} />
-        {compact && post.authorFollowable && <FollowMember author={post.userId} name={name} initial={post.authorFollowing} />}
+        {compact && post.authorFollowable && <FollowMember feedPosition={feedPosition} author={post.userId} name={name} initial={post.authorFollowing} />}
       </div>
-      <SparkPostMenu onReact={reactions.show} post={sharedPost ? { id: sharedPost.id, audience: post.audience } : post} canInteract={canInteract} cardAuthor={name}
+      <SparkPostMenu onReact={reactions.show} post={sharedPost ? { id: sharedPost.id, audience: post.audience, userId: post.userId } : post} canInteract={canInteract} cardAuthor={name}
         deletion={canInteract && session && session.user.id === post.userId ? {
           id: post.id,
           onDeleted: () => { setDeleted(true); onDeleted?.(post.id); },

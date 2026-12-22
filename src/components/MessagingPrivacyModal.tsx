@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -29,6 +29,7 @@ interface Props {
 
 export default function MessagingPrivacyModal({ open, onClose, onSaved }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const original = useRef<Settings | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -46,7 +47,7 @@ export default function MessagingPrivacyModal({ open, onClose, onSaved }: Props)
         const data = (await r.json()).settings as Settings;
         if (!data || selectors.some(([key]) => typeof data[key] !== 'string')
           || toggles.some(([key]) => typeof data[key] !== 'boolean')) throw new Error();
-        if (!controller.signal.aborted) setSettings(data);
+        if (!controller.signal.aborted) { original.current = data; setSettings(data); }
       })
       .catch(() => { if (!controller.signal.aborted) setError('Could not load messaging privacy.'); });
     return () => controller.abort();
@@ -54,6 +55,10 @@ export default function MessagingPrivacyModal({ open, onClose, onSaved }: Props)
 
   async function handleSave() {
     if (!settings || saving) return;
+    const changes = Object.fromEntries((Object.keys(settings) as (keyof Settings)[])
+      .filter(key => original.current?.[key] !== settings[key])
+      .map(key => [key, settings[key]]));
+    if (!Object.keys(changes).length) { setSaved(true); return; }
     setSaving(true);
     setSaved(false);
     setError('');
@@ -62,9 +67,10 @@ export default function MessagingPrivacyModal({ open, onClose, onSaved }: Props)
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(settings),
+        body: JSON.stringify(changes),
       });
       if (!result.ok || (await result.json()).ok !== true) throw new Error();
+      original.current = settings;
       setSaved(true);
       onSaved?.();
     } catch {
@@ -92,6 +98,7 @@ export default function MessagingPrivacyModal({ open, onClose, onSaved }: Props)
                 <select className="mt-1 min-h-11 w-full rounded-xl border bg-muted px-3 text-foreground"
                   value={settings[key]} onChange={event => update(key, event.target.value)}>
                   {key === 'whoCanMessage' && <option value="requests">Message requests required</option>}
+                  {key === 'whoCanMessage' && <option value="mutuals">Mutual followers only</option>}
                   {audiences.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
                 </select>
               </label>

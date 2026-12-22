@@ -1,5 +1,6 @@
+import { ReplyPageButton, ReplyPageFooter } from './ReplyPageButton';
 import { SparkMediaGallery } from '@/components/SparkMediaGallery';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from './ui/sheet';
 import { CommunityPostBody } from './CommunityPostBody';
@@ -16,9 +17,24 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
   setTarget: (target: ReplyTarget | null) => void; close: (restoreFocus?: boolean) => void; focusInput: boolean;
   onPosted: (reply: FeedReply) => void;
 }) {
-  const {replies, loading, error, reload, setReplies} = useReplies(post.id, 'chrono', viewer);
+  const originalTarget = useRef(target?.id);
+  const thread = useReplies(post.id, 'chrono', viewer, originalTarget.current);
+  const {replies, groups, loading, error, reload, setReplies} = thread;
   const [reaction, setReaction] = useState(initialReaction);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
+  const openedTarget = useRef(false);
+  useEffect(() => {
+    if (!originalTarget.current || openedTarget.current || loading) return;
+    const chain = new Map(replies.map(row => [row.id, row.parentId]));
+    let ancestor = chain.get(originalTarget.current);
+    const parents = new Set<number>();
+    while (ancestor && !parents.has(ancestor)) {
+      parents.add(ancestor);
+      ancestor = chain.get(ancestor);
+    }
+    openedTarget.current = true;
+    if (parents.size) setExpanded(parents);
+  }, [loading, replies]);
   const field = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -26,17 +42,6 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
   const quoting = useRef(false);
   const closed = !!post.isLocked || post.replyPolicy === 'closed';
   const locked = closed || post.canReply === false;
-  const groups = useMemo(() => {
-    const ids = new Set(replies.map(row => row.id));
-    const result = new Map<number | null, CommunityReply[]>();
-    for (const row of replies) {
-      const parent = row.parentId && ids.has(row.parentId) ? row.parentId : null;
-      const siblings = result.get(parent) ?? [];
-      siblings.push(row);
-      result.set(parent, siblings);
-    }
-    return result;
-  }, [replies]);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -68,6 +73,8 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
         return next;
       })}>{expanded.has(item.id) ? 'Hide replies' : `View ${children.length} more ${children.length === 1 ? 'reply' : 'replies'}`}</button>
       {expanded.has(item.id) && <ul>{children.map(child => row(child, true))}</ul>}</>}
+      <ReplyPageButton parent={item} thread={thread}
+        onExpand={() => setExpanded(old => new Set([...old, item.id]))} />
     </li>;
   }
   return <Sheet open onOpenChange={open => { if (!open) close(); }}>
@@ -81,7 +88,8 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
         <SheetDescription className="sr-only">Replies to {post.authorName || 'this member'}’s post</SheetDescription></header>
       <div className="panel-reply-list">{loading ? <p role="status">Loading replies…</p> : error
         ? <button onClick={reload}>Couldn’t load replies. Retry</button>
-        : replies.length ? <ul>{groups.get(null)?.map(item => row(item))}</ul> : <p>No replies yet.</p>}</div>
+        : replies.length ? <ul>{groups.get(0)?.map(item => row(item))}</ul> : <p>No replies yet.</p>}
+        {!loading && !error && <ReplyPageFooter thread={thread}/>}</div>
       <footer>{closed || (viewer && locked) ? <p>Replies are closed for this post.</p>
         : !viewer ? <Link to={'/login?redirect=' + encodeURIComponent('/community/post/' + post.id)}>Sign in to reply</Link>
         : <ReplyComposer initialReaction={reaction} postId={post.id} replyTo={target} onClear={() => setTarget(null)}
@@ -92,7 +100,7 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
                 onPosted(created);
                 if (created.parentId) setExpanded(old => new Set([...old, created.parentId!]));
               }
-              reload();
+              thread.showReply(_id);
             }}/>}</footer>
     </SheetContent>
   </Sheet>;

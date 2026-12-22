@@ -3,6 +3,7 @@ import { selectRows } from '@/server/db/select-rows.js';
 import { messages } from '@/server/db/schema.js';
 import { sql, and, eq, gt, isNull } from 'drizzle-orm';
 import { unblockedPair } from './message-alert-policy.js';
+import { mutualFollowers } from './dm-visibility.js';
 import { contactPolicy, inboxPermission } from './dm-permissions.js';
 
 export type DmDb = Pick<typeof db, 'execute' | 'select'>;
@@ -16,7 +17,7 @@ export const notHidden = (me: string, id = sql`${messages.id}`) => sql`NOT EXIST
 
 type AccessRow = {
   p1: string; p2: string; peer: string; cutoff: number; allowed: number;
-  state: string | null; recipient: string | null; connected: number;
+  state: string | null; recipient: string | null; connected: number; mutual: number;
   sendReceipts: number; sendTyping: number; peerReceipts: number; peerTyping: number;
   peerAccount: string | null; peerInbox: string | null; myAccount: string | null; myInbox: string | null;
 };
@@ -35,6 +36,7 @@ export async function threadAccess(me: string, id: number, access: 'member' | 'p
       COALESCE(theirs.show_typing_indicators, 1) AS peerTyping,
       mine.who_can_message AS myInbox, viewer.message_permission AS myAccount,
       theirs.who_can_message AS peerInbox, other.message_permission AS peerAccount,
+      ${mutualFollowers(me, sql`other.id`)} AS mutual,
       EXISTS (SELECT 1 FROM coven_connections cc WHERE cc.status = 'accepted'
         AND ((cc.requester_id = ${me} AND cc.receiver_id = other.id)
           OR (cc.receiver_id = ${me} AND cc.requester_id = other.id))) AS connected
@@ -53,10 +55,15 @@ export async function threadAccess(me: string, id: number, access: 'member' | 'p
   if (!row.allowed || (row.state && !['accepted', 'pending'].includes(row.state))) return missing;
   const pending = row.state === 'pending';
   const incoming = pending && me === row.recipient;
-  const sendPolicy = contactPolicy(inboxPermission(row.peerAccount, row.peerInbox), !!row.connected);
-  const receivePolicy = contactPolicy(inboxPermission(row.myAccount, row.myInbox), !!row.connected);
+  const sendPolicy = contactPolicy(inboxPermission(row.peerAccount, row.peerInbox), !!row.connected, !!row.mutual);
+  const receivePolicy = contactPolicy(inboxPermission(row.myAccount, row.myInbox), !!row.connected, !!row.mutual);
   if (pending && (access === 'member' || (incoming && (access === 'owner' || receivePolicy === 'deny')))) return missing;
-  return { ...row, pending, incoming, sendPolicy, receivePolicy };
+  // Past accepted conversations remain readable for reporting or removal.
+  // Don't broadcast activity when either party is no longer eligible.
+  const shareActivity = sendPolicy !== 'deny' && receivePolicy !== 'deny' && !pending;
+  return { ...row, pending, incoming, sendPolicy, receivePolicy,
+    sendReceipts: shareActivity && !!row.sendReceipts, peerReceipts: shareActivity && !!row.peerReceipts,
+    sendTyping: shareActivity && !!row.sendTyping, peerTyping: shareActivity && !!row.peerTyping };
 }
 export type DmThread = Exclude<Awaited<ReturnType<typeof threadAccess>>, DmError>;
 
@@ -87,7 +94,7 @@ export function validMessage(me: string, conversationId: number, cutoff: number,
 
 /** Private read markers stay on the server. Never expose a suppressed receipt later. */
 export function presentMessage(row: typeof messages.$inferSelect, me: string, ctx: DmThread) {
-  const { receiptAt, idempotencyKey: _internalRetryKey, ...m } = row;
+  const { receiptAt, idempotencyKey: _internalRetryKey, sourceDraftId: _internalDraft, ...m } = row;
   const share = m.senderId === me && !ctx.pending && ctx.peerReceipts && !!receiptAt;
   return { ...m, readAt: share ? receiptAt : null, deliveredAt: share ? m.deliveredAt : null };
 }

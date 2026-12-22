@@ -1,3 +1,4 @@
+import { HiddenMembers } from '@/components/PeerSafety';
 /**
  * /community/help/safety
  * Safety & Privacy center — reporting, blocking, privacy controls.
@@ -24,8 +25,8 @@ const SECTIONS = [
   },
   {
     icon: <EyeOff className="w-5 h-5" />,
-    title: 'Muting Members',
-    body: "Muting hides a member's posts from your feed without notifying them. They can still see your content and interact with you. Use muting when you want a quieter experience without the permanence of blocking.",
+    title: 'Hide a member or mute alerts',
+    body: "Hide member removes their posts and group messages from your view. They can still contact you. Mute alerts quiets notifications for the selected thread.",
     action: null,
   },
   {
@@ -37,7 +38,7 @@ const SECTIONS = [
   {
     icon: <Shield className="w-5 h-5" />,
     title: 'Encrypted Messages',
-    body: 'Direct messages on Spellful use end-to-end encryption. Only you and the person you are messaging can read your conversations. Spellful staff cannot read your messages.',
+    body: 'Ordinary one-to-one message text is end-to-end encrypted. Group messages, shared cards, system notices and report notes are readable by Spellful. Reports identify the item and sender.',
     action: null,
   },
 ];
@@ -98,6 +99,10 @@ export default function SafetyPage() {
             ))}
           </div>
 
+          <section className="my-6 space-y-3" id="child-safety"><h2 className="font-semibold">Child safety and abuse reports</h2>
+          <p>Spellful prohibits child sexual abuse and exploitation, including grooming and sexual abuse material. Use Report on the item or contact <a href="mailto:support@spellful.com" className="underline">support@spellful.com</a>. Do not download or forward abusive material.</p>
+          <p>Safety reports go to staff for review. Confirmed material must be removed and reported to NCMEC or the appropriate regional authority.</p></section>
+          <HiddenMembers />
           {/* Footer links */}
           <div className="mt-10 pt-6 border-t border-border flex flex-wrap gap-4 text-sm text-muted-foreground">
             <span>More help:</span>

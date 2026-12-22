@@ -77,6 +77,7 @@ beforeEach(() => {
       spark_reading text, type text default 'spark', title text, created_at text default '2026-11-30 16:00:00');
     create table community_replies(id integer primary key, post_id integer, parent_id integer,
       user_id text, is_hidden integer, body text);
+    CREATE TABLE peer_hides(viewer_id TEXT,member_id TEXT);
     create table community_blocks(blocker_id text, blocked_id text);
     create table user_follows(follower_id text, following_id text);
     create table coven_connections(requester_id text, receiver_id text, status text);

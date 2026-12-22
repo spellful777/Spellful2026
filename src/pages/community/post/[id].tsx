@@ -31,7 +31,8 @@ import {
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
-import { BlockUserSheet } from '@/components/BlockUserSheet';
+import { PeerSafety } from '@/components/PeerSafety';
+import { ReplyPageButton, ReplyPageFooter } from '@/components/ReplyPageButton';
 import { ReportModal } from '@/components/ReportModal';
 import AppealModal from '@/components/AppealModal';
 import { usePostDetail, useReplies, type CommunityReply } from '@/hooks/useCommunityPost';
@@ -148,7 +149,6 @@ function ReplyCard({
   sparkContext,
   onUpdate,
   onAccept,
-  onLike,
   onReplyTo,
   onDeleted,
   currentUserId,
@@ -163,7 +163,6 @@ function ReplyCard({
   sparkContext?: { original: string; parent: string; audience: string | null; allowReshares?:boolean; locked: boolean; canInteract: boolean };
   onUpdate: (reply: CommunityReply) => void;
   onAccept: (replyId: number) => void;
-  onLike: (replyId: number) => void;
   onReplyTo: (reply: ReplyTarget) => void;
   onDeleted: (replyId: number) => void;
   currentUserId: string | undefined;
@@ -171,7 +170,10 @@ function ReplyCard({
   children?: React.ReactNode;
 }) {
   const [showActions, setShowActions] = useState(false);
-  const [blockSheetOpen, setBlockSheetOpen] = useState(false);
+  const options = useRef<HTMLButtonElement>(null);
+  const [failure, setFailure] = useState('');
+  const [liking, setLiking] = useState(false);
+  const login = '/login?redirect=' + encodeURIComponent('/community/post/' + reply.postId + '#reply-' + reply.id);
   const [reportOpen, setReportOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [editBody, setEditBody] = useState(reply.body);
@@ -183,24 +185,49 @@ function ReplyCard({
   const saveEdit = async () => {
     if ((!editBody.trim() && !reply.gifUrl && !reply.sparkMedia?.length) || editSaving || (sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)) return;
     setEditSaving(true);
-    const response = await fetch(`/api/community/replies/${reply.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ body: sparkContext ? editBody : editBody.trim() }),
-    });
-    setEditSaving(false);
-    if (!response.ok) return;
-    const { body } = await response.json();
-    setEditMode(false);
-    onUpdate({ ...reply, body });
+    setFailure('');
+    try {
+      const response = await fetch(`/api/community/replies/${reply.id}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: sparkContext ? editBody : editBody.trim() }),
+      });
+      if (!response.ok) throw Error();
+      const { body } = await response.json();
+      if (typeof body !== 'string') throw Error();
+      setEditMode(false);
+      onUpdate({ ...reply, body });
+    } catch { setFailure('Couldn’t save this edit. Your draft is still here. Try again.'); }
+    finally { setEditSaving(false); }
   };
 
   const deleteReply = async () => {
+    if (deleting) return;
     setDeleting(true);
-    const res = await fetch(`/api/community/replies/${reply.id}`, { method: 'DELETE' });
-    setDeleting(false);
-    if (res.ok) onDeleted(reply.id);
+    setFailure('');
+    try {
+      const res = await fetch(`/api/community/replies/${reply.id}`, { method: 'DELETE' });
+      if (!res.ok || !(await res.json()).ok) throw Error();
+      onDeleted(reply.id);
+    } catch { setFailure('Couldn’t delete this reply. Try again.'); }
+    finally { setDeleting(false); }
   };
+
+  async function likeReply() {
+    if (liking) return;
+    setLiking(true);
+    setFailure('');
+    try {
+      const response = await fetch(`/api/community/replies/${reply.id}/like`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ liked: !reply.liked }),
+      });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (typeof result.liked !== 'boolean' || !Number.isSafeInteger(result.likeCount)) throw Error();
+      if (result.liked) feel('like');
+      onUpdate({ ...reply, liked: result.liked, likeCount: result.likeCount });
+    } catch { setFailure('Couldn’t update your like. Try again.'); }
+    finally { setLiking(false); }
+  }
   const ago = formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true });
   const indentClass = sparkContext ? "spark-comment-node" : depth > 0 ? 'ml-6 md:ml-10 border-l-2 border-border pl-4' : '';
 
@@ -227,7 +254,7 @@ function ReplyCard({
             <Avatar name={reply.authorName} image={reply.authorImage} size={7} />
             <div>
               <Link
-                to={reply.authorUsername ? `/u/${reply.authorUsername}` : '#'}
+                to={'/u/' + encodeURIComponent(reply.authorUsername || '~' + reply.userId)}
                 className="text-xs font-semibold text-foreground hover:text-primary transition-colors"
               >
                 {reply.authorName ?? 'Unknown'}<OfficialAccountBadge official={reply.authorOfficial} />
@@ -235,7 +262,7 @@ function ReplyCard({
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="text-xs text-muted-foreground">{ago}</p>
                 {reply.authorLocation && (
-                  <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground/70">
+                  <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
                     <MapPin className="w-2 h-2" />{reply.authorLocation}
                   </span>
                 )}
@@ -244,12 +271,14 @@ function ReplyCard({
           </div>}
 
           {/* Actions menu */}
-          <div className="relative">
-            <button
+          <div className="relative" onKeyDown={event => {
+            if (event.key === 'Escape' && showActions) { event.stopPropagation(); setShowActions(false); options.current?.focus(); }
+          }}>
+            <button ref={options}
               onClick={() => setShowActions((v) => !v)}
               aria-label="Comment options"
               aria-expanded={showActions}
-              className="p-1 rounded text-muted-foreground hover:text-foreground transition-colors"
+              className="grid size-11 place-items-center rounded text-muted-foreground hover:text-foreground transition-colors"
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
@@ -285,23 +314,11 @@ function ReplyCard({
                       <Trash2 className="w-3 h-3" /> Delete
                     </button>
                   )}
-                  {!isMyReply && (
-                    <button
-                      onClick={() => { setShowActions(false); setReportOpen(true); }}
-                      className="w-full text-left px-3 py-2 text-xs text-destructive hover:bg-muted transition-colors"
-                    >
-                      Report
-                    </button>
-                  )}
-                  {currentUserId && reply.userId !== currentUserId && (
-                    <button
-                      onClick={() => { setShowActions(false); setBlockSheetOpen(true); }}
-                      className="w-full text-left px-3 py-2 text-xs hover:bg-muted transition-colors"
-                      style={{ color: 'hsl(var(--muted-foreground))' }}
-                    >
-                      Restrict member
-                    </button>
-                  )}
+                  {!isMyReply && (currentUserId ? <>
+                    <button type="button" onClick={() => { setShowActions(false); setReportOpen(true); }}
+                      className="w-full min-h-11 text-left px-3 text-sm hover:bg-muted">Report reply</button>
+                    <PeerSafety userId={reply.userId} />
+                  </> : <Link to={login} className="inline-flex min-h-11 px-3 text-sm">Sign in to report</Link>)}
                   {isPostAuthor && postType === 'question' && !isAccepted && (
                     <button
                       onClick={() => { onAccept(reply.id); setShowActions(false); }}
@@ -318,19 +335,11 @@ function ReplyCard({
 
         {/* Block sheet */}
         {sparkContext && depth > 0 && <p className="spark-comment-context">Replying to <CommentHandle name={sparkContext.parent} /> · Post by <CommentHandle name={sparkContext.original} /></p>}
-        {reply.userId && reply.userId !== currentUserId && (
-          <BlockUserSheet
-            open={blockSheetOpen}
-            onOpenChange={setBlockSheetOpen}
-            displayName={reply.authorName ?? 'this member'}
-            userId={reply.userId}
-          />
-        )}
-
+        {failure && <p role="alert" className="py-1 text-sm text-foreground">{failure}</p>}
         {/* Report modal */}
         <ReportModal
           open={reportOpen}
-          onClose={() => setReportOpen(false)}
+          returnFocus={options} onClose={() => setReportOpen(false)}
           targetType="reply"
           targetId={reply.id}
         />
@@ -400,13 +409,15 @@ function ReplyCard({
 
         {/* Footer */}
         {sparkContext ? <SparkCommentActions reply={reply} onReply={() => onReplyTo(reply)} locked={sparkContext.locked} canInteract={sparkContext.canInteract} audience={sparkContext.audience} allowReshares={sparkContext.allowReshares} onUpdate={changes => onUpdate({...reply, ...changes})} /> : <div className="flex items-center gap-3 mt-3 pt-2 border-t border-border/50">
-          <button
-            onClick={() => onLike(reply.id)}
-            className={`flex items-center gap-1 text-xs transition-colors ${reply.liked ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+          {currentUserId ? <button type="button"
+            disabled={liking || editSaving || deleting} aria-pressed={reply.liked}
+            aria-label={`${reply.liked ? 'Unlike' : 'Like'} reply by ${reply.authorName || reply.authorUsername || 'member'}, ${reply.likeCount ?? 0} likes`}
+            onClick={likeReply}
+            className={`flex min-h-11 min-w-11 items-center gap-1 text-xs transition-colors ${reply.liked ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
           >
-            <ThumbsUp className="w-3.5 h-3.5" /> {reply.likeCount}
-          </button>
-          <button
+            <ThumbsUp aria-hidden="true" className="w-3.5 h-3.5" /> {reply.likeCount}
+          </button> : <Link to={login} className="inline-flex min-h-11 items-center">Sign in to like</Link>}
+          <button aria-label={'Reply to ' + (reply.authorName || reply.authorUsername || 'member')}
             onClick={() => onReplyTo(reply)}
             className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
@@ -437,9 +448,12 @@ export default function PostThreadPage() {
 
   const { post, loading: postLoading, error, reload: reloadPost, setPost } = usePostDetail(postId, session?.user.id);
   const [sort, setSort] = useState<'chrono' | 'liked'>('chrono');
-  const { replies, loading: repliesLoading, error: repliesError, reload: reloadReplies, setReplies } = useReplies(postId, sort, session?.user.id);
   const location = useLocation();
   const { hash, pathname } = location;
+  const fromCircles = typeof location.state?.fromCircles === 'string' && /^\/circles(?:\?q=[^#&]*)?$/.test(location.state.fromCircles) ? location.state.fromCircles : null;
+  const anchor = /^#reply-([1-9]\d*)$/.exec(hash);
+  const thread = useReplies(postId, sort, session?.user.id, anchor && Number.isSafeInteger(+anchor[1]) ? +anchor[1] : undefined);
+  const { replies, loading: repliesLoading, error: repliesError, reload: reloadReplies, setReplies } = thread;
   const fromActivity = location.state?.fromActivity === true;
   const [editingSettings,setEditingSettings] = useState(false);
   const [pinStatus,setPinStatus] = useState('');
@@ -509,6 +523,7 @@ export default function PostThreadPage() {
   const [muteStatus, setMuteStatus] = useState('');
   const [appealOpen, setAppealOpen] = useState(false);
   const [postReportOpen, setPostReportOpen] = useState(false);
+  const postOptions = useRef<HTMLButtonElement>(null);
   const [postEditMode, setPostEditMode] = useState(false);
   const [postEditTitle, setPostEditTitle] = useState('');
   const [postEditBody, setPostEditBody] = useState('');
@@ -573,25 +588,43 @@ export default function PostThreadPage() {
     finally { setMuting(false); }
   };
 
-  const handleReplyDeleted = (_replyId: number) => {
+  const [accepting, setAccepting] = useState(false);
+  const [answerError, setAnswerError] = useState(false);
+  const focusAfterModeration = useRef(false);
+  useEffect(() => {
+    function invalidate() {
+      focusAfterModeration.current = true;
+      setReplyTo(null);
+      setEditorOpen(false);
+    }
+    window.addEventListener('spellful:peer-safety', invalidate);
+    return () => window.removeEventListener('spellful:peer-safety', invalidate);
+  }, []);
+  useEffect(() => {
+    if (!focusAfterModeration.current || postLoading || repliesLoading) return;
+    focusAfterModeration.current = false;
+    (document.querySelector<HTMLElement>('.spark-comment-thread [id^="reply-"]') ??
+      document.getElementById('post-' + postId) ?? threadRef.current?.querySelector<HTMLElement>('button,a'))?.focus();
+  }, [postLoading, repliesLoading, postId]);
+  const handleReplyDeleted = () => {
     reloadReplies();
-    setPost((p) => p ? { ...p, replyCount: Math.max(0, p.replyCount - 1) } : p);
+    reloadPost();
   };
 
   const acceptAnswer = async (replyId: number) => {
-    if (!post) return;
-    await fetch(`/api/community/posts/${post.id}/accept-answer`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ replyId }),
-    });
-    setPost((p) => p ? { ...p, acceptedReplyId: replyId } : p);
-  };
-
-  const likeReply = async (replyId: number) => {
-    const response = await fetch(`/api/community/replies/${replyId}/like`, { method: 'POST' });
-    if (response.ok && (await response.json()).liked === true) feel('like');
-    reloadReplies();
+    if (!post || accepting) return;
+    setAnswerError(false);
+    setAccepting(true);
+    try {
+      const response = await fetch(`/api/community/posts/${post.id}/accept-answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ replyId }),
+      });
+      if (!response.ok || !(await response.json()).ok) throw Error();
+      setPost(current => current?.id === post.id ? { ...current, acceptedReplyId: replyId } : current);
+    } catch { setAnswerError(true); }
+    finally { setAccepting(false); }
   };
 
   const sharePost = async () => {
@@ -641,9 +674,8 @@ export default function PostThreadPage() {
   const sparkAuthor = post ? handleName(post) : undefined;
   const visibleReplies = new Map(replies.map(reply => [reply.id, reply]));
   const updateReply = (reply: CommunityReply) => setReplies(items => items.map(item => item.id === reply.id ? reply : item));
-  const buildTree = (items: CommunityReply[], parentId: number | null = null, depth = 0): React.ReactNode[] => {
-    return items
-      .filter((r) => (r.parentId && visibleReplies.has(r.parentId) ? r.parentId : null) === parentId)
+  const buildTree = (parentId = 0, depth = 0): React.ReactNode[] => {
+    return (thread.groups.get(parentId) ?? [])
       .map((r) => (
         <ReplyCard
           key={r.id}
@@ -661,14 +693,14 @@ export default function PostThreadPage() {
           } : undefined}
           onUpdate={updateReply}
           onAccept={acceptAnswer}
-          onLike={likeReply}
           onReplyTo={focusReply}
           onDeleted={handleReplyDeleted}
           currentUserId={session?.user?.id}
           depth={depth}
         >
           {spark && editorOpen && replyTo?.id === r.id && composer}
-          {items.some(item => item.parentId === r.id) ? buildTree(items, r.id, depth + 1) : null}
+          {thread.groups.has(r.id) ? buildTree(r.id, depth + 1) : null}
+          {thread.hasMore(r) && <ReplyPageButton thread={thread} parent={r}/>}
         </ReplyCard>
       ));
   };
@@ -697,8 +729,8 @@ export default function PostThreadPage() {
         onSubmitted={replyId => {
           setEditorOpen(false);
           postedReply.current = replyId ?? null;
-          reloadReplies();
-          setPost(current => current ? { ...current, replyCount: current.replyCount + 1 } : current);
+          thread.showReply(replyId);
+          setPost(current => current?.id === post.id ? { ...current, replyCount: current.replyCount + 1 } : current);
         }}
         isLocked={post.isLocked || post.canReply === false}
       />
@@ -727,8 +759,9 @@ export default function PostThreadPage() {
       <main ref={threadRef} className="spark-comments">
         {/* Top bar */}
         {spark ? <div className="spark-comments-header">
-          <button type="button" aria-label={fromActivity ? 'Back to Activity' : 'Back to feed'} onClick={() => {
+          <button type="button" aria-label={fromActivity ? 'Back to Activity' : fromCircles ? 'Back to Circles' : 'Back to feed'} onClick={() => {
             if (fromActivity) returnToActivity();
+            else if (fromCircles) navigate(fromCircles);
             else if (window.history.state?.idx > 0) navigate(-1);
             else navigate(post?.forumPost && post.categorySlug ? '/community/' + post.categorySlug : '/');
           }}><ChevronLeft aria-hidden="true" /></button>
@@ -739,11 +772,11 @@ export default function PostThreadPage() {
               className="inline-flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft className="w-3.5 h-3.5" /> Back to Activity
             </button> : <Link
-              to={post?.categorySlug ? `/community/${post.categorySlug}` : '/community'}
+              to={fromCircles ?? (post?.categorySlug ? `/community/${post.categorySlug}` : '/community')}
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              {post?.categoryName ?? community_post.backLabel}
+              {fromCircles ? 'Back to Circles' : post?.categoryName ?? community_post.backLabel}
             </Link>}
             <Link
               to="/"
@@ -803,7 +836,7 @@ export default function PostThreadPage() {
                 <Avatar name={post.authorName} image={post.authorImage} size={8} />
                 <div>
                   <Link
-                    to={post.authorUsername ? `/u/${post.authorUsername}` : '#'}
+                    to={'/u/' + encodeURIComponent(post.authorUsername || '~' + post.userId)}
                     className="text-sm font-semibold text-foreground hover:text-primary transition-colors"
                   >
                     {post.authorName ?? 'Unknown'}<OfficialAccountBadge official={post.authorOfficial} />
@@ -814,7 +847,7 @@ export default function PostThreadPage() {
                       {post.updatedAt !== post.createdAt && ' · edited'}
                     </p>
                     {post.authorLocation && (
-                      <span className="flex items-center gap-0.5 text-xs text-muted-foreground/70">
+                      <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
                         <MapPin className="w-2.5 h-2.5" />{post.authorLocation}
                       </span>
                     )}
@@ -862,11 +895,12 @@ export default function PostThreadPage() {
                   <DropdownMenuTrigger asChild><button className="grid size-11 place-items-center" type="button" aria-label="Conversation options"><MoreHorizontal size={18} /></button></DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem disabled={muting} onSelect={() => void toggleConversationMute()}>
-                      {post.muted ? 'Unmute conversation' : 'Mute conversation'}
+                      {post.muted ? 'Unmute conversation alerts' : 'Mute conversation alerts'}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>}
+              {session && !spark && session.user.id !== post.userId && <PeerSafety userId={post.userId} />}
               {muteStatus && <p role="status" className="text-xs text-muted-foreground">{muteStatus}</p>}
               {editingSettings && post && <EditConversation post={post} onDone={()=>{ setEditingSettings(false); reloadPost(); }}/>}
               {pinStatus && <p role="status">{pinStatus}</p>}
@@ -884,15 +918,17 @@ export default function PostThreadPage() {
                     } catch {setPinStatus('Couldn’t update the welcome pin.');}
                   }}>{post.welcomePinned ? 'Unpin welcome' : 'Pin as public welcome'}</DropdownMenuItem>}
                   {session?.user.id === post.userId && <DropdownMenuItem onSelect={()=>setEditingSettings(true)}>Edit conversation settings</DropdownMenuItem>}
-                  {session && <DropdownMenuItem disabled={muting} onSelect={toggleConversationMute}>{post.muted ? 'Unmute conversation' : 'Mute conversation'}</DropdownMenuItem>}
+                  {session && <DropdownMenuItem disabled={muting} onSelect={toggleConversationMute}>{post.muted ? 'Unmute conversation alerts' : 'Mute conversation alerts'}</DropdownMenuItem>}
                   {session?.user.id === post.userId ? <>
                     <DropdownMenuItem onSelect={() => { setPostEditTitle(post.title); setPostEditBody(post.body); setPostEditError(false); setPostEditMode(true); }}>Edit Post</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setPostConfirmDelete(true)}>Delete Post</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setAppealOpen(true)}>Appeal moderation decision</DropdownMenuItem>
-                  </> : <DropdownMenuItem onSelect={() => setPostReportOpen(true)}>Report Post</DropdownMenuItem>}
+                  </> : session ? <DropdownMenuItem onSelect={() => setPostReportOpen(true)}>Report Post</DropdownMenuItem>
+                    : <DropdownMenuItem asChild><Link to={signInPath}>Sign in to report</Link></DropdownMenuItem>}
                 </>,
               }} /> : <div className="flex items-center gap-2 mt-5 pt-4 border-t border-border/50 flex-wrap">
-                <SparkHeartButton regularLike postId={post.id} liked={post.liked} likeCount={post.likeCount} />
+                {session ? <SparkHeartButton regularLike postId={post.id} liked={post.liked} likeCount={post.likeCount} />
+                  : <Link className="inline-flex min-h-11 items-center text-sm" to={signInPath}>Sign in to like</Link>}
                 {post.type !== 'spark' && !!post.likedBy?.length && <p className="text-xs">Liked by {post.likedBy.join(', ')}{post.likeCount > post.likedBy.length ? ` and ${post.likeCount - post.likedBy.length} others` : ''}</p>}
 
                 {post.type !== 'spark' && (
@@ -965,7 +1001,7 @@ export default function PostThreadPage() {
                 ) : (
                   <div className="ml-auto flex items-center gap-1">
                     <button
-                      onClick={() => setPostReportOpen(true)}
+                      ref={postOptions} onClick={() => session ? setPostReportOpen(true) : navigate(signInPath)}
                       className="flex items-center gap-1.5 text-xs px-2 py-1.5 rounded-lg text-muted-foreground hover:text-destructive transition-colors"
                     >
                       <Flag className="w-3.5 h-3.5" /> {community_post.reportLabel}
@@ -1049,8 +1085,8 @@ export default function PostThreadPage() {
           {/* Post report modal */}
           {post && (
             <ReportModal
-              open={postReportOpen}
-              onClose={() => setPostReportOpen(false)}
+              open={postReportOpen} returnFocus={postOptions}
+              onClose={() => { setPostReportOpen(false); if (spark) document.querySelector<HTMLButtonElement>('.spark-thread-more')?.focus(); }}
               targetType="post"
               targetId={post.id}
             />
@@ -1072,7 +1108,7 @@ export default function PostThreadPage() {
                   {!spark && (['chrono', 'liked'] as const).map((s) => (
                     <button
                       key={s}
-                      onClick={() => setSort(s)}
+                      aria-pressed={sort === s} onClick={() => setSort(s)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                         sort === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'
                       }`}
@@ -1083,20 +1119,23 @@ export default function PostThreadPage() {
                 </div>
               </div>
 
+              {answerError && <p role="alert">Couldn’t accept the answer. Try again.</p>}
               {repliesLoading ? (
-                <div className="space-y-3">
+                <div className="space-y-3" role="status" aria-label="Loading replies">
                   {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
                 </div>
               ) : repliesError ? (
                 <p role="status" className="py-2 text-sm">Couldn’t load replies. <button type="button" onClick={reloadReplies} className="text-primary underline">Try again</button></p>
               ) : replies.length === 0 ? (
                 <div className="rounded-xl border border-border bg-card p-8 text-center">
+                  <ReplyPageFooter thread={thread}/>
                   <Sparkles className="w-6 h-6 text-primary/40 mx-auto mb-2" />
                   <p className="text-sm text-muted-foreground">{community_post.noRepliesText}</p>
                 </div>
               ) : (
                 <div className="spark-comment-thread">
-                  {buildTree(replies)}
+                  {buildTree()}
+                  <ReplyPageFooter thread={thread}/>
                 </div>
               )}
             </section>

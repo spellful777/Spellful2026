@@ -2,6 +2,7 @@
 // No application bootstrap, secret loader, production URL or schema teardown.
 import assert from 'node:assert/strict';
 import { createConnection, type Connection, type RowDataPacket } from 'mysql2/promise';
+import { ensurePeerSchema } from '../../src/server/db/peer-migration.ts';
 import { ensureInboxSchema } from '../../src/server/db/inbox-migration.ts';
 
 const dbName = 'spellful_qa';
@@ -14,7 +15,9 @@ const fixtures = [
   // The two foreign key targets intentionally differ from one another.
   'CREATE TABLE user (id VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin PRIMARY KEY)',
   'CREATE TABLE session (id VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci PRIMARY KEY)',
-  'CREATE TABLE messages (id INT PRIMARY KEY, status VARCHAR(20) NOT NULL)',
+  'CREATE TABLE messages (id INT PRIMARY KEY, status VARCHAR(20) NOT NULL, conversation_id INT DEFAULT 1,sender_id VARCHAR(36) DEFAULT NULL)',
+  'CREATE TABLE community_reports (id INT PRIMARY KEY, status VARCHAR(20), target_type VARCHAR(10) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)',
+  "INSERT INTO community_reports (id,status,target_type) VALUES (1,'pending','post')",
   'CREATE TABLE community_notifications (id INT PRIMARY KEY)',
   'CREATE TABLE push_subscriptions (id INT PRIMARY KEY)',
   `CREATE TABLE group_members (
@@ -32,7 +35,7 @@ const fixtures = [
     UNIQUE KEY uq_draft_user_conv(user_id,conversation_id))`,
   "INSERT INTO user VALUES ('reader'),('peer')",
   "INSERT INTO session VALUES ('browser')",
-  "INSERT INTO messages VALUES (1,'draft'),(2,'sent')",
+  "INSERT INTO messages(id,status) VALUES (1,'draft'),(2,'sent')",
   'INSERT INTO community_notifications VALUES (1)',
   'INSERT INTO push_subscriptions VALUES (1),(2)',
   `INSERT INTO group_messages (id,group_id,created_at) VALUES
@@ -91,6 +94,10 @@ async function verify(db: Connection) {
   await db.execute('UPDATE group_members SET group_id=2 WHERE id=2');
 
   await ensureInboxSchema(db);
+  await ensurePeerSchema(db);
+  await count("community_reports WHERE id=1 AND owner_id IS NULL AND first_response_at IS NULL AND alert_hours=0",1);
+  await count("information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('peer_hides','peer_enrollment','peer_rule_acceptance','peer_funnel_daily','peer_safety_daily')",5);
+  await count("information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='messages' AND INDEX_NAME='uq_dm_draft_send' AND NON_UNIQUE=0",3);
   await verifyIndexes();
   await count("messages WHERE id=1 AND status='draft' AND receipt_at IS NULL", 1);
   await count('community_notifications WHERE id=1 AND message IS NULL', 1);
@@ -122,6 +129,10 @@ async function verify(db: Connection) {
     { code: 'ER_DUP_ENTRY' });
 
   await ensureInboxSchema(db);
+  await ensurePeerSchema(db);
+  await count("community_reports WHERE id=1 AND owner_id IS NULL AND first_response_at IS NULL AND alert_hours=0",1);
+  await count("information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('peer_hides','peer_enrollment','peer_rule_acceptance','peer_funnel_daily','peer_safety_daily')",5);
+  await count("information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='messages' AND INDEX_NAME='uq_dm_draft_send' AND NON_UNIQUE=0",3);
   await verifyIndexes();
   await count('group_members', 3);
   await count("group_members WHERE id=1 AND role='member' AND left_at IS NULL AND last_read_message_id=21", 1);

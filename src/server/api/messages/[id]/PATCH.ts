@@ -21,8 +21,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       // A committed Send now consumes its draft. A retried request may arrive after
       // that commit if the first response was lost. Confirm only the caller's own send.
       const [sent] = await db.select({ id: messages.id, conversationId: messages.conversationId }).from(messages)
-        .where(and(eq(messages.senderId, me), eq(messages.status, 'sent'), isNull(messages.deletedAt),
-          sql`idempotency_key = ${'draft-send:' + id}`)).limit(1);
+        .where(and(eq(messages.senderId, me),
+          sql`(idempotency_key = ${'draft-send:' + id} OR source_draft_id = ${id})`)).limit(1);
       if (sent) {
         const ctx = await threadAccess(me, sent.conversationId, 'owner');
         if (!('error' in ctx)) return res.json({ ok: true, status: 'sent', id: sent.id, duplicate: true });

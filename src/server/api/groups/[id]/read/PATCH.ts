@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
-import { unblockedPair } from '@/server/lib/message-alert-policy.js';
+import { visibleGroupAuthor } from '@/server/lib/message-alert-policy.js';
 
 export default async function handler(req:Request<{id:string}>,res:Response) {
   const me=(await getAuthSession(req))?.user?.id;
@@ -14,7 +14,7 @@ export default async function handler(req:Request<{id:string}>,res:Response) {
     SET gm.last_read_message_id=GREATEST(gm.last_read_message_id,m.id)
     WHERE gm.group_id=${room} AND gm.user_id=${me} AND gm.left_at IS NULL
       AND m.id=${through} AND m.id>gm.history_after_id AND m.created_at>=gm.history_visible_from
-      AND ${unblockedPair(me, sql`m.sender_id`)}`);
+      AND ${visibleGroupAuthor(me, sql`m.sender_id`)}`);
   if (!result.affectedRows) {
     const [rows] = await db.execute(sql`SELECT 1 FROM group_members WHERE group_id=${room}
       AND user_id=${me} AND left_at IS NULL AND last_read_message_id>=${through}`);

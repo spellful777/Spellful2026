@@ -1,3 +1,4 @@
+import {productCount} from '@/server/lib/peer-metrics.js';
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
@@ -40,6 +41,7 @@ export function resolveRequest(decision: 'accepted' | 'declined' | 'dismiss') {
     if ('error' in result) return res.status(result.status).json({ error: result.error });
     fanoutToUser(request.recipientId, { type: 'request_update', payload: { conversationId, status } });
     if (status === 'accepted') fanoutToUser(request.requesterId, { type: 'request_update', payload: { conversationId, status } });
+    if(status==='accepted')productCount(me,'dm_request_accepted','inbox');
     res.json({ ok: true, conversationId });
   };
 }

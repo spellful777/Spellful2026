@@ -1,3 +1,5 @@
+import { PeerSafety } from '@/components/PeerSafety';
+import type { PeerAction } from '@/lib/peer-safety';
 import { DEFAULT_AVATARS, findDefaultAvatar, profileAvatar } from '@/lib/default-avatars';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import AvatarUpload from '@/components/AvatarUpload';
@@ -114,6 +116,7 @@ type Playlist = {
 };
 
 type GuestbookEntry = {
+  authorId: string;
   id: number; text: string; moderationState: string; createdAt: string;
   authorUsername: string | null; authorImage: string | null;
 };
@@ -297,6 +300,9 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   const [guestbookApproval, setGuestbookApproval] = useState(true);
   const [guestbookEntries, setGuestbookEntries] = useState<GuestbookEntry[]>([]);
   const [guestbookLoading, setGuestbookLoading] = useState(false);
+  const [guestbookBusy, setGuestbookBusy] = useState(false);
+  const [guestbookError, setGuestbookError] = useState('');
+  const [guestbookReload, setGuestbookReload] = useState(0);
 
   // Milestones
   const [milestones, setMilestones] = useState<Milestone[]>([]);
@@ -380,26 +386,33 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   // ── Load guestbook ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!session?.user?.id) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function read(path: string) {
+      const response = await fetch('/api/profile/guestbook/' + path, {credentials:'include', signal, cache:'no-store'});
+      if (!response.ok) throw Error();
+      return response.json();
+    }
+    function safetyChanged(event: Event) {
+      const { action, userId } = (event as CustomEvent<PeerAction>).detail;
+      if (action === 'hide' || action === 'block') setGuestbookEntries(old => old.filter(row => row.authorId !== userId));
+      setGuestbookReload(v => v + 1);
+    }
+    window.addEventListener('spellful:peer-safety', safetyChanged);
     setGuestbookLoading(true);
-    Promise.all([
-      fetch('/api/profile/guestbook/settings', { credentials: 'include' }).then(r => r.json()),
-      fetch('/api/profile/guestbook/entries', { credentials: 'include' }).then(r => r.json()),
-    ])
-      .then(([sd, ed]: [
-        { settings?: { enabled: number; allowedSubmitters: string; visibility: string; requireApproval: number } },
-        { entries?: GuestbookEntry[] }
-      ]) => {
-        if (sd.settings) {
-          setGuestbookEnabled(!!sd.settings.enabled);
-          setGuestbookSubmitters(sd.settings.allowedSubmitters ?? 'coven');
-          setGuestbookVis(sd.settings.visibility ?? 'coven');
-          setGuestbookApproval(!!sd.settings.requireApproval);
-        }
-        if (ed.entries) setGuestbookEntries(ed.entries);
-      })
-      .catch(() => {})
-      .finally(() => setGuestbookLoading(false));
-  }, [session?.user?.id]);
+    setGuestbookEntries([]); setGuestbookError('');
+    Promise.all([read('settings'), read('entries')]).then(([sd, ed]) => {
+      if (signal.aborted) return;
+      if (!sd.settings || !Array.isArray(ed.entries)) throw Error();
+      setGuestbookEnabled(!!sd.settings.enabled);
+      setGuestbookSubmitters(sd.settings.allowedSubmitters === 'members' ? 'everyone' : sd.settings.allowedSubmitters ?? 'coven');
+      setGuestbookVis(sd.settings.visibility ?? 'coven');
+      setGuestbookApproval(!!sd.settings.requireApproval);
+      setGuestbookEntries(ed.entries);
+    }).catch(() => { if (!signal.aborted) setGuestbookError('Could not load your guestbook.'); })
+      .finally(() => { if (!signal.aborted) setGuestbookLoading(false); });
+    return () => { controller.abort(); window.removeEventListener('spellful:peer-safety', safetyChanged); };
+  }, [session?.user?.id, guestbookReload]);
 
   // ── Load milestones ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -541,28 +554,37 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   }
 
   // ── Guestbook helpers ──────────────────────────────────────────────────────
-  async function saveGuestbookSettings(updates: { enabled?: boolean; allowedSubmitters?: string; visibility?: string; requireApproval?: boolean }) {
-    await fetch('/api/profile/guestbook/settings', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({
-        ...(updates.enabled !== undefined ? { enabled: updates.enabled ? 1 : 0 } : {}),
-        ...(updates.allowedSubmitters !== undefined ? { allowedSubmitters: updates.allowedSubmitters } : {}),
-        ...(updates.visibility !== undefined ? { visibility: updates.visibility } : {}),
-        ...(updates.requireApproval !== undefined ? { requireApproval: updates.requireApproval ? 1 : 0 } : {}),
-      }),
-    });
+  async function updateGuestbook(path: string, method: string, body?: object) {
+    if (guestbookBusy) return false;
+    setGuestbookBusy(true); setGuestbookError('');
+    try {
+      const response = await fetch('/api/profile/guestbook/' + path, {
+        method, headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: body && JSON.stringify(body),
+      });
+      if (!response.ok || !(await response.json()).ok) throw Error();
+      return true;
+    } catch {
+      setGuestbookError('The change was not confirmed. Please retry.');
+      return false;
+    } finally { setGuestbookBusy(false); }
+  }
+
+  async function saveGuestbookSettings(updates: { enabled?: number; allowedSubmitters?: string; visibility?: string; requireApproval?: number }) {
+    if (!await updateGuestbook('settings', 'PUT', updates)) return;
+    if (updates.enabled !== undefined) setGuestbookEnabled(!!updates.enabled);
+    if (updates.allowedSubmitters) setGuestbookSubmitters(updates.allowedSubmitters);
+    if (updates.visibility) setGuestbookVis(updates.visibility);
+    if (updates.requireApproval !== undefined) setGuestbookApproval(!!updates.requireApproval);
   }
 
   async function moderateEntry(id: number, state: string) {
-    await fetch(`/api/profile/guestbook/entries/${id}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ moderationState: state }),
-    });
+    if (!await updateGuestbook('entries/' + id, 'PATCH', {moderationState: state})) return;
     setGuestbookEntries(prev => prev.map(e => e.id === id ? { ...e, moderationState: state } : e));
   }
 
   async function deleteEntry(id: number) {
-    await fetch(`/api/profile/guestbook/entries/${id}`, { method: 'DELETE', credentials: 'include' });
+    if (!await updateGuestbook('entries/' + id, 'DELETE')) return;
     setGuestbookEntries(prev => prev.filter(e => e.id !== id));
   }
 
@@ -712,6 +734,13 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
         if (presetChanged) void refetch();
         setSaved(true);
         setOriginal(form);
+        if (location.state?.firstWeekProfile === true) {
+          const progress = await fetch('/api/dashboard/preferences', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+            body: JSON.stringify({ profileSaved: true }),
+          }).catch(() => null);
+          if (!progress?.ok) setError('Your profile was saved. First-week progress could not be updated.');
+        }
       }
       else setError(data.error ?? 'Couldn’t save your profile changes. Please try again.');
     } catch { setError('Couldn’t save your profile changes. Please try again.'); }
@@ -1557,7 +1586,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                             <SelectContent>
                               <SelectItem value="open">Everyone</SelectItem>
                               <SelectItem value="requests">Requests required</SelectItem>
-                              <SelectItem value="coven">Coven only</SelectItem>
+                              <SelectItem value="mutuals">Mutual followers only</SelectItem>
+                              <SelectItem value="coven">Coven connections only</SelectItem>
                               <SelectItem value="nobody">No one</SelectItem>
                             </SelectContent>
                           </Select>
@@ -1715,14 +1745,16 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                   </Collapsible>
 
                   <Collapsible title="Guestbook">
+                    {guestbookError && <p role="alert">{guestbookError} <button type="button" className="underline" onClick={() => setGuestbookReload(v => v + 1)}>Reload guestbook</button></p>}
                     {guestbookLoading ? (
                       <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Loading…</p>
                     ) : (
-                      <div className="space-y-3">
+                      <fieldset className="space-y-3" disabled={guestbookBusy || guestbookError === 'Could not load your guestbook.'}>
                         <div className="flex items-center justify-between">
                           <span className="text-sm" style={{ color: 'hsl(var(--foreground))' }}>Enable guestbook</span>
                           <button
-                            onClick={() => { const v = !guestbookEnabled; setGuestbookEnabled(v); void saveGuestbookSettings({ enabled: v }); }}
+                            aria-label="Enable guestbook" aria-pressed={guestbookEnabled}
+                            onClick={() => void saveGuestbookSettings({enabled: guestbookEnabled ? 0 : 1})}
                             className="text-xs px-3 py-1 rounded-full border transition-all"
                             style={{
                               borderColor: guestbookEnabled ? accent : 'hsl(var(--border))',
@@ -1736,21 +1768,21 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                         {guestbookEnabled && (
                           <>
                             <Field label="Who can leave messages">
-                              <Select value={guestbookSubmitters} onValueChange={v => { setGuestbookSubmitters(v); void saveGuestbookSettings({ allowedSubmitters: v }); }}>
+                              <Select value={guestbookSubmitters} onValueChange={v => void saveGuestbookSettings({allowedSubmitters: v})}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="public">Anyone</SelectItem>
-                                  <SelectItem value="members">Members</SelectItem>
+                                  <SelectItem value="everyone">All signed-in members</SelectItem>
+                                  <SelectItem value="nobody">Nobody</SelectItem>
                                   <SelectItem value="coven">Coven only</SelectItem>
                                 </SelectContent>
                               </Select>
                             </Field>
                             <Field label="Who can see entries">
-                              <Select value={guestbookVis} onValueChange={v => { setGuestbookVis(v); void saveGuestbookSettings({ visibility: v }); }}>
+                              <Select value={guestbookVis} onValueChange={v => void saveGuestbookSettings({visibility: v})}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="public">Public</SelectItem>
-                                  <SelectItem value="members">Members</SelectItem>
+                                  <SelectItem value="private">Only me</SelectItem>
                                   <SelectItem value="coven">Coven only</SelectItem>
                                 </SelectContent>
                               </Select>
@@ -1758,7 +1790,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                             <div className="flex items-center justify-between">
                               <span className="text-sm" style={{ color: 'hsl(var(--foreground))' }}>Require approval</span>
                               <button
-                                onClick={() => { const v = !guestbookApproval; setGuestbookApproval(v); void saveGuestbookSettings({ requireApproval: v }); }}
+                                aria-label="Require approval" aria-pressed={guestbookApproval}
+                                onClick={() => void saveGuestbookSettings({requireApproval: guestbookApproval ? 0 : 1})}
                                 className="text-xs px-3 py-1 rounded-full border transition-all"
                                 style={{
                                   borderColor: guestbookApproval ? accent : 'hsl(var(--border))',
@@ -1775,7 +1808,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                                 {guestbookEntries.map(e => (
                                   <div key={e.id} className="p-2.5 rounded-lg space-y-1.5" style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
                                     <p className="text-xs" style={{ color: 'hsl(var(--foreground))' }}>{e.text}</p>
-                                    <div className="flex items-center justify-between gap-2">
+                                    <PeerSafety userId={e.authorId} targetType="guestbook" targetId={e.id} />
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                       <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>@{e.authorUsername ?? 'anonymous'} · {e.moderationState}</span>
                                       <div className="flex gap-1.5">
                                         {e.moderationState === 'pending' && (
@@ -1784,7 +1818,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                                             <button onClick={() => void moderateEntry(e.id, 'rejected')} className="text-xs px-2 py-0.5 rounded-full text-destructive" style={{ background: 'hsl(var(--destructive) / 0.1)' }}>Reject</button>
                                           </>
                                         )}
-                                        <button onClick={() => void deleteEntry(e.id)} className="text-destructive opacity-60 hover:opacity-100"><Trash2 className="w-3 h-3" /></button>
+                                        <button aria-label="Delete guestbook note" onClick={() => void deleteEntry(e.id)} className="text-destructive opacity-60 hover:opacity-100"><Trash2 className="w-3 h-3" /></button>
                                       </div>
                                     </div>
                                   </div>
@@ -1793,7 +1827,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                             )}
                           </>
                         )}
-                      </div>
+                      </fieldset>
                     )}
                   </Collapsible>
 

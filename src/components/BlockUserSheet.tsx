@@ -1,3 +1,4 @@
+import { notifyPeerSafety } from '@/lib/peer-safety';
 /**
  * BlockUserSheet — discreet confirmation sheet for blocking a member.
  * Never uses confrontational language. Never notifies the blocked member.
@@ -42,6 +43,7 @@ export function BlockUserSheet({ open, onOpenChange, displayName, userId, onBloc
       setLoading(false);
     }
     onOpenChange(false);
+    notifyPeerSafety({userId,action:'block'});
     onBlocked?.();
   }
 

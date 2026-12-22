@@ -271,3 +271,28 @@ describe('Member inbox controls', () => {
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({ recipientId: 'hexley' });
   });
 });
+
+it('offers safety on a received group message and removes a hidden peer without dropping a draft', async () => {
+  const normal = fetchMock.getMockImplementation()!;
+  let hidden = false;
+  fetchMock.mockImplementation(async (input, options) => {
+    const url = String(input);
+    if (url === '/api/groups') return Response.json({ groups:[{ id:3, name:'Test circle', memberCount:2 }] });
+    if (url === '/api/groups/3/messages') return Response.json({ messages:hidden ? [] : [
+      { ...message, groupId:3, systemMessage:null, content:'Received in a group' },
+    ] });
+    if (url === '/api/groups/3/members') return Response.json({ members:[] });
+    if (url === '/api/community/hides') { hidden = true; return Response.json({ hidden:true }); }
+    return normal(input, options);
+  });
+  show('?group=3');
+  const field = await screen.findByRole('textbox', {name:'Message the group'});
+  fireEvent.change(field,{target:{value:'Unsent group draft'}});
+  fireEvent.click(await screen.findByRole('button',{name:'Safety options for this message'}));
+  expect(await screen.findByRole('button',{name:'Report message'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Hide member'}));
+  fireEvent.click(await screen.findByRole('button',{name:/confirm hide|hide member/i}));
+  await waitFor(()=>expect(screen.queryByText('Received in a group')).not.toBeInTheDocument());
+  expect(hidden).toBe(true);
+  expect(screen.getByRole('textbox',{name:'Message the group'})).toHaveValue('Unsent group draft');
+});

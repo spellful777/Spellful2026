@@ -28,6 +28,9 @@ beforeEach(() => {
     PRAGMA foreign_keys = ON;
     CREATE TABLE user (id TEXT PRIMARY KEY, deletion_requested_at TEXT);
     CREATE TABLE session (user_id TEXT);
+    CREATE TABLE group_conversations(id INTEGER PRIMARY KEY, created_by TEXT REFERENCES user(id) ON DELETE CASCADE);
+    CREATE TABLE group_members(group_id INTEGER, user_id TEXT REFERENCES user(id) ON DELETE CASCADE,
+      role TEXT, joined_at TEXT, left_at TEXT);
     CREATE TABLE push_subscriptions (user_id TEXT);
     CREATE TABLE conversations(id integer, participant1_id text, participant2_id text);
     CREATE TABLE messages(id integer, conversation_id integer);
@@ -122,4 +125,16 @@ it('rolls back removals when a required audit record fails', async () => {
   expect(count('messages')).toBe(2);
   expect(count('message_reports')).toBe(3);
   expect(count('audit_events')).toBe(0);
+});
+
+it('transfers the creator FK and admin role before purging, preferring remaining active members', async () => {
+  store.exec(`
+    INSERT INTO group_conversations VALUES(1,'expired');
+    INSERT INTO group_members VALUES (1,'expired','admin','2026-01-01',NULL),
+      (1,'recent','member','2026-01-03',NULL), (1,'canceled','member','2026-01-04',NULL);
+  `);
+  await runDeletionPurge();
+  expect(store.prepare('SELECT created_by FROM group_conversations WHERE id=1').get()?.created_by).toBe('canceled');
+  expect(store.prepare("SELECT user_id FROM group_members WHERE role='admin'").all()).toEqual([{user_id:'canceled'}]);
+  expect(console.error).not.toHaveBeenCalled();
 });

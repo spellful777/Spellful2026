@@ -1,3 +1,4 @@
+import {productCount} from '@/server/lib/peer-metrics.js';
 import type { Request, Response } from 'express';
 import { sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
@@ -16,6 +17,10 @@ export default async function handler(req: Request<{ id:string }>,res:Response) 
   if (denial) return res.status(403).json({error:denial});
   const groupId=await db.transaction(async tx=>{
     await tx.execute(sql`SELECT id FROM user WHERE id=${me} FOR UPDATE`);
+    // Lock the same room as leave/invite before rechecking invitation state.
+    await tx.execute(sql`SELECT id FROM group_conversations WHERE id=(
+      SELECT group_id FROM group_invitations WHERE id=${id} AND invitee_id=${me}
+    ) FOR UPDATE`);
     const [invitations]=await tx.execute(sql`SELECT gi.group_id,gc.history_policy FROM group_invitations gi
       JOIN group_conversations gc ON gc.id=gi.group_id
       WHERE gi.id=${id} AND ${usableInvitation(me)} FOR UPDATE`);
@@ -43,5 +48,6 @@ export default async function handler(req: Request<{ id:string }>,res:Response) 
     return room;
   });
   if (!groupId) return res.status(409).json({error:'Invitation unavailable or group limit reached.'});
+  productCount(me,'membership_joined','group');
   return res.json({ok:true,groupId});
 }

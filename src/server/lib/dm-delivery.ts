@@ -1,3 +1,4 @@
+import {delivered} from '@/server/lib/peer-metrics.js';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { messages } from '@/server/db/schema.js';
@@ -30,7 +31,7 @@ export async function deliverDm(me: string, conversationId: number, options: Sen
   const { draftId, card, sendDraft } = options;
   const idempotencyKey = sendDraft ? `draft-send:${draftId}` : options.idempotencyKey;
   if (draftId != null && (!Number.isSafeInteger(draftId) || draftId <= 0)) return invalid;
-  if (idempotencyKey != null && (typeof idempotencyKey !== 'string' || !idempotencyKey || idempotencyKey.length > 128 || (!sendDraft && idempotencyKey.startsWith('draft-send:')))) return invalid;
+  if (idempotencyKey != null && (typeof idempotencyKey !== 'string' || !idempotencyKey || idempotencyKey.length > 128 || (!sendDraft && /^(?:draft-send:|autosave$)/i.test(idempotencyKey)))) return invalid;
 
   const result = await db.transaction<DmError | RetryConfirmation | CommittedMessage>(async tx => {
     // Serialize duplicate detection, first-contact requests, and consuming a saved draft.
@@ -38,9 +39,12 @@ export async function deliverDm(me: string, conversationId: number, options: Sen
     const ctx = await threadAccess(me, conversationId, 'owner', tx);
     if ('error' in ctx) return ctx;
     if (ctx.sendPolicy === 'deny') return { status: 403, error: 'This member is not accepting messages.' };
-    if (idempotencyKey) {
+    if (idempotencyKey || draftId) {
+      // A second tab may use a different retry key or use Send now for the
+      // same draft. Never republish a committed send after it was removed.
       const [rows] = await tx.execute(sql`SELECT id FROM messages WHERE conversation_id = ${conversationId}
-        AND sender_id = ${me} AND idempotency_key = ${idempotencyKey} AND status = 'sent' LIMIT 1`);
+        AND sender_id = ${me} AND (idempotency_key = ${idempotencyKey ?? null}
+          OR source_draft_id = ${draftId ?? null}) LIMIT 1`);
       const duplicate = selectRows<{ id: number }>(rows)[0];
       if (duplicate) return { id: duplicate.id, duplicate: true };
     }
@@ -68,8 +72,8 @@ export async function deliverDm(me: string, conversationId: number, options: Sen
         VALUES (${conversationId}, ${me}, ${ctx.peer}, 'pending')`);
     }
     const [inserted] = await tx.execute(sql`
-      INSERT INTO messages (conversation_id, sender_id, ciphertext, iv, status, reply_to_id, idempotency_key, system_message)
-      VALUES (${conversationId}, ${me}, ${ciphertext ?? ''}, ${iv ?? ''}, 'sent', ${replyToId ?? null}, ${idempotencyKey ?? null}, ${card ?? null})
+      INSERT INTO messages (conversation_id, sender_id, ciphertext, iv, status, reply_to_id, idempotency_key, system_message, source_draft_id)
+      VALUES (${conversationId}, ${me}, ${ciphertext ?? ''}, ${iv ?? ''}, 'sent', ${replyToId ?? null}, ${idempotencyKey ?? null}, ${card ?? null}, ${draftId ?? null})
     `);
     if (draftId) await tx.delete(messages).where(and(
       eq(messages.conversationId, conversationId), eq(messages.senderId, me),
@@ -83,6 +87,7 @@ export async function deliverDm(me: string, conversationId: number, options: Sen
   });
   if ('error' in result || 'duplicate' in result) return result;
   const { id, peer, pending } = result;
+  delivered(me,peer,conversationId,id,pending);
   if (pending) {
     fanoutToUser(peer, { type: 'request_update', payload: { conversationId, status: 'pending' } });
   } else {

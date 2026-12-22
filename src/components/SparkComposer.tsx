@@ -57,7 +57,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const { post: original, loading: originalLoading, error: originalError, reload: reloadOriginal } = usePostDetail(quotedPostId ?? null, session?.user.id);
   const replyParam = readingId ? 0 : feedQuote?.reply ?? Number(params.get('quoteReply'));
   const quotedReplyId = Number.isSafeInteger(replyParam) && replyParam > 0 ? replyParam : undefined;
-  const { replies, loading: repliesLoading, error: repliesError, reload: reloadReplies } = useReplies(quotedReplyId ? quotedPostId ?? null : null, 'chrono', session?.user.id);
+  const { replies, loading: repliesLoading, error: repliesError, reload: reloadReplies } = useReplies(quotedReplyId ? quotedPostId ?? null : null, 'chrono', session?.user.id, quotedReplyId);
   const quotedReply = replies.find(item => item.id === quotedReplyId);
   const recipient = quotedReply?.parentId ? replies.find(item => item.id === quotedReply.parentId)?.authorUsername : original?.authorUsername;
   const quoteLoading = !!quotedPostId && (originalLoading || (!!quotedReplyId && repliesLoading));
@@ -103,7 +103,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     } catch { /* Editing remains available if storage is disabled. */ }
   }, [draftKey, baseKey, isPending, session?.user.id, readingId, readingReady, sourceReading]);
   function saveDraft() {
-    if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,postLocation,audience,policy,reshareChoice,destination,topic,includeMeanings,media:attachments.uploads.filter(u=>u.state==='ready').map(u=>({id:u.id,kind:u.kind,name:u.file.name}))})); } catch { /* optional storage */ }
+    if (draftKey) try { sessionStorage.setItem(draftKey, JSON.stringify({text,postLocation,audience,policy,reshareChoice,destination,topic,includeMeanings,media:attachments.uploads.filter(u=>u.state==='ready').map(u=>({id:u.id,kind:u.kind,name:u.file.name,description:u.description}))})); } catch { /* optional storage */ }
   }
   useEffect(() => { window.addEventListener('pagehide',saveDraft); return () => window.removeEventListener('pagehide',saveDraft); }, [draftKey,text,postLocation,audience,policy,reshareChoice,destination,topic,includeMeanings,attachments.uploads]);
   // Router links can leave the feed without a pagehide (or an explicit close).
@@ -175,7 +175,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       const response = await fetch('/api/community/posts', {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, postLocation: postLocation.trim() || undefined, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
+        body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, postLocation: postLocation.trim() || undefined, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id), mediaDescriptions: attachments.uploads.some(file => file.description) ? attachments.uploads.map(file => file.description || '') : undefined }),
       });
       const result = await response.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean; publiclyVisible?: boolean };
       if (response.status === 401 && readingId) {

@@ -1,3 +1,4 @@
+import { handOverGroupsBeforePurge } from './group-handover.js';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { selectRows } from '@/server/db/select-rows';
@@ -21,6 +22,7 @@ export async function runDeletionPurge(): Promise<void> {
         const deleted = await db.transaction(async tx => {
           const [current] = await tx.execute(sql`SELECT id FROM \`user\` WHERE id = ${id} AND ${expired} FOR UPDATE`);
           if (!selectRows(current).length) return false;
+          await handOverGroupsBeforePurge(tx, id);
           await tx.execute(sql`DELETE FROM session WHERE user_id = ${id}`);
           await tx.execute(sql`DELETE FROM push_subscriptions WHERE user_id = ${id}`);
           // Match the declared cascade policy even on older installs missing

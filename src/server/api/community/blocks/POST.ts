@@ -1,3 +1,4 @@
+import {safetyCount} from '@/server/lib/peer-metrics.js';
 /**
  * POST /api/community/blocks
  * Block a user. Idempotent — safe to call if already blocked.
@@ -43,9 +44,10 @@ export default async function handler(req: Request, res: Response) {
         and(eq(messageRequests.requesterId, userId), eq(messageRequests.recipientId, myId)),
       ),
     ));
-    return threads;
+    return {threads,created:!existing};
   });
-  for (const { id } of result) {
+  if(result.created)safetyCount('block_saved','profile');
+  for (const { id } of result.threads) {
     // Only invalidate the thread. Do not disclose which participant blocked the other.
     for (const viewer of [myId, userId]) {
       fanoutToUser(viewer, { type: 'message_update', payload: { conversationId: id, messageId: 0, action: 'clear' } });

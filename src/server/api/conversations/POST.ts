@@ -4,6 +4,7 @@ import { db } from '@/server/db/client.js';
 import { conversations, user, covenConnections, messageRequests, messagingPrivacySettings } from '@/server/db/schema.js';
 import { and, eq, or, isNull, sql } from 'drizzle-orm';
 import { unblockedPair } from '@/server/lib/message-alert-policy.js';
+import { mutualFollowers } from '@/server/lib/dm-visibility.js';
 import { contactPolicy, inboxPermission } from '@/server/lib/dm-permissions.js';
 import { messagingDenial } from '@/server/lib/messaging-enforcement.js';
 
@@ -20,6 +21,7 @@ export default async function handler(req: Request, res: Response) {
     // A consistent lock order prevents duplicate first conversations from simultaneous starts.
     await tx.execute(sql`SELECT id FROM user WHERE id IN (${first},${second}) ORDER BY id FOR UPDATE`);
     const [member] = await tx.select({
+      mutual: mutualFollowers(me, recipient),
       id: user.id, account: user.messagePermission, inbox: messagingPrivacySettings.whoCanMessage,
     }).from(user).leftJoin(messagingPrivacySettings, eq(messagingPrivacySettings.userId, user.id))
       .where(and(eq(user.id, recipient), isNull(user.deletionRequestedAt), unblockedPair(me, sql`${user.id}`))).limit(1);
@@ -29,7 +31,7 @@ export default async function handler(req: Request, res: Response) {
       or(and(eq(covenConnections.requesterId, first), eq(covenConnections.receiverId, second)),
         and(eq(covenConnections.requesterId, second), eq(covenConnections.receiverId, first))),
     )).limit(1);
-    const policy = contactPolicy(inboxPermission(member.account, member.inbox), !!connected);
+    const policy = contactPolicy(inboxPermission(member.account, member.inbox), !!connected, !!Number(member.mutual));
     if (policy === 'deny') return null;
     const [existing] = await tx.select({ id: conversations.id, requestStatus: messageRequests.status })
       .from(conversations).leftJoin(messageRequests, eq(messageRequests.conversationId, conversations.id))

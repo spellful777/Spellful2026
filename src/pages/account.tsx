@@ -1743,7 +1743,8 @@ export default function AccountPage() {
                     {([
                       { value: 'open', label: 'Everyone', desc: 'Anyone can message you directly' },
                       { value: 'requests', label: 'Requests required', desc: 'New non-Coven contacts go to requests' },
-                      { value: 'coven', label: 'My Coven', desc: 'Only Coven members can message you' },
+                      { value: 'mutuals', label: 'Mutual followers', desc: 'You must both follow each other' },
+                      { value: 'coven', label: 'My Coven', desc: 'Only accepted Coven connections can message you' },
                       { value: 'nobody', label: 'Nobody', desc: 'No new messages accepted' },
                     ] as const).map(({ value, label, desc }) => (
                       <button

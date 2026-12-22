@@ -11,7 +11,7 @@ import { db } from '../db/client.js';
 import { pushSubscriptions } from '../db/schema.js';
 import { and, eq, sql } from 'drizzle-orm';
 import { messagingConfig } from './messaging-enforcement.js';
-import { messageAlertsAllowed, unblockedPair } from './message-alert-policy.js';
+import { messageAlertsAllowed, unblockedPair, visibleGroupAuthor } from './message-alert-policy.js';
 import { getSecret } from '#airo/secrets';
 import type webpushType from 'web-push';
 
@@ -72,8 +72,8 @@ async function deliverPush(userId: string, payload: PushPayload): Promise<PushSe
   const { conversationId, groupId, senderId } = payload;
   const eligible = conversationId || groupId
     ? and(messageAlertsAllowed,
-        payload.request && senderId ? pendingRequestAllowed(userId, sql`${senderId}`) : undefined,
-        senderId ? unblockedPair(userId, sql`${senderId}`) : sql`0=1`,
+        conversationId && senderId ? pendingRequestAllowed(userId, sql`${senderId}`) : undefined,
+        senderId ? (groupId ? visibleGroupAuthor : unblockedPair)(userId, sql`${senderId}`) : sql`0=1`,
         conversationId
           ? sql`NOT EXISTS (SELECT 1 FROM conversation_user_state s
               WHERE s.user_id = recipient.id AND s.conversation_id = ${conversationId} AND (s.is_muted=1 OR s.is_hidden=1))

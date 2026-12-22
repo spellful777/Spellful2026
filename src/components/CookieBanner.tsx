@@ -49,7 +49,7 @@ export default function CookieBanner() {
         <div className="flex-1">
           <h2 className="mb-1 font-semibold">Optional website analytics</h2>
           <p id="cookie-banner-description" className="text-sm text-muted-foreground">
-            We use essential cookies for sign-in. May we use Airo analytics to count visits to selected public pages?
+            We use essential cookies for sign-in. May we use Airo to count selected public page visits and Spellful to measure discovery and first connections for 14 days after verification? Spellful uses a temporary account flag and sends only counts to its dashboard.
             You can change your choice in the <a href="/privacy" className="underline">privacy notice</a>.
           </p>
           {error && <p role="status" className="mt-2 text-sm">Couldn’t save your choice. Analytics remain off.</p>}

@@ -1,6 +1,7 @@
+import {analyticsKey} from '@/lib/web-analytics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const CONSENT_KEY = 'c2_analytics_consent';
+const CONSENT_KEY = analyticsKey;
 
 describe('analytics-consent', () => {
   beforeEach(() => {

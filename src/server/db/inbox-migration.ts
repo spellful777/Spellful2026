@@ -3,6 +3,7 @@ import type { Connection, RowDataPacket } from 'mysql2/promise';
 // CREATE TABLE IF NOT EXISTS does not repair older Drizzle installations.
 // Only enforce keys used by the current inbox. Leave legacy DM drafts alone.
 const inboxKeys: [string, string, string[]][] = [
+  ['messages','uq_dm_draft_send',['conversation_id','sender_id','source_draft_id']],
   ['message_requests', 'uq_msg_req', ['conversation_id']],
   ['group_members', 'uq_gm_group_user', ['group_id', 'user_id']],
   ['group_invitations', 'uq_gi_group_invitee', ['group_id', 'invitee_id']],
@@ -79,6 +80,11 @@ export async function ensureInboxSchema(conn: Connection) {
     if (missing.length) await conn.execute(`ALTER TABLE messages ${missing.join(', ')}`);
     if (!has('group_messages', 'idempotency_key')) {
       await conn.execute('ALTER TABLE group_messages ADD COLUMN idempotency_key VARCHAR(128) NULL');
+    }
+    // Both audience columns are VARCHAR(20). Mutual followers is an opt-in
+    // value, so existing permission rows must never be rewritten on startup.
+    if (!has('messages','source_draft_id')) {
+      await conn.execute(`ALTER TABLE messages ADD COLUMN source_draft_id INT NULL`);
     }
     if (!has('community_notifications','message')) {
       await conn.execute('ALTER TABLE community_notifications ADD COLUMN message TEXT NULL');

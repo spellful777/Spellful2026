@@ -1,3 +1,5 @@
+import { GUESTBOOK_LIMIT, validGuestbookText, maySignGuestbook } from '@/lib/guestbook.js';
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { profileAudience } from '@/server/lib/profile-audience.js';
 /**
  * POST /api/profile/:username/guestbook
@@ -7,9 +9,9 @@ import { profileAudience } from '@/server/lib/profile-audience.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import {
-  user, profileGuestbookSettings, profileGuestbookEntries, profileGuestbookBans, covenConnections,
+  user, profileGuestbookSettings, profileGuestbookEntries, profileGuestbookBans,
 } from '@/server/db/schema.js';
-import { eq, and, or, gte, count } from 'drizzle-orm';
+import { eq, and, gte, count } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 const RATE_LIMIT = 3;
@@ -19,6 +21,10 @@ export default async function handler(req: Request<{ username: string }>, res: R
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
   const session = await getAuthSession(req);
   if (!session) return res.status(401).json({ error: 'Unauthorized' });
+
+  const text = req.body?.text;
+  if (!validGuestbookText(text)) return res.status(400).json({ error: `Write a note of 1–${GUESTBOOK_LIMIT} characters.` });
+  if (blockedText(text)) return res.status(422).json({ error: filterMessage });
 
   const normalized = req.params.username.toLowerCase();
   const [profileUser] = await db.select({ id: user.id, profileVisibility: user.profileVisibility, sections: user.profileSections }).from(user)
@@ -38,21 +44,8 @@ export default async function handler(req: Request<{ username: string }>, res: R
   const [settings] = await db.select().from(profileGuestbookSettings)
     .where(eq(profileGuestbookSettings.userId, profileUser.id));
   if (!settings?.enabled || !access.allows(settings.visibility ?? 'coven')) return res.status(403).json({ error: 'Guestbook is not open' });
-  if (settings.allowedSubmitters === 'nobody') return res.status(403).json({ error: 'Guestbook is not open' });
-
-  // Coven check if required
-  if (settings.allowedSubmitters === 'coven') {
-    const [conn] = await db.select({ id: covenConnections.id })
-      .from(covenConnections)
-      .where(and(
-        or(
-          and(eq(covenConnections.requesterId, session.user.id), eq(covenConnections.receiverId, profileUser.id)),
-          and(eq(covenConnections.requesterId, profileUser.id), eq(covenConnections.receiverId, session.user.id)),
-        ),
-        eq(covenConnections.status, 'accepted'),
-      )).limit(1);
-    if (!conn) return res.status(403).json({ error: 'Only Coven members may sign this guestbook' });
-  }
+  if (!maySignGuestbook(settings.allowedSubmitters, access.coven))
+    return res.status(403).json({ error: 'Guestbook is not open' });
 
   // Ban check
   const [ban] = await db.select({ id: profileGuestbookBans.id }).from(profileGuestbookBans)
@@ -74,15 +67,12 @@ export default async function handler(req: Request<{ username: string }>, res: R
     return res.status(429).json({ error: 'Rate limit reached — try again later' });
   }
 
-  const { text } = req.body as { text: string };
-  if (!text?.trim()) return res.status(400).json({ error: 'text is required' });
-
   const state = settings.requireApproval ? 'pending' : 'approved';
 
   const [result] = await db.insert(profileGuestbookEntries).values({
     profileUserId: profileUser.id,
     authorUserId: session.user.id,
-    text: text.trim().slice(0, 300),
+    text: text.trim(),
     moderationState: state,
   });
 

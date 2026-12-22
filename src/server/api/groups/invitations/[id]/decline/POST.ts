@@ -9,8 +9,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!session?.user?.id) { res.status(401).json({ error: 'Unauthorized' }); return; }
   if (!db) { res.status(503).json({ error: 'Database unavailable' }); return; }
   const userId = session.user.id;
-  const invitationId = parseInt(req.params.id, 10);
-  if (isNaN(invitationId)) { res.status(400).json({ error: 'Invalid invitation id' }); return; }
+  const invitationId = Number(req.params.id);
+  if (!Number.isSafeInteger(invitationId) || invitationId <= 0) { res.status(400).json({ error: 'Invalid invitation id' }); return; }
 
   const [changed] = await db.execute(sql`
     UPDATE group_invitations SET status = 'declined', updated_at = NOW()

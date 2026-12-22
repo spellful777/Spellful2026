@@ -1,3 +1,4 @@
+import { ensurePeerSchema } from './peer-migration.js';
 import { ensureInboxSchema } from './inbox-migration.js';
 import { ensureConversationStateKey } from './conversation-state.js';
 import { initializeCommunityHelp } from './community-help.mjs';
@@ -1867,6 +1868,7 @@ export async function runStartupMigration(): Promise<boolean> {
       console.error(JSON.stringify({ event: 'startup.migration.platform_settings.error', msg: msg.slice(0, 120) }));
     }
     await ensureInboxSchema(conn);
+    await ensurePeerSchema(conn);
     // Some older table creation steps are best effort. Check the actual
     // columns required by the permission and moderation paths before opening.
     await conn.query(`SELECT p.who_can_message, p.group_invite_permission, p.notification_preview,

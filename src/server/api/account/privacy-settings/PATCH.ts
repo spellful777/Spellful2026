@@ -12,7 +12,7 @@ import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 type VisibilityLevel = 'public' | 'coven' | 'private';
-type MessagePermission = 'open' | 'requests' | 'everyone' | 'coven' | 'nobody';
+type MessagePermission = 'open' | 'requests' | 'mutuals' | 'everyone' | 'coven' | 'nobody';
 
 interface PrivacyUpdate {
   profileVisibility?: VisibilityLevel;

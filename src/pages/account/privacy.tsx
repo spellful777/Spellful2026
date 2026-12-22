@@ -22,7 +22,7 @@ interface PrivacySettings {
   hideOnlineStatus: boolean;
   shareLikesWithCoven: boolean;
   shareFollowing: boolean;
-  messagePermission: 'open' | 'requests' | 'coven' | 'nobody';
+  messagePermission: 'open' | 'requests' | 'mutuals' | 'coven' | 'nobody';
   birthdayVisibility: 'public' | 'coven' | 'private';
   shareBirthdayInFeed: boolean;
   guestbookEnabled: boolean;
@@ -36,7 +36,7 @@ interface PrivacySettings {
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 type VisLevel = 'public' | 'coven' | 'private';
-type MsgPerm = 'open' | 'requests' | 'coven' | 'nobody';
+type MsgPerm = 'open' | 'requests' | 'mutuals' | 'coven' | 'nobody';
 
 // ─── Shared style constants ───────────────────────────────────────────────────
 const iconBoxStyle: React.CSSProperties = { background: 'hsl(var(--primary)/0.15)' };
@@ -291,11 +291,12 @@ export default function PrivacySanctuaryPage() {
                     [
                       { value: 'open' as MsgPerm, label: 'Everyone' },
                       { value: 'requests' as MsgPerm, label: 'Requests required' },
+                      { value: 'mutuals' as MsgPerm, label: 'Mutual followers' },
                       { value: 'coven' as MsgPerm, label: pg.messageOptions.covenLabel },
                       { value: 'nobody' as MsgPerm, label: pg.messageOptions.nobodyLabel },
                     ]
                   ).map((opt) => (
-                    <button key={opt.value} type="button" onClick={() => update('messagePermission', opt.value)}
+                    <button key={opt.value} type="button" aria-pressed={settings.messagePermission === opt.value} onClick={() => update('messagePermission', opt.value)}
                       className={`rounded-lg border px-4 py-2 text-sm font-medium transition-all ${settings.messagePermission === opt.value ? 'border-primary bg-primary/10 text-foreground' : 'border-border bg-muted text-muted-foreground hover:border-primary/40'}`}>
                       {opt.label}
                     </button>
@@ -304,7 +305,8 @@ export default function PrivacySanctuaryPage() {
                 <p className="text-xs text-muted-foreground">
                   {settings.messagePermission === 'open' && 'Anyone can send a message directly to your inbox.'}
                   {settings.messagePermission === 'requests' && 'New contacts outside your Coven must request permission first.'}
-                  {settings.messagePermission === 'coven' && pg.sections.messaging.covenDesc}
+                  {settings.messagePermission === 'mutuals' && 'Only people who follow you and whom you follow back can message you.'}
+                  {settings.messagePermission === 'coven' && 'Only accepted Coven connections can message you.'}
                   {settings.messagePermission === 'nobody' && pg.sections.messaging.nobodyDesc}
                 </p>
               </CardContent>

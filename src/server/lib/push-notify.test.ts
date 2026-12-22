@@ -51,9 +51,11 @@ beforeEach(async () => {
     create table session(id text, user_id text, expires_at text);
     create table push_subscriptions(id integer primary key,user_id text,session_id text,endpoint text,endpoint_hash text unique,
       p256dh text,auth text,created_at text,updated_at text);
+    CREATE TABLE peer_hides(viewer_id TEXT,member_id TEXT);
     create table community_blocks(blocker_id text, blocked_id text);
     create table conversation_user_state(user_id text,conversation_id integer,is_muted integer,is_hidden integer default 0);
     create table message_requests(conversation_id integer,status text);
+    create table user_follows(follower_id text, following_id text);
     create table coven_connections(requester_id text, receiver_id text, status text);
     create table group_members(group_id integer,user_id text,left_at text);
     create table group_user_state(group_id integer,user_id text,is_muted integer);
@@ -130,5 +132,19 @@ it('checks group membership and mute and includes no sender names', async () => 
   expect(await sendPushToUser('viewer', group)).toBe('accepted');
   push.db!.exec("insert into group_user_state values (12,'viewer',1)");
   expect(await sendPushToUser('viewer', group)).toBe('no-subscriptions');
+  expect(push.emit).toHaveBeenCalledTimes(1);
+});
+
+it('rechecks reciprocal follows for queued alerts and suppresses hidden group authors independently of direct messages', async () => {
+  push.db!.exec(`
+    UPDATE user SET message_permission='mutuals' WHERE id='viewer';
+    INSERT INTO user_follows VALUES('viewer','sender');
+    INSERT INTO peer_hides VALUES('viewer','sender');
+    INSERT INTO group_members VALUES (12,'viewer',null);
+  `);
+  expect(await sendPushToUser('viewer', alert)).toBe('no-subscriptions');
+  push.db!.exec("INSERT INTO user_follows VALUES('sender','viewer')");
+  expect(await sendPushToUser('viewer', alert)).toBe('accepted');
+  expect(await sendPushToUser('viewer',{...alert,conversationId:undefined,groupId:12})).toBe('no-subscriptions');
   expect(push.emit).toHaveBeenCalledTimes(1);
 });

@@ -592,6 +592,7 @@ function OnboardingWizard({ onComplete }: { onComplete: (prefs: Partial<Dashboar
     const prefs: Partial<DashboardPrefs> = {
       onboardingComplete: true,
       interests: skip ? [] : interests,
+      firstWeekProgress: { startedAt: new Date().toISOString(), completedDays: [], dismissedAt: null },
       theme: skip ? 'celestial' : theme,
     };
     try {
@@ -1154,7 +1155,8 @@ export default function DashboardPage() {
         {/* ── First-week onboarding journey ── */}
         {prefs?.onboardingComplete && (
           <FirstWeekJourney
-            startedAt={prefs.firstWeekProgress?.startedAt ?? new Date().toISOString()}
+            interests={prefs.interests}
+            startedAt={prefs.firstWeekProgress?.startedAt}
             savedProgress={prefs.firstWeekProgress ?? null}
             onProgressChange={(p) =>
               setPrefs(prev => prev ? { ...prev, firstWeekProgress: p } : prev)

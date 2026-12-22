@@ -1,3 +1,4 @@
+import { notifyPeerSafety } from '@/lib/peer-safety';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -45,6 +46,7 @@ export default function BlockedMembersModal({ open, onClose, onUnblocked }: Prop
       const res = await fetch('/api/blocks/' + encodeURIComponent(userId), { method: 'DELETE', credentials: 'include' });
       if (!res.ok || (await res.json()).ok !== true) throw new Error();
       setBlocked(prev => prev?.filter(u => u.blockedId !== userId) ?? null);
+      notifyPeerSafety({userId,action:'unblock'});
       onUnblocked?.();
     } catch {
       setError('Could not unblock this member. Please try again.');

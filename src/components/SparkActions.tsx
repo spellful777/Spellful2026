@@ -1,3 +1,5 @@
+import { PeerSafety } from '@/components/PeerSafety';
+import { useSession } from '@/lib/auth/auth-client';
 import type { ReactionPicker } from './PostReactions';
 import { DeletePostDialog } from './DeletePostDialog';
 import { interests, peoplePath } from '@/lib/people-discovery';
@@ -14,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { publicShareUrl, shareContent } from '@/lib/share-studio';
 
 type SparkActionData = {
+  userId?: string;
   sparkTopic?: string | null;
   sparkReading?: import('@/lib/spark-reading').SparkReading | null;
   type?: string;
@@ -91,7 +94,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
 }
 
 export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, deletion, onReact }: {
-  post: Pick<SparkActionData, 'id' | 'audience' | 'sparkReading' | 'sparkTopic'>;
+  post: Pick<SparkActionData, 'id' | 'userId' | 'audience' | 'sparkReading' | 'sparkTopic'>;
   canInteract: boolean;
   cardAuthor?: string;
   onReact?: () => void;
@@ -99,7 +102,9 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
   deletion?: { id: number; onDeleted: () => void };
 }) {
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const afterMenu = useRef<'share' | 'delete' | 'react' | null>(null);
+  const { session } = useSession();
+  const [safe, setSafe] = useState(false);
+  const afterMenu = useRef<'share' | 'delete' | 'react' | 'report' | 'safety' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const destination = '/community/post/' + post.id;
   const [shareOpen, setShareOpen] = useState(false);
@@ -116,7 +121,9 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
         afterMenu.current = null;
         if (!next) return;
         event.preventDefault();
-        if (next === 'react') onReact?.();
+        if (next === 'report') setReport(true);
+        else if (next === 'safety') setSafe(true);
+        else if (next === 'react') onReact?.();
         else if (next === 'share') setShareOpen(true);
         else setConfirmDelete(true);
       }}>
@@ -128,10 +135,14 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
         {deletion && <DropdownMenuItem className="min-h-11 text-destructive" onSelect={() => { afterMenu.current = 'delete'; }}>
           Delete post
         </DropdownMenuItem>}
-        {threadMenu === undefined && canInteract && !deletion && <DropdownMenuItem onSelect={() => setReport(true)}>Report post</DropdownMenuItem>}
+        {threadMenu === undefined && canInteract && !deletion && <DropdownMenuItem onSelect={() => { afterMenu.current = 'report'; }}>Report post</DropdownMenuItem>}
+        {canInteract && post.userId && session?.user.id !== post.userId &&
+          <DropdownMenuItem onSelect={() => { afterMenu.current = 'safety'; }}>Hide or block member</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
-    {report && <ReportModal targetType="post" targetId={post.id} onClose={() => setReport(false)} />}
+    {canInteract && post.userId && session?.user.id !== post.userId &&
+      <PeerSafety userId={post.userId} open={safe} onOpenChange={next => { setSafe(next); if (!next) menuTrigger.current?.focus(); }}/>}
+    {report && <ReportModal returnFocus={menuTrigger} targetType="post" targetId={post.id} onClose={() => setReport(false)} />}
     {confirmDelete && deletion && <DeletePostDialog postId={deletion.id}
       onCancel={() => { setConfirmDelete(false); menuTrigger.current?.focus(); }}
       onDeleted={deletion.onDeleted} />}

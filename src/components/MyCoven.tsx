@@ -446,6 +446,13 @@ export default function MyCoven({ currentUserId, requestsOnly = false }: { curre
       </>}
       {actionMessage && <p role="status" className="text-sm">{actionMessage}</p>}
       {loadNotice}
+      {!loadFailed && filter === 'all' && !accepted.length && (
+        <section className="rounded-xl border border-border p-3 text-sm">
+          <p>{pendingCount ? 'Review your incoming invitations below or find more people.' :
+            pendingSent.length ? 'Your invitations are waiting for a reply.' : 'Meet someone who shares your interests.'}</p>
+          <Link to="/community/discover" className="inline-flex min-h-11 items-center text-primary underline">Find people</Link>
+        </section>
+      )}
       {/* Suggested Members */}
       {suggestions.length > 0 && filter === 'all' && (
         <div className="space-y-2">
@@ -493,11 +500,10 @@ export default function MyCoven({ currentUserId, requestsOnly = false }: { curre
       )}
 
       {/* Member list */}
-      {displayed.length === 0 ? (
+      {displayed.length === 0 ? filter === 'all' || loadFailed ? null : (
         <div className="text-center py-12 space-y-3">
           <Users className="w-10 h-10 mx-auto" style={{ color: 'hsl(var(--muted-foreground) / 0.4)' }} />
           <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-            {filter === 'all' && 'Your coven is empty. Invite members from their profiles.'}
             {filter === 'online' && 'No coven members are online right now.'}
             {filter === 'pending' && 'No pending invitations.'}
             {filter === 'sent' && 'No sent invitations.'}

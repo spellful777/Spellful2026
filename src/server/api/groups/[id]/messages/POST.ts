@@ -1,4 +1,4 @@
-import { unblockedPair } from '@/server/lib/message-alert-policy.js';
+import { visibleGroupAuthor } from '@/server/lib/message-alert-policy.js';
 import { messagingConfig, messagingDenial } from '@/server/lib/messaging-enforcement.js';
 import { selectRows } from '@/server/db/select-rows';
 // POST /api/groups/:id/messages — send a message to a group
@@ -14,8 +14,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!session?.user?.id) { res.status(401).json({ error: 'Unauthorized' }); return; }
   if (!db) { res.status(503).json({ error: 'Database unavailable' }); return; }
   const userId = session.user.id;
-  const groupId = parseInt(req.params.id, 10);
-  if (isNaN(groupId)) { res.status(400).json({ error: 'Invalid group id' }); return; }
+  const groupId = Number(req.params.id);
+  if (!Number.isSafeInteger(groupId) || groupId <= 0) { res.status(400).json({ error: 'Invalid group id' }); return; }
 
   const { content, replyToId, idempotencyKey } = req.body as {
     content?: string;
@@ -35,6 +35,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   }
 
   const outcome=await db.transaction(async tx=>{
+    // Acquire the room before the membership, matching invitation and leave order.
+    await tx.execute(sql`SELECT id FROM group_conversations WHERE id=${groupId} FOR UPDATE`);
     // Serialize retry detection with membership changes and insertion.
     const [members]=await tx.execute(sql`
       SELECT id FROM group_members WHERE group_id=${groupId} AND user_id=${userId} AND left_at IS NULL FOR UPDATE
@@ -52,7 +54,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
         SELECT m.id FROM group_messages m JOIN group_members gm ON gm.group_id=m.group_id
         WHERE gm.user_id=${userId} AND m.group_id=${groupId} AND m.id=${replyToId}
           AND m.deleted_at IS NULL AND m.id>gm.history_after_id AND m.created_at>=gm.history_visible_from
-          AND ${unblockedPair(userId,sql`m.sender_id`)}
+          AND ${visibleGroupAuthor(userId,sql`m.sender_id`)}
       `);
       if (!selectRows(parent).length) return null;
     }
@@ -73,7 +75,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const [memberRows] = await db.execute(sql`
     SELECT user_id FROM group_members
     WHERE group_id = ${groupId} AND user_id != ${userId} AND left_at IS NULL
-    AND ${unblockedPair(userId,sql`group_members.user_id`)}
+    AND ${visibleGroupAuthor(sql`group_members.user_id`,sql`${userId}`)}
   `);
   const memberIds = (selectRows<{ user_id: string }>(memberRows)).map(r => r.user_id);
 

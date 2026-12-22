@@ -1,7 +1,7 @@
 import { pendingRequestAllowed } from './dm-visibility.js';
 import { sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
-import { messageAlertsAllowed, unblockedPair } from './message-alert-policy.js';
+import { messageAlertsAllowed, unblockedPair, visibleGroupAuthor } from './message-alert-policy.js';
 
 /** Count eligible rows in the database, across all pages. A pending conversation
  * contributes one request regardless of the number of messages. Muting suppresses
@@ -28,7 +28,7 @@ export async function inboxCounts(viewer: string) {
       AND m.sender_id <> ${viewer} AND m.status = 'sent' AND m.deleted_at IS NULL
       AND (m.read_at IS NULL OR r.status = 'pending')
       AND (r.status IS NULL OR r.status = 'accepted' OR (r.status = 'pending' AND r.recipient_id = ${viewer}))
-      AND (r.status IS NULL OR r.status <> 'pending' OR ${pendingRequestAllowed(viewer, sql`m.sender_id`)})
+      AND ${pendingRequestAllowed(viewer, sql`m.sender_id`)}
       AND EXISTS (SELECT 1 FROM user sender WHERE sender.id = m.sender_id AND sender.deletion_requested_at IS NULL)
       AND m.id > COALESCE(s.cleared_through_message_id, 0) AND COALESCE(s.is_hidden,0) = 0
       AND NOT EXISTS (SELECT 1 FROM message_user_hidden h WHERE h.user_id = ${viewer} AND h.message_id = m.id)
@@ -42,7 +42,7 @@ export async function inboxCounts(viewer: string) {
     WHERE gm.user_id = ${viewer} AND gm.left_at IS NULL AND g.sender_id <> ${viewer}
       AND g.deleted_at IS NULL AND g.id > COALESCE(gm.last_read_message_id,0)
       AND g.id > COALESCE(gm.history_after_id,0) AND g.created_at >= gm.history_visible_from
-      AND ${unblockedPair(viewer, sql`g.sender_id`)}
+      AND ${visibleGroupAuthor(viewer, sql`g.sender_id`)}
     GROUP BY gm.group_id, gs.is_muted
   ) inbox JOIN user recipient ON recipient.id = ${viewer}`);
   return counts;

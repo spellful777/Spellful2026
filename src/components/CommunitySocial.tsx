@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router';
 import PublicCommunityIntro from './PublicCommunityIntro';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { returningFollow } from './FollowMember';
+import { returningFollow, type FollowPosition } from './FollowMember';
 import HomeSocialMenu from './HomeSocialMenu';
 import { CovenConversation } from './CovenConversation';
 import SparkCard from './SparkCard';
@@ -19,21 +19,37 @@ import { usePostDetail } from '@/hooks/useCommunityPost';
 import type { CommunityPost } from '@/hooks/useCommunity';
 import { COMMUNITY_FEED, FOLLOWING_FEED, PUBLIC_FEED, PUBLIC_COMPOSE, publishedFeed, type PublishedAudience } from '@/lib/community-navigation';
 
-const positions = new Map<string, { pages: number; y: number }>();
+type Start = Pick<CommunityPost, 'id' | 'createdAt' | 'feedRank'> | null;
+type Position = FollowPosition & { fromFollow?: boolean };
+type WindowPage = { before: Start; ids: number[]; tail: Start; more: boolean };
+const positions = new Map<string, Position>();
+const pageCount = 3;
+const cursorOf = (row?: CommunityPost): Start =>
+  row ? { id: row.id, createdAt: row.createdAt, feedRank: row.feedRank } : null;
+
+function visibleCard(event?: Event) {
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('.community-social [data-feed-post-id]'));
+  const target = event?.target instanceof Element ? event.target.closest<HTMLElement>('[data-feed-post-id]') : null;
+  return target || cards.find(card => card.getBoundingClientRect().bottom > 120);
+}
+
 type Batch = { posts: CommunityPost[]; total: number; newestId: number };
 
 export default function CommunitySocial({ viewer, username, image, forums }: { viewer?: string; username?: string | null; image?: string | null; forums: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const key = (viewer ?? 'visitor') + ':' + location.key;
+  const key = [viewer ?? 'visitor', location.pathname, location.search, location.key].join(':');
   const back = useNavigationType() === 'POP';
-  const [restore] = useState(() => returningFollow() ?? (back ? positions.get(key) : undefined));
+  const [restore] = useState<Position | undefined>(() => {
+    const intent = returningFollow();
+    return intent ? { ...intent, fromFollow: true } : back ? positions.get(key) : undefined;
+  });
   const params = new URLSearchParams(location.search);
   const following = params.get('view') === 'following' || params.get('filter') === 'following';
   const friends = params.get('view') === 'friends' || params.get('filter') === 'friends';
   const personal = following || friends;
   const guestFollowing = personal && !viewer;
-  const forYou = !!viewer && location.pathname === COMMUNITY_FEED && !personal && !forums;
+  const forYou = !!viewer && !restore?.fromFollow && location.pathname === COMMUNITY_FEED && !personal && !forums;
   const filter = friends ? 'friends' : following ? 'following' : forYou ? 'for-you' : 'public';
   const timeline = 'filter=' + filter + (forYou ? '' : '&kind=social');
   const [posts, setPosts] = useState<CommunityPost[]>([]);
@@ -70,74 +86,123 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   }, [published]);
   const [keyboard, setKeyboard] = useState(false);
   const pages = useRef(0);
-  const cursor = useRef<CommunityPost | undefined>(undefined);
+  const loaded = useRef<WindowPage[]>([]);
+  const prior = useRef<Start[]>([]);
   const request = useRef<AbortController | null>(null);
-  const restoreY = useRef(restore?.y);
-  const load = useCallback(async (count = 1, replace = false) => {
+  const restorePosition = useRef<Position | undefined>(restore);
+  const previousError = useRef(false);
+  const [previous, setPrevious] = useState(false);
+  const [focusAfterSafety, setFocusAfterSafety] = useState(false);
+
+  const load = useCallback(async (direction: 'start' | 'refresh' | 'forward' | 'back' = 'forward') => {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
     setRefreshFailed(false);
     setError(false);
     setBusy(true);
+    previousError.current = direction === 'back';
+    const reset = direction === 'start' || direction === 'refresh';
+    const resume = direction === 'start' ? restorePosition.current : undefined;
+    const starts = resume?.starts || [];
+    const before = reset ? starts.at(-1) : direction === 'back' ? prior.current.at(-1) : loaded.current.at(-1)?.tail;
     try {
-      for (let i = 0; i < count; i++) {
-        const params = new URLSearchParams(timeline);
-        params.set('limit', '20');
-        if (!replace && cursor.current) {
-          params.set('beforeId', String(cursor.current.id));
-          params.set('beforeTime', cursor.current.createdAt);
-          if (cursor.current.feedRank != null) params.set('beforeRank', String(cursor.current.feedRank));
-        }
-        const response = await fetch('/api/community/posts?' + params, { signal: controller.signal, cache: 'no-store' });
-        if (!response.ok) throw Error();
-        const batch: Batch = await response.json();
-        if (controller.signal.aborted) return;
-        if (replace) {
-          pages.current = 0;
-          setPublished(null);
-          setFresh(false);
-        }
-        if (!pages.current) setNewest(batch.newestId);
-        pages.current++;
-        cursor.current = batch.posts.at(-1);
-        setPosts(old => {
-          if (replace) return batch.posts;
-          const ids = new Set(old.map(p => p.id));
-          return [...old, ...batch.posts.filter(p => !ids.has(p.id))];
-        });
-        const hasMore = batch.posts.length > 0 && batch.total > batch.posts.length;
-        setMore(hasMore);
-        if (!hasMore) break;
+      const params = new URLSearchParams(timeline);
+      params.set('limit', '20');
+      if (before) {
+        params.set('beforeId', String(before.id));
+        params.set('beforeTime', before.createdAt);
+        if (before.feedRank != null) params.set('beforeRank', String(before.feedRank));
       }
+      const response = await fetch('/api/community/posts?' + params, { signal: controller.signal, cache: 'no-store' });
+      if (!response.ok) throw Error();
+      const batch: Batch = await response.json();
+      if (controller.signal.aborted) return;
+      if (!Array.isArray(batch.posts)) throw Error();
+      const page: WindowPage = { before: before ?? null, ids: batch.posts.map(post => post.id),
+        tail: cursorOf(batch.posts.at(-1)), more: batch.posts.length > 0 && batch.total > batch.posts.length };
+      if (reset) {
+        if (direction === 'refresh') setPublished(null);
+        setFresh(false);
+        setNewest(resume?.newest ?? batch.newestId ?? 0);
+        prior.current = starts.slice(0, -1);
+        loaded.current = [page];
+      } else {
+        const earlier = direction === 'back';
+        const anchor = visibleCard();
+        if (earlier || loaded.current.length >= pageCount) {
+          restorePosition.current = { y: window.scrollY, id: Number(anchor?.dataset.feedPostId), top: anchor?.getBoundingClientRect().top };
+        }
+        if (earlier) {
+          prior.current.pop();
+          loaded.current = [page, ...loaded.current].slice(0, pageCount);
+        } else {
+          loaded.current.push(page);
+          if (loaded.current.length > pageCount) {
+            const dropped = loaded.current.shift()!;
+            // Record only cursor metadata. Never cache another member’s content in history.
+            prior.current = [...prior.current, dropped.before].slice(-100);
+            setPublished(null);
+          }
+        }
+      }
+      const ids = new Set(loaded.current.flatMap(page => page.ids));
+      const rows = batch.posts;
+      setPosts(old => {
+        const combined = reset ? rows : direction === 'back' ? [...rows, ...old] : [...old, ...rows];
+        const byId = new Map(combined.filter(p => ids.has(p.id)).map(p => [p.id, p]));
+        return Array.from(byId.values());
+      });
+      pages.current = prior.current.length + loaded.current.length;
+      setPrevious(prior.current.length > 0);
+      setMore(loaded.current.at(-1)?.more ?? false);
     } catch {
       if (!controller.signal.aborted) {
-        if (replace) setRefreshFailed(true);
+        if (direction === 'refresh') setRefreshFailed(true);
         else setError(true);
       }
+    } finally {
+      if (request.current === controller) { request.current = null; setBusy(false); }
     }
-    finally { if (request.current === controller) { request.current = null; setBusy(false); } }
   }, [timeline]);
-  const refreshFeed = useCallback(() => { void load(1, true); }, [load]);
+
+  const refreshFeed = useCallback(() => { void load('refresh'); }, [load]);
   useEffect(() => {
     if (forums || guestFollowing) return;
+    loaded.current = [];
+    prior.current = [];
     pages.current = 0;
-    cursor.current = undefined;
+    setPrevious(false);
     setPosts([]); setMore(true); setFresh(false);
-    void load(epoch === 0 ? restore?.pages || 1 : 1);
+    void load('start');
     return () => { request.current?.abort(); request.current = null; };
-  }, [load, forums, guestFollowing, restore, epoch]);
+  }, [load, forums, guestFollowing, epoch]);
 
   useLayoutEffect(() => {
-    if (!busy && restoreY.current !== undefined) {
-      window.scrollTo(0, restoreY.current); restoreY.current = undefined;
+    const saved = restorePosition.current;
+    if (busy || error) return;
+    const first = document.querySelector<HTMLElement>('.community-social [data-feed-post-id]');
+    const card = saved?.id ? document.querySelector<HTMLElement>('[data-feed-post-id="' + saved.id + '"]') : null;
+    if (saved) {
+      if (card && saved.top != null) window.scrollBy(0, card.getBoundingClientRect().top - saved.top);
+      else window.scrollTo(0, saved.id ? 0 : saved.y);
+      restorePosition.current = undefined;
     }
-  }, [busy]);
+    if (saved?.focus || focusAfterSafety) {
+      const target = card ?? first ?? document.querySelector<HTMLElement>('.community-social nav a[aria-current]');
+      if (target) { target.tabIndex = -1; target.focus({ preventScroll: true }); }
+      setFocusAfterSafety(false);
+    }
+  }, [busy, error, focusAfterSafety]);
 
   useEffect(() => {
-    if (guestFollowing || forums || error || refreshFailed || busy || !more || !marker.current) return;
+    if (guestFollowing || forums || error || refreshFailed || busy || !more || !marker.current || !window.IntersectionObserver) return;
     const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) void load();
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      const focused = document.activeElement?.closest<HTMLElement>('[data-feed-post-id]');
+      if (loaded.current.length >= pageCount && (document.querySelector('[role="dialog"]')
+        || (focused && loaded.current[0].ids.includes(Number(focused.dataset.feedPostId))))) return;
+      void load();
     }, { rootMargin: '280px' });
     observer.observe(marker.current);
     return () => observer.disconnect();
@@ -162,11 +227,25 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     };
   }, [timeline, newest, forums, busy]);
 
+  const positionFor = useCallback((card?: HTMLElement | null): Position => {
+    const id = Number(card?.dataset.feedPostId) || undefined;
+    const index = id ? loaded.current.findIndex(page => page.ids.includes(id)) : 0;
+    const starts = [...prior.current, ...loaded.current.slice(0, Math.max(index, 0) + 1).map(page => page.before)];
+    return { y:window.scrollY, id, top:card?.getBoundingClientRect().top, starts,
+      focus:!!id, newest:newest ?? undefined, fromFollow:restore?.fromFollow };
+  }, [newest, restore?.fromFollow]);
+
   useEffect(() => {
-    const remember = () => {
-      if (restoreY.current !== undefined) return;
-      if (positions.size > 48) positions.delete(positions.keys().next().value!);
-      positions.set(key, { y: window.scrollY, pages: pages.current });
+    let frame = 0;
+    const save = (event?: Event) => {
+      if (restorePosition.current || !loaded.current.length) return;
+      if (positions.size >= 48 && !positions.has(key)) positions.delete(positions.keys().next().value!);
+      positions.set(key, positionFor(visibleCard(event)));
+    };
+    const remember = (event: Event) => {
+      if (frame) cancelAnimationFrame(frame);
+      if (event.type === 'click') save(event);
+      else frame = requestAnimationFrame(() => save());
     };
     const viewport = window.visualViewport;
     let width = window.innerWidth;
@@ -180,9 +259,23 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     document.addEventListener('click', remember, true);
     window.addEventListener('resize', resize);
     viewport?.addEventListener('resize', resize);
-    return () => { window.removeEventListener('scroll', remember); document.removeEventListener('click', remember, true);
+    return () => { if (frame) cancelAnimationFrame(frame); window.removeEventListener('scroll', remember); document.removeEventListener('click', remember, true);
       window.removeEventListener('resize', resize); viewport?.removeEventListener('resize', resize); };
-  }, [key]);
+  }, [key, positionFor]);
+
+  useEffect(() => {
+    const invalidate = () => {
+      positions.clear();
+      restorePosition.current = undefined;
+      setPosts([]);
+      setPublished(null);
+      setBusy(true);
+      setFocusAfterSafety(true);
+      setEpoch(value => value + 1);
+    };
+    if (!forums && !guestFollowing) window.addEventListener('spellful:peer-safety', invalidate);
+    return () => window.removeEventListener('spellful:peer-safety', invalidate);
+  }, [forums, guestFollowing]);
 
   useEffect(() => {
     if (!personal || !viewer) return;
@@ -316,15 +409,18 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       {refreshFailed && <button type="button" className="new-posts" onClick={refreshFeed}>Couldn’t refresh the feed. Retry</button>}
       {!personal && !displayed.length && !busy && !error && <CovenConversation source="daily" label="Daily question" inline />}
       {fresh && !draft && <button className="new-posts" onClick={() => { window.scrollTo(0,0); refreshFeed(); }}>{friends ? 'New posts from friends' : 'New posts'}</button>}
+      {previous && <button type="button" className="min-h-11 text-sm text-primary underline"
+        disabled={busy} onClick={() => void load('back')}>Load earlier posts</button>}
       {displayed.map((post, index) => <Fragment key={post.id}>
-        <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer} />
-        {!personal && index === questionAfter && <CovenConversation source="daily" label="Daily question" inline />}
-        {!personal && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
+        <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer}
+          feedPosition={viewer ? undefined : () => positionFor(document.querySelector<HTMLElement>('[data-feed-post-id="' + post.id + '"]'))} />
+        {!previous && !personal && index === questionAfter && <CovenConversation source="daily" label="Daily question" inline />}
+        {!previous && !personal && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
       </Fragment>)}
-      <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load()}>Couldn’t load posts. Retry</button>
+      <div ref={marker} aria-live="polite" className="feed-status">{error ? <button onClick={() => void load(previousError.current ? 'back' : loaded.current.length ? 'forward' : 'start')}>Couldn’t load posts. Retry</button>
         : busy ? 'Loading posts…' : !more ? displayed.length ? 'You’re all caught up.' : personal
           ? <><p>{friends ? 'Posts from your accepted Coven friends appear here.' : 'Follow someone who shares your interests to see their posts here.'}</p><Link className="inline-flex min-h-11 items-center text-primary underline" to="/community/discover?tab=interests">{friends ? 'Find Coven friends' : 'Find people to follow'}</Link></> : null : <button onClick={() => void load()}>Load more posts</button>}</div>
-      {!personal && !displayed.length && !busy && !error && <FeedDiscovery viewer={viewer} />}
+      {!personal && !displayed.length && !busy && !error && <FeedDiscovery key={epoch} viewer={viewer} />}
     </>}
   </main></FeedQuoteContext.Provider>;
 }

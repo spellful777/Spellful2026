@@ -66,7 +66,8 @@ export default async function handler(req: Request, res: Response) {
     FROM messages m
     JOIN (
       SELECT msg.conversation_id, MAX(msg.id) AS latestId,
-        SUM(CASE WHEN msg.sender_id <> ${me} AND msg.read_at IS NULL THEN 1 ELSE 0 END) AS unreadCount
+        SUM(CASE WHEN msg.sender_id <> ${me} AND msg.read_at IS NULL
+          AND ${pendingRequestAllowed(me, sql`msg.sender_id`)} THEN 1 ELSE 0 END) AS unreadCount
       FROM messages msg
       LEFT JOIN conversation_user_state s ON s.conversation_id = msg.conversation_id AND s.user_id = ${me}
       WHERE msg.conversation_id IN (${sql.join(page.map(c => sql`${c.id}`), sql`,`)})

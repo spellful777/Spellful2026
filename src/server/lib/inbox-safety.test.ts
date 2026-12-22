@@ -13,6 +13,7 @@ vi.mock('@/server/db/client.js',()=>({db:mocks}));
 vi.mock('@/server/lib/auth-session.js',()=>({getAuthSession:async()=>mocks.session}));
 import { canInvite, usableInvitation } from './group-access';
 import { denialFor, messagingDefaults, validConfigPatch } from './messaging-enforcement';
+import leave from '@/server/api/groups/[id]/leave/POST';
 import groupHistory from '@/server/api/groups/[id]/messages/GET';
 import groupList from '@/server/api/groups/GET';
 import moderate from '@/server/api/admin/messaging/reports/[id]/PATCH';
@@ -34,9 +35,11 @@ beforeEach(()=>{
   database.exec(`
     CREATE TABLE user(id TEXT PRIMARY KEY, deletion_requested_at TEXT, name TEXT, username TEXT, image TEXT);
     CREATE TABLE messaging_privacy_settings(user_id TEXT,group_invite_permission TEXT);
+    CREATE TABLE peer_hides(viewer_id TEXT,member_id TEXT);
     CREATE TABLE community_blocks(blocker_id TEXT,blocked_id TEXT);
     CREATE TABLE coven_connections(requester_id TEXT,receiver_id TEXT,status TEXT);
     CREATE TABLE messaging_restrictions(report_id INTEGER PRIMARY KEY,user_id TEXT);
+    CREATE TABLE conversation_drafts(group_id INTEGER,user_id TEXT);
     CREATE TABLE group_members(user_id TEXT,group_id INTEGER,left_at TEXT,role TEXT,joined_at TEXT,
       history_visible_from TEXT,history_after_id INTEGER DEFAULT 0,last_read_message_id INTEGER DEFAULT 0);
     CREATE TABLE group_conversations(id INTEGER PRIMARY KEY, name TEXT,description TEXT,avatar_url TEXT, created_by TEXT,
@@ -110,6 +113,41 @@ it('keeps group history, preview and unread badge in agreement after joining, bl
   expect((await page()).unreadCount).toBe(0);
   database.exec("UPDATE group_members SET left_at='2026-12-22' WHERE user_id='admin'");
   expect(await page()).toBeUndefined();
+});
+
+it('leaves the oldest active member in charge, expires invitations and refuses stale group reads',async()=>{
+  database.exec(`
+    INSERT INTO user(id) VALUES('admin');
+    INSERT INTO group_conversations(id,created_by) VALUES(1,'admin');
+    UPDATE group_members SET role='member', joined_at='2026-01-02';
+    INSERT INTO group_members(user_id,group_id,role,joined_at) VALUES('admin',1,'admin','2026-01-01'), ('other',1,'member','2026-01-03');
+    INSERT INTO group_invitations VALUES(1,'other','admin','pending');
+    INSERT INTO conversation_drafts VALUES(1,'admin');
+  `);
+  const req={params:{id:'1'}, query:{}} as Request<{id:string}>;
+  const result=response();
+  await leave(req,result as unknown as Response);
+  expect(result.json).toHaveBeenCalledWith({ok:true});
+  expect(database.prepare("SELECT user_id FROM group_members WHERE role='admin'").all()).toEqual([{user_id:'sender'}]);
+  expect(database.prepare('SELECT created_by FROM group_conversations').get()?.created_by).toBe('sender');
+  expect(database.prepare("SELECT status FROM group_invitations WHERE inviter_id='admin'").get()?.status).toBe('declined');
+  expect(database.prepare('SELECT * FROM conversation_drafts').all()).toHaveLength(0);
+  await groupHistory(req,result as unknown as Response);
+  expect(result.status).toHaveBeenCalledWith(404);
+});
+
+it('excludes a hidden group author from messages, previews and badges without blocking unrelated members', async()=>{
+  database.exec(`
+    INSERT INTO group_conversations(id,name) VALUES (1,'Coven');
+    INSERT INTO group_members(user_id,group_id,history_visible_from) VALUES('admin',1,'2026-12-01');
+    INSERT INTO group_messages(id,group_id,sender_id,content) VALUES(1,1,'other','allowed'),(2,1,'sender','hidden');
+    INSERT INTO peer_hides VALUES('admin','sender');
+  `);
+  const history=response(),list=response();
+  await groupList({} as Request,list as unknown as Response);
+  await groupHistory({params:{id:'1'},query:{}} as Request<{id:string}>,history as unknown as Response);
+  expect(history.json.mock.calls[0][0].messages.map((m:{id:number})=>m.id)).toEqual([1]);
+  expect(list.json.mock.calls[0][0].groups[0]).toMatchObject({lastMessage:{content:'allowed'},unreadCount:1});
 });
 
 describe('moderation',()=>{
@@ -217,9 +255,10 @@ describe('upgrading the inbox schema', () => {
     await migrate();
     const statements = execute.mock.calls.map(([q]) => q).join('\n');
     expect(statements).toContain("ADD COLUMN status VARCHAR(16) NOT NULL DEFAULT 'sent'");
-    for (const col of ['read_at','delivered_at','receipt_at','idempotency_key']) {
+    for (const col of ['read_at','delivered_at','receipt_at','idempotency_key','source_draft_id']) {
       expect(statements).toContain('ADD COLUMN ' + col);
     }
+    expect(statements).toContain('ALTER TABLE messages ADD UNIQUE KEY uq_dm_draft_send (conversation_id, sender_id, source_draft_id)');
     expect(statements).toContain('session_id VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL');
     expect(statements).toContain('user_id VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
     expect(statements).not.toMatch(/UPDATE push_subscriptions|UPDATE messages|DELETE FROM|DROP TABLE/i);

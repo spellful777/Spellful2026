@@ -1,4 +1,4 @@
-import { unblockedPair } from '@/server/lib/message-alert-policy.js';
+import { visibleGroupAuthor } from '@/server/lib/message-alert-policy.js';
 import { selectRows } from '@/server/db/select-rows';
 // GET /api/groups — list group conversations the current user is a member of
 import type { Request, Response } from 'express';
@@ -36,7 +36,7 @@ export default async function handler(req: Request, res: Response): Promise<void
         FROM group_messages lm
         WHERE lm.group_id = gc.id AND lm.deleted_at IS NULL
           AND lm.id > gm.history_after_id AND lm.created_at >= gm.history_visible_from
-          AND ${unblockedPair(userId,sql`lm.sender_id`)}
+          AND ${visibleGroupAuthor(userId,sql`lm.sender_id`)}
         ORDER BY lm.id DESC
         LIMIT 1
       ) AS lastMessageContent,
@@ -45,7 +45,7 @@ export default async function handler(req: Request, res: Response): Promise<void
         FROM group_messages lm
         WHERE lm.group_id = gc.id AND lm.deleted_at IS NULL
           AND lm.id > gm.history_after_id AND lm.created_at >= gm.history_visible_from
-          AND ${unblockedPair(userId,sql`lm.sender_id`)}
+          AND ${visibleGroupAuthor(userId,sql`lm.sender_id`)}
         ORDER BY lm.id DESC
         LIMIT 1
       ) AS lastMessageAt,
@@ -56,7 +56,7 @@ export default async function handler(req: Request, res: Response): Promise<void
           AND unread.deleted_at IS NULL
           AND unread.id > gm.last_read_message_id AND unread.id > gm.history_after_id
           AND unread.created_at >= gm.history_visible_from
-          AND ${unblockedPair(userId,sql`unread.sender_id`)}
+          AND ${visibleGroupAuthor(userId,sql`unread.sender_id`)}
       ) AS unreadCount
     FROM group_conversations gc
     INNER JOIN group_members gm ON gm.group_id = gc.id AND gm.user_id = ${userId} AND gm.left_at IS NULL

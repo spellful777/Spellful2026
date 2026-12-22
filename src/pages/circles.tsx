@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, useRef, useLayoutEffect, type FormEvent } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, ChevronRight, Lock, MessageCircle, MoonStar, Users } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '@/lib/auth/auth-client';
@@ -26,12 +26,17 @@ const forums = new Map([
 const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60';
 const field = 'mt-1 block min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base';
 
-async function directory(signal: AbortSignal): Promise<Circle[]> {
-  const response = await fetch('/api/circles', { signal, credentials: 'include', cache: 'no-store' });
+let returnPoint: { viewer?: string; origin: string; id: string; scroll: number } | undefined;
+
+async function directory(signal: AbortSignal, q: string, before: number | null): Promise<{ circles: Circle[]; next?: number }> {
+  const params = new URLSearchParams();
+  if (before) params.set('before', String(before));
+  if (q) params.set('q', q);
+  const response = await fetch('/api/circles' + (params.size ? '?' + params : ''), { signal, credentials: 'include', cache: 'no-store' });
   if (!response.ok) throw Error();
   const data = await response.json();
   if (!Array.isArray(data.circles)) throw Error();
-  return data.circles;
+  return data;
 }
 
 function CreateCircle() {
@@ -60,7 +65,7 @@ function CreateCircle() {
       }
       markSubmitted();
       void client.invalidateQueries({ queryKey: ['circles'] });
-      navigate('/community/post/' + result.postId, { replace: true });
+      navigate('/community/post/' + result.postId, { replace: true, state: {fromCircles:'/circles'} });
     } catch { setError('Couldn’t open your circle. Please try again.'); }
     finally { setBusy(false); }
   }
@@ -85,7 +90,11 @@ function CreateCircle() {
   </section>;
 }
 
-function CircleCard({ circle, viewer }: { circle: Circle; viewer?: string }) {
+function CircleCard({ circle, viewer, origin }: { circle: Circle; viewer?: string; origin: string }) {
+  const discussionLink = (part: string) => {
+    const id = 'circle-' + circle.id + '-' + part;
+    return { id, state: { fromCircles: origin }, onClick: () => { returnPoint = { viewer, origin, id, scroll: window.scrollY }; } };
+  };
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -111,7 +120,7 @@ function CircleCard({ circle, viewer }: { circle: Circle; viewer?: string }) {
       <Users size={15} aria-hidden="true" />{circle.member_count} {Number(circle.member_count) === 1 ? 'member' : 'members'}
       {joined && <span className="ml-auto">Joined</span>}
     </div>
-    <h3 className="font-heading text-xl"><Link to={target}>{circle.name}</Link></h3>
+    <h3 className="font-heading text-xl"><Link {...discussionLink('title')} to={target}>{circle.name}</Link></h3>
     {circle.starts_at && <p className="flex items-center gap-2 text-sm text-primary">
       <CalendarDays size={16}/><time dateTime={circle.starts_at}>{new Date(circle.starts_at).toLocaleString(undefined, { dateStyle:'medium', timeStyle:'short' })}</time>
     </p>}
@@ -119,24 +128,45 @@ function CircleCard({ circle, viewer }: { circle: Circle; viewer?: string }) {
       {circle.post_id ? <CommunityPostBody html={circle.description}/> : circle.description}
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <Link className="inline-flex min-h-11 items-center gap-1 text-sm text-primary" to={target}>
+      <Link {...discussionLink('discussion')} className="inline-flex min-h-11 items-center gap-1 text-sm text-primary" to={target}>
         <MessageCircle size={15} aria-hidden="true"/>{circle.starts_at && new Date(circle.starts_at) > new Date() ? 'Discuss & RSVP' : 'Open discussion'}
       </Link>
       {viewer ? <button className={joined ? 'min-h-11 px-3 text-sm text-muted-foreground underline' : action}
         aria-label={(joined ? 'Leave ' : 'Join ') + circle.name} disabled={busy} onClick={join}>
         {busy ? 'Saving…' : joined ? 'Leave' : 'Join'}
-      </button> : <Link className={action} to="/login?redirect=%2Fcircles">Sign in to join</Link>}
+      </button> : <Link className={action} to={'/login?redirect=' + encodeURIComponent(origin)}>Sign in to join</Link>}
     </div>
     {failed && <p role="alert" className="text-sm">Couldn’t save this change. Please try again.</p>}
   </article>;
 }
 
 function Directory({ viewer }: { viewer?: string }) {
-  const [search, setSearch] = useState('');
-  const { data, isError, isPending, refetch } = useQuery({
-    queryKey: ['circles', viewer ?? null], queryFn: ({ signal }) => directory(signal), retry: false,
+  const [params, setParams] = useSearchParams();
+  const query = (params.get('q') || '').trim().slice(0, 72);
+  const [search, setSearch] = useState(query);
+  const origin = query ? '/circles?' + new URLSearchParams({q: query}) : '/circles';
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (query === search.trim()) return;
+    const timer = setTimeout(() => setParams(search.trim() ? {q:search.trim()} : {}, {replace:true, preventScrollReset:true}), 220);
+    return () => clearTimeout(timer);
+  }, [query, search, setParams]);
+  const { data, isError, isPending, refetch, hasNextPage, isFetchingNextPage, fetchNextPage, isFetchNextPageError } = useInfiniteQuery({
+    queryKey: ['circles', viewer ?? null, query], initialPageParam: null as number | null,
+    queryFn: ({ signal, pageParam }) => directory(signal, query, pageParam), retry: false,
+    getNextPageParam: page => page.next ?? undefined,
   });
-  const matches = data?.filter(c => c.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
+  const matches = data?.pages.flatMap(page => page.circles) ?? [];
+  useLayoutEffect(() => {
+    if (!data || !returnPoint || returnPoint.origin !== origin || returnPoint.viewer !== viewer) return;
+    const point = returnPoint;
+    returnPoint = undefined;
+    const target = document.getElementById(point.id);
+    if (target) {
+      target.focus({preventScroll:true});
+      window.scrollTo(0, point.scroll);
+    } else input.current?.focus();
+  }, [data, origin, viewer]);
   return <section className="space-y-4">
     <Link to="/circles?view=practice" className="flex min-h-20 items-center gap-3 rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/15 to-card p-4">
       <MoonStar className="shrink-0 text-primary" />
@@ -144,17 +174,21 @@ function Directory({ viewer }: { viewer?: string }) {
         <p className="text-sm text-muted-foreground">Seven days of practice and one shared conversation.</p>
       </div><ChevronRight size={17} />
     </Link>
-    <input type="search" className={field} aria-label="Search circles" placeholder="Search circles by name" value={search} onChange={e => setSearch(e.target.value)} />
-    {isPending ? <p role="status">Loading circles…</p> : isError ?
+    <input ref={input} type="search" maxLength={72} className={field} aria-label="Search circles" placeholder="Search circles by name" value={search} onChange={e => setSearch(e.target.value)} />
+    {search && <button type="button" className="min-h-11 text-primary underline" onClick={() => {setSearch(''); input.current?.focus();}}>Clear search</button>}
+    {isPending || query !== search.trim() ? <p role="status">Loading circles…</p> : isError && !data ?
       <button className="min-h-11 text-primary" onClick={() => void refetch()}>Couldn’t load circles. Retry</button> :
-      !matches.length ? <p role="status">{search ? 'No matching circles.' : 'Be the first to host a circle.'}</p> :
+      !matches.length ? <div><p role="status">{query ? 'No matching circles.' : 'Be the first to host a circle.'}</p>
+        <Link className="inline-flex min-h-11 items-center text-primary underline" to="/circles?view=create">Host a circle</Link></div> :
       [true, false].map(joined => {
         const rows = matches.filter(c => (c.my_status === 'active') === joined);
         return rows.length > 0 && <section key={String(joined)} className="space-y-3">
           <h2 className="font-heading text-xl">{joined ? 'My circles' : 'Open circles'}</h2>
-          {rows.map(circle => <CircleCard key={circle.id} circle={circle} viewer={viewer} />)}
+          {rows.map(circle => <CircleCard key={circle.id} circle={circle} viewer={viewer} origin={origin} />)}
         </section>;
       })}
+    {hasNextPage && query === search.trim() && <button type="button" className="min-h-11 text-primary underline" disabled={isFetchingNextPage}
+      onClick={() => void fetchNextPage()}>{isFetchingNextPage ? 'Loading…' : isFetchNextPageError ? 'Could not load more. Retry' : 'Show more circles'}</button>}
   </section>;
 }
 

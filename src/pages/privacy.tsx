@@ -14,6 +14,8 @@ This notice covers the Spellful website, app and companion features. What we rec
 
 **Community and messages.** We store posts, comments, uploaded media, reactions, connections and privacy choices. Your profile and posts can be public, depending on your settings and audience. Others can copy or reshare what they see. Your device encrypts one-to-one text before sending it. We store the encrypted text, participant IDs and timestamps. Group messages, shared cards and system notices are readable by Spellful. When you report a message, staff receive your reason, any details you provide and information identifying the message and participants.
 
+**Groups and safety.** Group messages and guestbook entries are readable by the service. A report can share the selected item, its author, your identity and your notes with authorized reviewers. A one-to-one message report uses the message reference and the details you choose to provide. To report safety issues, contact support@spellful.com.
+
 **Moving private messages.** Your browser stores a messaging key for your account. Before you change devices or clear browser data, open Messages and save an encrypted backup and its separate recovery code. Anyone with both can read your private messages if they also obtain the encrypted history. Spellful cannot recover a lost private key.
 
 **Personal practice.** We store entries, notes and readings you save to your account, including private Grimoire entries. These can reveal personal beliefs or experiences. We use the birth dates, times, places and signs you provide for astrology features. A birth chart city search sends your search text to OpenStreetMap’s Nominatim service. When you share a chart, we may record your account, the destination platform and the time.
@@ -38,6 +40,8 @@ If you enable iPhone alerts for Coven invitations and replies, our server associ
 ## Website, usage and service providers
 
 We use cookies for sign-in and local storage for preferences and recent pages. Our servers process IP addresses, browser details and activity such as sign-ins and visits to support security and online status. Service providers can receive information needed to host Spellful, deliver email or verification codes and provide features you request. Loading fonts from Google also sends your browser’s request to Google.
+
+With your website analytics opt-in, Spellful measures discovery, requests, replies and connection milestones during the first 14 days after verification. We use a temporary account flag to prevent duplicate milestones. Aggregate counters exclude text, handles, account identifiers and search terms. Revoking the choice stops optional measurement. It cannot reverse anonymous totals. We keep separate operational safety counters for reports, blocks, mutes and response times.
 
 Where offered, optional Airo C2 analytics loads on the website only after you opt in. Spellful reports visits to selected public pages. These events exclude search terms, account identifiers and button text. Your browser also sends network information, including your IP address, when loading the analytics script. The native app skips this website analytics feature.
 

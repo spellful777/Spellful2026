@@ -5,7 +5,8 @@
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityReports, communityPosts, communityReplies, user } from '@/server/db/schema.js';
-import { eq, desc, sql } from 'drizzle-orm';
+import {activeScope,priority,elapsedHours,queuePage} from '@/server/lib/peer-triage.js';
+import { eq, and, asc, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/mysql-core';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { hasRole } from '@/server/lib/require-role.js';
@@ -16,11 +17,14 @@ export default async function handler(req: Request, res: Response) {
     return res.status(403).json({ error: 'Admin only' });
   }
 
-  const status = (req.query.status as string) || 'pending';
+  const status = String(req.query.status || 'pending');
+  if(!['pending','resolved','dismissed'].includes(status))return res.sendStatus(400);
+  const {limit,offset}=queuePage(req.query);
+  res.set('Cache-Control','private, no-store');
 
   // Fetch reports with reporter info
   const reports = await db.select({
-    id: communityReports.id,
+    id: communityReports.id, priority, elapsedHours, ownerId:communityReports.ownerId, firstResponseAt:communityReports.firstResponseAt, alertHours:communityReports.alertHours,
     targetType: communityReports.targetType,
     targetId: communityReports.targetId,
     targetStringId: communityReports.targetStringId,
@@ -33,9 +37,11 @@ export default async function handler(req: Request, res: Response) {
   })
     .from(communityReports)
     .leftJoin(user, eq(communityReports.reporterId, user.id))
-    .where(eq(communityReports.status, status))
-    .orderBy(desc(communityReports.createdAt))
-    .limit(100);
+    .where(and(eq(communityReports.status,status),activeScope(session.user.id,hasRole(session,'admin'))))
+    .orderBy(priority,asc(communityReports.createdAt),asc(communityReports.id))
+    .limit(limit+1).offset(offset);
+  res.set('X-Has-More',String(reports.length>limit));
+  reports.splice(limit);
 
   if (reports.length === 0) return res.json([]);
 
@@ -43,7 +49,7 @@ export default async function handler(req: Request, res: Response) {
   const postIds = reports.filter(r => r.targetType === 'post').map(r => r.targetId);
   const replyIds = reports.filter(r => r.targetType === 'reply').map(r => r.targetId);
   // Profile reports use targetStringId (UUID) not targetId
-  const profileIds = reports.filter(r => r.targetType === 'profile' && r.targetStringId).map(r => r.targetStringId as string);
+  const profileIds = reports.filter(r => ['profile','group_message','guestbook'].includes(r.targetType) && r.targetStringId).map(r => r.targetStringId as string);
 
   const postMap = new Map<number, { title: string; isHidden: boolean; authorUsername: string | null }>();
   const replyMap = new Map<number, { bodySnippet: string; isHidden: boolean; authorUsername: string | null; postId: number }>();
@@ -94,6 +100,14 @@ export default async function handler(req: Request, res: Response) {
     }
   }
 
+  const excerpts=new Map<number,string>();
+  if(reports.some(r=>['guestbook','group_message'].includes(r.targetType))){
+    const [rows]=await db.execute(sql`SELECT cr.id,LEFT(COALESCE(g.text,m.content),300) AS excerpt FROM community_reports cr
+      LEFT JOIN profile_guestbook_entries g ON cr.target_type='guestbook' AND g.id=cr.target_id AND g.author_user_id=cr.target_string_id
+      LEFT JOIN group_messages m ON cr.target_type='group_message' AND m.id=cr.target_id AND m.sender_id=cr.target_string_id AND m.deleted_at IS NULL
+      WHERE cr.id IN (${sql.join(reports.map(r=>sql`${r.id}`),sql`,`)})`);
+    for(const row of rows as unknown as {id:number;excerpt:string}[])if(row.excerpt)excerpts.set(row.id,row.excerpt);
+  }
   const enriched = reports.map(r => {
     if (r.targetType === 'post') {
       const p = postMap.get(r.targetId);
@@ -105,6 +119,7 @@ export default async function handler(req: Request, res: Response) {
     }
     // profile — look up by targetStringId (UUID)
     const prof = r.targetStringId ? profileMap.get(r.targetStringId) : undefined;
+    if(['guestbook','group_message'].includes(r.targetType))return {...r,targetTitle:prof?.username?'@'+prof.username:'Member',targetSnippet:excerpts.get(r.id)??null,targetIsHidden:!excerpts.has(r.id),targetAuthorUsername:prof?.username??null,targetPostId:null};
     return { ...r, targetTitle: prof?.username ? `@${prof.username}` : null, targetSnippet: prof?.bioSnippet ?? null, targetIsHidden: false, targetAuthorUsername: prof?.username ?? null, targetPostId: null };
   });
 

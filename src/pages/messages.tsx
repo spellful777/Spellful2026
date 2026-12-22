@@ -1,3 +1,5 @@
+import { PeerSafety } from '@/components/PeerSafety';
+import { notifyPeerSafety, type PeerAction } from '@/lib/peer-safety';
 import { feel } from '@/lib/sensory';
 import { inboxFlag } from '@/lib/inbox-flag';
 import { parseInboxGroups, type GroupSummary } from '@/lib/inbox-groups';
@@ -1121,6 +1123,9 @@ function MemberInbox() {
   const [newGroupMemberIds, setNewGroupMemberIds] = useState<string[]>([]);
   const [newGroupMemberSearch, setNewGroupMemberSearch] = useState('');
   const [newGroupMemberResults, setNewGroupMemberResults] = useState<OtherUser[]>([]);
+  const [groupSearchStatus, setGroupSearchStatus] = useState<'idle' | 'loading' | 'empty' | 'error'>('idle');
+  const [safetyVersion, setSafetyVersion] = useState(0);
+  const safetyGeneration = useRef(0);
   const [creatingGroup, setCreatingGroup] = useState(false);
 
   // horoscope state removed — strip removed from inbox per redesign spec
@@ -1233,7 +1238,8 @@ function MemberInbox() {
 
   async function loadGroupThread(groupId: number, mode: 'open' | 'older' | 'refresh' = 'open') {
     const generation = threadOpenGeneration.current;
-    const current = () => generation === threadOpenGeneration.current && activeGroupIdRef.current === groupId;
+    const safety = safetyGeneration.current;
+    const current = () => generation === threadOpenGeneration.current && safety === safetyGeneration.current && activeGroupIdRef.current === groupId;
     if (mode === 'open') setLoadingGroupMsgs(true);
     if (mode === 'older') setGroupLoadingOlder(true);
     try {
@@ -1289,7 +1295,7 @@ function MemberInbox() {
       if (!current()) return;
       groupRetry.current = null;
       feel('message');
-      setGroupDraft('');
+      setGroupDraft(latest => latest === groupDraft ? '' : latest);
       await loadGroupThread(activeGroupId, 'refresh');
       void loadGroups();
     } catch {
@@ -1482,15 +1488,7 @@ function MemberInbox() {
         body: JSON.stringify({ userId }),
       });
       if (!res.ok || (await res.json()).blocked !== true) throw new Error();
-      ++inboxLoadGeneration.current;
-      ++requestRefresh.current;
-      setConversations(prev => prev.filter(c => c.otherUser?.id !== userId));
-      setMsgRequests(prev => prev.filter(r => r.requesterId !== userId));
-      setFriends(prev => prev.filter(u => u.id !== userId));
-      if (activeOtherUser?.id === userId && activeConvIdRef.current === activeConvId) closeThread();
-      inboxChanged();
-      void loadConversations();
-      void loadMessageRequests();
+      notifyPeerSafety({ userId, action: 'block' });
     } catch {
       setActionError('Block could not be confirmed. Please try again.');
     }
@@ -1531,29 +1529,36 @@ function MemberInbox() {
 
   // ── New group member search ────────────────────────────────────────────────
   useEffect(() => {
-    if (!showCreateGroup) return;
-    if (newGroupMemberSearch.length < 2) { setNewGroupMemberResults([]); return; }
+    setNewGroupMemberResults([]);
+    setGroupSearchStatus('idle');
+    if (!showCreateGroup || newGroupMemberSearch.trim().replace(/^@/, '').length < 2) return;
+    setGroupSearchStatus('loading');
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/users/search?q=${encodeURIComponent(newGroupMemberSearch)}`, { credentials: 'include' });
-        if (res.ok) {
-          const data = await res.json() as { users: OtherUser[] };
-          setNewGroupMemberResults(data.users.filter(u => !newGroupMemberIds.includes(u.id)));
-        }
-      } catch { /* non-fatal */ }
+        const res = await fetch(`/api/users/search?q=${encodeURIComponent(newGroupMemberSearch)}&purpose=group`, {
+          credentials: 'include', signal: controller.signal,
+        });
+        if (!res.ok) throw new Error();
+        const data = await res.json() as { users: OtherUser[] };
+        if (controller.signal.aborted) return;
+        const matches = data.users.filter(u => !newGroupMemberIds.includes(u.id));
+        setNewGroupMemberResults(matches);
+        setGroupSearchStatus(matches.length ? 'idle' : 'empty');
+      } catch {
+        if (!controller.signal.aborted) setGroupSearchStatus('error');
+      }
     }, 300);
-    return () => clearTimeout(timer);
-  }, [newGroupMemberSearch, showCreateGroup, newGroupMemberIds]);
-
-
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [newGroupMemberSearch, showCreateGroup, newGroupMemberIds, safetyVersion]);
 
   // ── Compose: search users ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!showCompose) return;
-    if (composeQuery.length < 2) { setComposeResults([]); return; }
+    setComposeResults([]);
+    if (!showCompose || composeQuery.trim().replace(/^@/, '').length < 2) { setComposeSearching(false); return; }
     const controller = new AbortController();
+    setComposeSearching(true);
     const timer = setTimeout(async () => {
-      setComposeSearching(true);
       try {
         const res = await fetch(`/api/users/search?q=${encodeURIComponent(composeQuery)}`, { credentials: 'include', signal: controller.signal });
         if (!res.ok) throw new Error();
@@ -1566,7 +1571,7 @@ function MemberInbox() {
       }
     }, 300);
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [composeQuery, showCompose]);
+  }, [composeQuery, showCompose, safetyVersion]);
 
   async function startConversationWith(recipient: OtherUser) {
     if (composeStarting) return;
@@ -1734,6 +1739,42 @@ function MemberInbox() {
       window.removeEventListener('offline', handleOffline);
     };
   }, [myId, visible, connected, loadConversations]);
+
+  // Invalidate in-flight lists before they can put a hidden peer back on screen.
+  // A one-way hide never closes or erases a private conversation.
+  useEffect(() => {
+    if (!myId) return;
+    function onSafety(event: Event) {
+      const { userId, action } = (event as CustomEvent<PeerAction>).detail;
+      ++safetyGeneration.current;
+      setSafetyVersion(version => version + 1);
+      if (action === 'block' || action === 'hide') {
+        setGroupMessages(prev => prev.filter(message => message.senderId !== userId));
+        setGroupMembers(prev => prev.filter(member => member.userId !== userId));
+        setGroups(prev => prev.map(group => group.lastMessage?.senderId === userId || !group.lastMessage?.senderId
+          ? { ...group, lastMessage: null } : group));
+        setComposeResults(prev => prev.filter(member => member.id !== userId));
+        setNewGroupMemberResults(prev => prev.filter(member => member.id !== userId));
+        setNewGroupMemberIds(prev => prev.filter(id => id !== userId));
+        setPickedMembers(prev => prev.filter(member => member.id !== userId));
+      }
+      if (action === 'block') {
+        setConversations(prev => prev.filter(c => c.otherUser?.id !== userId));
+        setMsgRequests(prev => prev.filter(r => r.requesterId !== userId));
+        setFriends(prev => prev.filter(u => u.id !== userId));
+        setGroupInvitations(prev => prev.filter(invite => invite.inviterId !== userId));
+        if (activeOtherUser?.id === userId && activeConvIdRef.current === activeConvId) closeThread();
+      }
+      if (activeGroupIdRef.current) void loadGroupThread(activeGroupIdRef.current, 'open');
+      void loadGroups();
+      void loadGroupInvitations();
+      void loadConversations();
+      void loadMessageRequests();
+      inboxChanged();
+    }
+    window.addEventListener('spellful:peer-safety', onSafety);
+    return () => window.removeEventListener('spellful:peer-safety', onSafety);
+  }, [myId, activeOtherUser, activeConvId, loadGroups, loadConversations, loadMessageRequests]);
 
   // ── Handle ?with=username deep-link ──────────────────────────────────────
 
@@ -2621,6 +2662,7 @@ function MemberInbox() {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: Math.min(idx, 6) * 0.04 }}
+                    data-group-id={group.id}
                     onClick={() => void openGroupThread(group.id)}
                     className="w-full flex items-center gap-3.5 px-4 py-2.5 text-left active:opacity-60 transition-opacity"
                     style={{ borderBottom: '1px solid hsl(var(--border) / 0.5)', background: activeGroupId === group.id ? 'hsl(var(--muted) / 0.5)' : 'transparent' }}>
@@ -2984,11 +3026,12 @@ function MemberInbox() {
                       style={{ color: 'hsl(var(--muted-foreground))' }} />
                     <input
                       autoFocus
+                      aria-label="Search members to message"
                       type="text"
                       placeholder="Search by name or @username…"
                       value={composeQuery}
                       onChange={e => setComposeQuery(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm outline-none"
+                      className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm focus-visible:ring-2 focus-visible:ring-primary"
                       style={{
                         background: 'hsl(var(--muted))',
                         border: '1px solid hsl(var(--border))',
@@ -3001,10 +3044,12 @@ function MemberInbox() {
                     {composeSearching && (
                       <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Searching…</p>
                     )}
-                    {!composeSearching && composeQuery.length >= 2 && composeResults.length === 0 && (
-                      <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>No members found</p>
+                    {!composeError && !composeSearching && composeQuery.trim().replace(/^@/, '').length >= 2 && composeResults.length === 0 && (
+                      <p role="status" className="text-sm text-center py-3 text-muted-foreground">
+                        No matches. Try a shorter name or <Link className="underline" to="/community/discover">discover members</Link>.
+                      </p>
                     )}
-                    {!composeSearching && composeQuery.length < 2 && (
+                    {!composeSearching && composeQuery.trim().replace(/^@/, '').length < 2 && (
                       <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Type 2+ characters to search</p>
                     )}
                     {composeResults.map(u => (
@@ -3151,6 +3196,7 @@ function MemberInbox() {
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: Math.min(idx, 6) * 0.04 }}
+                    data-conversation-id={conv.id}
                     onClick={() => conv.otherUser && void openConversation(conv.id, conv.otherUser)}
                     onContextMenu={(e) => { e.preventDefault(); setConvMenuId(convMenuId === conv.id ? null : conv.id); }}
                     className="w-full flex items-center gap-3.5 py-2.5 pl-4 pr-14 text-left active:opacity-60 transition-opacity">
@@ -3471,29 +3517,16 @@ function MemberInbox() {
       </Dialog>
 
       {/* ── Create Group modal ── */}
-      <AnimatePresence>
-        {showCreateGroup && (
-          <>
-            <div className="fixed inset-0 z-50 bg-black/60" onClick={() => setShowCreateGroup(false)} />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-50 rounded-3xl shadow-2xl max-w-md mx-auto"
-              style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              <div className="flex items-center justify-between px-5 pt-5 pb-3" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                <p className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>New Group</p>
-                <button onClick={() => setShowCreateGroup(false)} style={{ color: 'hsl(var(--muted-foreground))' }}>
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
+      <Dialog open={showCreateGroup} onOpenChange={setShowCreateGroup}>
+        <DialogContent className="z-[81] max-h-[90dvh] w-[92vw] max-w-md overflow-y-auto rounded-2xl" overlayClassName="z-[80]">
+          <DialogTitle className="font-serif">New Group</DialogTitle>
+          <DialogDescription>{groupDisclosure}</DialogDescription>
               <div className="p-5 flex flex-col gap-4 max-h-[70vh] overflow-y-auto">
-                <p className="text-xs text-muted-foreground">Selected members will receive an invitation and choose whether to join. {groupDisclosure}</p>
+                <p className="text-xs text-muted-foreground">Selected members will receive an invitation and choose whether to join.</p>
                 {groupActionError && <p role="alert" className="text-sm text-destructive">{groupActionError}</p>}
                 <div>
-                  <label className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Group name *</label>
-                  <Input
+                  <label htmlFor="newGroupName" className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Group name *</label>
+                  <Input id="newGroupName"
                     value={newGroupName}
                     onChange={e => setNewGroupName(e.target.value)}
                     placeholder="e.g. Moon Circle"
@@ -3502,8 +3535,8 @@ function MemberInbox() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Description (optional)</label>
-                  <Input
+                  <label htmlFor="newGroupDescription" className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Description (optional)</label>
+                  <Input id="newGroupDescription"
                     value={newGroupDescription}
                     onChange={e => setNewGroupDescription(e.target.value)}
                     placeholder="What's this group about?"
@@ -3512,13 +3545,16 @@ function MemberInbox() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Invite members *</label>
-                  <Input
+                  <label htmlFor="newGroupMemberSearch" className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Invite members *</label>
+                  <Input id="newGroupMemberSearch"
                     value={newGroupMemberSearch}
                     onChange={e => setNewGroupMemberSearch(e.target.value)}
                     placeholder="Search by name or username…"
                     style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
                   />
+                  {groupSearchStatus === 'loading' && <p role="status" className="text-sm">Searching…</p>}
+                  {groupSearchStatus === 'empty' && <p role="status" className="text-sm">No more matches. Try part of a name or username.</p>}
+                  {groupSearchStatus === 'error' && <p role="alert" className="text-sm">Search failed. Change the search to try again.</p>}
                   {newGroupMemberResults.length > 0 && (
                     <div className="mt-1 rounded-xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
                       {newGroupMemberResults.slice(0, 6).map(u => (
@@ -3560,31 +3596,15 @@ function MemberInbox() {
                   {creatingGroup ? 'Creating…' : 'Create group and invite'}
                 </button>
               </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Group Invitations modal ── */}
-      <AnimatePresence>
-        {showGroupInvitations && (
-          <>
-            <div className="fixed inset-0 z-50 bg-black/60" onClick={() => setShowGroupInvitations(false)} />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-50 rounded-3xl shadow-2xl max-w-md mx-auto"
-              style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              <div className="flex items-center justify-between px-5 pt-5 pb-3" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                <p className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>Group Invitations</p>
-                <button onClick={() => setShowGroupInvitations(false)} style={{ color: 'hsl(var(--muted-foreground))' }}>
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
+      <Dialog open={showGroupInvitations} onOpenChange={setShowGroupInvitations}>
+        <DialogContent className="z-[81] max-h-[90dvh] w-[92vw] max-w-md overflow-y-auto rounded-2xl" overlayClassName="z-[80]">
+          <DialogTitle className="font-serif">Group Invitations</DialogTitle>
+          <DialogDescription>{groupDisclosure}</DialogDescription>
               <div className="p-4 flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
-                <p className="text-xs text-muted-foreground">{groupDisclosure}</p>
                 {groupActionError && <p role="alert" className="text-sm text-destructive">{groupActionError}</p>}
                 {loadingGroupInvitations ? (
                   <div className="flex justify-center py-8">
@@ -3621,10 +3641,8 @@ function MemberInbox() {
                   </div>
                 ))}
               </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -3808,6 +3826,11 @@ function GroupThreadView({ group, messages, members, loading, myId, draft, setDr
                     <span className="text-xs mt-0.5 px-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       {new Date(msg.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
                     </span>
+                  </div>
+                )}
+                {!isMine && !isSystem && !msg.deletedAt && (
+                  <div className="self-start">
+                    <PeerSafety userId={msg.senderId} targetType="group_message" targetId={msg.id} />
                   </div>
                 )}
               </React.Fragment>

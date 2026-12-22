@@ -718,6 +718,19 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 // content required to render a public page; the noindex header does not block JS.
 app.use('/api', (_req, res, next) => { res.set('X-Robots-Tag', 'noindex'); next(); });
 
+import {peerHides} from './lib/peer-safety.js';
+import {peerTerms,peerTermsGuard} from './lib/peer-terms.js';
+import {measurement,metricsSummary,pruneEnrollments} from './lib/peer-metrics.js';
+import {refreshPeerAlerts} from './lib/peer-triage.js';
+app.get('/api/community/hides',peerHides);
+app.put('/api/community/hides',peerHides);
+app.get('/api/community/acceptance',peerTerms);
+app.post('/api/community/acceptance',peerTerms);
+app.put('/api/community/measurement',measurement);
+app.post('/api/community/measurement',rateLimit({windowMs:60000,limit:100,standardHeaders:true,legacyHeaders:false}),measurement);
+app.get('/api/admin/peer-metrics',metricsSummary);
+app.use('/api',peerTermsGuard);
+
 // <api-registrations>
 app.post("/api/academy/metrics", rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false }), academyMetrics);
 app.post("/api/academy/bookmarks", academy__bookmarks__post);
@@ -823,7 +836,7 @@ app.get("/api/community/gif-gallery", community__gif_gallery__get);
 app.get("/api/community/announcements", community__announcements__get);
 app.post("/api/community/appeals", community__appeals__post);
 app.post("/api/community/blocks", community__blocks__post);
-app.get("/api/community/comment-link-preview", uploadLimiter, commentLinkPreview);
+app.get("/api/community/comment-link-preview", rateLimit({windowMs:60000,limit:60,standardHeaders:true,legacyHeaders:false}), commentLinkPreview);
 app.get("/api/community/spark-collections", sparkCollections);
 app.get("/api/community/bookmarks", community__bookmarks__get);
 app.post("/api/community/categories", forumMembership);
@@ -1471,6 +1484,10 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	void databaseReady.then(ready => {
 		if (!ready) return;
 		setTimeout(() => {
+			void refreshPeerAlerts();
+			setInterval(()=>void refreshPeerAlerts(),5*60_000).unref();
+			void pruneEnrollments();
+			setInterval(()=>void pruneEnrollments(),3600_000).unref();
 			void runDeletionPurge();
 			setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
 		}, 60_000);

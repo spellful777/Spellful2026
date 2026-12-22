@@ -1,7 +1,8 @@
+import { sql } from 'drizzle-orm';
 import type { SparkReading } from '@/lib/spark-reading';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import type { SparkMedia } from '@/lib/spark-media';
-import { mysqlTable, foreignKey, date, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, foreignKey, date, datetime, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
 // Note: tinyint imported above; used for TINYINT columns
 
 // ─── BetterAuth tables ───────────────────────────────────────────────────────
@@ -9,6 +10,7 @@ export const user = mysqlTable('user', {
   id: varchar('id', { length: 36 }).primaryKey(),
   name: varchar('name', { length: 255 }),
   email: varchar('email', { length: 255 }).notNull().unique(),
+  peerVerifiedAt: datetime('peer_verified_at'),
   emailVerified: boolean('email_verified').default(false),
   image: text('image'),
   isAdmin: boolean('is_admin').default(false),
@@ -317,6 +319,7 @@ export const messages = mysqlTable('messages', {
   iv: varchar('iv', { length: 64 }).notNull(), // base64 IV
   status: varchar('status', { length: 16 }).notNull().default('sent'), // sent | draft | trashed
   idempotencyKey: varchar('idempotency_key', { length: 128 }),
+  sourceDraftId: int('source_draft_id'),
   systemMessage: text('system_message'),       // plaintext for system-originated messages (no E2E)
   replyToId: int('reply_to_id'),
   editedAt: timestamp('edited_at'),
@@ -325,7 +328,7 @@ export const messages = mysqlTable('messages', {
   deliveredAt: timestamp('delivered_at'),      // set when recipient first fetches/polls the message
   readAt: timestamp('read_at'),                // set when recipient opens the thread
   createdAt: timestamp('created_at').defaultNow(),
-});
+},t=>[uniqueIndex('uq_dm_draft_send').on(t.conversationId,t.senderId,t.sourceDraftId)]);
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── User Public Keys (E2E encryption) ───────────────────────────────────────
@@ -811,7 +814,11 @@ export const communityPollVotes = mysqlTable('community_poll_votes', {
 export const communityReports = mysqlTable('community_reports', {
   id: int('id').primaryKey().autoincrement(),
   reporterId: varchar('reporter_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
-  targetType: varchar('target_type', { length: 10 }).notNull(), // post | reply | profile
+  ownerId: varchar('owner_id', { length: 36 }).references(() => user.id, { onDelete: 'set null' }),
+  firstResponseAt: datetime('first_response_at'),
+  escalatedAt: datetime('escalated_at'),
+  alertHours: tinyint('alert_hours', { unsigned: true }).notNull().default(0),
+  targetType: varchar('target_type', { length: 20 }).notNull(), // post | reply | profile | guestbook | group_message
   targetId: int('target_id').notNull().default(0), // 0 for profile reports (use targetStringId)
   targetStringId: varchar('target_string_id', { length: 36 }), // userId for profile reports
   reason: varchar('reason', { length: 100 }).notNull(),
@@ -820,7 +827,7 @@ export const communityReports = mysqlTable('community_reports', {
   resolvedBy: varchar('resolved_by', { length: 36 }),
   resolvedAt: timestamp('resolved_at'),
   createdAt: timestamp('created_at').defaultNow(),
-});
+},t=>[index('idx_pending_age').on(t.status,t.firstResponseAt,t.createdAt,t.id)]);
 
 export const communityModActions = mysqlTable('community_mod_actions', {
   id: int('id').primaryKey().autoincrement(),
@@ -1830,3 +1837,32 @@ export const communityAppeals = mysqlTable('community_appeals', {
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
+
+// Private operational state. Aggregate counters carry no account identifier.
+export const peerHides = mysqlTable('peer_hides', {
+  viewerId:varchar('viewer_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+  memberId:varchar('member_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+}, t=>[primaryKey({columns:[t.viewerId,t.memberId]})]);
+export const peerRuleAcceptance = mysqlTable('peer_rule_acceptance', {
+  userId:varchar('user_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+  version:varchar('version',{length:64}).notNull(),
+  locale:varchar('locale',{length:20}).notNull(),
+  acceptedAt:datetime('accepted_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+}, t=>[primaryKey({columns:[t.userId,t.version]})]);
+export const peerEnrollment = mysqlTable('peer_enrollment', {
+  userId:varchar('user_id',{length:36}).primaryKey().references(()=>user.id,{onDelete:'cascade'}),
+  expiresAt:datetime('expires_at').notNull(),
+  mask:tinyint('mask',{unsigned:true}).notNull().default(0),
+},t=>[index('idx_peer_expiry').on(t.expiresAt)]);
+function peerTotals(name:'peer_funnel_daily'|'peer_safety_daily'){
+  return mysqlTable(name,{
+    day:date('day_utc').notNull(),
+    version:tinyint('schema_version').notNull(),
+    event:varchar('event_name',{length:48}).notNull(),
+    surface:varchar('surface',{length:16}).notNull(),
+    bucket:varchar('bucket',{length:16}).notNull(),
+    total:bigint('total',{mode:'number',unsigned:true}).notNull().default(0),
+  }, t=>[primaryKey({columns:[t.day,t.version,t.event,t.surface,t.bucket]})]);
+}
+export const peerFunnelDaily=peerTotals('peer_funnel_daily');
+export const peerSafetyDaily=peerTotals('peer_safety_daily');

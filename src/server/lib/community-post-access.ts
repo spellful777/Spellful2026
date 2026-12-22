@@ -40,17 +40,17 @@ export function postForumAllows(viewer?: string | SQLWrapper) {
 export function authorVisible(author: SQLWrapper, viewer?: string | SQLWrapper) {
   const audience = viewer ? sql`(a.profile_visibility = 'public' or a.id = ${viewer} or
     (a.profile_visibility = 'coven' and ${acceptedFriend(viewer, author)}))` : sql`a.profile_visibility = 'public'`;
-  const unblocked = viewer ? sql`not exists(select 1 from community_blocks b where
+  const unblocked = viewer ? sql`not exists(select 1 from peer_hides h where h.viewer_id=${viewer} and h.member_id=a.id) and not exists(select 1 from community_blocks b where
     (b.blocker_id = ${viewer} and b.blocked_id = a.id) or (b.blocked_id = ${viewer} and b.blocker_id = a.id))` : sql`true`;
   return sql`exists(select 1 from user a where a.id = ${author} and a.deletion_requested_at is null
     and coalesce(a.platform_role, 'member') <> 'banned' and ${audience} and ${unblocked})`;
 }
 
 // Only descend from readable roots. Removing a parent hides its entire branch.
-export function readableReplies(viewer?: string | SQLWrapper) {
+export function readableReplies(viewer?: string | SQLWrapper, postId?: number) {
   const eligible = authorVisible(sql`r.user_id`, viewer);
   return sql`with recursive eligible as (
-    select r.id,r.parent_id,r.post_id from community_replies r where r.is_hidden = false and ${eligible}
+    select r.id,r.parent_id,r.post_id from community_replies r where r.is_hidden = false ${postId ? sql`and r.post_id=${postId}` : sql``} and ${eligible}
   ), tree(id,post_id) as (
     select id,post_id from eligible where parent_id is null
     union all select r.id,r.post_id from eligible r join tree t on r.parent_id=t.id and r.post_id=t.post_id

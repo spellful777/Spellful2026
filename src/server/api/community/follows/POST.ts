@@ -1,3 +1,4 @@
+import {productCount} from '@/server/lib/peer-metrics.js';
 /**
  * POST /api/community/follows
  * Follow or unfollow a user (toggle).
@@ -54,8 +55,9 @@ export default async function handler(req: Request, res: Response) {
     } else {
       const eligible = and(eq(user.id, targetUserId), ne(user.id, SPELLFUL_TEAM_ID), eq(user.profileVisibility, 'public'),
         authorVisible(user.id, myId));
-      await db.execute(sql`insert ignore into user_follows (follower_id, following_id)
+      const [saved]=await db.execute(sql`insert ignore into user_follows (follower_id, following_id)
         select ${myId}, ${user.id} from ${user} where ${eligible}`);
+      if(saved?.affectedRows)productCount(myId,'follow_confirmed','profile');
       const [eligibleTarget] = await db.select({ id: user.id }).from(user).where(eligible).limit(1);
       if (!eligibleTarget) return res.status(404).json({ error: 'Member unavailable' });
     }

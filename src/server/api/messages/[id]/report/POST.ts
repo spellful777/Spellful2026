@@ -1,3 +1,4 @@
+import {safetyCount} from '@/server/lib/peer-metrics.js';
 import { messageAccess } from '@/server/lib/dm-access.js';
 /**
  * POST /api/messages/:id/report
@@ -20,7 +21,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const messageId = Number(req.params.id);
   if (!Number.isSafeInteger(messageId) || messageId <= 0) { res.status(400).json({ error: 'Invalid message id' }); return; }
 
-  const { reason, details } = req.body as { reason?: string; details?: string };
+  const { reason, details } = (req.body ?? {}) as { reason?: string; details?: string };
   if (!reason || !VALID_REASONS.includes(reason)) {
     res.status(400).json({ error: 'Invalid reason', validReasons: VALID_REASONS }); return;
   }
@@ -35,10 +36,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     res.status(400).json({ error: 'Cannot report your own message' }); return;
   }
   // The unique index makes retries safe, even when the first response was interrupted.
-  await db.execute(sql`
+  const [saved]=await db.execute(sql`
     INSERT INTO message_reports (message_id, conversation_id, reporter_id, reported_user_id, reason, details)
     VALUES (${messageId}, ${msg.conversationId}, ${reporterId}, ${msg.senderId}, ${reason}, ${details ?? null})
     ON DUPLICATE KEY UPDATE id=id
   `);
+  if(saved?.insertId)safetyCount('report_saved','inbox');
   res.status(201).json({ ok: true });
 }

@@ -1,3 +1,6 @@
+import { PeerSafety } from '@/components/PeerSafety';
+import { GUESTBOOK_LIMIT, maySignGuestbook } from '@/lib/guestbook';
+import type { PeerAction } from '@/lib/peer-safety';
 import { feel } from '@/lib/sensory';
 import BigThreeSummary from '@/components/BigThreeSummary';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
@@ -148,7 +151,8 @@ type Soundscape = {
 };
 
 type GuestbookEntry = {
-  id: string;
+  id: number;
+  authorId: string;
   authorName: string | null;
   authorImage: string | null;
   authorUsername: string | null;
@@ -160,7 +164,14 @@ type GuestbookData = {
   enabled: boolean;
   settings?: { allowedSubmitters?: string | null; visibility?: string | null };
   entries: GuestbookEntry[];
+  hasMore?: boolean;
 };
+
+function guestbookEntries(data: GuestbookData) {
+  return data.entries.map((entry: GuestbookEntry & { text?: string }) => ({
+    ...entry, content: entry.content ?? entry.text ?? '', authorName: entry.authorName ?? entry.authorUsername,
+  }));
+}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -381,6 +392,14 @@ function ProfileRequests() {
 
 export default function UserProfilePage() {
   const { username } = useParams<{ username: string }>();
+  const { data: session } = useSession();
+  const [params] = useSearchParams();
+  // Never carry a pending note, lightbox or late response into another member’s profile.
+  return <MemberProfile key={JSON.stringify([username, session?.user.id, params.get('preview')])} />;
+}
+
+function MemberProfile() {
+  const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
   const { data: session } = useSession();
   const loaderData = useLoaderData() as { seoProfile: { name?: string | null; username?: string | null; bio?: string | null } | null } | null;
@@ -418,7 +437,13 @@ export default function UserProfilePage() {
   const [covenError, setCovenError] = useState('');
   const [guestbookText, setGuestbookText] = useState('');
   const [guestbookSubmitting, setGuestbookSubmitting] = useState(false);
-  const [guestbookSuccess, setGuestbookSuccess] = useState(false);
+  const [guestbookSuccess, setGuestbookSuccess] = useState('');
+  const [guestbookError, setGuestbookError] = useState('');
+  const [pagingNotes, setPagingNotes] = useState(false);
+  const [panelError, setPanelError] = useState(false);
+  const [panelVersion, setPanelVersion] = useState(0);
+  const [pendingPanels, setPendingPanels] = useState(false);
+  const knownHidden = useRef(new Set<string>());
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [activeSoundscape, setActiveSoundscape] = useState<string | null>(null);
   const [showBlockSheet, setShowBlockSheet] = useState(false);
@@ -439,6 +464,22 @@ export default function UserProfilePage() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
 
+  useEffect(() => {
+    function changed(event: Event) {
+      const { userId, action } = (event as CustomEvent<PeerAction>).detail;
+      if (action === 'show' || action === 'unblock') {
+        knownHidden.current.delete(userId);
+        setPanelVersion(n => n + 1);
+        return;
+      }
+      knownHidden.current.add(userId);
+      if (userId === profileData?.profile.id) navigate('/community/discover', { replace: true });
+      setGuestbook(current => current && { ...current, entries: current.entries.filter(note => note.authorId !== userId) });
+    }
+    window.addEventListener('spellful:peer-safety', changed);
+    return () => window.removeEventListener('spellful:peer-safety', changed);
+  }, [navigate, profileData?.profile.id]);
+
   // Resolve the member first; only customized profiles need section requests.
   useEffect(() => {
     if (!username) return;
@@ -457,39 +498,8 @@ export default function UserProfilePage() {
       if (signal.aborted) return;
       if (pd?.error) { setError(pd.error); setLoading(false); return; }
       if (!pd?.profile) throw Error('Invalid profile response');
-      if (pd.starterProfile) {
-        setProfileData(pd);
-        setLoading(false);
-        return;
-      }
-      // Old links containing account IDs must use the resolved username for sections.
-      const u = encodeURIComponent(pd.profile.username || username);
-      const [id, gal, feat, col, mil, snd, gb] = await Promise.all([
-      fetch(`/api/profile/${u}/identity${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/gallery${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/featured${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/collections${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/milestones${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/soundscapes${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      fetch(`/api/profile/${u}/guestbook${pq}`, { signal }).then(r => r.ok ? r.json() : null),
-      ]);
-      if (signal.aborted) return;
       setProfileData(pd);
-      const identityFields = Object.fromEntries((id?.fields ?? []).map((field: { fieldKey: string; value: string }) => [field.fieldKey, field.value]));
-      setIdentity(id?.identity ?? {
-        magicalName: identityFields.magical_name, magicalPath: identityFields.magical_path,
-        personalMotto: identityFields.personal_motto, experienceLevel: identityFields.experience_level,
-        favoriteElement: identityFields.favorite_element,
-      });
-      setGallery(gal?.items ?? []);
-      setFeaturedPosts(feat?.posts ?? []);
       setLatestPosts(pd.latestPosts ?? []);
-      setCollections((col?.collections ?? []).map((item: Collection & { title?: string }) => ({ ...item, name: item.name ?? item.title ?? "Collection" })));
-      setMilestones(mil?.milestones ?? []);
-      setSoundscapes((snd?.playlists ?? snd?.soundscapes ?? []).map((item: Soundscape & { customTitle?: string; canonicalUrl?: string }) => ({
-        ...item, title: item.title || item.customTitle || 'Playlist', url: item.url || item.canonicalUrl || '',
-      })));
-      setGuestbook(gb ? { ...gb, entries: (gb.entries ?? []).map((entry: GuestbookEntry & { text?: string }) => ({ ...entry, content: entry.content ?? entry.text ?? "", authorName: entry.authorName ?? entry.authorUsername })) } : null);
       setLoading(false);
     }).catch(() => {
       if (!signal.aborted) { setError('Failed to load profile'); setLoading(false); }
@@ -499,6 +509,51 @@ export default function UserProfilePage() {
 
   const acceptedConnection = profileData?.connectionStatus === 'accepted';
   const starterProfile = !!profileData?.starterProfile;
+
+  // About panels are independent. A slow gallery cannot delay Follow, Message or the guestbook.
+  const sectionUser = profileData && !starterProfile && tab === 'about' ? profileData.profile.username || username : null;
+  useEffect(() => {
+    if (!sectionUser) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const path = '/api/profile/' + encodeURIComponent(sectionUser) + '/';
+    const query = previewMode ? '?preview=' + encodeURIComponent(previewMode) : '';
+    setPanelError(false);
+    setPendingPanels(true);
+    setIdentity(null); setGallery([]); setFeaturedPosts([]); setCollections([]);
+    setMilestones([]); setSoundscapes([]); setGuestbook(null);
+    const jobs = [
+      ['identity', (id: { identity?: IdentityData; fields?: {fieldKey: string; value: string}[] }) => {
+        const fields = Object.fromEntries((id.fields ?? []).map(field => [field.fieldKey, field.value]));
+        setIdentity(id.identity ?? { magicalName: fields.magical_name, magicalPath: fields.magical_path,
+          personalMotto: fields.personal_motto, experienceLevel: fields.experience_level, favoriteElement: fields.favorite_element });
+      }],
+      ['gallery', (gal: {items?: GalleryItem[]}) => setGallery(Array.isArray(gal.items) ? gal.items : [])],
+      ['featured', (feat: {posts?: FeaturedPost[]}) => setFeaturedPosts(Array.isArray(feat.posts) ? feat.posts : [])],
+      ['collections', (col: {collections?: (Collection & { title?: string })[]}) =>
+        setCollections((col.collections ?? []).map(item => ({...item, name: item.name ?? item.title ?? 'Collection'})))],
+      ['milestones', (mil: {milestones?: Milestone[]}) => setMilestones(Array.isArray(mil.milestones) ? mil.milestones : [])],
+      ['soundscapes', (snd: {playlists?: Soundscape[]; soundscapes?: Soundscape[]}) =>
+        setSoundscapes((snd.playlists ?? snd.soundscapes ?? []).map((item: Soundscape & { customTitle?: string; canonicalUrl?: string }) =>
+          ({...item, title: item.title || item.customTitle || 'Playlist', url: item.url || item.canonicalUrl || ''})))],
+      ['guestbook', (gb: GuestbookData) =>
+        setGuestbook({...gb, entries: guestbookEntries(gb).filter(note => !knownHidden.current.has(note.authorId))})],
+    ] as const;
+    void Promise.allSettled(jobs.map(async ([name, apply]) => {
+      const response = await fetch(path + name + query, {signal, cache:'no-store'});
+      if (response.status === 403 || response.status === 404) return;
+      if (!response.ok) throw Error();
+      const panel = await response.json();
+      if (!signal.aborted) apply(panel);
+    })).then(results => {
+      if (!signal.aborted) {
+        setPendingPanels(false);
+        setPanelError(results.some(result => result.status === 'rejected'));
+      }
+    });
+    return () => controller.abort();
+  }, [sectionUser, previewMode, panelVersion, audienceVersion]);
+
 
   useEffect(() => {
     if (!profileUrl || loading || error || covenActionLoading || previewMode) return;
@@ -582,21 +637,44 @@ export default function UserProfilePage() {
     }
   }
 
-  // Guestbook submit
+  async function loadMoreNotes() {
+    const before = guestbook?.entries.at(-1)?.id;
+    if (!sectionUser || !before || pagingNotes) return;
+    const params = new URLSearchParams({ before: String(before) });
+    if (previewMode) params.set('preview', previewMode);
+    setPagingNotes(true); setGuestbookError('');
+    try {
+      const response = await fetch('/api/profile/' + encodeURIComponent(sectionUser) + '/guestbook?' + params, {cache:'no-store'});
+      if (!response.ok) throw Error();
+      const data = await response.json() as GuestbookData;
+      const notes = guestbookEntries(data);
+      setGuestbook(current => !current || current.entries.at(-1)?.id !== before ? current : {
+        ...data, entries: [...current.entries, ...notes.filter(note => !knownHidden.current.has(note.authorId))],
+      });
+    } catch { setGuestbookError('Could not load more notes. Try again.'); }
+    finally { setPagingNotes(false); }
+  }
+
   async function handleGuestbookSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!guestbookText.trim() || !username) return;
-    setGuestbookSubmitting(true);
+    if (!guestbookText.trim() || !sectionUser || guestbookSubmitting) return;
+    setGuestbookSubmitting(true); setGuestbookError('');
     try {
-      const r = await fetch(`/api/profile/${encodeURIComponent(profileData?.profile.username || username)}/guestbook`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const r = await fetch('/api/profile/' + encodeURIComponent(sectionUser) + '/guestbook', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: guestbookText.trim() }),
       });
-      if (r.ok) { setGuestbookSuccess(true); setGuestbookText(''); }
-    } finally {
-      setGuestbookSubmitting(false);
-    }
+      const result = await r.json();
+      if (!r.ok) {
+        setGuestbookError(result.error || 'Could not submit this note. Try again.');
+        return;
+      }
+      if (!result.id || !['approved', 'pending'].includes(result.moderationState)) throw Error();
+      setGuestbookSuccess(result.moderationState === 'pending' ? 'Your note is awaiting approval.' : 'Your note was published.');
+      setGuestbookText('');
+      if (result.moderationState === 'approved') setPanelVersion(n => n + 1);
+    } catch { setGuestbookError('Could not confirm your note. Check before retrying.'); }
+    finally { setGuestbookSubmitting(false); }
   }
 
   // ── Loading state ───────────────────────────────────────────────────────────
@@ -650,7 +728,7 @@ export default function UserProfilePage() {
           {profileData.isOwn && <Button asChild className="mt-6"><Link to="/account/edit-profile">Edit profile</Link></Button>}
           {!profileData.isOwn && viewerId && <div className="mt-6 flex flex-wrap justify-center gap-2">
             <Button variant="ghost" size="sm" onClick={() => setShowReportModal(true)}>Report</Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowBlockSheet(true)}>Block</Button>
+            <PeerSafety userId={basic.id} />
           </div>}
           <div className="mt-4"><Button variant="outline" onClick={() => navigate(-1)}>Go Back</Button></div>
         </section>
@@ -728,11 +806,14 @@ export default function UserProfilePage() {
             {isOwn && <button type="button" className="profile-share bg-card/70" aria-label="Share profile"
               onClick={() => setShowShareSheet(true)}><Share2 className="size-4" /></button>}
               {!isOwn && (
-                <div className="relative" ref={menuRef}>
+                <div className="relative" ref={menuRef} onKeyDown={event => {
+                  if (event.key === 'Escape') { setShowMenu(false); menuRef.current?.querySelector('button')?.focus(); }
+                }}>
                   <button
                     onClick={() => setShowMenu(v => !v)}
                     className="w-9 h-9 rounded-full bg-black/40 flex items-center justify-center text-white backdrop-blur-sm"
-                    aria-label="More options"
+                    aria-label="More options" aria-expanded={showMenu}
+                    onKeyDown={e => { if (e.key === 'Escape') setShowMenu(false); }}
                   >
                     <MoreHorizontal className="w-4 h-4" />
                   </button>
@@ -799,6 +880,7 @@ export default function UserProfilePage() {
             {!isOwn && canInteract && (
               <>
                 <div data-coven-controls className="mb-1 flex flex-wrap gap-2">
+                  <PeerSafety userId={profile.id} />
                   {profile.profileVisibility === 'public' && <FollowMember author={profile.id} name={profile.name || 'this member'} initial={isFollowing}
                     onChanged={state => setProfileData(current => current ? {...current,isFollowing:state.following,followerCount:state.followersCount ?? current.followerCount} : current)} />}
                   {connectionStatus === 'accepted' ? (
@@ -845,6 +927,8 @@ export default function UserProfilePage() {
         {tab !== 'about' ? <ProfileActivity key={profile.id + tab + previewMode + viewerId + audienceVersion}
           author={{ authorName: profile.name, authorOfficial: profile.authorOfficial, authorUsername: profile.username, authorImage: profile.image, authorPreset: profile.avatarPreset, authorFrame: profile.avatarFrame, userId: profile.id }}
           discoveryViewer={viewerId || undefined} endpoint={profileUrl} tab={tab} preview={previewMode} canInteract={canInteract} /> : <div className="profile-about">
+          {pendingPanels && <p role="status">Loading profile sections…</p>}
+          {panelError && <p role="status">Some sections could not load. <button className="underline" onClick={() => setPanelVersion(n => n + 1)}>Retry sections</button></p>}
           {playlist && <div className="profile-about-feature">
             {playlist.coverImage ? <img src={playlist.coverImage} alt="" /> : <img className="profile-playlist-art" src="/airo-assets/images/pages/home/resource-moon-cycles" alt="" />}
             <div><span className="profile-feature-label">Featured playlist</span><strong>{playlist.title}</strong>
@@ -1115,23 +1199,18 @@ export default function UserProfilePage() {
 
 
 </> },
-{ id: 'guestbook', title: 'Guestbook', show: !!guestbook?.enabled && (!!guestbook.entries.length || (canInteract && !isOwn && (guestbook.settings?.allowedSubmitters === "members" || (guestbook.settings?.allowedSubmitters === "coven" && isCovenMember)))), body: <>
+{ id: 'guestbook', title: 'Guestbook', show: !!guestbook?.enabled && (!!guestbook.entries.length || (canInteract && !isOwn && maySignGuestbook(guestbook.settings?.allowedSubmitters, isCovenMember))), body: <>
             {/* Guestbook */}
             {guestbook?.enabled && (
               <RealmSection
                 title="🍃 Guestbook"
                 icon={<Scroll className="w-4 h-4" />}
                 id="guestbook"
-                headerRight={
-                  (guestbook.entries?.length ?? 0) > 3
-                    ? <span className="text-xs text-primary cursor-pointer">View all →</span>
-                    : undefined
-                }
               >
                 {/* Entries */}
                 {(guestbook.entries?.length ?? 0) > 0 && (
                   <div className="space-y-3 mb-3">
-                    {guestbook.entries.slice(0, 3).map(entry => (
+                    {guestbook.entries.map(entry => (
                       <div key={entry.id} className="flex items-start gap-2">
                         <div className="w-7 h-7 rounded-full bg-muted overflow-hidden shrink-0">
                           {entry.authorImage ? (
@@ -1144,7 +1223,8 @@ export default function UserProfilePage() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-xs font-semibold text-foreground">{entry.authorName ?? 'Anonymous'}</span>
+                            {entry.authorUsername ? <Link className="text-xs font-semibold text-foreground underline" to={'/u/' + encodeURIComponent(entry.authorUsername)}>@{entry.authorUsername}</Link> : 'Member'}
+                            {canInteract && entry.authorId !== viewerId && <PeerSafety userId={entry.authorId} targetType="guestbook" targetId={entry.id} />}
                             <span className="text-xs text-muted-foreground">· {getTimeAgo(entry.createdAt)}</span>
                           </div>
                           <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{entry.content}</p>
@@ -1154,10 +1234,13 @@ export default function UserProfilePage() {
                   </div>
                 )}
 
+                {guestbook.hasMore && <Button type="button" variant="outline" disabled={pagingNotes} onClick={loadMoreNotes}>
+                  {pagingNotes ? 'Loading…' : 'Show more notes'}
+                </Button>}
+                {guestbookError && <p role="alert">{guestbookError}</p>}
                 {/* Submit form */}
                 {canInteract && !isOwn && !guestbookSuccess && (() => {
-                  const allowed = guestbook.settings?.allowedSubmitters ?? 'members';
-                  const canSubmit = allowed === 'members' || (allowed === 'coven' && isCovenMember);
+                  const canSubmit = maySignGuestbook(guestbook.settings?.allowedSubmitters, isCovenMember);
                   return canSubmit ? (
                     <form onSubmit={handleGuestbookSubmit} className="space-y-2">
                       <textarea
@@ -1165,9 +1248,11 @@ export default function UserProfilePage() {
                         onChange={e => setGuestbookText(e.target.value)}
                         placeholder={pageContent.leaveNotePlaceholder}
                         rows={2}
-                        maxLength={500}
+                        aria-label="Guestbook note" aria-describedby="guestbook-limit" disabled={guestbookSubmitting}
+                        maxLength={GUESTBOOK_LIMIT}
                         className="w-full rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
                       />
+                      <p id="guestbook-limit" className="text-sm">{guestbookText.length} / {GUESTBOOK_LIMIT}</p>
                       <Button type="submit" size="sm" disabled={guestbookSubmitting || !guestbookText.trim()} className="w-full">
                         {guestbookSubmitting ? pageContent.sendingText : pageContent.leaveNoteButton}
                       </Button>
@@ -1178,7 +1263,7 @@ export default function UserProfilePage() {
                 {guestbookSuccess && (
                   <p className="text-xs text-success flex items-center gap-1">
                     <Check className="w-3.5 h-3.5" />
-                    <span>{pageContent.noteSuccessText}</span>
+                    <span role="status">{guestbookSuccess}</span>
                   </p>
                 )}
 
