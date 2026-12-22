@@ -3,9 +3,9 @@
  * Premium redesign: deep midnight purple, antique gold, lavender.
  * Sections: Hero → Features → Free vs Plus → Pricing → FAQ → Closing invitation.
  */
-import { useState, useEffect, useRef } from 'react';
+import { useId, useState, useEffect, useRef } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import { Camera, Check, ChevronDown, ChevronUp, Sparkles, RotateCcw, Lock, ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -367,6 +367,9 @@ function PurchaseCta({
   onPurchase: () => void;
   onRestore: () => void;
 }) {
+  const navigate = useNavigate();
+  const priceHint = useId();
+  const membershipUnavailable = signedIn && !canExplore;
   if (isSubscribed) {
     return (
       <div className="flex flex-col items-center gap-3">
@@ -389,20 +392,18 @@ function PurchaseCta({
     <div className="flex flex-col items-center gap-3">
       {!isNative ? (
         <p className="text-sm text-muted-foreground">Subscriptions are available in the Spellful iOS app.</p>
-      ) : checking ? (
+      ) : signedIn && checking ? (
         <p role="status" className="text-sm text-muted-foreground">Checking membership…</p>
-      ) : !signedIn ? (
-        <Button asChild className="min-h-11 rounded-full">
-          <Link to="/login?redirect=%2Fplus">Sign in to subscribe or restore purchases</Link>
-        </Button>
-      ) : !canExplore || !displayPrice ? (
+      ) : membershipUnavailable || !displayPrice ? (
         <div className="text-sm text-muted-foreground">
-          <p role="status">{!canExplore ? 'Could not check your membership.' : loadingPrice ? 'Loading Apple price…' : 'Store price unavailable'}</p>
+          <p role="status">{membershipUnavailable ? 'Could not check your membership.' : loadingPrice ? 'Loading Apple price…' : 'Store price unavailable'}</p>
           {!loadingPrice && <Button variant="ghost" onClick={onRetry} disabled={restoring}>Try again</Button>}
         </div>
       ) : (
         <Button
-          onClick={onPurchase}
+          aria-label="Subscribe to Spellful Plus"
+          aria-describedby={priceHint}
+          onClick={signedIn ? onPurchase : () => navigate('/login?redirect=%2Fplus')}
           disabled={purchasing || restoring}
           className="min-h-11 h-auto px-5 py-3 text-base font-semibold rounded-full whitespace-normal"
           style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
@@ -410,6 +411,13 @@ function PurchaseCta({
           <Sparkles className="w-4 h-4 mr-2" />
           {purchasing ? 'Processing…' : `Subscribe for ${displayPrice}/month`}
         </Button>
+      )}
+
+      {isNative && (
+        <p id={priceHint} className="text-sm text-muted-foreground max-w-xs">
+          {displayPrice && <span className="sr-only">{displayPrice} per month. </span>}
+          {!signedIn && <Link className="underline underline-offset-4" to="/login?redirect=%2Fplus">Sign in to subscribe or restore purchases</Link>}
+        </p>
       )}
 
       {purchaseError && (
