@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { publishedFeed } from '@/lib/community-navigation';
+import { useNavigate } from 'react-router';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import SparkComposer from './SparkComposer';
@@ -8,11 +9,10 @@ import type { SparkReading } from '@/lib/spark-reading';
 import { startSparkReadingDraft, clearSparkReadingDraft } from '@/lib/spark-reading-draft';
 
 export function ReadingFeedShare({ reading, label = 'Share to feed' }: { reading: SparkReading; label?: string }) {
-  const [draft, setDraft] = useState<{ id: string; path: string; snapshot: string } | null>(null);
+  const [draft, setDraft] = useState<{ id: string; path: string } | null>(null);
   const [error, setError] = useState('');
   const [signIn, setSignIn] = useState(false);
-  const [published, setPublished] = useState<{ snapshot: string; id: number; audience?: string } | null>(null);
-  const snapshot = JSON.stringify(reading);
+  const navigate = useNavigate();
 
   function openPreview() {
     setError('');
@@ -20,7 +20,7 @@ export function ReadingFeedShare({ reading, label = 'Share to feed' }: { reading
       const path = startSparkReadingDraft(reading);
       const id = new URL(path, window.location.origin).searchParams.get('reading');
       if (!id) throw new Error('Could not prepare your post.');
-      setDraft({ id, path, snapshot });
+      setDraft({ id, path });
       setSignIn(false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not prepare your post. Try again.');
@@ -32,7 +32,6 @@ export function ReadingFeedShare({ reading, label = 'Share to feed' }: { reading
   return <>
     <Button type="button" variant="outline" className="min-h-11" onClick={openPreview}>{label}</Button>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {published?.snapshot === snapshot && <span role="status" className="inline-flex flex-wrap items-center gap-2 text-sm">Posted {published.audience === 'coven' ? 'to your Coven' : 'to the feed'}. <Link className="inline-flex items-center min-h-11 underline" to={'/community/post/' + published.id} >View post</Link><Link className="inline-flex items-center min-h-11 underline" to={published.audience === 'coven' ? '/community?view=following' : '/community'} state={{ publishedPost: published.id }}>View feed</Link></span>}
     <Dialog open={!!draft} onOpenChange={open => { if (!open) closePreview(); }}>
       <DialogContent className="reading-share-dialog !z-[102]" overlayClassName="!z-[101]">
         <DialogTitle className="sr-only">{signIn ? 'Sign in to post your reading' : 'Share to feed'}</DialogTitle>
@@ -41,7 +40,10 @@ export function ReadingFeedShare({ reading, label = 'Share to feed' }: { reading
           <Button variant="ghost" onClick={() => setSignIn(false)}>Back to reading preview</Button>
           <LoginPage returnTo={draft.path} onSignedIn={() => setSignIn(false)} />
         </> : <SparkComposer key={draft.id} readingDraft={draft.id} onSignIn={() => setSignIn(true)} onClose={closePreview}
-          onPublished={(id, audience) => { setPublished({ snapshot: draft.snapshot, id, audience }); closePreview(); }} />)}
+          onPublished={(id, audience) => {
+            closePreview();
+            navigate(publishedFeed(audience), { state: { publishedPost: id, audience } });
+          }} />)}
       </DialogContent>
     </Dialog>
   </>;

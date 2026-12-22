@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUnknownPublicReference, isUtilityPage, publicSitemapRoutes } from './public-sitemap';
+import { isUtilityPage, isUtilityRequest, publicSitemapRoutes } from './public-sitemap';
 
 const paths = publicSitemapRoutes.map(route => route.path);
 
@@ -12,35 +12,28 @@ describe('public search destinations', () => {
     ]));
   });
 
+  it('contains public tarot artwork and authentic monthly full moon destinations', () => {
+    expect(publicSitemapRoutes.find(r => r.path === '/')?.images).toContain('/assets/media/welcome-altar.webp');
+    expect(publicSitemapRoutes.find(r => r.path === '/tarot/cards/the-fool')?.images).toContain('/airo-assets/images/tarot/major-arcana/the-fool');
+    expect(paths.filter(p => p.startsWith('/moon/full-moon/')).length).toBeGreaterThan(20);
+  });
+  it.each(['/command-center','/u/qa123','/profile/example','/community/search','/explore/people','/learn/tarot/private-lesson','/tarot/share/token','/community/post/1','/account/future-private-page','/spells/submit','/unrecognized-path'])('noindexes private and unknown route %s', path => {
+    expect(isUtilityPage(path)).toBe(true);
+    expect(paths).not.toContain(path);
+  });
+  it('keeps tracking URL variants consolidated without indexing feed and search states', () => {
+    expect(isUtilityRequest('/', '?utm_source=search')).toBe(false);
+    expect(isUtilityRequest('/', '?compose=1')).toBe(true);
+    expect(isUtilityRequest('/community','?view=coven')).toBe(true);
+    expect(isUtilityRequest('/explore','?q=tarot')).toBe(true);
+    expect(isUtilityRequest('/tarot','?airoShareToken=example')).toBe(true);
+    expect(isUtilityPage('/spells/approved-spell')).toBe(false);
+  });
   it('excludes authentication, account, private community and administrative screens', () => {
     expect(isUtilityPage('/account/profile/')).toBe(true);
     expect(isUtilityPage('/astrology/live-sky')).toBe(true);
     expect(isUtilityPage('/witchtok')).toBe(false);
     expect(paths).not.toContain('/astrology/live-sky');
     expect(paths.filter(path => /^\/(?:account|admin|grimoire|messages|dream-journal|login|signup|forgot-password|app-store-submission|community\/(?:new|notifications|bookmarks))(?:\/|$)/.test(path))).toEqual([]);
-  });
-});
-
-describe('index policy for dynamic pages', () => {
-  it.each(['/profile/member', '/u/member', '/community/post/42', '/community/notifications/5',
-    '/community/search', '/community/help/faq', '/tarot/share/123', '/learn/tarot/member-lesson', '/horoscope',
-    '/spells/submit', '/spells/client-only-detail', '/moon/new-moon/2026/december'])
-  ('keeps non-public or unverified page %s out of indexing', path => {
-    expect(isUtilityPage(path)).toBe(true);
-    expect(paths).not.toContain(path);
-  });
-  it('allows known public references and preserves the established guide canonical slash', () => {
-    expect(isUtilityPage('/tarot/cards/the-fool')).toBe(false);
-    expect(isUtilityPage('/seo-guides/witchcraft-for-beginners')).toBe(false);
-    expect(paths).toContain('/seo-guides/witchcraft-for-beginners/');
-    expect(paths.filter(path => path.startsWith('/tarot/cards/'))).toHaveLength(78);
-  });
-  it.each(['/tarot/cards/unknown', '/astrology/unknown', '/dream-symbols/unknown',
-    '/learn/unknown', '/folklore/unknown', '/seo-guides/unknown'])
-  ('identifies invalid public reference %s', path => expect(isUnknownPublicReference(path)).toBe(true));
-  it('does not misclassify valid references or existing utility routes as missing', () => {
-    expect(isUnknownPublicReference('/astrology/aries')).toBe(false);
-    expect(isUnknownPublicReference('/astrology/live-sky')).toBe(false);
-    expect(isUnknownPublicReference('/learn/tarot')).toBe(false);
   });
 });

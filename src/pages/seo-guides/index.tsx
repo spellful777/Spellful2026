@@ -1,19 +1,52 @@
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from 'react-router';
-import { guidePath, seoGuides } from '@/lib/seo-guides';
-const title = 'Free Tarot, Astrology & Witchcraft Guides | Spellful';
-const description = 'Learn tarot, astrology, moon magic and witchcraft with 12 free beginner-friendly guides from Spellful. Explore practical spiritual tools and resources.';
-const url = 'https://spellful.com/seo-guides';
-export default function SeoGuidesPage() {
-  const categories = [...new Set(seoGuides.map(guide => guide.category))];
-  return <>
-    <Helmet><title>{title}</title><meta name="description" content={description}/><link rel="canonical" href={url}/><meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:url" content={url}/><meta property="og:type" content="website"/><meta name="twitter:title" content={title}/><meta name="twitter:description" content={description}/>
-    <script type="application/ld+json">{JSON.stringify({'@context':'https://schema.org','@type':'CollectionPage',name:title,description,url,mainEntity:{'@type':'ItemList',itemListElement:seoGuides.map((guide,i)=>({'@type':'ListItem',position:i+1,name:guide.title,url:'https://spellful.com'+guidePath(guide.slug)}))}})}</script></Helmet>
-    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <p className="text-xs uppercase tracking-widest text-primary">The Spellful Guidebook</p><h1 className="mt-2 font-heading text-4xl text-foreground">Free spiritual learning guides</h1>
-      <p className="mt-3 max-w-2xl text-muted-foreground">Explore tarot, astrology, lunar cycles and witchcraft at your own pace. Read these free guides, then put your learning into practice with Spellful's tools.</p>
-      <div className="mt-8 grid gap-5 sm:grid-cols-2">{categories.map(category=><section key={category} className="rounded-2xl border border-border bg-card p-6"><h2 className="font-heading text-2xl text-foreground">{category}</h2><ul className="mt-4 space-y-4">{seoGuides.filter(guide=>guide.category===category).map(guide=><li key={guide.slug}><Link to={guidePath(guide.slug)} className="text-primary underline underline-offset-4">{guide.title}</Link><Link to={guide.tool} className="mt-1 block text-sm text-muted-foreground underline underline-offset-4">{guide.toolLabel}</Link></li>)}</ul></section>)}</div>
-      <section className="mt-8 rounded-xl border border-primary/30 bg-card p-6"><h2 className="font-heading text-2xl">Find your people</h2><p className="mt-2 text-muted-foreground">Join a free spiritual community, share your practice and connect with fellow seekers.</p><Link to="/community" className="mt-4 inline-block text-primary underline">Explore Spellful Social</Link></section>
-    </main>
-  </>;
+import { ArrowRight, BookOpen } from 'lucide-react';
+import { guideGroups, guidePath } from '@/lib/public-guides';
+import { SITE_URL } from '@/lib/og-meta';
+
+const title = 'Free Witchcraft, Tarot & Astrology Guides | Spellful';
+const description = 'Learn witchcraft, tarot, astrology and moon rituals with free, beginner-friendly guides. Explore tarot spreads, birth charts, moon phases and keeping a grimoire.';
+const url = SITE_URL + '/seo-guides';
+const guides = guideGroups.flatMap<{slug: string; title: string; description: string}>(group => [...group.guides]);
+const schema = {
+  '@context': 'https://schema.org', '@type': 'CollectionPage', '@id': url + '#webpage',
+  name: title, description, url, isPartOf: { '@id': SITE_URL + '/#website' },
+  mainEntity: { '@type': 'ItemList', itemListElement: guides.map((guide, index) => ({
+    '@type': 'ListItem', position: index + 1, name: guide.title, url: SITE_URL + guidePath(guide.slug),
+  })) },
+};
+
+export default function GuidesPage() {
+  return <main className="mx-auto max-w-5xl px-4 pb-12 pt-8 sm:px-6">
+    <Helmet><title>{title}</title><meta name="description" content={description}/>
+      <link rel="canonical" href={url}/><meta property="og:title" content={title}/>
+      <meta property="og:description" content={description}/><meta property="og:url" content={url}/>
+      <script type="application/ld+json">{JSON.stringify(schema).replace(/</g, '\\u003c')}</script>
+    </Helmet>
+    <header className="mb-8 max-w-2xl">
+      <BookOpen className="mb-3 h-8 w-8 text-primary" aria-hidden="true"/>
+      <h1 className="font-heading text-4xl leading-tight sm:text-5xl">Free guides to your spiritual practice</h1>
+      <p className="mt-3 leading-relaxed text-muted-foreground">Start with the basics or deepen your understanding of tarot, astrology, witchcraft and the moon. Each guide is free to read without signing in.</p>
+    </header>
+    <div className="space-y-9">
+      {guideGroups.map(group => <section key={group.title}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-heading text-2xl">{group.title}</h2>
+          <Link to={group.tool} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary">{group.toolLabel} <ArrowRight size={15} aria-hidden="true"/></Link>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {group.guides.map(guide => <Link key={guide.slug} to={guidePath(guide.slug)} className="rounded-xl border border-border bg-card p-4 hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary">
+            <h3 className="font-semibold text-foreground">{guide.title}</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{guide.description}</p>
+            <span className="mt-3 inline-flex items-center gap-2 text-sm text-primary">Read guide <ArrowRight size={14} aria-hidden="true"/></span>
+          </Link>)}
+        </div>
+      </section>)}
+    </div>
+    <section className="mt-9 rounded-xl border border-primary/30 bg-card p-5">
+      <h2 className="font-heading text-2xl">Continue with Spellful Academy</h2>
+      <p className="my-2 text-sm text-muted-foreground">Explore public syllabi and a free tarot sample. A free account unlocks guided lessons and saves your progress.</p>
+      <Link to="/learn" className="inline-flex min-h-11 items-center gap-2 text-primary">Explore the Academy <ArrowRight size={16} aria-hidden="true"/></Link>
+    </section>
+  </main>;
 }

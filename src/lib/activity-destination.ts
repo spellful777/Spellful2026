@@ -1,7 +1,7 @@
 /** Activity destinations are in-app routes. Never turn stored notification text
  * into an external, protocol-relative, or API navigation. */
 export function safeActivityHref(value: unknown): string | null {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || /[\\\s\u0000-\u001f\u007f]/.test(value)) return null;
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || /[\\\s\p{Cc}]/u.test(value)) return null;
   try {
     const url = new URL(value, 'https://spellful.invalid');
     if (url.origin !== 'https://spellful.invalid' || /^\/api(?:\/|$)/i.test(url.pathname)) return null;

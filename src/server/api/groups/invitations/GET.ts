@@ -1,3 +1,4 @@
+import { usableInvitation } from '@/server/lib/group-access.js';
 import { selectRows } from '@/server/db/select-rows';
 // GET /api/groups/invitations — list pending group invitations for the current user
 import type { Request, Response } from 'express';
@@ -27,7 +28,7 @@ export default async function handler(req: Request, res: Response): Promise<void
     FROM group_invitations gi
     INNER JOIN group_conversations gc ON gc.id = gi.group_id
     INNER JOIN user u ON u.id = gi.inviter_id
-    WHERE gi.invitee_id = ${userId} AND gi.status = 'pending'
+    WHERE ${usableInvitation(userId)}
     ORDER BY gi.created_at DESC
   `);
 

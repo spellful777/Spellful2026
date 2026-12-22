@@ -7,6 +7,7 @@ import { createAiroBrowserRouter } from '../export-plugins/router-contract';
 import RootLayout from './layouts/RootLayout';
 import Spinner from './components/Spinner';
 import { routes } from './routes';
+import { reportPublicPage } from './lib/web-analytics';
 
 const SpinnerFallback = () => (
   <div className="flex justify-center py-8 h-screen items-center">
@@ -46,19 +47,8 @@ const routeTree: RouteObject[] = [
 
 const router = createAiroBrowserRouter(routeTree, { notFoundRouteId: 'airo-not-found' });
 
-const _virtualPageState = { lastPath: null as string | null };
 router.subscribe((state) => {
-  if (state.navigation.state !== 'idle') return;
-  if (!window._allowCT) return;
-  const { pathname } = state.location;
-  if (pathname === _virtualPageState.lastPath) return;
-  _virtualPageState.lastPath = pathname;
-  window._signalsDataLayer = window._signalsDataLayer || [];
-  window._signalsDataLayer.push({
-    schema: 'add_virtual_page_view',
-    version: 'v1',
-    data: { virtualPath: pathname },
-  });
+  if (state.navigation.state === 'idle') reportPublicPage(state.location);
 });
 
 export default function App() {

@@ -72,22 +72,100 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		lines.push("", `> ${summary}`);
 	}
 
+	// --- About ---
 	lines.push(
-		"", "## About Spellful", "",
-		"Spellful provides free educational resources and reflective tools for tarot, astrology, moon magic, witchcraft and folklore. Personal features may require a free account. Symbolic interpretations are spiritual traditions, not scientific predictions or professional advice.",
-		"", "## Start here", "",
-		`- [About Spellful](${base}/about): tools, access, methods and limitations.`,
-		`- [Astronomical accuracy](${base}/astronomical-accuracy): calculation methods and their limitations.`,
-		`- [Free educational guides](${base}/seo-guides): tarot, astrology, lunar cycles and witchcraft.`,
-		`- [Tarot](${base}/tarot): card meanings and reading tools.`,
-		`- [Birth chart](${base}/birth-chart): natal chart and symbolic interpretations.`,
-		`- [Moon calendar](${base}/moon-calendar): lunar phases and upcoming events.`,
-		`- [Astrology](${base}/astrology): signs, houses, planets and aspects.`,
-		`- [Spellful Academy](${base}/learn): public topic syllabi and a sample lesson; guided lessons for members.`,
-		`- [Folklore library](${base}/folklore): cultural and historical reference material.`,
-		`- [Community](${base}/community): public introduction to Spellful Social.`,
 		"",
-		"Private journals, saved readings, account details and member-only material are not public reference content. Cite the relevant public page rather than this directory.",
+		"## About Spellful",
+		"",
+		`Spellful (${base}) is a free witchcraft and intuitive resources platform for modern seekers, witches, and anyone curious about astrology, tarot, and magical practice. It combines interactive divination tools, personalized astrology, a spiritual social network, forums, Circles, and a structured learning academy — all in one place.`,
+		"",
+		"Spellful is free to join. Create an account at spellful.com/signup to unlock the full dashboard, save readings, track moon rituals, and connect with the community.",
+	);
+
+	// --- Core tools ---
+	lines.push(
+		"",
+		"## Divination & Readings",
+		"",
+		`- **Interactive Tarot** (${base}/tarot): Full 78-card Rider-Waite-inspired deck with custom artwork. Supports five spreads: One Card, Three Card (past/present/future), Celtic Cross, New Moon, and Shadow Work. Cards shuffle and draw interactively. No account required for a reading.`,
+		`- **Daily Horoscope**: A free member feature for personal horoscope readings based on birth information.`,
+		`- **Rune Reading** (${base}/runes): Interactive Elder Futhark rune oracle. Draw runes and receive interpretations for guidance.`,
+		`- **Numerology Calculator** (${base}/numerology): Calculate life path number, expression number, soul urge number, and personality number from a name and birth date.`,
+		`- **Compatibility** (${base}/compatibility): Astrological compatibility tool comparing two birth charts for romantic or relationship insight.`,
+	);
+
+	// --- Astrology tools ---
+	lines.push(
+		"",
+		"## Astrology Tools",
+		"",
+		`- **Birth Chart** (${base}/birth-chart): Full natal chart calculator using VSOP87 planetary positions. Covers 10 planets plus Ascendant and Midheaven. Renders an interactive SVG natal wheel with aspect lines. Also supports synastry (two-chart comparison).`,
+		`- **Moon Calendar** (${base}/moon-calendar): Live moon phase tracker with upcoming lunar events, moon sign ingresses, and void-of-course periods. Calculations accurate to ±2 minutes using Meeus Ch. 47 algorithms.`,
+		`- **Moon Phases** (${base}/moon/phases): Educational guide to all eight moon phases with ritual suggestions for each.`,
+		`- **Astrology Guide** (${base}/astrology): Reference guide covering signs, planets, houses, and aspects.`,
+		`- **Astronomical Accuracy** (${base}/astronomical-accuracy): Technical page explaining the math behind Spellful's moon and planetary calculations.`,
+	);
+
+	// --- Spellcraft & rituals ---
+	lines.push(
+		"",
+		"## Spellcraft & Rituals",
+		"",
+		`- **Spell Library** (${base}/spells): Curated library of approved spells organized by intention (love, protection, abundance, clarity, etc.). Each spell includes ingredients, steps, and moon phase recommendations. Users can submit their own spells for review.`,
+		`- **Moon Ritual Planner** (${base}/moon-ritual): moon rituals aligned to lunar phases and zodiac signs. Filter by moon phase or intention. Signed-in users can save rituals to their Grimoire.`,
+		`- **Grimoire**: A personal member space for saved spells, rituals, readings and notes. Individual entries are not public search content.`,
+		`- **Folklore Library** (${base}/folklore): Free historical and cultural stories about folk magic, mythology, seasonal traditions and symbols, with source links.`,
+		`- **Herb Guide** (${base}/herbs): Magical herbalism reference covering correspondences, uses, and folklore for dozens of herbs.`,
+	);
+
+	// --- Dashboard & personal tools ---
+	lines.push(
+		"",
+		"## Personal Dashboard & Tools",
+		"",
+		`- **Daily Dashboard**: Signed-in users get a personalized dashboard with Card of the Day, daily affirmations, crystal of the day (25 crystals), moon phase widget, and 8 additional widgets.`,
+		`- **Dream Journal**: Private journal for recording and reflecting on dreams. Entries are stored securely per user.`,
+		`- **Astro Feed / Calendar** (${base}/calendar): Upcoming astrological events including moon phases, planetary ingresses, retrogrades, eclipses, and pagan sabbats — calculated with pure JavaScript math, no external API.`,
+		`- **My Sanctuary**: Personal hub for saved content, bookmarks, and spiritual practice tracking.`,
+		`- **Reminders**: Push notification opt-in for moon phase reminders and practice prompts.`,
+	);
+
+	// --- Academy ---
+	lines.push(
+		"",
+		"## Spellful Academy",
+		"",
+		`Read the free editorial guides at ${base}/seo-guides. The Spellful Academy (${base}/learn) is a free learning program with public syllabi, an open tarot sample, and guided lessons for members. Topics include:`,
+		"",
+		"- Astrology fundamentals (signs, planets, houses, aspects)",
+		"- Tarot reading techniques and card meanings",
+		"- Numerology systems and calculations",
+		"- Witchcraft history and traditions",
+		"- Herbalism and magical plant correspondences",
+		"- Dream interpretation and journaling",
+		"- Moon magic and lunar cycles",
+		"- Spellcasting theory and practice",
+		"- Divination methods beyond tarot",
+	);
+
+	// --- Community ---
+	lines.push(
+		"",
+		"## Community",
+		`- **WitchTok beginner’s guide** (${base}/witchtok): A free introduction to tarot, moon rituals, keeping a grimoire, and finding other practitioners.`,
+		"",
+		`Spellful Social has a public spiritual community (${base}/community) where members share posts, ask questions, run polls, and connect with other practitioners. Visitors can read public conversations. A free account lets members share Sparks, reply, follow practitioners, join Circles, and build their Coven. Individual profiles, private messages, and personal journals are not public search destinations.`,
+	);
+
+	// --- Access & account ---
+	lines.push(
+		"",
+		"## Access",
+		"",
+		"- Guests can browse the moon calendar, spell library, herb guide, and public Academy guides, and try a one-card tarot reading.",
+		"- A free account unlocks the full dashboard, Grimoire, Dream Journal, Spellful Academy, community forum, personalized horoscope, birth chart saving, and push reminders.",
+		`- Sign up free at ${base}/signup`,
+		`- Sign in at ${base}/login`,
 	);
 
 	// --- Pages list (filtered to meaningful public routes) ---
@@ -112,8 +190,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 
 /**
  * Express handler for GET /llms.txt. Host-gated like robots.txt / sitemap.xml:
- * system/preview hosts get a 404 (no real published site to describe);
- * customer-attached domains get the rendered file. Headers mirror the other
+ * only the production aliases get the rendered file. Headers mirror the other
  * SEO routes so CDN behaviour is identical (per-host via `Vary: Host`).
  */
 export function llmsTxtHandler(req: Request, res: Response): void {

@@ -11,7 +11,7 @@ vi.mock('@/lib/auth/auth-client', () => ({
 vi.mock('@/components/BlockUserSheet', () => ({ BlockUserSheet: () => null }));
 vi.mock('@/components/ReportModal', () => ({ ReportModal: () => null }));
 vi.mock('@/components/AppealModal', () => ({ default: () => null }));
-vi.mock('@/components/SparkActions', () => ({ SparkActions: () => null }));
+vi.mock('@/components/FollowMember', () => ({ default: () => null }));
 vi.mock('@/components/SparkCommentActions', () => ({ SparkCommentActions: () => null }));
 vi.mock('@/components/SparkThreadAuthor', () => ({ SparkThreadAuthor: () => null }));
 vi.mock('@/components/CommunityReplyComposer', () => ({

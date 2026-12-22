@@ -1,3 +1,4 @@
+import {productCount} from '@/server/lib/peer-metrics.js';
 import { conversationLike } from '@/server/lib/conversation-like.js';
 import { visiblePostForMember } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
@@ -40,9 +41,10 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       await tx.update(communityPosts).set({ likeCount }).where(eq(communityPosts.id, postId));
     }
     if (liked !== Boolean(existing)) await conversationLike(tx,post.author,memberId,postId,null,liked);
-    return { liked, likeCount };
+    return { liked, likeCount,added:liked&&!existing };
   });
 
   if (!result) return res.status(404).json({ error: 'Post not found' });
-  return res.json(result);
+  if('added' in result && result.added)productCount(memberId,'reaction_saved','forum');
+  return res.json('liked' in result ? {liked:result.liked,likeCount:result.likeCount}:result);
 }

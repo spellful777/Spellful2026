@@ -7,14 +7,15 @@ import type { Request, Response } from 'express';
 import { receiveOwlReport } from '@/server/lib/owl-report.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
-const VALID_TYPES = ['post', 'reply', 'profile'] as const;
-const VALID_REASONS = ['harassment', 'hate_speech', 'spam', 'scams', 'misinformation', 'inappropriate', 'other'] as const;
+import { reportContribution } from '@/server/lib/peer-safety.js';
+const VALID_TYPES = ['post', 'reply', 'profile', 'group_message', 'guestbook'] as const;
+const VALID_REASONS = ['threats','child_safety','harassment', 'hate_speech', 'spam', 'scams', 'misinformation', 'inappropriate', 'other'] as const;
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
 
-  const { targetType, targetId, reason, details } = req.body as {
+  const { targetType, targetId, reason, details } = (req.body ?? {}) as {
     targetType?: string; targetId?: number | string; reason?: string; details?: string;
   };
 
@@ -28,9 +29,13 @@ export default async function handler(req: Request, res: Response) {
     return res.status(400).json({ error: 'Invalid reason' });
   }
 
-  if (details != null && typeof details !== 'string') return res.status(400).json({error:'Invalid details.'});
+  if (details != null && (typeof details !== 'string' || details.length > 500)) {
+    return res.status(400).json({ error: 'Use at most 500 characters in the report.' });
+  }
   if (targetType==='profile' && (typeof targetId !== 'string' || !targetId.trim() || targetId.length>36)) return res.status(400).json({error:'Invalid profile.'});
+  if(targetType==='group_message'||targetType==='guestbook')
+    return reportContribution(res,session.user.id,targetType,Number(targetId),reason,details??'');
   return receiveOwlReport(res,{member:session.user.id,postId:targetType==='post'?Number(targetId):undefined,
     replyId:targetType==='reply'?Number(targetId):undefined,profile:targetType==='profile'?String(targetId):undefined,
-    reason,details:details?.slice(0,500) || reason});
+    reason,details:details || reason});
 }

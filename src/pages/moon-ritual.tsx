@@ -1,5 +1,5 @@
-import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import FolkloreLink from '@/components/FolkloreLink';
 import { moon_ritual } from 'virtual:content';
 import { useState } from 'react';
@@ -1113,7 +1113,7 @@ export default function MoonRitualPage() {
             </section>
           )}
         </div>
-      <RelatedSeoGuides category="Moon magic" />
+        <RelatedSeoGuides group="Moon phases & rituals" />
       </main>
     </>
   );

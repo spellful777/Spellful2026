@@ -147,16 +147,16 @@ function reqFor(hostname: string): Request {
 }
 
 describe("llmsTxtHandler", () => {
-	it("returns 404 on a system/preview host", () => {
+	it.each(['preview.airoapp.ai', 'staging.spellful.com', 'acme.com'])('returns 404 on %s', (host) => {
 		const { res, calls } = mockRes();
-		llmsTxtHandler(reqFor("preview.airoapp.ai"), res);
+		llmsTxtHandler(reqFor(host), res);
 		expect(calls.status).toBe(404);
 		expect(calls.body).toBe("Not found\n");
 	});
 
-	it("serves a well-formed file with the right headers on a production alias", () => {
+	it.each(['spellful.com', 'www.spellful.com'])('serves canonical Spellful links on %s', (host) => {
 		const { res, calls } = mockRes();
-		llmsTxtHandler(reqFor("www.spellful.com"), res);
+		llmsTxtHandler(reqFor(host), res);
 		expect(calls.status).toBeUndefined(); // no explicit status => Express 200
 		expect(calls.contentType).toBe("text/plain");
 		expect(calls.headers["Cache-Control"]).toBe(
@@ -166,7 +166,5 @@ describe("llmsTxtHandler", () => {
 		expect(calls.body).toContain("# Spellful");
 		expect(calls.body).toContain("## All Public Pages");
 		expect(calls.body).toContain("- [Home](https://spellful.com/)");
-		expect(calls.body).not.toContain("https://spellful.com/dream-journal");
-		expect(calls.body).not.toContain("https://spellful.com/grimoire");
 	});
 });

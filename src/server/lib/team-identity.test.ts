@@ -53,7 +53,7 @@ beforeEach(() => {
     create table community_categories(id integer primary key, is_active integer, members_only integer);
     create table community_posts(id integer primary key, user_id text references user(id), title text,
       category_id integer, audience text, is_hidden integer default 0, is_locked integer default 0,
-      reply_policy text, original_spark_id integer, original_reply_id integer);
+      reply_policy text, allow_reshares integer, original_spark_id integer, original_reply_id integer);
     create table community_conversation_sources(source_key text primary key,
       post_id integer references community_posts(id), published integer);
     create table community_replies(id integer primary key, post_id integer references community_posts(id),
@@ -131,7 +131,7 @@ describe('The High Coven system account', () => {
     const team = response();
     await conversation(req, team as unknown as Response);
     expect(team.json).toHaveBeenCalledWith({
-      id: 21, title: 'What are you learning?', author: SPELLFUL_TEAM_NAME, canReply: true,
+      id: 21, title: 'What are you learning?', author: SPELLFUL_TEAM_NAME, canReply: true, audience: 'public', allowReshares: true,
       preview: { id: 91, name: 'Spellful Team', body: 'Learning tarot.' },
     });
     expect(storedUser(SPELLFUL_TEAM_ID)?.name).toBe('Spellful Team');
@@ -141,7 +141,7 @@ describe('The High Coven system account', () => {
     const member = response();
     await conversation(req, member as unknown as Response);
     expect(member.json).toHaveBeenCalledWith({
-      id: 22, title: 'A member question', author: 'Spellful Team', canReply: true, preview: null,
+      id: 22, title: 'A member question', author: 'Spellful Team', canReply: true, audience: 'public', allowReshares: true, preview: null,
     });
     expect(mocks.query.mock.calls.every(([config]) => /^select /i.test(config.sql))).toBe(true);
   });

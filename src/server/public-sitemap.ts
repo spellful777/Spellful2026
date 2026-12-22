@@ -6,6 +6,7 @@ import { ACADEMY_TOPICS } from '../lib/academy-data';
 import { dreamSymbols } from '../lib/dream-symbols';
 import { TAROT_CARDS, cardToSlug } from '../lib/tarot-data';
 import { ZODIAC_SIGNS } from '../lib/zodiac-data';
+import { generateFullMoonMoments } from '../lib/moon-phase-engine';
 
 const publicPages = new Set([
   '/', '/about', '/astronomical-accuracy', '/astrology', '/astrology/aspects',
@@ -14,47 +15,48 @@ const publicPages = new Set([
   '/community', '/community/announcements', '/community/suggestions', '/compatibility',
   '/creators', '/explore', '/herbs', '/learn', '/moon-calendar', '/moon-ritual',
   '/moon/phases', '/numerology', '/organizations', '/plus', '/resources', '/runes',
-  '/shadow-work', '/spells', '/tarot', '/witchtok', '/folklore',
-  '/seo-guides',
+  '/shadow-work', '/spells', '/tarot', '/witchtok', '/folklore', '/seo-guides',
 ]);
 
-const sitemapCandidates: SeoRoute[] = [
-  ...seoRoutes.filter(route => publicPages.has(route.path)),
+/** Monthly full-moon pages are based on actual calculated moments, not empty keyword pages. */
+const monthNames = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+const year = new Date().getUTCFullYear();
+const fullMoonPages = [...new Set(generateFullMoonMoments(year, year + 1).map(event =>
+  '/moon/full-moon/' + event.year + '/' + monthNames[event.month - 1]
+))].map(path => ({path}));
+
+export const publicSitemapRoutes: SeoRoute[] = [
+  ...fullMoonPages,
+  ...seoRoutes.filter(route => publicPages.has(route.path)).map(route => route.path === '/' ? {...route, images: ['/assets/media/welcome-altar.webp']} : route),
   ...seoRoutes.filter(route => route.path.startsWith('/seo-guides/'))
     .map(route => ({ ...route, path: route.path.replace(/\/$/, '') + '/' })),
   ...folkloreEntries.map(entry => ({ path: folklorePath(entry.slug) })),
   { path: '/dream-symbols' },
-  { path: '/seo-guides' },
   ...dreamSymbols.map(symbol => ({ path: '/dream-symbols/' + symbol.slug })),
   ...ACADEMY_TOPICS.map(topic => ({ path: '/learn/' + topic.slug })),
   { path: '/learn/tarot/first-reading' },
-  ...TAROT_CARDS.map(card => ({ path: '/tarot/cards/' + cardToSlug(card.name) })),
+  ...TAROT_CARDS.map(card => ({ path: '/tarot/cards/' + cardToSlug(card.name), ...(card.image?.startsWith('/airo-assets/images/tarot/') ? {images: [card.image]} : {}) })),
   ...ZODIAC_SIGNS.map(sign => ({ path: '/astrology/' + sign.slug })),
 ];
 
-/** The sitemap is the allowlist of verified, evergreen public reference paths. */
-export const publicSitemapRoutes: SeoRoute[] = [...new Map(
-  sitemapCandidates.map(route => [route.path, route] as const),
-).values()];
-const publicIndexPaths = new Set(publicSitemapRoutes.map(route => normalizePath(route.path)));
-function normalizePath(pathname: string): string {
-  return pathname.toLowerCase().replace(/\/+$/, '') || '/';
+const publicPaths = new Set(publicSitemapRoutes.map(route => route.path.replace(/\/+$/, '') || '/'));
+
+export function isUtilityPage(pathname: string) {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  // Database-backed spell details are indexable ONLY after their route loader
+  // confirms an approved record. All private, unknown and user-generated URLs
+  // default to noindex, including account subpaths not in the route registry.
+  return path === '/spells/submit' || (!publicPaths.has(path) && !/^\/spells\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path));
 }
 
-export function isUtilityPage(pathname: string): boolean {
-  const path = normalizePath(pathname);
-  // Public legal notices remain discoverable without being promoted in the sitemap.
-  if (path === '/privacy' || path === '/terms') return false;
-  // Other routes are deliberately excluded (profiles, community posts, shared
-  // readings, signed-in screens, client-only spell details and moon event pages).
-  // This is an indexing policy, not authorization.
-  return !publicIndexPaths.has(path);
-}
-
-/** Dynamic reference routes with known data should not return soft 404s. */
-export function isUnknownPublicReference(pathname: string): boolean {
-  const path = normalizePath(pathname);
-  return /^\/(?:tarot\/cards|astrology|dream-symbols|folklore|seo-guides|learn)\/[^/]+$/.test(path) &&
-    !publicIndexPaths.has(path) &&
-    !['/astrology/live-sky'].includes(path);
+export function isUtilityRequest(pathname: string, search: string) {
+  if (isUtilityPage(pathname)) return true;
+  const params = new URLSearchParams(search);
+  // Marketing campaign parameters can consolidate to the canonical public page.
+  // Member/feed controls and internal search results are not separate landing pages.
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (path === '/' || path === '/community') {
+    if (['compose', 'feed', 'view', 'filter', 'tab', 'fromActivity'].some(key => params.has(key))) return true;
+  }
+  return ['q', 'search', 'airoShareToken'].some(key => params.has(key));
 }

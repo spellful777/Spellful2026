@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { MySqlDialect } from 'drizzle-orm/mysql-core';
-import { freshSuggestionFilter } from './people-suggestions';
+import { freshSuggestionFilter, publicDiscoveryEligible, covenSuggestionEligible } from './people-suggestions';
 
 describe('People discovery suggestion fallback', () => {
   let db: DatabaseSync;
@@ -42,5 +42,45 @@ describe('People discovery suggestion fallback', () => {
     expect(suggested('blocked-member')).toEqual([]);
     expect(suggested('private-member')).toEqual([]);
     expect(suggested('dismissed-member')).toEqual([]);
+  });
+});
+
+describe('Privacy for discovery and Coven invitations', () => {
+  let db: DatabaseSync;
+  beforeEach(() => {
+    db = new DatabaseSync(':memory:');
+    db.function('regexp', (pattern, value) => typeof pattern === 'string' && typeof value === 'string' && new RegExp(pattern).test(value) ? 1 : 0);
+    db.exec(`
+      create table user(id text primary key, username text, is_internal_qa integer,
+        profile_visibility text, discoverable integer, invite_permission text, name text default '',
+        email text default '', is_admin integer default 0, platform_role text default 'member', account_type text default 'community_member');
+      insert into user(id,username,is_internal_qa,profile_visibility,discoverable,invite_permission) values
+        ('real-member','juniper',0,'public',1,'everyone'),
+        ('legacy-qa','qa5e132674b7',1,'public',1,'everyone'),
+        ('private-qa','qaec053f87b3',1,'private',0,'everyone'),
+        ('private-member','private',0,'private',1,'everyone'),
+        ('coven-member','coven',0,'coven',1,'everyone'),
+        ('opted-out','optout',0,'public',0,'everyone'),
+        ('no-invites','nobody',0,'public',1,'nobody'),
+        ('no-handle',null,0,'public',1,'everyone'),
+        ('blank-handle','',0,'public',1,'everyone'),
+        ('unflagged-qa','qa5e132674b7',0,'public',1,'everyone'),
+        ('unflagged-email','fixture',0,'public',1,'everyone');
+      update user set name='Spellful iOS QA 1' where id='unflagged-qa';
+      update user set email='spellful-ios-qa-0123456789abcdef@example.test' where id='unflagged-email';
+    `);
+  });
+  afterEach(() => db.close());
+
+  function eligible(predicate: ReturnType<typeof publicDiscoveryEligible>) {
+    const query = new MySqlDialect().sqlToQuery(sql`select id from user where ${predicate} order by id`);
+    return db.prepare(query.sql).all(...query.params.map(value => typeof value === 'boolean' ? Number(value) : value) as (string | number)[]).map(row => row.id);
+  }
+
+  it('never exposes even a flagged QA account with stale public and discoverable settings', () => {
+    expect(eligible(publicDiscoveryEligible())).toEqual(['blank-handle', 'no-handle', 'no-invites', 'real-member']);
+  });
+  it('only recommends discoverable public members with a handle who accept invitations', () => {
+    expect(eligible(covenSuggestionEligible())).toEqual(['real-member']);
   });
 });

@@ -1,6 +1,8 @@
+import { feel } from '@/lib/sensory';
 import { folkloreEntries, folklorePath } from '@/lib/folklore-data';
 import { useState, useRef } from 'react';
-import { Link, useNavigate, useSearchParams, useLocation } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router';
+import { PUBLIC_COMPOSE } from '@/lib/community-navigation';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -247,7 +249,15 @@ function PostPreview({
 
 export default function NewPostPage() {
   const [params] = useSearchParams();
-  return params.get('kind') === 'spark' ? <SparkComposer /> : <DiscussionComposer />;
+  const location = useLocation();
+  const discussion = params.get('kind') === 'discussion' || params.has('category') ||
+    params.has('followUp') || params.has('folklore') || location.state?.handoff || location.state?.reading ||
+    (params.has('quote') && params.get('kind') !== 'spark');
+  if (discussion) return <DiscussionComposer />;
+  // Preserve explicit forum, quote and reading destinations. Generic compose
+  // links now open a modal above the Public feed, including older bookmarks.
+  if (!['forum', 'quote', 'quoteReply', 'reading'].some(key => params.has(key))) return <Navigate replace to={PUBLIC_COMPOSE} />;
+  return <SparkComposer key={location.key} />;
 }
 
 function DiscussionComposer() {
@@ -357,6 +367,7 @@ function DiscussionComposer() {
       const data = await res.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean };
       if (res.ok && data.privateReport) { navigate('/community/notifications'); return; }
       if (!res.ok || !data.id) throw new Error(data.error ?? community_new.errors.generic);
+      feel('post');
       navigate(followUpPostId ? `${destination}#reply-${data.id}` : `/community/post/${data.id}`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : community_new.errors.generic);

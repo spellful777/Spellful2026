@@ -5,15 +5,17 @@ import { mobileDestination } from './mobile-navigation';
 
 describe('Home mobile navigation', () => {
   it.each([
-    ['/', '', 'Home'], ['/', '?feed=following', 'Coven'], ['/', '?feed=explore', 'Coven'],
-    ['/explore', '', 'Explore'], ['/community', '?view=groups', 'Coven'],
-    ['/explore/topics/astrology', '', 'Explore'], ['/spells/candle-ritual', '', 'Explore'],
-    ['/community/discover', '', 'Explore'], ['/community/post/17', '', 'Coven'],
+    ['/command-center', '', 'Profile'], ['/community/new', '?kind=spark', 'Post'],
+    ['/community', '?view=friends', 'Home'], ['/community', '', 'Home'], ['/circles', '', 'Coven'],
+    ['/', '', 'Home'], ['/', '?feed=following', 'Home'], ['/', '?feed=explore', 'Home'],
+    ['/explore', '', 'Discover'], ['/community', '?view=groups', 'Coven'],
+    ['/explore/topics/astrology', '', 'Discover'], ['/spells/candle-ritual', '', 'Discover'],
+    ['/community/discover', '', 'Discover'], ['/community/post/17', '', 'Coven'],
     ['/community', '?view=coven&tab=requests', 'Coven'], ['/messages', '', 'Coven'],
-    ['/dream-journal', '', 'Grimoire'], ['/grimoire', '?sparks=favorite', 'Grimoire'],
-    ['/account/profile', '', 'You'], ['/u/member', '?tab=about', 'You'],
+    ['/dream-journal', '', 'Profile'], ['/grimoire', '?sparks=favorite', 'Profile'],
+    ['/account/profile', '', 'Profile'], ['/u/member', '?tab=about', 'Profile'],
     ['/login', '?redirect=%2Fcommunity%3Fview%3Dcoven', 'Coven'],
-    ['/login', '?redirect=%2F%3Ffeed%3Dfollowing', 'Coven'],
+    ['/login', '?redirect=%2F%3Ffeed%3Dfollowing', 'Home'],
   ])('uses the parent destination for %s %s', (path, search, tab) => expect(mobileDestination(path, search)).toBe(tab));
 });
 

@@ -13,7 +13,7 @@ const staticRoutes: Record<string, Topic> = {
 };
 // Only explicitly allowed reference pages; no private account or journal links.
 export function resourceTopic(path: string): Topic | undefined {
-  if (!path.startsWith('/') || path.startsWith('//') || path.length > 400 || /[\\\u0000-\u0020\u007f]/u.test(path)) return;
+  if (!path.startsWith('/') || path.startsWith('//') || path.length > 400 || /[\\ \p{Cc}]/u.test(path)) return;
   let url: URL;
   try { url = new URL(path, 'https://spellful.com'); } catch { return; }
   if (url.origin !== 'https://spellful.com' || url.pathname + url.search + url.hash !== path) return;
@@ -23,7 +23,7 @@ export function resourceTopic(path: string): Topic | undefined {
     const query = searchParams.get('q');
     const tab = searchParams.get('tab');
     if (keys.length !== 2 || keys.some(key => key !== 'q' && key !== 'tab') ||
-        !query || query.length > 100 || /[\u0000-\u001f\u007f]/u.test(query) || (tab !== 'herbs' && tab !== 'candles')) return;
+        !query || query.length > 100 || /\p{Cc}/u.test(query) || (tab !== 'herbs' && tab !== 'candles')) return;
     return tab === 'candles' ? 'Candle Magic' : 'Herbalism';
   }
   if (url.search) return;
@@ -49,6 +49,6 @@ export function resourceTopic(path: string): Topic | undefined {
 export const feedResourceSchema = z.object({
   type: z.literal('resource'),
   path: z.string().max(400).refine(path => !!resourceTopic(path), 'Choose a public Spellful resource'),
-  title: z.string().trim().min(1).max(160).refine(title => !/[\u0000-\u001f\u007f]/u.test(title)),
+  title: z.string().trim().min(1).max(160).refine(title => !/\p{Cc}/u.test(title)),
 }).strict();
 export type FeedResource = z.infer<typeof feedResourceSchema>;

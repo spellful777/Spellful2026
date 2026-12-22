@@ -11,14 +11,14 @@ export const SYSTEM_HOST_SUFFIXES = [
 
 export function isSystemHost(req: { hostname?: string | null }): boolean {
 	const h = (req.hostname || "").toLowerCase();
-	if (!h || h === "localhost" || h === "127.0.0.1") return true;
+	if (!h || h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "staging.spellful.com" || h === "www.staging.spellful.com") return true;
 	return SYSTEM_HOST_SUFFIXES.some(
 		(s) => h === s.replace(/^\./, "") || h.endsWith(s),
 	);
 }
 
-/** The two production aliases are the only hosts permitted to advertise indexing. */
+/** Only the production aliases may advertise Spellful content for indexing. */
 export function isSpellfulSeoHost(req: { hostname?: string | null }): boolean {
-  const host = (req.hostname ?? '').toLowerCase().replace(/\.$/, '');
-  return host === 'spellful.com' || host === 'www.spellful.com';
+	const host = req.hostname?.toLowerCase().replace(/\.$/, '');
+	return host === 'spellful.com' || host === 'www.spellful.com';
 }

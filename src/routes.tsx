@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from 'react';
-import { Navigate, RouteObject } from 'react-router';
+import { Navigate, redirect, RouteObject } from 'react-router';
+import { canonicalSiteOrigin, SITE_URL } from './lib/og-meta';
+import type { publicPostThread } from './server/lib/public-post-thread';
 
 // Lazy-load every page so the preview only fetches the current page's module
 // rather than all 95+ at once (which overwhelmed the dev-server connection limit).
@@ -24,6 +26,7 @@ const ProfileStudioPage = lazy(() => import('./pages/account/profile'));
 const EditProfilePage = lazy(() => import('./pages/account/edit-profile'));
 const SecurityPage = lazy(() => import('./pages/account/security'));
 const AstrologySettingsPage = lazy(() => import('./pages/account/astrology'));
+const SensoryPage = lazy(() => import('./pages/account/sensory'));
 const AccessibilityPage = lazy(() => import('./pages/account/accessibility'));
 const AccountTypePage = lazy(() => import('./pages/account/account-type'));
 const GrimoirePage = lazy(() => import('./pages/grimoire'));
@@ -100,7 +103,7 @@ const LearnPage = lazy(() => import('./pages/learn/index'));
 const FirstReading = lazy(() => import('./pages/learn/FirstReading'));
 const AcademyTopicPage = lazy(() => import('./pages/learn/[topicSlug]/index'));
 const AcademyLessonPage = lazy(() => import('./pages/learn/[topicSlug]/[lessonSlug]'));
-const SeoGuidesPage = lazy(() => import('./pages/seo-guides/index'));
+const GuidesPage = lazy(() => import('./pages/seo-guides/index'));
 const HowToReadYourBirthChartPage = lazy(() => import('./pages/seo-guides/how-to-read-your-birth-chart'));
 const SunMoonRisingSignsPage = lazy(() => import('./pages/seo-guides/sun-moon-rising-signs-explained'));
 const TwelveAstrologicalHousesPage = lazy(() => import('./pages/seo-guides/twelve-astrological-houses'));
@@ -178,6 +181,10 @@ export const routes: RouteObject[] = [
     element: <Lazy><AstrologySettingsPage /></Lazy>,
   },
   {
+    path: '/account/sensory',
+    element: <Lazy><SensoryPage /></Lazy>,
+  },
+  {
     path: '/account/accessibility',
     element: <Lazy><AccessibilityPage /></Lazy>,
   },
@@ -199,6 +206,17 @@ export const routes: RouteObject[] = [
   },
   {
     path: '/spells/:slug',
+    loader: async ({ params, context }) => {
+      const slug = params.slug ?? '';
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug === 'submit') throw new Response('Spell not found', { status: 404 });
+      if (typeof window !== 'undefined') return null; // normal client detail fetch
+      const lookup = (context as unknown as {publicSpell?: (slug: string) => Promise<unknown>})?.publicSpell;
+      if (!lookup) throw new Response('Spell library unavailable', {status: 503});
+      const publicSpell = await lookup(slug);
+      if (!publicSpell) throw new Response('Spell not found', {status: 404});
+      return publicSpell;
+    },
+    errorElement: <ProdNotFoundPage />,
     element: <Lazy><SpellDetailPage /></Lazy>,
   },
   {
@@ -322,6 +340,10 @@ export const routes: RouteObject[] = [
     element: <Lazy><HerbsPage /></Lazy>,
   },
   {
+    path: '/command-center',
+    element: <Lazy><HomePage /></Lazy>,
+  },
+  {
     path: '/',
     element: <Lazy><HomePage /></Lazy>,
   },
@@ -364,13 +386,23 @@ export const routes: RouteObject[] = [
   { path: '/community/post/:id', element: <Lazy><CommunityPostPage /></Lazy>,
     loader: async ({ params, request, context }) => {
       const id = Number(params.id);
-      const canonical = new URL('/community/post/'+id, request.url).href;
+      if (!/^[1-9]\d*$/.test(params.id ?? '') || !Number.isSafeInteger(id)) return { preview: null };
+      const origin = canonicalSiteOrigin(new URL(request.url).origin);
+      const canonical = (/^https?:/.test(origin) && origin !== 'http://ssr' ? origin : SITE_URL) + '/community/post/' + id;
       try {
-        if (typeof window === 'undefined') return {canonical, preview:await (context as unknown as {publicPostPreview:(id:number)=>Promise<unknown>}).publicPostPreview(id)};
-        const response = await fetch('/api/community/posts/'+id+'/link-preview', {signal:request.signal,cache:'no-store'});
-        if (response.ok) return {canonical, preview:await response.json()};
-      } catch { /* Render the generic brand card when visibility cannot be verified. */ }
-      return {canonical,preview:null};
+        if (typeof window === 'undefined') {
+          const { publicPostThread: load } = context as unknown as { publicPostThread: typeof publicPostThread };
+          const thread = await load(id);
+          if (thread?.redirect) return redirect(thread.redirect);
+          return thread ? { canonical, ...thread } : { preview: null };
+        }
+        const response = await fetch('/api/community/posts/' + id + '/link-preview', { signal: request.signal, cache: 'no-store' });
+        if (response.ok) {
+          const preview = await response.json();
+          if (preview) return { canonical, preview };
+        }
+      } catch { /* Keep private or unavailable content out of the head and hydration data. */ }
+      return { preview: null };
     },
   },
   { path: '/community/help/getting-started', element: <Lazy><CommunityHelpGettingStartedPage /></Lazy> },
@@ -385,10 +417,24 @@ export const routes: RouteObject[] = [
   { path: '/organizations', element: <Lazy><OrganizationsPage /></Lazy> },
   { path: '/circles', element: <Lazy><CirclesPage /></Lazy> },
   { path: '/astronomical-accuracy', element: <Lazy><AstronomicalAccuracyPage /></Lazy> },
-  { path: '/tarot/cards/:slug', element: <Lazy><TarotCardDetailPage /></Lazy> },
+  { path: '/tarot/cards/:slug', loader: async ({ params }) => {
+    const { TAROT_CARDS, cardToSlug } = await import('./lib/tarot-data');
+    if (!TAROT_CARDS.some(card => cardToSlug(card.name) === params.slug)) throw new Response('Card not found', { status: 404 });
+    return null;
+  }, errorElement: <ProdNotFoundPage />, element: <Lazy><TarotCardDetailPage /></Lazy> },
   { path: '/tarot/share/:publicId', element: <Lazy><TarotSharePage /></Lazy>, loader: tarotShareLoader },
   { path: '/moon/phases', element: <Lazy><MoonPhasesPage /></Lazy> },
-  { path: '/moon/:type/:year/:month', element: <Lazy><MoonEventPage /></Lazy> },
+  { path: '/moon/:type/:year/:month', loader: async ({ params }) => {
+    const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+    const year = Number(params.year);
+    const month = months.indexOf(params.month ?? '') + 1;
+    if (!/^[0-9]{4}$/.test(params.year ?? '') || year < 1900 || year > 2100 || !month || !['full-moon','new-moon'].includes(params.type ?? '')) throw new Response('Moon event not found', {status: 404});
+    if (params.type === 'full-moon') {
+      const { generateFullMoonMoments } = await import('./lib/moon-phase-engine');
+      if (!generateFullMoonMoments(year, year).some(event => event.month === month)) throw new Response('Moon event not found', {status: 404});
+    }
+    return null;
+  }, errorElement: <ProdNotFoundPage />, element: <Lazy><MoonEventPage /></Lazy> },
   { path: '/astrology', element: <Lazy><AstrologyIndexPage /></Lazy> },
   { path: '/astrology/planets', element: <Lazy><PlanetsPage /></Lazy> },
   { path: '/astrology/houses', element: <Lazy><HousesPage /></Lazy> },
@@ -396,7 +442,11 @@ export const routes: RouteObject[] = [
   { path: '/astrology/live-sky', element: <Lazy><LiveSkyPage /></Lazy> },
   { path: '/astrology/cosmic-connections', element: <Lazy><CosmicConnectionsPage /></Lazy> },
   { path: '/astrology/celestial-time-machine', element: <Lazy><CelestialTimeMachinePage /></Lazy> },
-  { path: '/astrology/:sign', element: <Lazy><ZodiacSignPage /></Lazy> },
+  { path: '/astrology/:sign', loader: async ({ params }) => {
+    const { ZODIAC_SIGNS } = await import('./lib/zodiac-data');
+    if (!ZODIAC_SIGNS.some(sign => sign.slug === params.sign)) throw new Response('Sign not found', { status: 404 });
+    return null;
+  }, errorElement: <ProdNotFoundPage />, element: <Lazy><ZodiacSignPage /></Lazy> },
   { path: '/reminders', element: <Lazy><RemindersPage /></Lazy> },
   { path: '/app-store-submission', element: <Lazy><AppStoreSubmissionPage /></Lazy> },
   { path: '/app-store-screenshots', element: <Lazy><AppStoreScreenshotsPage /></Lazy> },
@@ -405,9 +455,17 @@ export const routes: RouteObject[] = [
   { path: '/witchtok', element: <Lazy><WitchTokPage /></Lazy> },
   { path: '/learn', element: <Lazy><LearnPage /></Lazy> },
   { path: '/learn/tarot/first-reading', element: <Lazy><FirstReading /></Lazy> },
-  { path: '/learn/:topicSlug', element: <Lazy><AcademyTopicPage /></Lazy> },
-  { path: '/learn/:topicSlug/:lessonSlug', element: <Lazy><AcademyLessonPage /></Lazy> },
-  { path: '/seo-guides', element: <Lazy><SeoGuidesPage /></Lazy> },
+  { path: '/learn/:topicSlug', loader: async ({ params }) => {
+    const { getTopic } = await import('./lib/academy-data');
+    if (!params.topicSlug || !getTopic(params.topicSlug)) throw new Response('Topic not found', { status: 404 });
+    return null;
+  }, errorElement: <ProdNotFoundPage />, element: <Lazy><AcademyTopicPage /></Lazy> },
+  { path: '/learn/:topicSlug/:lessonSlug', loader: async ({ params }) => {
+    const { getLesson } = await import('./lib/academy-data');
+    if (!params.topicSlug || !params.lessonSlug || !getLesson(params.topicSlug, params.lessonSlug)) throw new Response('Lesson not found', { status: 404 });
+    return null;
+  }, errorElement: <ProdNotFoundPage />, element: <Lazy><AcademyLessonPage /></Lazy> },
+  { path: '/seo-guides', element: <Lazy><GuidesPage /></Lazy> },
   { path: '/seo-guides/how-to-read-your-birth-chart', element: <Lazy><HowToReadYourBirthChartPage /></Lazy> },
   { path: '/seo-guides/sun-moon-rising-signs-explained', element: <Lazy><SunMoonRisingSignsPage /></Lazy> },
   { path: '/seo-guides/twelve-astrological-houses', element: <Lazy><TwelveAstrologicalHousesPage /></Lazy> },
