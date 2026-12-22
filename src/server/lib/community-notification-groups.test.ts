@@ -33,6 +33,7 @@ vi.mock('@/server/lib/auth-session.js', () => ({
 import notifications from '@/server/api/community/notifications/GET';
 import notificationDetails from '@/server/api/community/notifications/[id]/GET';
 import readNotifications from '@/server/api/community/notifications/read/POST';
+import { livePresenceAudience, memberPresence } from './messaging-presence';
 import summary from '@/server/api/notifications/summary/GET';
 
 function response() {
@@ -63,10 +64,12 @@ beforeEach(() => {
   state.viewer = 'reader';
   state.afterWrite = null;
   state.database = new DatabaseSync(':memory:');
-  state.database.function('json_unquote', value => value);
+  state.database.function('json_unquote', value => typeof value === 'number' ? String(value) : value);
   state.database.exec(`
     create table user(id text primary key, name text, username text, image text,
-      profile_visibility text, deletion_requested_at text, platform_role text);
+      profile_visibility text, deletion_requested_at text, platform_role text, notification_preferences text, message_permission text default 'everyone', hide_online_status integer default 0);
+    create table user_presence(user_id text, last_seen text);
+    create table messaging_privacy_settings(user_id text, who_can_message text, presence_visibility text);
     create table community_categories(id integer primary key, is_active integer, members_only integer);
     create table community_forum_memberships(category_id integer, user_id text);
     create table community_posts(id integer primary key, user_id text, audience text, category_id integer,
@@ -85,10 +88,14 @@ beforeEach(() => {
     create table conversations(id integer primary key, participant1_id text, participant2_id text);
     create table messages(id integer primary key, conversation_id integer, sender_id text, read_at text,
       status text default 'sent', system_message text, deleted_at text, created_at text default '2026-11-30 16:00:00');
-    create table conversation_user_state(conversation_id integer, user_id text, cleared_through_message_id integer);
+    create table conversation_user_state(conversation_id integer, user_id text, cleared_through_message_id integer, is_hidden integer default 0, is_muted integer default 0);
+    create table message_user_hidden(user_id text, message_id integer);
+    create table group_members(group_id integer, user_id text, left_at text, last_read_message_id integer, history_after_id integer, history_visible_from text default '2026-01-01');
+    create table group_messages(id integer, group_id integer, sender_id text, deleted_at text, created_at text default '2026-12-01');
+    create table group_user_state(group_id integer, user_id text, is_muted integer);
     create table message_requests(id integer primary key, recipient_id text, status text, conversation_id integer);
 
-    insert into user values ('reader','Reader','reader',null,'public',null,'member'),
+    insert into user(id,name,username,image,profile_visibility,deletion_requested_at,platform_role) values ('reader','Reader','reader',null,'public',null,'member'),
       ('writer','Writer','writer',null,'public',null,'member'),
       ('other','Other','other',null,'public',null,'member');
     insert into community_categories values (1,1,0);
@@ -101,7 +108,9 @@ beforeEach(() => {
       (4,'other','direct_reply','writer',1,1);
     insert into conversations values (1,'reader','writer');
     insert into messages(id,conversation_id,sender_id,read_at) values (1,1,'writer',null);
-    insert into message_requests(id,recipient_id,status) values (1,'reader','pending');
+    insert into conversations values (10,'reader','other');
+    insert into messages(id,conversation_id,sender_id,read_at) values (101,10,'other',null);
+    insert into message_requests(id,recipient_id,status,conversation_id) values (1,'reader','pending',10);
     insert into community_feed_cursors values ('reader','2026-01-01 00:00:00');
   `);
 });
@@ -111,12 +120,60 @@ afterEach(() => {
   state.database = null;
 });
 
+describe('private presence', () => {
+  it('applies the same rules on standard presence reads and live events', async () => {
+    const db = state.database!;
+    db.prepare("insert into user_presence values ('writer',?)").run(new Date().toISOString());
+    db.exec("insert into messaging_privacy_settings values ('writer','everyone','connections')");
+    expect((await memberPresence('reader', ['writer'])).writer).toEqual({ online: false, lastSeen: null });
+    expect(await livePresenceAudience('writer')).toEqual([]);
+    db.exec("insert into coven_connections values ('writer','reader','accepted')");
+    expect((await memberPresence('reader', ['writer'])).writer.online).toBe(true);
+    expect(await livePresenceAudience('writer')).toEqual([{ id: 'reader' }]);
+    db.exec("update user set hide_online_status=1 where id='writer'");
+    expect(await livePresenceAudience('writer')).toEqual([]);
+    db.exec("update user set hide_online_status=0; insert into community_blocks values ('writer','reader')");
+    expect((await memberPresence('reader', ['writer'])).writer.lastSeen).toBeNull();
+    expect(await livePresenceAudience('writer')).toEqual([]);
+  });
+});
+
 describe('shared Activity unread counts', () => {
+  it('counts visible sent rows and pending requests separately after hiding, clearing, declining and blocking', async () => {
+    state.database!.exec(`
+      insert into messages(id,conversation_id,sender_id,status,deleted_at) values
+        (102,1,'writer','draft',null),(103,1,'writer','trashed',null),
+        (104,1,'writer','sent','today'),(105,1,'writer','sent',null),(106,10,'other','sent',null);
+      insert into message_user_hidden values ('reader',105);
+      insert into conversation_user_state values (1,'reader',1,0,0);
+    `);
+    expect((await getCounts()).summary).toMatchObject({ messages: 0, requests: 1, alertRequests: 1 });
+    state.database!.exec("update user set message_permission='nobody' where id='reader'");
+    expect((await getCounts()).summary.requests).toBe(0);
+    state.database!.exec("update user set message_permission='everyone' where id='reader'; update message_requests set status='declined'");
+    expect((await getCounts()).summary).toMatchObject({ messages: 0, requests: 0 });
+    state.database!.exec("update message_requests set status='pending'; insert into community_blocks values ('other','reader')");
+    expect((await getCounts()).summary).toMatchObject({ messages: 0, requests: 0 });
+  });
+
+  it('keeps badges when muted while dropping alert counts, including groups and global opt-out', async () => {
+    state.database!.exec(`
+      insert into conversation_user_state values (1,'reader',0,0,1);
+      insert into group_members(group_id,user_id,left_at,last_read_message_id,history_after_id) values (20,'reader',null,3,2), (22,'reader','yesterday',0,0);
+      insert into group_messages(id,group_id,sender_id,deleted_at) values (3,20,'writer',null),(4,20,'writer',null),(5,22,'writer',null);
+    `);
+    expect((await getCounts()).summary).toMatchObject({ messages: 1, requests: 1, groups: 1, alertMessages: 1 });
+    state.database!.exec(`update user set notification_preferences='{"messages":false}' where id='reader'`);
+    expect((await getCounts()).summary).toMatchObject({ messages: 1, groups: 1, alertMessages: 0, alertRequests: 0 });
+    state.database!.exec("update group_members set last_read_message_id=4");
+    expect((await getCounts()).summary.groups).toBe(0);
+  });
+
   it('uses one count for a grouped like in both the list and footer summary', async () => {
     const data = await getCounts();
     expect(data.list.unread).toBe(2);
     expect(data.list.notifications).toHaveLength(2);
-    expect(data.summary).toEqual({ messages: 1, requests: 1, community: 2, newPosts: 1, total: 5 });
+    expect(data.summary).toEqual({ messages: 1, requests: 1, groups: 0, alertMessages: 1, alertRequests: 1, community: 2, newPosts: 1, total: 5 });
     expect(data.summaryResponse.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
   });
 
@@ -125,7 +182,7 @@ describe('shared Activity unread counts', () => {
     const data = await getCounts();
     expect(data.list.unread).toBe(0);
     expect(data.list.notifications.every((item: { isRead: boolean }) => item.isRead)).toBe(true);
-    expect(data.summary).toEqual({ messages: 1, requests: 1, community: 0, newPosts: 1, total: 3 });
+    expect(data.summary).toEqual({ messages: 1, requests: 1, groups: 0, alertMessages: 1, alertRequests: 1, community: 0, newPosts: 1, total: 3 });
     expect(state.database!.prepare('select is_read from community_notifications where id = 4').get()?.is_read).toBe(0);
   });
 
@@ -189,7 +246,7 @@ describe('shared Activity unread counts', () => {
 describe('Activity direct destinations', () => {
   function owlFixture() {
     state.database!.exec(`
-      insert into user values ('spellful-community-owl','Hexley','hexley',null,'public',null,'member');
+      insert into user(id,name,username,image,profile_visibility,deletion_requested_at,platform_role) values ('spellful-community-owl','Hexley','hexley',null,'public',null,'member');
       insert into conversations values (2,'reader','spellful-community-owl'),(3,'other','spellful-community-owl');
       insert into messages(id,conversation_id,sender_id,system_message) values
         (2,2,'spellful-community-owl','Your private answer'),
@@ -206,6 +263,11 @@ describe('Activity direct destinations', () => {
     const data = await getCounts();
     return data.list.notifications.find((row: {id: number}) => row.id === 5);
   }
+
+  it('keeps moderation warnings visible and opens their details instead of applications', async () => {
+    state.database!.exec("insert into community_notifications(id,user_id,type,message) values (5,'reader','mod_notice','Messaging has been restricted.')");
+    expect(await notice()).toMatchObject({ href: '/community/notifications/5', message: 'Messaging has been restricted.' });
+  });
 
   it('opens the exact reply and post represented by each notification', async () => {
     const data = await getCounts();
@@ -235,10 +297,11 @@ describe('Activity direct destinations', () => {
   });
 
   it.each([
-    `insert into conversation_user_state values (2,'reader',2)`,
+    `insert into conversation_user_state values (2,'reader',2,0,0)`,
     `update messages set status='trashed' where id=2`,
     `update messages set deleted_at='2026-11-30 16:01:00' where id=2`,
     `insert into message_requests values (2,'reader','declined',2)`,
+    `insert into message_user_hidden values ('reader',2)`,
     `insert into community_blocks values ('reader','spellful-community-owl')`,
   ])('suppresses a message after access is removed (%s)', async mutation => {
     owlFixture();
@@ -298,7 +361,7 @@ describe('Activity direct destinations', () => {
     })});
     expect(res.setHeader).toHaveBeenCalledWith('Cache-Control','private, no-store');
     expect(state.database!.prepare('select is_read from community_notifications where id=5').get()?.is_read).toBe(0);
-    expect(state.database!.prepare('select count(*) as n from messages').get()?.n).toBe(3);
+    expect(state.database!.prepare('select count(*) as n from messages').get()?.n).toBe(4);
   });
 
   it.each(['4','999'])('hides a foreign or missing notification detail (%s)', async id => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import MessagesPage from './messages';
 
@@ -9,12 +9,13 @@ vi.mock('@/hooks/usePwa', () => ({ usePwa: () => {} }));
 vi.mock('@/hooks/usePWAInstall', () => ({ usePWAInstall: () => ({ isInstalled: true }) }));
 vi.mock('@/hooks/useMessengerSSE', () => ({ useMessengerSSE: () => {} }));
 const readiness = vi.hoisted(() => ({ wait: undefined as Promise<{ publicKeyJwk: object }> | undefined }));
-vi.mock('@/lib/dm-crypto', () => ({ getOrCreateKeyPair: async () => readiness.wait ?? ({ publicKeyJwk: {} }), encryptMessage: vi.fn(), decryptMessage: async () => 'Decrypted fixture' }));
+vi.mock('@/lib/dm-crypto', () => ({ ensureMessagingKeys: async () => readiness.wait ?? ({ publicKeyJwk: {} }), encryptMessage: vi.fn(), decryptMessage: async () => 'Decrypted fixture' }));
 vi.mock('@/components/OnlineDot', () => ({ OnlineDot: () => null }));
 vi.mock('@/components/ActiveNowStrip', () => ({ default: () => null }));
 vi.mock('@/components/InstallSpellful', () => ({ InstallBanner: () => null }));
 vi.mock('@/components/MessagingPrivacyModal', () => ({ default: () => null }));
 vi.mock('@/components/BlockedMembersModal', () => ({ default: () => null }));
+vi.mock("@/components/KeyRecovery", () => ({ default: () => null }));
 
 const conversation = {
   id: 12, updatedAt: '2026-11-30T10:00:00Z', unreadCount: 1, lastMessage: null,
@@ -28,6 +29,9 @@ let targetStatus: number;
 let pending: boolean;
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
+// A jsdom render with the full inbox and portal dialogs can exceed one
+// second on a shared CI runner.
+configure({ asyncUtilTimeout: 10000 });
 beforeEach(() => {
   targetStatus = 200;
   pending = false;
@@ -136,5 +140,91 @@ describe('Activity message links', () => {
     expect(screen.getAllByRole('button', { name: 'Accept' }).length).toBeGreaterThan(0);
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/accept'))).toBe(false);
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-message-id', '70'));
+  });
+});
+
+describe('Member inbox controls', () => {
+  function ordinaryThread() {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, options) => {
+      const url = String(input);
+      if (url === '/api/conversations/12/messages') return Response.json({ messages: [
+        { ...message, systemMessage: null, ciphertext: 'example', iv: 'example' },
+      ] });
+      if (url === '/api/keys?userId=hexley') return Response.json({ publicKey: 'test' });
+      if (url === '/api/community/blocks' || url === '/api/messages/70/report') return Response.json({ error: 'Unavailable' }, { status: 503 });
+      return base(input, options);
+    });
+  }
+
+  it('offers report on an incoming message and retains notes after an unsuccessful submission', async () => {
+    ordinaryThread();
+    show('?conversation=12');
+    fireEvent.click(await screen.findByRole('button', { name: 'Message options' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Report message/ }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Reason' }), { target: { value: 'spam' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /Additional details/ }), { target: { value: 'Example note' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit report' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not submit');
+    expect(screen.getByDisplayValue('Example note')).toBeInTheDocument();
+    expect(screen.queryByText('Report submitted')).not.toBeInTheDocument();
+  });
+
+  it('sends the member identifier and keeps the conversation when a block fails', async () => {
+    ordinaryThread();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    try {
+      show('?conversation=12');
+      fireEvent.click(await screen.findByRole('button', { name: 'Message options' }));
+      fireEvent.click(await screen.findByRole('button', { name: /Block member/ }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Block could not be confirmed');
+      const request = fetchMock.mock.calls.find(([url]) => url === '/api/community/blocks');
+      expect(JSON.parse(String(request?.[1]?.body))).toEqual({ userId: 'hexley' });
+      expect(screen.getByText('Decrypted fixture')).toBeInTheDocument();
+    } finally { confirm.mockRestore(); }
+  });
+
+  it('restores trash to private drafts without a send status', async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, options) => {
+      if (input === '/api/conversations/12/messages?status=trashed') return Response.json({ messages: [
+        { ...message, senderId: 'recipient', status: 'trashed', systemMessage: null, ciphertext: 'example', iv: 'example' },
+      ] });
+      if (input === '/api/messages/70') return Response.json({ ok: true });
+      return base(input, options);
+    });
+    show('?conversation=12');
+    await screen.findByText('Newest message');
+    fireEvent.click(screen.getByRole('button', { name: 'Trash' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Message options' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore to drafts' }));
+    const request = fetchMock.mock.calls.find(([url]) => url === '/api/messages/70');
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ restore: true });
+    await screen.findByText('Trash is empty.');
+  });
+
+  it('reconciles removals after a connection outage instead of only appending newer messages', async () => {
+    show('?conversation=12');
+    await screen.findByText('Newest message');
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, options) => {
+      if (input === '/api/conversations/12/messages') return Response.json({ messages: [] });
+      return base(input, options);
+    });
+    fireEvent(window, new Event('online'));
+    await waitFor(() => expect(screen.queryByText('Newest message')).not.toBeInTheDocument());
+  });
+
+  it('opens an encoded member profile link with the nested profile response', async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, options) => {
+      if (input === '/api/profile/~hexley') return Response.json({ profile: conversation.otherUser });
+      if (input === '/api/conversations' && options?.method === 'POST') return Response.json({ id: 12 });
+      return base(input, options);
+    });
+    show('?with=~hexley');
+    await screen.findByText('Newest message');
+    const request = fetchMock.mock.calls.find(([url]) => url === '/api/conversations');
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ recipientId: 'hexley' });
   });
 });

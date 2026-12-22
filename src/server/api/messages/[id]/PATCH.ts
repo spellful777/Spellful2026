@@ -1,69 +1,92 @@
-/**
- * PATCH /api/messages/:id
- * Three operations (mutually exclusive, determined by body shape):
- *   1. Status change:  { status: 'sent' | 'draft' | 'trashed' | 'deleted' }
- *   2. Edit content:   { ciphertext: string, iv: string }  — sets edited_at = NOW()
- *   3. Soft delete:    { softDelete: true }                — sets deleted_at = NOW(), clears ciphertext
- * Only the sender may perform any of these.
- */
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import { messages } from '@/server/db/schema.js';
-import { eq, and } from 'drizzle-orm';
-import { sql } from 'drizzle-orm';
+import { messageAccess, missing, threadAccess, type DmError } from '@/server/lib/dm-access.js';
+import { deliverDm, validEnvelope } from '@/server/lib/dm-delivery.js';
+import { messagingDenial } from '@/server/lib/messaging-enforcement.js';
+import { fanoutToUser } from '@/server/lib/sse-registry.js';
+import { sql, eq, and, isNull } from 'drizzle-orm';
 
-const ALLOWED_STATUSES = ['sent', 'draft', 'trashed', 'deleted'] as const;
-type MessageStatus = typeof ALLOWED_STATUSES[number];
-
+type Update = { action: 'edit' | 'delete' | 'trash' | 'restore'; peer: string; shared: boolean };
 export default async function handler(req: Request<{ id: string }>, res: Response) {
-  const session = await getAuthSession(req);
-  if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
-  const myId = session.user.id;
-
-  const msgId = parseInt(req.params.id);
-  if (isNaN(msgId)) return res.status(400).json({ error: 'Invalid id' });
-
-  // Only the sender can update their own message
-  const [msg] = await db
-    .select({ id: messages.id, senderId: messages.senderId })
-    .from(messages)
-    .where(and(eq(messages.id, msgId), eq(messages.senderId, myId)))
-    .limit(1);
-  if (!msg) return res.status(404).json({ error: 'Message not found or not yours' });
-
-  const body = req.body as { status?: string; ciphertext?: string; iv?: string; softDelete?: boolean };
-
-  // ── Operation 3: soft delete ──────────────────────────────────────────────
-  if (body.softDelete === true) {
-    await db.execute(sql`
-      UPDATE messages
-      SET deleted_at = NOW(), ciphertext = '', iv = ''
-      WHERE id = ${msgId}
-    `);
-    return res.json({ ok: true, id: msgId, action: 'soft_deleted' });
+  const me = (await getAuthSession(req))?.user?.id;
+  if (!me) return res.status(401).json({ error: 'Unauthorized' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid id' });
+  const body = req.body ?? {};
+  const initial = await messageAccess(me, id, 'owner');
+  if ('error' in initial) {
+    if (body.status === 'sent') {
+      // A committed Send now consumes its draft. A retried request may arrive after
+      // that commit if the first response was lost. Confirm only the caller's own send.
+      const [sent] = await db.select({ id: messages.id, conversationId: messages.conversationId }).from(messages)
+        .where(and(eq(messages.senderId, me), eq(messages.status, 'sent'), isNull(messages.deletedAt),
+          sql`idempotency_key = ${'draft-send:' + id}`)).limit(1);
+      if (sent) {
+        const ctx = await threadAccess(me, sent.conversationId, 'owner');
+        if (!('error' in ctx)) return res.json({ ok: true, status: 'sent', id: sent.id, duplicate: true });
+      }
+    }
+    return res.status(initial.status).json({ error: initial.error });
   }
-
-  // ── Operation 2: edit content ─────────────────────────────────────────────
-  if (body.ciphertext && body.iv) {
-    await db.execute(sql`
-      UPDATE messages
-      SET ciphertext = ${body.ciphertext}, iv = ${body.iv}, edited_at = NOW()
-      WHERE id = ${msgId}
-    `);
-    return res.json({ ok: true, id: msgId, action: 'edited' });
+  const { conversationId } = initial.msg;
+  if (body.deleteForMe === true) {
+    await db.execute(sql`INSERT IGNORE INTO message_user_hidden (user_id, message_id) VALUES (${me}, ${id})`);
+    fanoutToUser(me, { type: 'message_update', payload: { conversationId, messageId: id, action: 'hide' } });
+    return res.json({ ok: true, id, action: 'hide' });
   }
-
-  // ── Operation 1: status change ────────────────────────────────────────────
-  const { status } = body;
-  if (!status || !ALLOWED_STATUSES.includes(status as MessageStatus)) {
-    return res.status(400).json({ error: `Provide status, ciphertext+iv, or softDelete:true` });
+  if (initial.msg.senderId !== me || initial.msg.systemMessage) return res.status(404).json({ error: 'Message unavailable' });
+  if (body.status === 'sent') {
+    // This path may only send an actual draft. In particular older clients trying to
+    // restore a trash item with status=sent cannot accidentally deliver it.
+    if (initial.msg.status !== 'draft') return res.status(409).json({ error: 'Restore to drafts first.' });
+    const result = await deliverDm(me, conversationId, { sendDraft: true, draftId: id });
+    if ('error' in result) return res.status(result.status).json({ error: result.error });
+    return res.json({ ok: true, status: 'sent', ...result });
   }
-
-  await db
-    .update(messages)
-    .set({ status: status as MessageStatus })
-    .where(eq(messages.id, msgId));
-
-  res.json({ ok: true, id: msgId, status });
+  if (body.ciphertext || body.iv) {
+    const denial = await messagingDenial(me, 'dm');
+    if (denial) return res.status(403).json({ error: denial });
+  }
+  const result = await db.transaction<DmError | Update>(async tx => {
+    await tx.execute(sql`SELECT id FROM conversations WHERE id = ${conversationId} FOR UPDATE`);
+    const access = await messageAccess(me, id, 'owner', tx);
+    if ('error' in access) return access;
+    const { msg, ctx } = access;
+    if (msg.senderId !== me || msg.systemMessage) return missing;
+    let action: Update['action'];
+    let changes: Partial<typeof messages.$inferInsert>;
+    if (body.softDelete === true) {
+      action = 'delete';
+      changes = { deletedAt: new Date(), ciphertext: '', iv: '', replyToId: null };
+    } else if (body.restore === true && msg.status === 'trashed') {
+      // There is no reliable original status on legacy trash. Restore privately, always.
+      action = 'restore';
+      await tx.update(messages).set({ status: 'trashed' }).where(and(eq(messages.conversationId, conversationId),
+        eq(messages.senderId, me), eq(messages.status, 'draft')));
+      changes = { status: 'draft' };
+    } else if (body.status === 'trashed' && (msg.status === 'sent' || msg.status === 'draft')) {
+      action = 'trash';
+      changes = { status: 'trashed' };
+    } else if (msg.status === 'sent' && validEnvelope(body.ciphertext, body.iv)) {
+      if (ctx.pending || ctx.sendPolicy === 'deny') return missing;
+      action = 'edit';
+      changes = { ciphertext: body.ciphertext, iv: body.iv, editedAt: new Date() };
+    } else {
+      return { status: 400, error: 'Invalid message update.' };
+    }
+    await tx.update(messages).set(changes).where(and(eq(messages.id, id), eq(messages.senderId, me), isNull(messages.deletedAt)));
+    if (action === 'delete' || action === 'trash') await tx.execute(sql`DELETE FROM message_reactions WHERE message_id = ${id}`);
+    if (ctx.pending && msg.status === 'sent' && action !== 'edit') {
+      await tx.execute(sql`UPDATE message_requests SET status = 'declined'
+        WHERE conversation_id = ${conversationId} AND status = 'pending'`);
+    }
+    return { action, peer: ctx.peer, shared: msg.status === 'sent' };
+  });
+  if ('error' in result) return res.status(result.status).json({ error: result.error });
+  const payload = { conversationId, messageId: id, action: result.action };
+  fanoutToUser(me, { type: 'message_update', payload });
+  if (result.shared) fanoutToUser(result.peer, { type: 'message_update', payload });
+  res.json({ ok: true, id, action: result.action });
 }

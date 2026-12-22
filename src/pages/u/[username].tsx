@@ -747,7 +747,7 @@ export default function UserProfilePage() {
                       >
                         <button type="button" className="w-full px-4 py-3 text-left text-sm hover:bg-muted" onClick={() => { setShowMenu(false); setShowShareSheet(true); }}>Share profile</button>
                         {canInteract && <button type="button" className="w-full text-left px-4 py-3 text-sm hover:bg-muted"
-                          onClick={() => navigate(`/messages?user=${profile.id}`)}>Message</button>}
+                          onClick={() => navigate(`/messages?with=${encodeURIComponent(profile.username || username || '')}`)}>Message</button>}
                         <button
                           onClick={() => { setShowReportModal(true); setShowMenu(false); }}
                           className="w-full text-left px-4 py-3 text-sm text-foreground hover:bg-muted transition-colors"

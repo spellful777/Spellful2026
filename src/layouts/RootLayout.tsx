@@ -45,6 +45,12 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   // Public post previews only become canonical when their visibility check succeeds.
   const defaultCanonical = !path.startsWith('/community/post/') && /^https?:/.test(origin);
   const viewerId = session?.user.id;
+  // Register once after sign-in, even if the recipient never opens Messages.
+  // The inbox surfaces any storage or device linking problem with a retry.
+  useEffect(() => {
+    if (!viewerId || isPending) return;
+    void import('@/lib/dm-crypto').then(({ ensureMessagingKeys }) => ensureMessagingKeys(viewerId)).catch(() => {});
+  }, [viewerId, isPending]);
   const socialPresence = pathname === '/community' || pathname === '/messages';
   useEffect(() => {
     if (!viewerId) return;

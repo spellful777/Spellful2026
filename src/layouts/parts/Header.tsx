@@ -475,7 +475,6 @@ export default function Header({ hideOnMobile = false }: { hideOnMobile?: boolea
 
         {/* Mobile: messaging bell (signed-in) + hamburger */}
         <div className="md:hidden flex items-center gap-2">
-          {session && <MessagingBell />}
           <motion.button
             className="p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded"
             style={{ color: 'hsl(var(--foreground) / 0.8)' }}

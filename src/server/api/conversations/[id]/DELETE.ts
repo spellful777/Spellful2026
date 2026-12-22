@@ -1,4 +1,5 @@
 /** Delete the shared thread from the requesting participant's inbox only. */
+import { fanoutToUser } from '@/server/lib/sse-registry.js';
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
@@ -10,8 +11,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
   const myId = session.user.id;
 
-  const convId = parseInt(req.params.id);
-  if (isNaN(convId)) return res.status(400).json({ error: 'Invalid id' });
+  const convId = Number(req.params.id);
+  if (!Number.isSafeInteger(convId) || convId <= 0) return res.status(400).json({ error: 'Invalid id' });
 
   // Verify the requester is a participant
   const [conv] = await db
@@ -38,5 +39,6 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       cleared_through_message_id = GREATEST(cleared_through_message_id, VALUES(cleared_through_message_id))
   `);
 
+  fanoutToUser(myId, { type: 'message_update', payload: { conversationId: convId, messageId: 0, action: 'clear' } });
   res.json({ ok: true });
 }

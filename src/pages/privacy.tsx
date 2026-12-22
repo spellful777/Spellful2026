@@ -12,7 +12,9 @@ This notice covers the Spellful website, app and companion features. What we rec
 
 **Account and profile.** We use your email address, sign-in details, name and profile information to run your account. If you connect a sign-in provider, we receive the account details it shares. We also process verification requests, session details, support messages and safety reports to help you sign in, respond to requests and prevent abuse.
 
-**Community and messages.** We store posts, comments, uploaded media, reactions, connections and privacy choices. Your profile and posts can be public, depending on your settings and audience. Others can copy or reshare what they see. To deliver direct messages, we store encrypted message content and details such as participants and timestamps.
+**Community and messages.** We store posts, comments, uploaded media, reactions, connections and privacy choices. Your profile and posts can be public, depending on your settings and audience. Others can copy or reshare what they see. Your device encrypts one-to-one text before sending it. We store the encrypted text, participant IDs and timestamps. Group messages, shared cards and system notices are readable by Spellful. When you report a message, staff receive your reason, any details you provide and information identifying the message and participants.
+
+**Moving private messages.** Your browser stores a messaging key for your account. Before you change devices or clear browser data, open Messages and save an encrypted backup and its separate recovery code. Anyone with both can read your private messages if they also obtain the encrypted history. Spellful cannot recover a lost private key.
 
 **Personal practice.** We store entries, notes and readings you save to your account, including private Grimoire entries. These can reveal personal beliefs or experiences. We use the birth dates, times, places and signs you provide for astrology features. A birth chart city search sends your search text to OpenStreetMap’s Nominatim service. When you share a chart, we may record your account, the destination platform and the time.
 
@@ -31,7 +33,7 @@ This notice covers the Spellful website, app and companion features. What we rec
 
 Local daily and moon reminders are scheduled on your device. They can continue after sign-out. Apple Watch reminders have separate controls.
 
-If you enable iPhone alerts for Coven invitations and replies, our server associates an Apple push token with your signed-in session. We send the token and a generic alert to Apple for delivery. These alerts omit member names and message text. Turning off those alerts in Spellful removes the registration for that session. If you subscribe to web push, we store your browser’s delivery address and subscription keys with your account.
+If you enable iPhone alerts for Coven invitations and replies, our server associates an Apple push token with your signed-in session. We send the token and a generic alert to Apple for delivery. These alerts omit member names and message text. Turning off those alerts in Spellful removes the registration for that session. If you subscribe to web push, we store your browser’s delivery address and subscription keys with your signed-in session.
 
 ## Website, usage and service providers
 
@@ -44,7 +46,7 @@ You can manage cookies in your browser. Clearing local data may sign you out and
 ## Your choices
 
 - In [My Account](/account), open **Privacy** to change marketing email preferences or download a copy of selected account data. The export includes profile, post, reply and connection data. You may still receive account and security messages.
-- To [request account deletion](/account/security?manage=deletion), select **Request account deletion** and confirm with your password. You can cancel during the 30-day grace period. Contact us if you cannot use this option. Manage any App Store subscription separately through Apple.
+- To [request account deletion](/account/security?manage=deletion), select **Request account deletion** and confirm with your password. You can cancel during the 30-day grace period. When deletion is finalized, shared direct message threads disappear for both participants. Copies saved by others outside Spellful can remain. Deleting a message just for yourself leaves the other participant’s copy available. Contact us if you cannot use this option. Manage any App Store subscription separately through Apple.
 - Review [profile visibility and messaging permissions](/account/privacy) and choose the audience before posting.
 - Open [Sensory experience](/account/sensory) to change motion and sound settings and, on supported devices, the privacy lock, reminders and community alerts. You can also review permissions in your device settings.
 

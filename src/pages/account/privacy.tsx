@@ -22,7 +22,7 @@ interface PrivacySettings {
   hideOnlineStatus: boolean;
   shareLikesWithCoven: boolean;
   shareFollowing: boolean;
-  messagePermission: 'everyone' | 'coven' | 'nobody';
+  messagePermission: 'open' | 'requests' | 'coven' | 'nobody';
   birthdayVisibility: 'public' | 'coven' | 'private';
   shareBirthdayInFeed: boolean;
   guestbookEnabled: boolean;
@@ -36,7 +36,7 @@ interface PrivacySettings {
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 type VisLevel = 'public' | 'coven' | 'private';
-type MsgPerm = 'everyone' | 'coven' | 'nobody';
+type MsgPerm = 'open' | 'requests' | 'coven' | 'nobody';
 
 // ─── Shared style constants ───────────────────────────────────────────────────
 const iconBoxStyle: React.CSSProperties = { background: 'hsl(var(--primary)/0.15)' };
@@ -74,6 +74,7 @@ export default function PrivacySanctuaryPage() {
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [dirty, setDirty] = useState(false);
+  const [changes, setChanges] = useState<Partial<PrivacySettings>>({});
 
   const load = useCallback(() => {
     setLoading(true);
@@ -88,7 +89,10 @@ export default function PrivacySanctuaryPage() {
   useEffect(() => { if (!session && !loading) navigate('/login'); }, [session, loading, navigate]);
 
   function update<K extends keyof PrivacySettings>(key: K, value: PrivacySettings[K]) {
+    if (saveStatus === 'saving') return;
+    setSaveStatus('idle');
     setSettings((prev) => prev ? { ...prev, [key]: value } : prev);
+    setChanges(prev => ({ ...prev, [key]: value }));
     setDirty(true);
   }
 
@@ -100,9 +104,9 @@ export default function PrivacySanctuaryPage() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(settings),
+        body: JSON.stringify(changes),
       });
-      if (res.ok) { setSaveStatus('saved'); setDirty(false); setTimeout(() => setSaveStatus('idle'), 2500); }
+      if (res.ok && (await res.json()).ok === true) { setChanges({}); setSaveStatus('saved'); setDirty(false); setTimeout(() => setSaveStatus('idle'), 2500); }
       else setSaveStatus('error');
     } catch { setSaveStatus('error'); }
   }
@@ -285,7 +289,8 @@ export default function PrivacySanctuaryPage() {
                 <div className="flex gap-2 flex-wrap" role="group" aria-label="Message permission">
                   {(
                     [
-                      { value: 'everyone' as MsgPerm, label: pg.messageOptions.everyoneLabel },
+                      { value: 'open' as MsgPerm, label: 'Everyone' },
+                      { value: 'requests' as MsgPerm, label: 'Requests required' },
                       { value: 'coven' as MsgPerm, label: pg.messageOptions.covenLabel },
                       { value: 'nobody' as MsgPerm, label: pg.messageOptions.nobodyLabel },
                     ]
@@ -297,7 +302,8 @@ export default function PrivacySanctuaryPage() {
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {settings.messagePermission === 'everyone' && pg.sections.messaging.everyoneDesc}
+                  {settings.messagePermission === 'open' && 'Anyone can send a message directly to your inbox.'}
+                  {settings.messagePermission === 'requests' && 'New contacts outside your Coven must request permission first.'}
                   {settings.messagePermission === 'coven' && pg.sections.messaging.covenDesc}
                   {settings.messagePermission === 'nobody' && pg.sections.messaging.nobodyDesc}
                 </p>
@@ -378,10 +384,10 @@ export default function PrivacySanctuaryPage() {
               <CardContent>
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm font-medium text-foreground">{pg.sections.notifications.lockScreenLabel}</p>
-                    <p className="text-xs text-muted-foreground">{pg.sections.notifications.lockScreenDesc}</p>
+                    <p className="text-sm font-medium text-foreground">Hide notification details on the lock screen</p>
+                    <p className="text-xs text-muted-foreground">Hide the notification type and conversation link. Alerts never include sender names or message text.</p>
                   </div>
-                  <Switch checked={settings.notifPreviewPrivate} onCheckedChange={(v) => update('notifPreviewPrivate', v)} aria-label="Hide message content on lock screen" />
+                  <Switch checked={settings.notifPreviewPrivate} onCheckedChange={(v) => update('notifPreviewPrivate', v)} aria-label="Hide notification type and conversation links on the lock screen" />
                 </div>
               </CardContent>
             </Card>

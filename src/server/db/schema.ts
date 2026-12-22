@@ -46,7 +46,7 @@ export const user = mysqlTable('user', {
   shareLikesWithCoven: boolean('share_likes_with_coven').notNull().default(false),
   shareFollowing: boolean('share_following').notNull().default(false),
   hideOnlineStatus: boolean('hide_online_status').default(false),
-  messagePermission: varchar('message_permission', { length: 20 }).default('coven'), // everyone | coven | nobody
+  messagePermission: varchar('message_permission', { length: 20 }).default('coven'), // open | requests | coven | nobody. Legacy everyone requires requests.
   invitePermission: varchar('invite_permission', { length: 20 }).default('coven'),   // everyone | nobody
   notificationPreferences: json('notification_preferences').$type<Record<string, boolean>>(),
   // Profile 3.0 fields
@@ -320,6 +320,7 @@ export const messages = mysqlTable('messages', {
   replyToId: int('reply_to_id'),
   editedAt: timestamp('edited_at'),
   deletedAt: timestamp('deleted_at'),
+  receiptAt: timestamp("receipt_at"),
   deliveredAt: timestamp('delivered_at'),      // set when recipient first fetches/polls the message
   readAt: timestamp('read_at'),                // set when recipient opens the thread
   createdAt: timestamp('created_at').defaultNow(),
@@ -327,6 +328,16 @@ export const messages = mysqlTable('messages', {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── User Public Keys (E2E encryption) ───────────────────────────────────────
+export const messageUserHidden = mysqlTable('message_user_hidden', {
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  messageId: int('message_id').notNull().references(() => messages.id, { onDelete: 'cascade' }),
+}, t => [primaryKey({ columns: [t.userId, t.messageId] })]);
+
+export const messagingRestrictions = mysqlTable('messaging_restrictions', {
+  reportId: int('report_id').primaryKey(),
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+}, t => [index('idx_messaging_restricted_user').on(t.userId)]);
+
 export const messageRequests = mysqlTable('message_requests', {
   id: int('id').primaryKey().autoincrement(),
   conversationId: int('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
@@ -384,9 +395,11 @@ export const groupMembers = mysqlTable('group_members', {
   role: varchar('role', { length: 20 }).default('member'), // admin | member
   joinedAt: timestamp('joined_at').defaultNow(),
   // When this member joined — used to enforce historyPolicy
+  lastReadMessageId: int('last_read_message_id').notNull().default(0),
+  historyAfterId: int('history_after_id').notNull().default(0),
   historyVisibleFrom: timestamp('history_visible_from').defaultNow(),
   leftAt: timestamp('left_at'),
-});
+}, t => [uniqueIndex('uq_gm_group_user').on(t.groupId, t.userId)]);
 
 export const groupMessages = mysqlTable('group_messages', {
   id: int('id').primaryKey().autoincrement(),
@@ -409,7 +422,7 @@ export const groupInvitations = mysqlTable('group_invitations', {
   status: varchar('status', { length: 20 }).default('pending'), // pending | accepted | declined
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, t => [uniqueIndex('uq_gi_group_invitee').on(t.groupId, t.inviteeId)]);
 
 // Per-user group conversation state (mute, archive, pin)
 export const groupUserState = mysqlTable('group_user_state', {
@@ -1046,12 +1059,15 @@ export const pushSubscriptions = mysqlTable(
     id: int('id').autoincrement().primaryKey(),
     userId: varchar('user_id', { length: 36 }).notNull(),
     endpoint: text('endpoint').notNull(),
+    sessionId: varchar('session_id', { length: 36 }).references(() => session.id, { onDelete: 'cascade' }),
+    endpointHash: varchar('endpoint_hash', { length: 64 }),
     p256dh: text('p256dh').notNull(),
     auth: varchar('auth', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
   },
   (t) => [
+    uniqueIndex('uq_push_endpoint_hash').on(t.endpointHash),
     index('idx_push_user').on(t.userId),
   ],
 );

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { requestPushPermission } from './pwa';
+import { requestPushPermission, retireBrowserPush } from './pwa';
 
 describe('optional browser push registration', () => {
   const requestPermission = vi.fn();
@@ -27,6 +27,21 @@ describe('optional browser push registration', () => {
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ publicKey: 'test' }) })
       .mockResolvedValueOnce({ ok: false });
     expect(await requestPushPermission(reg)).toBe(false);
+  });
+
+  it('closes displayed alerts and revokes browser delivery on sign-out', async () => {
+    const unsubscribe = vi.fn(async () => true);
+    const close = vi.fn();
+    const registration = {
+      pushManager: { getSubscription: async () => ({ unsubscribe }) },
+      getNotifications: async () => [{ close }],
+    };
+    vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => registration } });
+    fetchMock.mockResolvedValueOnce({ ok: true });
+    await retireBrowserPush();
+    expect(fetchMock).toHaveBeenCalledWith('/api/push/subscribe', expect.objectContaining({ body: JSON.stringify({ enabled: false }) }));
+    expect(close).toHaveBeenCalledOnce();
+    expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
   it('reports success only after the subscription is saved', async () => {

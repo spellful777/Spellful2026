@@ -1,3 +1,4 @@
+import { ensureInboxSchema } from './inbox-migration.js';
 import { ensureConversationStateKey } from './conversation-state.js';
 import { initializeCommunityHelp } from './community-help.mjs';
 import { OWL_ID, OWL_NAME, OWL_HANDLE, OWL_AVATAR, OWL_BIO } from '@/lib/owl-identity';
@@ -85,7 +86,7 @@ export async function runStartupMigration(): Promise<void> {
       { col: 'social_links',        sql: 'ALTER TABLE user ADD COLUMN social_links JSON NULL DEFAULT NULL' },
       { col: 'share_following',           sql: 'ALTER TABLE user ADD COLUMN share_following BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'hide_online_status',        sql: 'ALTER TABLE user ADD COLUMN hide_online_status BOOLEAN DEFAULT FALSE' },
-      { col: 'message_permission',         sql: "ALTER TABLE user ADD COLUMN message_permission VARCHAR(20) NOT NULL DEFAULT 'everyone'" },
+      { col: 'message_permission',         sql: "ALTER TABLE user ADD COLUMN message_permission VARCHAR(20) NOT NULL DEFAULT 'coven'" },
       { col: 'invite_permission',          sql: "ALTER TABLE user ADD COLUMN invite_permission VARCHAR(20) NOT NULL DEFAULT 'everyone'" },
       { col: 'notification_preferences',   sql: 'ALTER TABLE user ADD COLUMN notification_preferences JSON NULL DEFAULT NULL' },
       // Profile 3.0
@@ -1839,6 +1840,9 @@ export async function runStartupMigration(): Promise<void> {
         }
       }
     }
+
+    step = 'inbox-safety';
+    await ensureInboxSchema(conn);
 
     // ── platform_settings table ──────────────────────────────────────────────
     // Key-value store for platform-level configuration (messaging config, etc.)

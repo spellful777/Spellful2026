@@ -151,7 +151,7 @@ const PROFILE_LAYOUTS = [
 ];
 
 const DEFAULT_FORM_REAL: FormState = {
-  messagePermission: 'everyone', invitePermission: 'everyone',
+  messagePermission: 'coven', invitePermission: 'everyone',
   name: '', bio: '', location: '', pronouns: '', witchPath: '',
   sunSign: '', moonSign: '', risingSign: '', profileVisibility: 'public',
   accentColor: 'gold', coverPreset: 'spellful-default', coverImage: null,
@@ -434,7 +434,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
           });
           const loaded: FormState = {
             name: String(p.name ?? ''),
-            messagePermission: String(p.messagePermission ?? 'everyone'),
+            messagePermission: String(p.messagePermission ?? 'coven'),
             invitePermission: String(p.invitePermission ?? 'everyone'),
             bio: String(p.bio ?? ''),
             location: String(p.location ?? ''),
@@ -1555,7 +1555,8 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                           <Select value={form.messagePermission} onValueChange={value => set('messagePermission', value)}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="everyone">Everyone</SelectItem>
+                              <SelectItem value="open">Everyone</SelectItem>
+                              <SelectItem value="requests">Requests required</SelectItem>
                               <SelectItem value="coven">Coven only</SelectItem>
                               <SelectItem value="nobody">No one</SelectItem>
                             </SelectContent>

@@ -1,16 +1,16 @@
-import { messageRequests } from '@/server/db/schema.js';
+import { notHidden, presentMessage, threadAccess, validMessage } from '@/server/lib/dm-access.js';
 /**
  * GET /api/conversations/:id/messages
  * Returns all messages in a conversation (caller must be a participant).
- * Also marks unread messages from the other user as read.
+ * Read state only advances through the explicit read endpoint.
  * Includes replyToId, editedAt, deletedAt, and per-message reactions.
  */
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
-import { conversationUserState, conversations, messages } from '@/server/db/schema.js';
-import { gt, eq, desc, asc, sql, and, ne, lt, lte, isNull } from 'drizzle-orm';
-import { isBlocked } from '@/server/lib/block-check.js';
+import { messages } from '@/server/db/schema.js';
+import { gt, eq, desc, asc, sql, and, lt, lte, isNull } from 'drizzle-orm';
+
 
 export default async function handler(req: Request<{ id: string }>, res: Response) {
   const session = await getAuthSession(req);
@@ -24,79 +24,22 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return res.status(400).json({ error: 'Invalid message id' });
   }
 
-  // Verify participant
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, convId)).limit(1);
-  if (!conv) return res.status(404).json({ error: 'Not found' });
-  if (conv.participant1Id !== myId && conv.participant2Id !== myId) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-
-  const otherId = conv.participant1Id === myId ? conv.participant2Id : conv.participant1Id;
-  try {
-    if (otherId && await isBlocked(myId, otherId)) return res.status(404).json({ error: 'Not found' });
-  } catch {
-    return res.status(503).json({ error: 'Service temporarily unavailable' });
-  }
-
-  const [state] = await db.select({ cutoff: conversationUserState.clearedThroughMessageId })
-    .from(conversationUserState)
-    .where(and(eq(conversationUserState.userId, myId), eq(conversationUserState.conversationId, convId)))
-    .limit(1);
-  const cutoff = state?.cutoff ?? 0;
-
-  const [request] = await db.select({ id: messageRequests.id, status: messageRequests.status }).from(messageRequests)
-    .where(and(eq(messageRequests.conversationId, convId), eq(messageRequests.recipientId, myId)))
-    .limit(1);
-  if (request && request.status !== 'pending' && request.status !== 'accepted') {
-    return res.status(404).json({ error: 'Not found' });
-  }
-  const pending = request?.status === 'pending';
-
-  // Validate the exact target before exposing context or changing read receipts.
+  const ctx = await threadAccess(myId, convId, 'preview');
+  if ('error' in ctx) return res.status(ctx.status).json({ error: ctx.error });
+  const { cutoff } = ctx;
   if (targetId !== null) {
-    const [target] = await db.select({ id: messages.id }).from(messages).where(and(
-      eq(messages.id, targetId), eq(messages.conversationId, convId),
-      eq(messages.status, 'sent'), isNull(messages.deletedAt), gt(messages.id, cutoff),
-    )).limit(1);
+    const [target] = await db.select({ id: messages.id }).from(messages)
+      .where(validMessage(myId, convId, cutoff, targetId)).limit(1);
     if (!target) return res.status(404).json({ error: 'Message unavailable' });
   }
-
-  // Mark incoming messages as delivered (first fetch) and read (thread is open).
-  if (!pending) await db.execute(sql`
-    UPDATE messages
-    SET
-      delivered_at = COALESCE(delivered_at, NOW()),
-      read_at      = COALESCE(read_at, NOW())
-    WHERE conversation_id = ${convId}
-      AND id > ${cutoff}
-      AND sender_id != ${myId}
-      AND status = 'sent'
-      AND read_at IS NULL
-  `);
-
-  // ?status=draft returns only the caller's drafts; default returns all non-deleted sent messages
-  const statusFilter = targetId !== null ? undefined : (req.query as Record<string, string>).status;
-  let whereClause;
-  if (statusFilter === 'draft') {
-    whereClause = and(
-      eq(messages.conversationId, convId),
-      eq(messages.senderId, myId),
-      eq(messages.status, 'draft'),
-    );
-  } else if (statusFilter === 'trashed') {
-    whereClause = and(
-      eq(messages.conversationId, convId),
-      eq(messages.senderId, myId),
-      eq(messages.status, 'trashed'),
-    );
-  } else {
-    // Default: sent messages only (exclude drafts and deleted)
-    whereClause = and(
-      eq(messages.conversationId, convId),
-      eq(messages.status, 'sent'),
-      ne(messages.status, 'deleted'),
-    );
-  }
+  const status = targetId !== null ? 'sent' : (req.query.status ?? 'sent');
+  if (status !== 'draft' && status !== 'trashed' && status !== 'sent')
+    return res.status(400).json({ error: 'Invalid folder.' });
+  if (ctx.incoming && status !== 'sent') return res.status(404).json({ error: 'Not found' });
+  const whereClause = and(
+    eq(messages.conversationId, convId), eq(messages.status, status), isNull(messages.deletedAt),
+    notHidden(myId), status === 'sent' ? undefined : eq(messages.senderId, myId),
+  );
 
   // Cursor-based pagination: ?before=<messageId>&limit=50
   // Returns messages older than the cursor, newest-first, then reversed for display
@@ -159,7 +102,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   }
 
   const mapped = msgs.map(m => ({
-    ...m,
+    ...presentMessage(m, myId, ctx),
     systemMessage: m.systemMessage ?? null,
     reactions: reactionsByMsg[m.id] ?? [],
   }));

@@ -1,3 +1,5 @@
+import { saveMemberSettings } from '@/server/lib/dm-settings.js';
+import { accountMessageOptions } from '@/server/lib/dm-permissions.js';
 /**
  * PATCH /api/account/privacy-settings
  * Updates the authenticated member's privacy settings.
@@ -10,7 +12,7 @@ import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 type VisibilityLevel = 'public' | 'coven' | 'private';
-type MessagePermission = 'everyone' | 'coven' | 'nobody';
+type MessagePermission = 'open' | 'requests' | 'everyone' | 'coven' | 'nobody';
 
 interface PrivacyUpdate {
   profileVisibility?: VisibilityLevel;
@@ -33,7 +35,7 @@ interface PrivacyUpdate {
 }
 
 const VISIBILITY_VALUES: VisibilityLevel[] = ['public', 'coven', 'private'];
-const MESSAGE_VALUES: MessagePermission[] = ['everyone', 'coven', 'nobody'];
+const MESSAGE_VALUES = accountMessageOptions;
 
 export default async function handler(req: Request, res: Response): Promise<void> {
   const session = await getAuthSession(req);
@@ -99,6 +101,6 @@ export default async function handler(req: Request, res: Response): Promise<void
 
   if (Object.keys(update).length === 0) { res.status(400).json({ error: 'No valid fields provided' }); return; }
 
-  await db.update(user).set(update).where(eq(user.id, session.user.id as string));
+  await saveMemberSettings(session.user.id, update);
   res.json({ ok: true });
 }

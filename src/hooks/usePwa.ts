@@ -1,26 +1,41 @@
-/**
- * usePwa — registers the service worker and requests push permission
- * once the user is confirmed signed-in. Call once from the messages page.
- */
 import { useEffect, useRef } from 'react';
-import { registerServiceWorker, requestPushPermission } from '@/lib/pwa';
+import { registerServiceWorker, requestPushPermission, retireBrowserPush } from '@/lib/pwa';
 
-export function usePwa(isSignedIn: boolean) {
-  const done = useRef(false);
-
+/** Bind a granted browser subscription to the signed-in account. On account
+ * switch, retire the old endpoint before registering the next one. */
+export function usePushSession(userId: string | undefined, pending: boolean) {
+  const previous = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!isSignedIn || done.current) return;
-    done.current = true;
-
-    async function setup() {
+    if (pending || !('serviceWorker' in navigator)) return;
+    const switched = previous.current && previous.current !== userId;
+    previous.current = userId;
+    const abort = new AbortController();
+    const stop = () => abort.abort();
+    window.addEventListener('spellful:sign-out', stop);
+    void (async () => {
+      if (switched || !userId) await retireBrowserPush(false);
+      if (!userId || abort.signal.aborted || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       const reg = await registerServiceWorker();
-      if (!reg) return;
+      if (reg && !abort.signal.aborted) await requestPushPermission(reg, userId, abort.signal);
+    })().catch(() => {});
+    return () => { stop(); window.removeEventListener('spellful:sign-out', stop); };
+  }, [userId, pending]);
+}
 
-      // Small delay so the page feels settled before the permission prompt
-      await new Promise<void>(resolve => setTimeout(resolve, 3000));
-      await requestPushPermission(reg);
-    }
-
-    void setup();
-  }, [isSignedIn]);
+export function usePwa(userId: string) {
+  useEffect(() => {
+    if (!userId || typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+    const abort = new AbortController();
+    const stop = () => abort.abort();
+    window.addEventListener('spellful:sign-out', stop);
+    const timer = window.setTimeout(async () => {
+      const reg = await registerServiceWorker();
+      if (reg && !abort.signal.aborted) await requestPushPermission(reg, userId, abort.signal);
+    }, 3000);
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      window.removeEventListener('spellful:sign-out', stop);
+    };
+  }, [userId]);
 }
