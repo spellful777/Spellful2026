@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('@dr.pogodin/react-helmet', () => ({
@@ -135,4 +135,46 @@ it('opens the composer over the public timeline from Following and closes back t
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/$/);
   expect(await screen.findByRole('heading', { name: 'Existing community post' })).toBeInTheDocument();
+});
+
+it('keeps three feed pages and restores the selected card in one request on Back', async () => {
+  vi.spyOn(window,'scrollBy').mockImplementation(() => {});
+  const request = vi.fn(async (input: string) => {
+    const before = Number(new URL(input, 'https://example.invalid').searchParams.get('beforeId')) || 101;
+    const posts = Array.from({length:20}, (_,i) => {
+      const id = before-i-1;
+      return {id, title:'Post ' + id, createdAt:'2026-01-01T00:00:00Z', feedRank:id};
+    });
+    return Response.json({ posts,total:before-1,newestId:100 });
+  });
+  vi.stubGlobal('fetch',request);
+  const router = createMemoryRouter([
+    {path:'/community',element:<FeedRoute/>},
+    {path:'/away',element:<p>Other page</p>},
+  ], {initialEntries:['/community?test=window']});
+  const view=render(<RouterProvider router={router}/>);
+  try {
+    for (const id of [80,60,40]) {
+      fireEvent.click(await screen.findByText('Load more posts'));
+      await screen.findByText('Post '+id);
+    }
+    expect(document.querySelectorAll('article[data-feed-post-id]')).toHaveLength(60);
+    expect(screen.queryByText('Post 100')).toBeNull();
+    fireEvent.click(screen.getByText('Post 32'));
+    await act(async () => {await router.navigate('/away');});
+    request.mockClear();
+    await act(async () => {await router.navigate(-1);});
+    const selected = await screen.findByText('Post 32');
+    await waitFor(() => expect(selected.closest('article')).toHaveFocus());
+    // Ignore the independent Friends unread indicator polling afterId.
+    const timeline = request.mock.calls.map(([url]) => url).filter(url => !url.includes('afterId='));
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0]).toContain('beforeId=41');
+    expect(timeline[0]).toContain('beforeRank=41');
+    fireEvent.click(screen.getByText('Load earlier posts'));
+    expect(await screen.findByText('Post 60')).toBeVisible();
+  } finally {
+    view.unmount();
+    router.dispose();
+  }
 });

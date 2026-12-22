@@ -1,3 +1,4 @@
+import { suggestPublicTopic } from '@/lib/spark-topics';
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -5,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 interface SearchResult {
-  posts: { id: number; title: string; authorName: string | null; authorOfficial?: boolean; categoryName: string | null }[];
+  posts: { id: number; title: string; authorName: string | null; authorUsername?: string | null; authorOfficial?: boolean; categoryName: string | null }[];
   hasMore: boolean;
 }
 
@@ -14,6 +15,7 @@ export default function CommunitySearchPage() {
   const forumSearch = params.get('scope') === 'forums';
   const query = (params.get('q') ?? '').trim();
   const tag = (params.get('tag') ?? '').trim();
+  const suggestion = suggestPublicTopic(query || tag);
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1);
   const [result, setResult] = useState<SearchResult | null>(null);
   const [error, setError] = useState('');
@@ -36,6 +38,14 @@ export default function CommunitySearchPage() {
     return () => controller.abort();
   }, [query, tag, page, attempt, forumSearch]);
 
+  function refine(field: 'q' | 'tag', value: string) {
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    if (value) next.set(field, value);
+    else next.delete(field);
+    setParams(next);
+  }
+
   function changePage(next: number) {
     const nextParams = new URLSearchParams(params);
     nextParams.set('page', String(next));
@@ -49,10 +59,7 @@ export default function CommunitySearchPage() {
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
         event.preventDefault();
         const value = String(new FormData(event.currentTarget).get('query') ?? '').trim();
-        const next = new URLSearchParams();
-        if (forumSearch) next.set('scope','forums');
-        if (value) next.set('q',value);
-        setParams(next);
+        refine('q', value);
       }}>
         <label className="grow text-sm">
           Search posts
@@ -60,7 +67,10 @@ export default function CommunitySearchPage() {
         </label>
         <Button type="submit">Search</Button>
       </form>
-      {tag && <h2 className="font-semibold">Posts tagged #{tag}</h2>}
+      {tag && <div className="flex flex-wrap items-center gap-2">
+        <h2 className="break-all font-semibold">Posts tagged #{tag}</h2>
+        <Button variant="outline" onClick={() => refine('tag', '')}>Remove filter</Button>
+      </div>}
       {error ? (
         <div>
           <p role="status">{error}</p>
@@ -70,12 +80,19 @@ export default function CommunitySearchPage() {
         </div>
       ) : result ? (
         <>
-          {!result.posts.length && <p role="status">No matching posts.</p>}
+          {!result.posts.length && <div className="flex flex-wrap items-center gap-3">
+            <p role="status" className="w-full">No matching posts.</p>
+            {suggestion && <Button variant="outline" onClick={() => refine(query ? 'q' : 'tag', suggestion)}>Try {suggestion}</Button>}
+            {query && <Button variant="outline" onClick={() => refine('q', '')}>Clear search</Button>}
+            <Link className="text-primary underline" to="/community?view=forums">Browse forums</Link>
+          </div>}
           <ul className="space-y-2">
             {result.posts.map(post => (
               <li key={post.id} className="rounded-lg border border-border bg-card p-4">
                 <Link className="font-semibold text-primary underline" to={`/community/post/${post.id}`}>{post.title}</Link>
-                <p className="text-sm text-muted-foreground">{post.authorName}<OfficialAccountBadge official={post.authorOfficial} />{post.authorName && post.categoryName && ' · '}{post.categoryName}</p>
+                <p className="text-sm text-muted-foreground">{post.authorUsername
+                    ? <Link className="underline" to={'/u/' + encodeURIComponent(post.authorUsername)}>{post.authorName || '@' + post.authorUsername}</Link>
+                    : post.authorName}<OfficialAccountBadge official={post.authorOfficial} />{(post.authorName || post.authorUsername) && post.categoryName && ' · '}{post.categoryName}</p>
               </li>
             ))}
           </ul>

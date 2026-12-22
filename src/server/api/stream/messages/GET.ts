@@ -27,7 +27,7 @@ const PING_INTERVAL_MS = 25_000;
 
 export default async function handler(req: Request, res: Response): Promise<void> {
   const session = await getAuthSession(req);
-  if (!session?.user?.id) {
+  if (!session?.user?.id || !session.session?.id) {
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }
@@ -35,7 +35,7 @@ export default async function handler(req: Request, res: Response): Promise<void
 
   // SSE headers
   res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Cache-Control', 'private, no-store, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no'); // disable nginx buffering
   res.flushHeaders();
@@ -45,18 +45,29 @@ export default async function handler(req: Request, res: Response): Promise<void
 
   registerSse(userId, res);
 
-  // Keepalive ping
-  const pingTimer = setInterval(() => {
-    try {
-      res.write(`data: ${JSON.stringify({ type: 'ping' })}\n\n`);
-    } catch {
-      clearInterval(pingTimer);
-    }
-  }, PING_INTERVAL_MS);
-
-  // Clean up on disconnect
-  req.on('close', () => {
+  let closed = false;
+  let checking = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
     clearInterval(pingTimer);
     unregisterSse(userId, res);
-  });
+    if (!res.writableEnded && !res.destroyed) res.end();
+  };
+  // Re-check cookie ownership on every heartbeat. A revoked session cannot keep
+  // a stream open indefinitely, including after remote sign-out.
+  const pingTimer = setInterval(async () => {
+    if (checking || closed || res.destroyed || res.writableEnded) return close();
+    checking = true;
+    try {
+      const current = await getAuthSession(req);
+      if (closed || current?.session?.id !== session.session.id || current?.user?.id !== userId) return close();
+      if (!res.write('data: {"type":"ping"}\n\n')) close();
+    } catch {
+      close();
+    } finally { checking = false; }
+  }, PING_INTERVAL_MS);
+  res.once('close', close);
+  res.once('error', close);
+  res.once('finish', close);
 }

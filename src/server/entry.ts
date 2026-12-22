@@ -213,6 +213,7 @@ import grimoire__post from "./api/grimoire/POST";
 import grimoire__id__delete from "./api/grimoire/[id]/DELETE";
 import grimoire__id__get from "./api/grimoire/[id]/GET";
 import grimoire__id__put from "./api/grimoire/[id]/PUT";
+import groups__read from "./api/groups/[id]/read/PATCH";
 import groups__get from "./api/groups/GET";
 import groups__post from "./api/groups/POST";
 import groups__invitations__get from "./api/groups/invitations/GET";
@@ -352,6 +353,7 @@ import users__id__get from "./api/users/[id]/GET";
 import welcome_email__post from "./api/welcome-email/POST";
 import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
+import { inboxReadiness } from "./lib/inbox-readiness";
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
 import { isUtilityRequest, publicSitemapRoutes } from "./public-sitemap";
@@ -594,7 +596,7 @@ function normalizeCommerceApiBaseUrlEnv() {
 normalizeCommerceApiBaseUrlEnv();
 
 const app = express();
-let databaseReady: Promise<void> = Promise.resolve();
+let databaseReady: Promise<boolean> = Promise.resolve(true);
 
 // Honour x-forwarded-* from the load balancer so req.protocol/req.hostname
 // reflect the public-facing values. Express-maintained parsing respects the
@@ -706,9 +708,7 @@ const apiLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api', apiLimiter);
-app.use('/api', (_req, _res, next) => {
-  databaseReady.then(() => next(), next);
-});
+app.use('/api', inboxReadiness(() => databaseReady));
 
 // ── Body size limits ──────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));
@@ -717,6 +717,19 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 // API responses are not search landing pages. Crawlers may still fetch public
 // content required to render a public page; the noindex header does not block JS.
 app.use('/api', (_req, res, next) => { res.set('X-Robots-Tag', 'noindex'); next(); });
+
+import {peerHides} from './lib/peer-safety.js';
+import {peerTerms,peerTermsGuard} from './lib/peer-terms.js';
+import {measurement,metricsSummary,pruneEnrollments} from './lib/peer-metrics.js';
+import {refreshPeerAlerts} from './lib/peer-triage.js';
+app.get('/api/community/hides',peerHides);
+app.put('/api/community/hides',peerHides);
+app.get('/api/community/acceptance',peerTerms);
+app.post('/api/community/acceptance',peerTerms);
+app.put('/api/community/measurement',measurement);
+app.post('/api/community/measurement',rateLimit({windowMs:60000,limit:100,standardHeaders:true,legacyHeaders:false}),measurement);
+app.get('/api/admin/peer-metrics',metricsSummary);
+app.use('/api',peerTermsGuard);
 
 // <api-registrations>
 app.post("/api/academy/metrics", rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false }), academyMetrics);
@@ -823,7 +836,7 @@ app.get("/api/community/gif-gallery", community__gif_gallery__get);
 app.get("/api/community/announcements", community__announcements__get);
 app.post("/api/community/appeals", community__appeals__post);
 app.post("/api/community/blocks", community__blocks__post);
-app.get("/api/community/comment-link-preview", uploadLimiter, commentLinkPreview);
+app.get("/api/community/comment-link-preview", rateLimit({windowMs:60000,limit:60,standardHeaders:true,legacyHeaders:false}), commentLinkPreview);
 app.get("/api/community/spark-collections", sparkCollections);
 app.get("/api/community/bookmarks", community__bookmarks__get);
 app.post("/api/community/categories", forumMembership);
@@ -939,7 +952,8 @@ app.post("/api/groups/:id/invite", groups__id__invite__post);
 app.post("/api/groups/:id/leave", groups__id__leave__post);
 app.get("/api/groups/:id/members", groups__id__members__get);
 app.get("/api/groups/:id/messages", groups__id__messages__get);
-app.post("/api/groups/:id/messages", groups__id__messages__post);
+app.patch("/api/groups/:id/read", groups__read);
+app.post("/api/groups/:id/messages", messagingLimiter, groups__id__messages__post);
 app.get("/api/health", health__get);
 app.get("/api/health/db-cols", health__db_cols__get);
 app.get("/api/herbs", herbs__get);
@@ -953,10 +967,10 @@ app.get("/api/message-requests", message_requests__get);
 app.delete("/api/message-requests/:id", message_requests__id__delete);
 app.post("/api/message-requests/:id/accept", message_requests__id__accept__post);
 app.post("/api/message-requests/:id/decline", message_requests__id__decline__post);
-app.patch("/api/messages/:id", messages__id__patch);
+app.patch("/api/messages/:id", (req, res, next) => req.body?.status === "sent" ? messagingLimiter(req, res, next) : next(), messages__id__patch);
 app.get("/api/messages/:id/reactions", messages__id__reactions__get);
 app.post("/api/messages/:id/reactions", messages__id__reactions__post);
-app.post("/api/messages/:id/report", messages__id__report__post);
+app.post("/api/messages/:id/report", reportLimiter, messages__id__report__post);
 app.put("/api/messaging/drafts", messaging__drafts__put);
 app.get("/api/messaging/privacy", messaging__privacy__get);
 app.patch("/api/messaging/privacy", messaging__privacy__patch);
@@ -1032,7 +1046,7 @@ app.post("/api/quotes/reserve", quotes__reserve__post);
 app.get("/api/reminders", reminders__get);
 app.put("/api/reminders", reminders__put);
 app.get("/api/sanctuary", sanctuary__get);
-app.post("/api/share", share__post);
+app.post("/api/share", messagingLimiter, share__post);
 app.post("/api/signup-meta", signup_meta__post);
 app.get("/api/spells", spells__get);
 app.post("/api/spells", spells__post);
@@ -1452,20 +1466,32 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 
 	// Run startup migrations to ensure DB schema matches code (safe to re-run).
 	// Static pages can start immediately. API requests wait for the same migration.
-	databaseReady = runStartupMigration().catch((e: unknown) => {
-		console.error(JSON.stringify({ event: 'startup.migration.uncaught', msg: e instanceof Error ? e.message : String(e) }));
+	databaseReady = runStartupMigration().catch(() => {
+		console.error('startup.migration.uncaught');
+		return false;
 	});
 
-	void databaseReady.then(startSparkMediaCleanup).catch(() => console.error('spark.media.cleanup.failed'));
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		startSparkMediaCleanup();
+	}).catch(() => console.error('spark.media.cleanup.failed'));
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		startMomentsScheduler();
+	}).catch(() => console.error('moments.scheduler.start_failed'));
 
-	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
-
-	// ── Account deletion purge job ────────────────────────────────────────────
-	// Run 60s after boot, then every 6 hours
-	setTimeout(() => {
-		void runDeletionPurge();
-		setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
-	}, 60_000);
+	// Never purge accounts against a partially upgraded inbox.
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		setTimeout(() => {
+			void refreshPeerAlerts();
+			setInterval(()=>void refreshPeerAlerts(),5*60_000).unref();
+			void pruneEnrollments();
+			setInterval(()=>void pruneEnrollments(),3600_000).unref();
+			void runDeletionPurge();
+			setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
+		}, 60_000);
+	});
 
 	const server = app.listen(port, host, () => {
 		console.log(`Server listening on http://${host}:${port}`);

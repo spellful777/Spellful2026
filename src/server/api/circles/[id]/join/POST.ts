@@ -1,3 +1,4 @@
+import {productCount} from '@/server/lib/peer-metrics.js';
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
@@ -29,10 +30,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       }
       await tx.execute(sql`update spellful_circles set member_count=(select count(*) from circle_memberships
         where circle_id=${id} and status='active') where id=${id}`);
-      return { joined };
+      return { joined,created:joined&&!membership };
     });
     if (!result) return res.status(404).json({ error: 'Circle unavailable.' });
-    return res.json(result);
+    if(result.created)productCount(viewer,'membership_joined','circle');
+    return res.json({joined:result.joined});
   } catch {
     return res.status(503).json({ error: 'Could not update your membership.' });
   }

@@ -1,7 +1,6 @@
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { user } from '@/server/db/schema.js';
-import { eq } from 'drizzle-orm';
+import { saveMemberSettings } from '@/server/lib/dm-settings.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 export default async function handler(req: Request, res: Response) {
@@ -13,9 +12,7 @@ export default async function handler(req: Request, res: Response) {
     const { hideOnlineStatus } = req.body as { hideOnlineStatus: boolean };
     if (typeof hideOnlineStatus !== 'boolean') return res.status(400).json({ error: 'hideOnlineStatus (boolean) required' });
 
-    await db.update(user)
-      .set({ hideOnlineStatus })
-      .where(eq(user.id, session.user.id));
+    await saveMemberSettings(session.user.id, { hideOnlineStatus });
 
     res.json({ ok: true });
   } catch (err) {

@@ -7,12 +7,10 @@ import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { authorOfficial } from '@/server/lib/official-author.js';
 import { profileAvatar } from '@/lib/default-avatars.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
-import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
-import { freshSuggestionFilter, publicDiscoveryEligible } from '@/server/lib/people-suggestions.js';
+import { memberQuery, discoverableTo, publicTags } from '@/server/lib/member-search.js';
+import { freshSuggestionFilter } from '@/server/lib/people-suggestions.js';
 import { areas, defaults, interests, isArea, type DiscoverySettings } from '@/lib/people-discovery.js';
 
-const publicTags = sql`case when json_contains(coalesce(${user.profileSections},'[]'),
-  '{"id":"interests","enabled":false}') then '[]' else coalesce(${user.interestTags},'[]') end`;
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 function topics(value: unknown): string[] {
   let data: unknown = value;
@@ -25,9 +23,6 @@ function topics(value: unknown): string[] {
 }
 interface Row { id:string; username:string|null; name:string|null; image:string; tags:unknown; authorOfficial:number|string|boolean|null;
   following:number; connected:number; recent:number; newcomer:number }
-const eligible = (viewer?: string) => and(publicDiscoveryEligible(),
-  authorVisible(user.id,viewer),sql`${user.id} <> ${SPELLFUL_TEAM_ID}`);
-
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control','private, no-store');
   const viewer = (await getAuthSession(req))?.user.id;
@@ -37,8 +32,7 @@ export default async function handler(req: Request, res: Response) {
   const topic = text(req.query.topic);
   const source = text(req.query.source);
   const resume = text(req.query.resume);
-  const q = text(req.query.q).slice(0,70).toLowerCase();
-  const handle = q.replace(/^@/,'');
+  const { query:q, matches:nameMatches, priority } = memberQuery(req.query.q);
   const requested = Number(req.query.limit) || 20;
   const limit = Math.min(50, Math.max(1, Math.floor(requested)));
   if (!viewer && (tab !== 'suggested' || q || area || topic || source || resume || req.query.after || limit > 3)) return res.status(401).json({error:'Sign in to discover members.'});
@@ -55,7 +49,7 @@ export default async function handler(req: Request, res: Response) {
     let relatedTopic: string | undefined;
     if (source) {
       const [profile] = await db.select({tags:publicTags}).from(user)
-        .where(and(eq(user.id,source),eligible(viewer))).limit(1);
+        .where(and(eq(user.id,source),discoverableTo(viewer))).limit(1);
       relatedTopic = topics(profile?.tags)[0];
     }
     if ((source && !relatedTopic) || (tab === 'area' && !area && !q) || (tab === 'interests' && !topic && !q)) {
@@ -65,7 +59,7 @@ export default async function handler(req: Request, res: Response) {
     const searchTopics = q && !q.startsWith('@') ? interests.filter(t => t.toLowerCase().includes(q)) : [];
     const matches = (tag: string) => sql`json_contains(lower(${publicTags}),${JSON.stringify(tag.toLowerCase())})`;
     const rotation = !q && !topic && !source && tab === 'suggested';
-    const conditions = [eligible(viewer)!];
+    const conditions = [discoverableTo(viewer, !!q)];
     if (viewer) conditions.push(sql`${user.id} <> ${viewer}`);
     else conditions.push(sql`${user.username} is not null and ${user.username} <> ''`);
     if (source) conditions.push(sql`${user.id} <> ${source}`);
@@ -74,8 +68,7 @@ export default async function handler(req: Request, res: Response) {
     const follows = viewer ? sql`exists(select 1 from user_follows f where f.follower_id=${viewer} and f.following_id=${user.id})` : sql`0`;
     if (q) {
       const topicMatches = searchTopics.length ? sql.join(searchTopics.map(matches), sql` or `) : sql`false`;
-      conditions.push(eq(user.searchIndexed,true), sql`(${handle ? sql`locate(${handle},lower(${user.username})) > 0 or locate(${handle},lower(${user.name})) > 0` : sql`false`}
-        or ${topicMatches})`);
+      conditions.push(sql`(${nameMatches} or ${topicMatches})`);
     } else if (viewer) {
       // A dismissal hides a recommendation; it must not broaden privacy or block rules.
       conditions.push(sql`not exists(select 1 from people_dismissals d where d.viewer_id=${viewer} and d.member_id=${user.id})`);
@@ -89,8 +82,6 @@ export default async function handler(req: Request, res: Response) {
       where mine.follower_id=${viewer} and theirs.following_id=${user.id}
       and bridge.is_internal_qa=false and bridge.share_following=true and bridge.discoverable=true and bridge.profile_visibility='public'
       and ${authorVisible(sql`bridge.id`,viewer)})` : sql`0`;
-    const priority = q ? sql`case when lower(${user.username})=${handle} then 0
-      when locate(${handle},lower(${user.username}))=1 then 1 when locate(${handle},lower(${user.name}))>0 then 2 else 3 end` : sql`0`;
     // Only original posts in open public forums supply activity signals.
     const recent = sql`(select max(s.created_at) from community_posts s join community_categories c on c.id=s.category_id
       where s.user_id=${user.id} and s.is_hidden=false and s.audience='public' and s.original_spark_id is null

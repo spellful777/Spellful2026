@@ -1,7 +1,8 @@
+import { sql } from 'drizzle-orm';
 import type { SparkReading } from '@/lib/spark-reading';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import type { SparkMedia } from '@/lib/spark-media';
-import { mysqlTable, foreignKey, date, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, foreignKey, date, datetime, primaryKey, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
 // Note: tinyint imported above; used for TINYINT columns
 
 // ─── BetterAuth tables ───────────────────────────────────────────────────────
@@ -9,6 +10,7 @@ export const user = mysqlTable('user', {
   id: varchar('id', { length: 36 }).primaryKey(),
   name: varchar('name', { length: 255 }),
   email: varchar('email', { length: 255 }).notNull().unique(),
+  peerVerifiedAt: datetime('peer_verified_at'),
   emailVerified: boolean('email_verified').default(false),
   image: text('image'),
   isAdmin: boolean('is_admin').default(false),
@@ -46,7 +48,7 @@ export const user = mysqlTable('user', {
   shareLikesWithCoven: boolean('share_likes_with_coven').notNull().default(false),
   shareFollowing: boolean('share_following').notNull().default(false),
   hideOnlineStatus: boolean('hide_online_status').default(false),
-  messagePermission: varchar('message_permission', { length: 20 }).default('coven'), // everyone | coven | nobody
+  messagePermission: varchar('message_permission', { length: 20 }).default('coven'), // open | requests | coven | nobody. Legacy everyone requires requests.
   invitePermission: varchar('invite_permission', { length: 20 }).default('coven'),   // everyone | nobody
   notificationPreferences: json('notification_preferences').$type<Record<string, boolean>>(),
   // Profile 3.0 fields
@@ -316,17 +318,30 @@ export const messages = mysqlTable('messages', {
   ciphertext: text('ciphertext').notNull(),   // base64 AES-GCM encrypted
   iv: varchar('iv', { length: 64 }).notNull(), // base64 IV
   status: varchar('status', { length: 16 }).notNull().default('sent'), // sent | draft | trashed
+  idempotencyKey: varchar('idempotency_key', { length: 128 }),
+  sourceDraftId: int('source_draft_id'),
   systemMessage: text('system_message'),       // plaintext for system-originated messages (no E2E)
   replyToId: int('reply_to_id'),
   editedAt: timestamp('edited_at'),
   deletedAt: timestamp('deleted_at'),
+  receiptAt: timestamp("receipt_at"),
   deliveredAt: timestamp('delivered_at'),      // set when recipient first fetches/polls the message
   readAt: timestamp('read_at'),                // set when recipient opens the thread
   createdAt: timestamp('created_at').defaultNow(),
-});
+},t=>[uniqueIndex('uq_dm_draft_send').on(t.conversationId,t.senderId,t.sourceDraftId)]);
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── User Public Keys (E2E encryption) ───────────────────────────────────────
+export const messageUserHidden = mysqlTable('message_user_hidden', {
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  messageId: int('message_id').notNull().references(() => messages.id, { onDelete: 'cascade' }),
+}, t => [primaryKey({ columns: [t.userId, t.messageId] })]);
+
+export const messagingRestrictions = mysqlTable('messaging_restrictions', {
+  reportId: int('report_id').primaryKey(),
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+}, t => [index('idx_messaging_restricted_user').on(t.userId)]);
+
 export const messageRequests = mysqlTable('message_requests', {
   id: int('id').primaryKey().autoincrement(),
   conversationId: int('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
@@ -335,7 +350,7 @@ export const messageRequests = mysqlTable('message_requests', {
   status: varchar('status', { length: 20 }).notNull().default('pending'), // pending | accepted | declined
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, t => [uniqueIndex('uq_msg_req').on(t.conversationId)]);
 
 // Per-user conversation state: archive, pin, mute, star, hidden (delete-for-me)
 // One row per (userId, conversationId) pair — created on first state change.
@@ -384,9 +399,11 @@ export const groupMembers = mysqlTable('group_members', {
   role: varchar('role', { length: 20 }).default('member'), // admin | member
   joinedAt: timestamp('joined_at').defaultNow(),
   // When this member joined — used to enforce historyPolicy
+  lastReadMessageId: int('last_read_message_id').notNull().default(0),
+  historyAfterId: int('history_after_id').notNull().default(0),
   historyVisibleFrom: timestamp('history_visible_from').defaultNow(),
   leftAt: timestamp('left_at'),
-});
+}, t => [uniqueIndex('uq_gm_group_user').on(t.groupId, t.userId)]);
 
 export const groupMessages = mysqlTable('group_messages', {
   id: int('id').primaryKey().autoincrement(),
@@ -399,7 +416,7 @@ export const groupMessages = mysqlTable('group_messages', {
   deletedAt: timestamp('deleted_at'),
   idempotencyKey: varchar('idempotency_key', { length: 128 }),
   createdAt: timestamp('created_at').defaultNow(),
-});
+}, t => [uniqueIndex('uq_grpmsg_idem').on(t.groupId, t.idempotencyKey)]);
 
 export const groupInvitations = mysqlTable('group_invitations', {
   id: int('id').primaryKey().autoincrement(),
@@ -409,7 +426,7 @@ export const groupInvitations = mysqlTable('group_invitations', {
   status: varchar('status', { length: 20 }).default('pending'), // pending | accepted | declined
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, t => [uniqueIndex('uq_gi_group_invitee').on(t.groupId, t.inviteeId)]);
 
 // Per-user group conversation state (mute, archive, pin)
 export const groupUserState = mysqlTable('group_user_state', {
@@ -420,7 +437,7 @@ export const groupUserState = mysqlTable('group_user_state', {
   isPinned: boolean('is_pinned').default(false),
   isMuted: boolean('is_muted').default(false),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, t => [uniqueIndex('uq_gus_user_group').on(t.userId, t.groupId)]);
 
 // Per-conversation draft storage (one draft per user per conversation)
 export const conversationDrafts = mysqlTable('conversation_drafts', {
@@ -430,7 +447,10 @@ export const conversationDrafts = mysqlTable('conversation_drafts', {
   groupId: int('group_id').references(() => groupConversations.id, { onDelete: 'cascade' }),
   content: text('content').notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, t => [
+  uniqueIndex('uq_draft_user_conv').on(t.userId, t.conversationId),
+  uniqueIndex('uq_draft_user_group').on(t.userId, t.groupId),
+]);
 
 // Per-user messaging privacy settings (extends user.messagePermission with granular controls)
 export const messagingPrivacySettings = mysqlTable('messaging_privacy_settings', {
@@ -794,7 +814,11 @@ export const communityPollVotes = mysqlTable('community_poll_votes', {
 export const communityReports = mysqlTable('community_reports', {
   id: int('id').primaryKey().autoincrement(),
   reporterId: varchar('reporter_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
-  targetType: varchar('target_type', { length: 10 }).notNull(), // post | reply | profile
+  ownerId: varchar('owner_id', { length: 36 }).references(() => user.id, { onDelete: 'set null' }),
+  firstResponseAt: datetime('first_response_at'),
+  escalatedAt: datetime('escalated_at'),
+  alertHours: tinyint('alert_hours', { unsigned: true }).notNull().default(0),
+  targetType: varchar('target_type', { length: 20 }).notNull(), // post | reply | profile | guestbook | group_message
   targetId: int('target_id').notNull().default(0), // 0 for profile reports (use targetStringId)
   targetStringId: varchar('target_string_id', { length: 36 }), // userId for profile reports
   reason: varchar('reason', { length: 100 }).notNull(),
@@ -803,7 +827,7 @@ export const communityReports = mysqlTable('community_reports', {
   resolvedBy: varchar('resolved_by', { length: 36 }),
   resolvedAt: timestamp('resolved_at'),
   createdAt: timestamp('created_at').defaultNow(),
-});
+},t=>[index('idx_pending_age').on(t.status,t.firstResponseAt,t.createdAt,t.id)]);
 
 export const communityModActions = mysqlTable('community_mod_actions', {
   id: int('id').primaryKey().autoincrement(),
@@ -1046,12 +1070,15 @@ export const pushSubscriptions = mysqlTable(
     id: int('id').autoincrement().primaryKey(),
     userId: varchar('user_id', { length: 36 }).notNull(),
     endpoint: text('endpoint').notNull(),
+    sessionId: varchar('session_id', { length: 36 }).references(() => session.id, { onDelete: 'cascade' }),
+    endpointHash: varchar('endpoint_hash', { length: 64 }),
     p256dh: text('p256dh').notNull(),
     auth: varchar('auth', { length: 255 }).notNull(),
     createdAt: timestamp('created_at').defaultNow(),
     updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
   },
   (t) => [
+    uniqueIndex('uq_push_endpoint_hash').on(t.endpointHash),
     index('idx_push_user').on(t.userId),
   ],
 );
@@ -1810,3 +1837,32 @@ export const communityAppeals = mysqlTable('community_appeals', {
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
 });
+
+// Private operational state. Aggregate counters carry no account identifier.
+export const peerHides = mysqlTable('peer_hides', {
+  viewerId:varchar('viewer_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+  memberId:varchar('member_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+}, t=>[primaryKey({columns:[t.viewerId,t.memberId]})]);
+export const peerRuleAcceptance = mysqlTable('peer_rule_acceptance', {
+  userId:varchar('user_id',{length:36}).notNull().references(()=>user.id,{onDelete:'cascade'}),
+  version:varchar('version',{length:64}).notNull(),
+  locale:varchar('locale',{length:20}).notNull(),
+  acceptedAt:datetime('accepted_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+}, t=>[primaryKey({columns:[t.userId,t.version]})]);
+export const peerEnrollment = mysqlTable('peer_enrollment', {
+  userId:varchar('user_id',{length:36}).primaryKey().references(()=>user.id,{onDelete:'cascade'}),
+  expiresAt:datetime('expires_at').notNull(),
+  mask:tinyint('mask',{unsigned:true}).notNull().default(0),
+},t=>[index('idx_peer_expiry').on(t.expiresAt)]);
+function peerTotals(name:'peer_funnel_daily'|'peer_safety_daily'){
+  return mysqlTable(name,{
+    day:date('day_utc').notNull(),
+    version:tinyint('schema_version').notNull(),
+    event:varchar('event_name',{length:48}).notNull(),
+    surface:varchar('surface',{length:16}).notNull(),
+    bucket:varchar('bucket',{length:16}).notNull(),
+    total:bigint('total',{mode:'number',unsigned:true}).notNull().default(0),
+  }, t=>[primaryKey({columns:[t.day,t.version,t.event,t.surface,t.bucket]})]);
+}
+export const peerFunnelDaily=peerTotals('peer_funnel_daily');
+export const peerSafetyDaily=peerTotals('peer_safety_daily');

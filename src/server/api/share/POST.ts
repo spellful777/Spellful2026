@@ -13,11 +13,7 @@
  */
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
-import { db } from '@/server/db/client.js';
-import { conversations, messages, messageRequests } from '@/server/db/schema.js';
-import { eq, and, sql } from 'drizzle-orm';
-import { isBlocked } from '@/server/lib/block-check.js';
-
+import { deliverDm } from '@/server/lib/dm-delivery.js';
 const ALLOWED_CONTENT_TYPES = ['spell', 'herb', 'tarot', 'moon', 'post', 'profile'] as const;
 type ContentType = (typeof ALLOWED_CONTENT_TYPES)[number];
 
@@ -34,7 +30,7 @@ export default async function handler(req: Request, res: Response) {
     contentUrl?: string;
   };
 
-  if (!conversationId || !contentType || !contentId || !contentTitle || !contentUrl) {
+  if (!conversationId || !Number.isSafeInteger(conversationId) || conversationId < 1 || !contentType || typeof contentId !== 'string' || !contentId || typeof contentTitle !== 'string' || !contentTitle || typeof contentUrl !== 'string' || !contentUrl) {
     return res.status(400).json({ error: 'conversationId, contentType, contentId, contentTitle, contentUrl required' });
   }
 
@@ -43,42 +39,8 @@ export default async function handler(req: Request, res: Response) {
   }
 
   // Validate URL is relative (site-internal) — never allow external URLs to be shared as system messages
-  if (!contentUrl.startsWith('/')) {
+  if (!/^\/(?![/\\])/.test(contentUrl) || contentUrl.length > 2048 || contentId.length > 255) {
     return res.status(400).json({ error: 'contentUrl must be a relative path' });
-  }
-
-  if (!db) return res.status(503).json({ error: 'Database unavailable' });
-
-  // Verify participant
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, conversationId)).limit(1);
-  if (!conv) return res.status(404).json({ error: 'Conversation not found' });
-  if (conv.participant1Id !== myId && conv.participant2Id !== myId) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-
-  const recipientId = conv.participant1Id === myId ? conv.participant2Id : conv.participant1Id;
-
-  // Block check — fail closed if DB unavailable
-  try {
-    if (recipientId && await isBlocked(myId, recipientId)) {
-      return res.status(403).json({ error: 'Unable to share' });
-    }
-  } catch {
-    return res.status(503).json({ error: 'Service temporarily unavailable' });
-  }
-
-  // Message-request enforcement
-  const [existingRequest] = await db
-    .select({ status: messageRequests.status, requesterId: messageRequests.requesterId })
-    .from(messageRequests)
-    .where(and(eq(messageRequests.conversationId, conversationId), eq(messageRequests.requesterId, myId)))
-    .limit(1);
-
-  if (existingRequest?.status === 'pending') {
-    return res.status(403).json({ error: 'Message request pending' });
-  }
-  if (existingRequest?.status === 'declined') {
-    return res.status(403).json({ error: 'Message request was declined' });
   }
 
   // Build a system message that renders as a content card
@@ -90,18 +52,7 @@ export default async function handler(req: Request, res: Response) {
     contentUrl,
   });
 
-  await db.insert(messages).values({
-    conversationId,
-    senderId: myId,
-    ciphertext: '',
-    iv: '',
-    status: 'sent',
-    systemMessage: shareBody,
-  });
-
-  await db.execute(
-    sql`UPDATE conversations SET updated_at = NOW() WHERE id = ${conversationId}`,
-  );
-
-  res.status(201).json({ ok: true });
+  const result = await deliverDm(myId, conversationId, { card: shareBody });
+  if ('error' in result) return res.status(result.status).json({ error: result.error });
+  res.status(201).json({ ok: true, ...result });
 }

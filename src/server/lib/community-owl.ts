@@ -1,3 +1,5 @@
+import { inboxPermission, contactPolicy } from './dm-permissions.js';
+import { mutualFollowers } from './dm-visibility.js';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { conversations, messages, messageRequests, covenConnections, communityBlocks, communityFaq, communityMutes, communityNotifications, communityPosts, communityReplies, owlInteractions, owlWelcomeSequence, user } from '@/server/db/schema.js';
@@ -135,7 +137,7 @@ async function deliverThreadReply(tx: OwlTransaction, input: Conversation, body:
 
 /** Bot-generated messages use the existing explicitly unencrypted system-message format. */
 async function deliverOwlMail(tx: OwlTransaction, member: string, body: string): Promise<{ conversationId: number; messageId: number } | null> {
-  const [recipient] = await tx.select({id:user.id, permission:user.messagePermission}).from(user)
+  const [recipient] = await tx.select({id:user.id, permission:user.messagePermission, mutual:mutualFollowers(member, OWL_ID)}).from(user)
     .where(eq(user.id,member)).for('update');
   if (!recipient || recipient.permission === 'nobody') return null;
   const [privacyResult] = await tx.execute(sql`SELECT who_can_message FROM messaging_privacy_settings WHERE user_id = ${member} LIMIT 1`);
@@ -146,7 +148,8 @@ async function deliverOwlMail(tx: OwlTransaction, member: string, body: string):
       and(eq(covenConnections.requesterId,member),eq(covenConnections.receiverId,OWL_ID)),
       and(eq(covenConnections.requesterId,OWL_ID),eq(covenConnections.receiverId,member))
     ))).limit(1);
-  if (!connection && (privacy === 'connections' || recipient.permission === 'coven')) return null;
+  const policy = contactPolicy(inboxPermission(recipient.permission,privacy),!!connection,!!Number(recipient.mutual));
+  if (policy === 'deny') return null;
   const [p1,p2] = member < OWL_ID ? [member,OWL_ID] : [OWL_ID,member];
   const [existing] = await tx.select({id:conversations.id}).from(conversations).where(or(
     and(eq(conversations.participant1Id,p1),eq(conversations.participant2Id,p2)),
@@ -159,7 +162,7 @@ async function deliverOwlMail(tx: OwlTransaction, member: string, body: string):
   }
   const [request] = await tx.select().from(messageRequests).where(eq(messageRequests.conversationId,id)).limit(1);
   if (request?.status === 'declined' || (request?.status === 'pending' && request.recipientId === OWL_ID)) return null;
-  if (!request && !connection && privacy === 'requests') {
+  if (!request && policy === 'request') {
     const [previous] = await tx.select({id:messages.id}).from(messages).where(and(eq(messages.conversationId,id),eq(messages.status,'sent'))).limit(1);
     if (!previous) await tx.insert(messageRequests).values({conversationId:id,requesterId:OWL_ID,recipientId:member});
   }

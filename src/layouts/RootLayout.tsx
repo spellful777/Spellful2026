@@ -1,3 +1,6 @@
+import {PeerAgreement} from '@/components/PeerAgreement';
+import {connectMeasurement,viewDiscovery} from '@/lib/peer-activity';
+import {connectPeerSafety} from '@/lib/peer-safety';
 import { canonicalSiteOrigin } from '@/lib/og-meta';
 import { useJsonLdSiteUrl } from '@/lib/json-ld-site-url-context';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -45,6 +48,15 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   // Public post previews only become canonical when their visibility check succeeds.
   const defaultCanonical = !path.startsWith('/community/post/') && /^https?:/.test(origin);
   const viewerId = session?.user.id;
+  useEffect(()=>viewerId ? connectMeasurement() : undefined,[viewerId]);
+  useEffect(()=>viewDiscovery(path),[path]);
+  useEffect(()=>viewerId ? connectPeerSafety(viewerId) : undefined,[viewerId]);
+  // Register once after sign-in, even if the recipient never opens Messages.
+  // The inbox surfaces any storage or device linking problem with a retry.
+  useEffect(() => {
+    if (!viewerId || isPending) return;
+    void import('@/lib/dm-crypto').then(({ ensureMessagingKeys }) => ensureMessagingKeys(viewerId)).catch(() => {});
+  }, [viewerId, isPending]);
   const socialPresence = pathname === '/community' || pathname === '/messages';
   useEffect(() => {
     if (!viewerId) return;
@@ -73,6 +85,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   return (
     <SensoryProvider viewerId={viewerId}>
     <Website>
+      {viewerId&&<PeerAgreement key={viewerId}/>}
       <Helmet>
         <title>Spellful — A Community for Witches</title>
         <meta name="description" content="Meet other witches and spiritual seekers. Share Sparks, join a circle and build your Coven." />

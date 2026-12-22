@@ -1,9 +1,10 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MobileBottomNav from './MobileBottomNav';
 import CovenAlertToast from './CovenAlertToast';
+import MessagingBell from './MessagingBell';
 import { useCommunityNotifications } from '@/hooks/useCommunity';
 import { useNotificationCounts } from '@/hooks/useNotificationCounts';
 import { COMMUNITY_CONNECTIONS, COMMUNITY_REQUESTS } from '@/lib/community-navigation';
@@ -12,6 +13,9 @@ import {
   notificationCountsKey,
   type NotificationCounts,
 } from '@/lib/notification-state';
+
+// React Query delivers its cache events asynchronously, including on busy CI workers.
+configure({ asyncUtilTimeout: 5_000 });
 
 const auth = vi.hoisted(() => ({
   current: { session: { user: { id: 'reader' } } as { user: { id: string } } | null, isPending: false },
@@ -180,6 +184,32 @@ describe('notification read state shared by navigation', () => {
 
     await act(async () => { await markCommunityNotificationsRead(client, 'reader'); });
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
+  it('leaves muted badges visible without creating a toast and reports requests only once', async () => {
+    const client = mountAlerts();
+    act(() => { client.setQueryData(notificationCountsKey('reader'), { ...counts(0, 3), alertMessages: 0, alertRequests: 0 }); });
+    await act(() => new Promise(resolve => setTimeout(resolve, 5)));
+    expect(screen.queryByRole('alert')).toBeNull();
+    act(() => { client.setQueryData(notificationCountsKey('reader'), { ...counts(0, 3, 1), alertMessages: 0, alertRequests: 1 }); });
+    expect(await screen.findByRole('alert')).toHaveTextContent('You have a new message request');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('uses the all-page badge and fetches only five previews on open with correct destinations', async () => {
+    const request = vi.fn(async () => Response.json({ conversations: [{
+      id: 123, otherUser: { name: 'Other' }, unreadCount: 1, updatedAt: new Date().toISOString(),
+    }] }));
+    vi.stubGlobal('fetch', request);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    clients.push(client);
+    client.setQueryData(notificationCountsKey('reader'), { ...counts(0, 42, 1), groups: 2 });
+    render(<QueryClientProvider client={client}><MemoryRouter><MessagingBell /></MemoryRouter></QueryClientProvider>);
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Messages, 45 unread' }));
+    expect(await screen.findByRole('link', { name: /Other/ })).toHaveAttribute('href', '/messages?conversation=123');
+    expect(screen.getByRole('link', { name: /Message requests/ })).toHaveAttribute('href', '/messages?folder=requests');
+    expect(request).toHaveBeenCalledWith('/api/conversations?limit=5', expect.any(Object));
   });
 
   it('keeps an unread message alert while dismissing the read community alert', async () => {

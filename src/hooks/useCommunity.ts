@@ -109,7 +109,7 @@ export function useCommunityCategories(enabled = true) {
   return { categories, loading: enabled && loading };
 }
 
-export function useCommunityPosts(filter: PostFilter, category?: string, page = 1, order?: 'newest', enabled = true, kind?: 'spark' | 'discussion' | 'forum') {
+export function useCommunityPosts(filter: PostFilter, category?: string, page = 1, order?: 'newest', enabled = true, kind?: 'spark' | 'discussion' | 'forum', viewerId?: string) {
   const [result, setResult] = useState<PostsResult>({ posts: [], total: 0, page: 1, pages: 0 });
   const [loading, setLoading] = useState(true);
 
@@ -129,7 +129,7 @@ export function useCommunityPosts(filter: PostFilter, category?: string, page = 
     else if (kind) params.set('kind', kind);
     const empty: PostsResult = { posts: [], total: 0, page, pages: 0 };
 
-    fetch(`/api/community/posts?${params}`, { signal: controller.signal })
+    fetch(`/api/community/posts?${params}`, { signal: controller.signal, cache: 'no-store' })
       .then((response) => {
         if (!response.ok) throw new Error('Unable to load Coven posts');
         return response.json();
@@ -151,9 +151,17 @@ export function useCommunityPosts(filter: PostFilter, category?: string, page = 
 
   useEffect(() => {
     if (!enabled) return;
-    load();
-    return () => pending.current?.abort();
-  }, [enabled, load]);
+    const refresh = () => {
+      setResult({posts: [], total: 0, page, pages: 0});
+      load();
+    };
+    refresh();
+    window.addEventListener('spellful:peer-safety', refresh);
+    return () => {
+      pending.current?.abort();
+      window.removeEventListener('spellful:peer-safety', refresh);
+    };
+  }, [enabled, load, page, viewerId]);
 
   return { ...result, loading, error, reload: load };
 }

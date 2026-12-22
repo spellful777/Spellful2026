@@ -1,18 +1,19 @@
+import {analyticsKey} from '@/lib/web-analytics';
 import { afterEach, expect, it, vi } from 'vitest';
 import { recordHomepageMetric } from './academy-metrics';
 import { homepageEvents } from './academy-metric-keys';
 
 afterEach(() => {
-  localStorage.removeItem('c2_analytics_consent');
+  localStorage.removeItem(analyticsKey);
   vi.unstubAllGlobals();
 });
 
 it('does not record homepage events without explicit consent', () => {
   const send = vi.fn().mockResolvedValue({});
   vi.stubGlobal('fetch', send);
-  localStorage.removeItem('c2_analytics_consent');
+  localStorage.removeItem(analyticsKey);
   expect(recordHomepageMetric('home-view')).toBe(false);
-  localStorage.setItem('c2_analytics_consent', JSON.stringify({analytics:false}));
+  localStorage.setItem(analyticsKey, JSON.stringify({analytics:false}));
   expect(recordHomepageMetric('home-signup-click')).toBe(false);
   expect(send).not.toHaveBeenCalled();
 });
@@ -20,7 +21,7 @@ it('does not record homepage events without explicit consent', () => {
 it('sends only aggregate event names without credentials after consent', () => {
   const send = vi.fn().mockResolvedValue({});
   vi.stubGlobal('fetch', send);
-  localStorage.setItem('c2_analytics_consent', JSON.stringify({analytics:true}));
+  localStorage.setItem(analyticsKey, JSON.stringify({analytics:true,timestamp:Date.now()}));
   for (const metric of homepageEvents) {
     expect(recordHomepageMetric(metric)).toBe(true);
     expect(send).toHaveBeenLastCalledWith('/api/academy/metrics', expect.objectContaining({

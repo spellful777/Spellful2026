@@ -357,7 +357,12 @@ export default function AccountPage() {
   const [profileVisibility, setProfileVisibility] = useState('private');
   const [hideOnlineStatus, setHideOnlineStatus] = useState(false);
   const [presenceSaving, setPresenceSaving] = useState(false);
-  const [messagePermission, setMessagePermission] = useState('everyone');
+  const [presenceError, setPresenceError] = useState('');
+  const [savedPermissions, setSavedPermissions] = useState({ messagePermission: '', invitePermission: '' });
+  const [messagePermission, setMessagePermission] = useState('coven');
+  const [privacyLoaded, setPrivacyLoaded] = useState(false);
+  const [permError, setPermError] = useState('');
+  const [notifError, setNotifError] = useState('');
   const [invitePermission, setInvitePermission] = useState('everyone');
   const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({
     covenInvitations: true,
@@ -447,11 +452,6 @@ export default function AccountPage() {
     setLocation(extUser.location ?? '');
     setWitchPath(extUser.witchPath ?? '');
     setProfileVisibility(extUser.profileVisibility ?? 'private');
-    const extUser2 = u as { hideOnlineStatus?: boolean; messagePermission?: string; invitePermission?: string; notificationPreferences?: Record<string, boolean> };
-    setHideOnlineStatus(extUser2.hideOnlineStatus ?? false);
-    if (extUser2.messagePermission) setMessagePermission(extUser2.messagePermission);
-    if (extUser2.invitePermission) setInvitePermission(extUser2.invitePermission);
-    if (extUser2.notificationPreferences) setNotifPrefs((prev) => ({ ...prev, ...extUser2.notificationPreferences }));
     setBirthDate(u.birthDate ?? '');
     setBirthTime(u.birthTime ?? '');
     setBirthLocation(u.birthLocation ?? '');
@@ -471,6 +471,35 @@ export default function AccountPage() {
       .then((d: { badges?: UserBadge[] }) => { setMyBadges(d.badges ?? []); setBadgesLoaded(true); })
       .catch(() => setBadgesLoaded(true));
   }, [session]);
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const controller = new AbortController();
+    setPrivacyLoaded(false);
+    setPermError('');
+    setNotifError('');
+    void fetch('/api/account/privacy-settings', { credentials: 'include', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const settings = (await response.json()).settings;
+        if (!settings?.messagePermission) throw new Error();
+        if (controller.signal.aborted) return;
+        setSavedPermissions({
+          messagePermission: settings.messagePermission, invitePermission: settings.invitePermission ?? 'nobody',
+        });
+        setMessagePermission(settings.messagePermission);
+        setInvitePermission(settings.invitePermission ?? 'nobody');
+        setHideOnlineStatus(!!settings.hideOnlineStatus);
+        setNotifPrefs(settings.notificationPreferences ?? {});
+        setPrivacyLoaded(true);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setPermError('Could not load your permissions. Reload before saving.');
+        setNotifError('Could not load your notification preferences. Reload before saving.');
+      });
+    return () => controller.abort();
+  }, [session?.user?.id]);
 
   async function handleSignOut() {
     await signOut();
@@ -563,30 +592,46 @@ export default function AccountPage() {
   }
 
   async function handleSavePermissions() {
+    if (!privacyLoaded) return;
     setPermSaving(true);
+    setPermSaved(false);
+    setPermError('');
     try {
-      await fetch('/api/profile', {
+      const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ messagePermission, invitePermission }),
+        body: JSON.stringify({
+          ...(messagePermission !== savedPermissions.messagePermission ? { messagePermission } : {}),
+          ...(invitePermission !== savedPermissions.invitePermission ? { invitePermission } : {}),
+        }),
       });
+      if (!response.ok || (await response.json()).ok !== true) throw new Error();
+      setSavedPermissions({ messagePermission, invitePermission });
       setPermSaved(true);
       setTimeout(() => setPermSaved(false), 2500);
+    } catch {
+      setPermError('Could not save these preferences. Please try again.');
     } finally { setPermSaving(false); }
   }
 
   async function handleSaveNotifPrefs() {
+    if (!privacyLoaded) return;
     setNotifSaving(true);
+    setNotifSaved(false);
+    setNotifError('');
     try {
-      await fetch('/api/profile', {
+      const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ notificationPreferences: notifPrefs }),
       });
+      if (!response.ok || (await response.json()).ok !== true) throw new Error();
       setNotifSaved(true);
       setTimeout(() => setNotifSaved(false), 2500);
+    } catch {
+      setNotifError('Could not save these preferences. Please try again.');
     } finally { setNotifSaving(false); }
   }
 
@@ -1123,22 +1168,27 @@ export default function AccountPage() {
                       <Switch
                         checked={hideOnlineStatus}
                         onCheckedChange={async (checked) => {
-                          setHideOnlineStatus(checked);
+                          setPresenceError('');
                           setPresenceSaving(true);
                           try {
-                            await fetch('/api/presence/settings', {
+                            const response = await fetch('/api/presence/settings', {
                               method: 'PATCH',
                               headers: { 'Content-Type': 'application/json' },
                               credentials: 'include',
                               body: JSON.stringify({ hideOnlineStatus: checked }),
                             });
+                            if (!response.ok || (await response.json()).ok !== true) throw new Error();
+                            setHideOnlineStatus(checked);
+                          } catch {
+                            setPresenceError('Could not save your online status. Please try again.');
                           } finally { setPresenceSaving(false); }
                         }}
-                        disabled={presenceSaving}
+                        disabled={!privacyLoaded || presenceSaving}
                         aria-label="Hide online status"
                       />
                     </div>
 
+                    {presenceError && <p role="alert" className="text-destructive text-sm">{presenceError}</p>}
                     <ProfileSaveFeedback saved={publicProfileSaved} error={publicProfileError} />
 
                     <div className="flex items-center gap-3 pt-1">
@@ -1689,16 +1739,19 @@ export default function AccountPage() {
                   <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Control who can send you direct messages.
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
                     {([
-                      { value: 'everyone', label: 'Everyone', desc: 'Non-Coven messages go to requests' },
-                      { value: 'coven', label: 'My Coven', desc: 'Only Coven members can message you' },
+                      { value: 'open', label: 'Everyone', desc: 'Anyone can message you directly' },
+                      { value: 'requests', label: 'Requests required', desc: 'New non-Coven contacts go to requests' },
+                      { value: 'mutuals', label: 'Mutual followers', desc: 'You must both follow each other' },
+                      { value: 'coven', label: 'My Coven', desc: 'Only accepted Coven connections can message you' },
                       { value: 'nobody', label: 'Nobody', desc: 'No new messages accepted' },
                     ] as const).map(({ value, label, desc }) => (
                       <button
                         key={value}
                         type="button"
-                        onClick={() => setMessagePermission(value)}
+                        disabled={!privacyLoaded || permSaving}
+                        onClick={() => { setMessagePermission(value); setPermSaved(false); }}
                         className="p-3 rounded-xl border text-left transition-all focus:outline-none focus:ring-2 focus:ring-primary"
                         style={messagePermission === value
                           ? { background: 'hsl(var(--primary) / 0.1)', borderColor: 'hsl(var(--primary))' }
@@ -1723,7 +1776,8 @@ export default function AccountPage() {
                       <button
                         key={value}
                         type="button"
-                        onClick={() => setInvitePermission(value)}
+                        disabled={!privacyLoaded || permSaving}
+                        onClick={() => { setInvitePermission(value); setPermSaved(false); }}
                         className="p-3 rounded-xl border text-left transition-all focus:outline-none focus:ring-2 focus:ring-primary"
                         style={invitePermission === value
                           ? { background: 'hsl(var(--primary) / 0.1)', borderColor: 'hsl(var(--primary))' }
@@ -1736,7 +1790,8 @@ export default function AccountPage() {
                     ))}
                   </div>
 
-                  <Button onClick={handleSavePermissions} disabled={permSaving} className="bg-primary text-primary-foreground text-sm">
+                  {permError && <p role="alert" className="text-destructive mb-2 text-sm">{permError}</p>}
+                  <Button onClick={handleSavePermissions} disabled={!privacyLoaded || permSaving || (messagePermission === savedPermissions.messagePermission && invitePermission === savedPermissions.invitePermission)} className="bg-primary text-primary-foreground text-sm">
                     {permSaving ? 'Saving…' : permSaved ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span> : 'Save Permissions'}
                   </Button>
                 </SettingsCard>
@@ -1764,12 +1819,15 @@ export default function AccountPage() {
                         </div>
                         <Switch
                           checked={notifPrefs[key] ?? true}
-                          onCheckedChange={(checked) => setNotifPrefs((prev) => ({ ...prev, [key]: checked }))}
+                          disabled={!privacyLoaded || notifSaving}
+                          aria-label={label}
+                          onCheckedChange={(checked) => { setNotifSaved(false); setNotifPrefs((prev) => ({ ...prev, [key]: checked })); }}
                         />
                       </div>
                     ))}
                   </div>
-                  <Button onClick={handleSaveNotifPrefs} disabled={notifSaving} className="bg-primary text-primary-foreground text-sm">
+                  {notifError && <p role="alert" className="text-destructive mb-2 text-sm">{notifError}</p>}
+                  <Button onClick={handleSaveNotifPrefs} disabled={!privacyLoaded || notifSaving} className="bg-primary text-primary-foreground text-sm">
                     {notifSaving ? 'Saving…' : notifSaved ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span> : 'Save Preferences'}
                   </Button>
                 </SettingsCard>

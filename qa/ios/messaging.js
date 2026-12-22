@@ -23,15 +23,37 @@ async function runSpellfulCheck() {
     if (session?.user?.email !== account.email || !session.user.emailVerified) throw Error('Session mismatch');
     return session.user.id;
   }
+  // The two QA members must use independent registered device keys.
+  const algorithm = { name:'ECDH', namedCurve:'P-256' };
+  async function setup(userId) {
+    const slot = 'spellful_dm_v2:' + encodeURIComponent(userId);
+    if (!localStorage.getItem(slot)) {
+      const pair = await crypto.subtle.generateKey(algorithm, true, ['deriveKey']);
+      if (!localStorage.getItem(slot)) localStorage.setItem(slot, JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)));
+    }
+    const {kty,crv,x,y} = JSON.parse(localStorage.getItem(slot));
+    await request('/keys','POST',{ userId, publicKey: JSON.stringify({ kty, crv, x, y }) });
+    await request('/messaging/privacy','PATCH',{whoCanMessage:'everyone'});
+  }
+  async function shared(me, peer) {
+    const local = JSON.parse(localStorage.getItem('spellful_dm_v2:' + encodeURIComponent(me)));
+    const remote = JSON.parse((await request('/keys?userId=' + encodeURIComponent(peer))).publicKey);
+    if (local.x === remote.x && local.y === remote.y) throw Error('QA keys must differ');
+    const secret = await crypto.subtle.importKey('jwk',local,algorithm,false,['deriveKey']);
+    const pub = await crypto.subtle.importKey('jwk',remote,algorithm,false,[]);
+    return crypto.subtle.deriveKey({name:'ECDH',public:pub},secret,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
   const first = await login(accounts[0]);
+  await setup(first);
   const ent = await request('/plus/entitlement');
   if (ent.isPlus !== false) throw Error('Unexpected initial entitlement');
   await request('/auth/sign-out', 'POST', {});
   const second = await login(accounts[1]);
   if (first === second) throw Error('Test users must differ');
+  await setup(second);
   const { id } = await request('/conversations', 'POST', { recipientId: first });
   const thread = '/conversations/' + id;
-  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const key = await shared(second, first);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const plain = 'Spellful iOS simulator delivery';
   const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
@@ -43,7 +65,7 @@ async function runSpellfulCheck() {
   const messages = await request(thread + '/messages');
   const got = messages.messages.find(m => m.id === sent.id);
   if (!got) throw Error('Recipient did not receive message');
-  const decrypted = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(got.iv)},key,decode(got.ciphertext));
+  const decrypted = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(got.iv)},await shared(first,second),decode(got.ciphertext));
   if (new TextDecoder().decode(decrypted) !== plain) throw Error('Received text differs');
   await request(thread + '/state','PATCH',{isPinned:true});
   const list = await request('/conversations');
