@@ -1,7 +1,15 @@
+import { OWL_AVATAR } from '@/lib/spellful-owl';
+import BigThreeSummary from '@/components/BigThreeSummary';
+import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
+import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
+import AvatarUpload from '@/components/AvatarUpload';
+import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
+import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
-import { useNavigate, Link, Navigate } from 'react-router';
+import { useLocation, useNavigate, Link, Navigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
+import accountWordmark from '@/assets/my-spellful-account.png';
 import { motion, useReducedMotion } from 'motion/react';
 import { useSession, signOut, authClient } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
@@ -11,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import {
-  User, Star, LogOut, Sparkles, Camera, Eye, EyeOff,
+  User, Star, LogOut, Sparkles, Eye, EyeOff,
   ShieldCheck, ShieldOff, Shield, Smartphone, Key, Check, X, QrCode,
   Globe, Lock, Users, Monitor, Trash2, Activity, Bell, MessageSquare as MessageSquareIcon,
   Download, AlertTriangle, Sliders, Type, Contrast, Wand2, CheckCircle2, Award, Crown, ChevronRight,
@@ -53,11 +61,6 @@ function TwinkleStar({ x, y, delay }: { x: string; y: string; delay: number }) {
     >✦</motion.span>
   );
 }
-
-const ZODIAC_GLYPHS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋', Leo: '♌', Virgo: '♍',
-  Libra: '♎', Scorpio: '♏', Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 // ── Section card wrapper ──────────────────────────────────────────────────────
 function SettingsCard({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -243,14 +246,26 @@ const OFFICIAL_BADGE_LABELS: Record<string, { label: string; emoji: string }> = 
 
 export default function AccountPage() {
   const navigate = useNavigate();
-  const { session, isPending } = useSession();
+  const { session, isPending, refetch } = useSession();
+  const { hash } = useLocation();
+  const privacyTarget = hash === '#restricted-members' || hash === '#your-data';
+  useEffect(() => {
+    if (isPending || !session?.user || !privacyTarget) return;
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash, privacyTarget, isPending, session?.user.id]);
+  const entitlement = useEntitlement();
+  const { data: { isPlus } } = entitlement;
 
   // Profile state
   const [avatarUrl, setAvatarUrl] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const avatarRefresh = useRef<{ userId: string; image: string } | null>(null);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarError, setAvatarError] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [profileSaving, setProfileSaving] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [profileError, setProfileError] = useState('');
 
   // Password state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -272,17 +287,12 @@ export default function AccountPage() {
 
   // Data export / deletion
   const [exportLoading, setExportLoading] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
-  const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(null);
-  const [cancelDeletionLoading, setCancelDeletionLoading] = useState(false);
+
 
   // Accessibility preferences
-  const [reducedMotion, setReducedMotion] = useState(() => localStorage.getItem('spellful-reduced-motion') === 'true');
-  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'larger'>(() => (localStorage.getItem('spellful-font-size') as 'normal' | 'large' | 'larger') || 'normal');
-  const [highContrast, setHighContrast] = useState(() => localStorage.getItem('spellful-high-contrast') === 'true');
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'larger'>('normal');
+  const [highContrast, setHighContrast] = useState(false);
 
   // Account type
   const [accountType, setAccountType] = useState<string>('community_member');
@@ -312,16 +322,23 @@ export default function AccountPage() {
   const [badgesLoaded, setBadgesLoaded] = useState(false);
   const [badgeSaving, setBadgeSaving] = useState<string | null>(null);
 
-  // Apply accessibility preferences on mount
+  // Read browser preferences after hydration. A restricted WebView may deny storage.
+  useEffect(() => {
+    try {
+      const size = localStorage.getItem('spellful-font-size');
+      setFontSize(size === 'large' || size === 'larger' ? size : 'normal');
+      setReducedMotion(localStorage.getItem('spellful-reduced-motion') === 'true');
+      setHighContrast(localStorage.getItem('spellful-high-contrast') === 'true');
+    } catch { /* Keep the defaults for this visit. */ }
+  }, []);
+
   useEffect(() => {
     const html = document.documentElement;
     html.classList.toggle('reduce-motion', reducedMotion);
-    html.classList.remove('font-size-large', 'font-size-larger');
-    const fs = (localStorage.getItem('spellful-font-size') as 'normal' | 'large' | 'larger') || 'normal';
-    if (fs !== 'normal') html.classList.add(`font-size-${fs}`);
+    html.classList.toggle('font-size-large', fontSize === 'large');
+    html.classList.toggle('font-size-larger', fontSize === 'larger');
     html.classList.toggle('high-contrast', highContrast);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reducedMotion, fontSize, highContrast]);
 
   // Username change state
   const [usernameInput, setUsernameInput] = useState('');
@@ -340,7 +357,12 @@ export default function AccountPage() {
   const [profileVisibility, setProfileVisibility] = useState('private');
   const [hideOnlineStatus, setHideOnlineStatus] = useState(false);
   const [presenceSaving, setPresenceSaving] = useState(false);
-  const [messagePermission, setMessagePermission] = useState('everyone');
+  const [presenceError, setPresenceError] = useState('');
+  const [savedPermissions, setSavedPermissions] = useState({ messagePermission: '', invitePermission: '' });
+  const [messagePermission, setMessagePermission] = useState('coven');
+  const [privacyLoaded, setPrivacyLoaded] = useState(false);
+  const [permError, setPermError] = useState('');
+  const [notifError, setNotifError] = useState('');
   const [invitePermission, setInvitePermission] = useState('everyone');
   const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({
     covenInvitations: true,
@@ -382,6 +404,8 @@ export default function AccountPage() {
     setMarketingSaving(false);
   }
   const [blockedMembers, setBlockedMembers] = useState<Array<{ id: number; blockedId: string; createdAt: string | null; name: string | null; username: string | null; image: string | null }>>([]);
+  const [blocksLoaded, setBlocksLoaded] = useState(false);
+  const [blockError, setBlockError] = useState('');
   const [blockedLoading, setBlockedLoading] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
   const [publicProfileSaved, setPublicProfileSaved] = useState(false);
@@ -402,11 +426,24 @@ export default function AccountPage() {
   const [sunSign, setSunSign] = useState('');
   const [moonSign, setMoonSign] = useState('');
   const [risingSign, setRisingSign] = useState('');
+  const [birthDetailsSaving, setBirthDetailsSaving] = useState(false);
+  const [birthDetailsSaved, setBirthDetailsSaved] = useState(false);
+  const [birthDetailsError, setBirthDetailsError] = useState('');
 
   useEffect(() => {
     if (!session?.user) return;
     const u = session.user as { image?: string; twoFactorEnabled?: boolean; birthDate?: string; birthTime?: string; birthLocation?: string; sunSign?: string; moonSign?: string; risingSign?: string };
-    setAvatarUrl(u.image ?? '/airo-assets/images/avatars/default-hat-purple');
+    const savedAvatar = avatarRefresh.current;
+    if (savedAvatar?.userId === session.user.id) {
+      // Refresh navigation/composer photos without erasing unsaved account fields.
+      // A refetch may first emit the old session before returning the new image.
+      setAvatarUrl(savedAvatar.image);
+      if (u.image === savedAvatar.image) avatarRefresh.current = null;
+      return;
+    }
+    avatarRefresh.current = null;
+    setDisplayName(session.user.name ?? '');
+    setAvatarUrl(profileAvatar(u.image, (u as { avatarPreset?: string }).avatarPreset));
     setTwoFaEnabled(u.twoFactorEnabled ?? false);
     const extUser = u as { username?: string; bio?: string; location?: string; witchPath?: string; profileVisibility?: string };
     setUsername(extUser.username ?? '');
@@ -415,11 +452,6 @@ export default function AccountPage() {
     setLocation(extUser.location ?? '');
     setWitchPath(extUser.witchPath ?? '');
     setProfileVisibility(extUser.profileVisibility ?? 'private');
-    const extUser2 = u as { hideOnlineStatus?: boolean; messagePermission?: string; invitePermission?: string; notificationPreferences?: Record<string, boolean> };
-    setHideOnlineStatus(extUser2.hideOnlineStatus ?? false);
-    if (extUser2.messagePermission) setMessagePermission(extUser2.messagePermission);
-    if (extUser2.invitePermission) setInvitePermission(extUser2.invitePermission);
-    if (extUser2.notificationPreferences) setNotifPrefs((prev) => ({ ...prev, ...extUser2.notificationPreferences }));
     setBirthDate(u.birthDate ?? '');
     setBirthTime(u.birthTime ?? '');
     setBirthLocation(u.birthLocation ?? '');
@@ -440,49 +472,52 @@ export default function AccountPage() {
       .catch(() => setBadgesLoaded(true));
   }, [session]);
 
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const controller = new AbortController();
+    setPrivacyLoaded(false);
+    setPermError('');
+    setNotifError('');
+    void fetch('/api/account/privacy-settings', { credentials: 'include', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const settings = (await response.json()).settings;
+        if (!settings?.messagePermission) throw new Error();
+        if (controller.signal.aborted) return;
+        setSavedPermissions({
+          messagePermission: settings.messagePermission, invitePermission: settings.invitePermission ?? 'nobody',
+        });
+        setMessagePermission(settings.messagePermission);
+        setInvitePermission(settings.invitePermission ?? 'nobody');
+        setHideOnlineStatus(!!settings.hideOnlineStatus);
+        setNotifPrefs(settings.notificationPreferences ?? {});
+        setPrivacyLoaded(true);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setPermError('Could not load your permissions. Reload before saving.');
+        setNotifError('Could not load your notification preferences. Reload before saving.');
+      });
+    return () => controller.abort();
+  }, [session?.user?.id]);
+
   async function handleSignOut() {
     await signOut();
     navigate('/');
   }
 
-  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  function handleAvatarUploaded(url: string) {
+    setAvatarUrl(url);
     setAvatarError('');
-    if (file.size > 5 * 1024 * 1024) {
-      setAvatarError('Image must be 5 MB or smaller.');
-      e.target.value = '';
-      return;
+    if (session?.user.id) {
+      avatarRefresh.current = { userId: session.user.id, image: url };
+      notifyAvatarChanged({ userId: session.user.id, image: url });
     }
-    const objectUrl = URL.createObjectURL(file);
-    const valid = await new Promise<boolean>(resolve => {
-      const img = new Image();
-      img.onload = () => { URL.revokeObjectURL(objectUrl); resolve(img.width === img.height); };
-      img.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(false); };
-      img.src = objectUrl;
-    });
-    if (!valid) {
-      setAvatarError('Photo must be square (equal width and height).');
-      e.target.value = '';
-      return;
-    }
-    setAvatarLoading(true);
-    try {
-      const formData = new FormData();
-      formData.append('avatar', file);
-      const res = await fetch('/api/account/avatar', { method: 'POST', body: formData, credentials: 'include' });
-      const data = await res.json() as { url?: string; error?: string };
-      if (data.url) { setAvatarUrl(data.url); }
-      else if (data.error) { setAvatarError(data.error); }
-    } catch {
-      setAvatarError('Upload failed. Please try again.');
-    } finally {
-      setAvatarLoading(false);
-      e.target.value = '';
-    }
+    void refetch();
   }
 
   async function handleSelectDefaultAvatar(avatarSlotUrl: string) {
+    if (avatarLoading || avatarUrl === avatarSlotUrl) return;
     setAvatarError('');
     setAvatarLoading(true);
     try {
@@ -493,23 +528,53 @@ export default function AccountPage() {
         body: JSON.stringify({ url: avatarSlotUrl }),
       });
       const data = await res.json() as { url?: string; error?: string };
-      if (data.url) { setAvatarUrl(data.url); }
-    } catch { /* silent */ }
+      if (res.ok && data.url) handleAvatarUploaded(data.url);
+      else setAvatarError(data.error ?? 'Your hat could not be saved.');
+    } catch { setAvatarError('Your hat could not be saved. Please try again.'); }
     finally { setAvatarLoading(false); }
   }
 
   async function handleSaveProfile() {
+    if (profileSaving) return;
+    setProfileSaving(true);
     setProfileSaved(false);
+    setProfileError('');
     try {
-      await authClient.updateUser({ birthDate, birthTime, birthLocation, sunSign, moonSign, risingSign } as Record<string, string>);
+      const result = await authClient.updateUser({ name: displayName });
+      if (result.error || !result.data?.status) {
+        setProfileError(result.error?.message || 'Your profile could not be saved. Please try again.');
+        return;
+      }
       setProfileSaved(true);
-      setTimeout(() => setProfileSaved(false), 2500);
     } catch {
-      // silent
+      setProfileError('Your profile could not be saved. Please try again.');
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  async function handleSaveBirthDetails() {
+    if (birthDetailsSaving) return;
+    setBirthDetailsSaving(true);
+    setBirthDetailsSaved(false);
+    setBirthDetailsError('');
+    try {
+      const result = await authClient.updateUser({ birthDate, birthTime, birthLocation, sunSign, moonSign, risingSign } as Record<string, string>);
+      if (result.error || !result.data?.status) {
+        setBirthDetailsError(result.error?.message || 'Your birth details could not be saved. Please try again.');
+        return;
+      }
+      setBirthDetailsSaved(true);
+    } catch {
+      setBirthDetailsError('Your birth details could not be saved. Please try again.');
+    } finally {
+      setBirthDetailsSaving(false);
     }
   }
 
   async function handleSavePublicProfile() {
+    if (publicProfileLoading) return;
+    setPublicProfileSaved(false);
     setPublicProfileError('');
     setPublicProfileLoading(true);
     try {
@@ -520,37 +585,53 @@ export default function AccountPage() {
         body: JSON.stringify({ username, bio, location, witchPath, profileVisibility }),
       });
       const data = await res.json() as { ok?: boolean; error?: string };
-      if (data.error) { setPublicProfileError(data.error); }
-      else { setPublicProfileSaved(true); setTimeout(() => setPublicProfileSaved(false), 2500); }
-    } catch { setPublicProfileError('Failed to save profile'); }
+      if (res.ok && data.ok) { setPublicProfileSaved(true); }
+      else { setPublicProfileError(data.error || 'Your profile could not be saved. Please try again.'); }
+    } catch { setPublicProfileError('Your profile could not be saved. Please try again.'); }
     finally { setPublicProfileLoading(false); }
   }
 
   async function handleSavePermissions() {
+    if (!privacyLoaded) return;
     setPermSaving(true);
+    setPermSaved(false);
+    setPermError('');
     try {
-      await fetch('/api/profile', {
+      const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ messagePermission, invitePermission }),
+        body: JSON.stringify({
+          ...(messagePermission !== savedPermissions.messagePermission ? { messagePermission } : {}),
+          ...(invitePermission !== savedPermissions.invitePermission ? { invitePermission } : {}),
+        }),
       });
+      if (!response.ok || (await response.json()).ok !== true) throw new Error();
+      setSavedPermissions({ messagePermission, invitePermission });
       setPermSaved(true);
       setTimeout(() => setPermSaved(false), 2500);
+    } catch {
+      setPermError('Could not save these preferences. Please try again.');
     } finally { setPermSaving(false); }
   }
 
   async function handleSaveNotifPrefs() {
+    if (!privacyLoaded) return;
     setNotifSaving(true);
+    setNotifSaved(false);
+    setNotifError('');
     try {
-      await fetch('/api/profile', {
+      const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ notificationPreferences: notifPrefs }),
       });
+      if (!response.ok || (await response.json()).ok !== true) throw new Error();
       setNotifSaved(true);
       setTimeout(() => setNotifSaved(false), 2500);
+    } catch {
+      setNotifError('Could not save these preferences. Please try again.');
     } finally { setNotifSaving(false); }
   }
 
@@ -631,49 +712,12 @@ export default function AccountPage() {
     }
   }
 
-  async function handleRequestDeletion() {
-    if (!deletePassword) { setDeleteError('Please enter your password.'); return; }
-    setDeleteLoading(true);
-    setDeleteError('');
-    try {
-      const res = await fetch('/api/account/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ password: deletePassword }),
-      });
-      const data = await res.json() as { ok?: boolean; scheduledDeletionAt?: string; error?: string };
-      if (data.ok) {
-        setDeletionScheduledAt(data.scheduledDeletionAt ?? null);
-        setDeleteConfirmOpen(false);
-        setDeletePassword('');
-      } else {
-        setDeleteError(data.error ?? 'Something went wrong.');
-      }
-    } finally {
-      setDeleteLoading(false);
-    }
-  }
-
-  async function handleCancelDeletion() {
-    setCancelDeletionLoading(true);
-    try {
-      await fetch('/api/account/delete', { method: 'DELETE', credentials: 'include' });
-      setDeletionScheduledAt(null);
-    } finally {
-      setCancelDeletionLoading(false);
-    }
-  }
-
   function applyAccessibility(rm: boolean, fs: 'normal' | 'large' | 'larger', hc: boolean) {
-    const html = document.documentElement;
-    html.classList.toggle('reduce-motion', rm);
-    html.classList.remove('font-size-large', 'font-size-larger');
-    if (fs !== 'normal') html.classList.add(`font-size-${fs}`);
-    html.classList.toggle('high-contrast', hc);
-    localStorage.setItem('spellful-reduced-motion', String(rm));
-    localStorage.setItem('spellful-font-size', fs);
-    localStorage.setItem('spellful-high-contrast', String(hc));
+    try {
+      localStorage.setItem('spellful-reduced-motion', String(rm));
+      localStorage.setItem('spellful-font-size', fs);
+      localStorage.setItem('spellful-high-contrast', String(hc));
+    } catch { /* The current page still honors the selected preferences. */ }
   }
 
   async function handleDisable2Fa() {
@@ -736,7 +780,7 @@ export default function AccountPage() {
               <TwinkleStar x="4%" y="80%" delay={0.7} />
 
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-4 min-w-0">
+                <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
                   {/* Avatar */}
                   <div className="relative flex-shrink-0">
                     <div className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center"
@@ -759,9 +803,15 @@ export default function AccountPage() {
                     </div>
                   </div>
 
-                  <div className="min-w-0">
-                    <h1 className="font-serif text-xl leading-tight truncate" style={{ color: 'hsl(var(--foreground))' }}>
-                      My Spellful Account
+                  <div className="min-w-0 flex-1">
+                    <h1>
+                      <img
+                        src={accountWordmark}
+                        alt="My Spellful Account"
+                        width={960}
+                        height={170}
+                        className="block h-auto w-full max-w-[17rem]"
+                      />
                     </h1>
                     <p className="text-xs mt-0.5 truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       {user.name && <span className="font-medium" style={{ color: 'hsl(var(--accent))' }}>{user.name}</span>}
@@ -783,35 +833,47 @@ export default function AccountPage() {
               </div>
             </div>
 
+            <nav aria-label="Profile and practice" className="mb-6 grid grid-cols-2 gap-2 text-sm">
+              {[
+                ['View my profile', '/u/' + encodeURIComponent(username || '~' + user.id)],
+                ['My Altar', '/command-center'],
+                ['Daily horoscope', '/horoscope'],
+                ['My Grimoire', '/grimoire'],
+                ['Weekly ritual', '/circles?view=practice'],
+                ['Sensory experience', '/account/sensory'],
+                ['Restricted members', '/account#restricted-members'],
+                ['Delete account', '/account/security?manage=deletion'],
+              ].map(([label, path]) =>
+                <Link key={path} to={path} className="flex min-h-12 items-center justify-center rounded-xl border border-primary/25 bg-card px-2 text-center text-primary hover:border-primary">{label}</Link>)}
+            </nav>
+
             {/* ── Tabs ── */}
-            <Tabs defaultValue="profile">
-              {/* Tab bar */}
-              <TabsList
-                className="w-full mb-6 grid grid-cols-4 h-auto p-1 rounded-xl gap-1"
-                style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
-              >
-                {([
-                  { value: 'profile', icon: User, label: account.tabs.profile },
-                  { value: 'security', icon: ShieldCheck, label: account.tabs.security },
-                  { value: 'astro', icon: Star, label: account.tabs.astrology },
-                  { value: 'privacy', icon: ShieldOff, label: 'Privacy' },
-                  { value: 'accessibility', icon: Sliders, label: 'Accessibility' },
-                ] as const).map(({ value, icon: Icon, label }) => (
-                  <TabsTrigger
-                    key={value}
-                    value={value}
-                    className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all
-                      data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm
-                      data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
-                  >
-                    <Icon className="w-4 h-4 flex-shrink-0" />
-                    <span>{label}</span>
-                  </TabsTrigger>
-                ))}
-                {/* Customize tab — navigates to profile studio */}
+            <Tabs key={hash} defaultValue={privacyTarget ? 'privacy' : 'profile'}>
+              <div className="mb-6 rounded-xl border border-border bg-muted p-1">
+                <TabsList aria-label="Account settings" className="flex h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-lg p-0.5">
+                  {([
+                    { value: 'profile', icon: User, label: account.tabs.profile },
+                    { value: 'security', icon: ShieldCheck, label: account.tabs.security },
+                    { value: 'astro', icon: Star, label: account.tabs.astrology },
+                    { value: 'privacy', icon: ShieldOff, label: 'Privacy' },
+                    { value: 'accessibility', icon: Sliders, label: 'Accessibility' },
+                  ] as const).map(({ value, icon: Icon, label }) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className="min-h-11 flex-auto shrink-0 gap-1.5 px-0.5 py-2 text-[0.8125rem] font-medium rounded-lg transition-colors sm:px-2 sm:text-sm
+                        data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm
+                        data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
+                    >
+                      <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
+                      <span>{label}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {/* Profile Studio is a destination outside the settings tabs. */}
                 <Link
                   to="/account/profile"
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all col-span-4 mt-1"
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all min-h-11 mt-1"
                   style={{
                     background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.18) 100%)',
                     border: '1px solid hsl(var(--primary) / 0.45)',
@@ -822,10 +884,17 @@ export default function AccountPage() {
                   <Sparkles className="w-4 h-4 flex-shrink-0" />
                   <span>Customize Profile</span>
                 </Link>
-              </TabsList>
+              </div>
 
               {/* ── Profile Tab ── */}
               <TabsContent value="profile" className="space-y-4">
+
+                <Link to="/account?tour=welcome" preventScrollReset
+                  className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground hover:border-primary focus-visible:outline-primary">
+                  <img src={OWL_AVATAR} alt="" width={32} height={32} className="size-8 rounded-full" />
+                  Take the Spellful tour
+                  <ChevronRight aria-hidden="true" className="ml-auto size-4 text-primary" />
+                </Link>
 
                 {/* ── Profile Studio CTA ── */}
                 <Link
@@ -871,44 +940,24 @@ export default function AccountPage() {
                   <div className="mb-1">
                     <h2 className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>Choose Your Magical Look</h2>
                     <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      Every witch has their own style. Pick the avatar that feels like you, or upload a little magic of your own.
+                      Choose a free witch hat or upload your own photo with Plus.
                     </p>
                   </div>
 
-                  {/* Current avatar preview + upload */}
-                  <div className="flex items-center gap-4 mt-4 mb-5">
-                    <div className="relative flex-shrink-0">
-                      <div className="w-20 h-20 rounded-full overflow-hidden flex items-center justify-center"
-                        style={{
-                          background: 'hsl(var(--muted))',
-                          boxShadow: '0 0 0 2px hsl(var(--primary) / 0.6), 0 0 0 4px hsl(var(--background))',
-                        }}>
-                        {avatarLoading ? (
-                          <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                            className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
-                        ) : avatarUrl ? (
-                          <img src={uploadedMediaUrl(avatarUrl)} alt={user.name ?? 'Your avatar'} className="w-full h-full object-cover" />
-                        ) : (
-                          <span className="text-2xl font-serif" style={{ color: 'hsl(var(--primary))' }}>{initials}</span>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => fileInputRef.current?.click()}
-                        className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center transition-opacity hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary"
-                        style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
-                        aria-label="Upload custom photo"
-                      >
-                        <Camera className="w-3.5 h-3.5" />
-                      </button>
-                      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp"
-                        className="hidden" onChange={handleAvatarChange} />
-                    </div>
-                    <div className="space-y-0.5">
-                      <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>Your current look</p>
-                      <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{account.profileTab.uploadHint}</p>
-                      <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{account.profileTab.uploadConstraints}</p>
-                      {avatarError && <p className="text-xs mt-1" style={{ color: 'hsl(var(--destructive))' }}>{avatarError}</p>}
-                    </div>
+                  <div id="profile-picture" className="mt-4 mb-5 scroll-mt-24">
+                    <AvatarUpload
+                      key={user.id}
+                      image={avatarUrl || profileAvatar(user.image)}
+                      name={user.name || 'Your account'}
+                      isPlus={isPlus}
+                      membershipLoading={entitlement.isLoading}
+                      canExplorePlus={entitlement.canExplorePlus}
+                      onRetryMembership={entitlement.refetch}
+                      onUploaded={handleAvatarUploaded}
+                      onBusyChange={setAvatarLoading}
+                      disabled={avatarLoading}
+                    />
+                    {avatarError && <p role="alert" className="mt-2 text-sm text-destructive">{avatarError}</p>}
                   </div>
 
                   {/* Witch hat preset grid */}
@@ -918,12 +967,12 @@ export default function AccountPage() {
                       {account.profileTab.avatarPickerTitle}
                     </p>
                     <div className="grid grid-cols-5 sm:grid-cols-9 gap-2 sm:gap-3">
-                      {account.DEFAULT_AVATARS.map(function(avatar) {
-                        const isSelected = avatarUrl === avatar.url;
+                      {DEFAULT_AVATARS.map(function(avatar) {
+                        const isSelected = avatarUrl === avatar.src;
                         return (
                           <button
-                            key={avatar.id}
-                            onClick={function() { void handleSelectDefaultAvatar(avatar.url); }}
+                            key={avatar.key}
+                            onClick={function() { void handleSelectDefaultAvatar(avatar.src); }}
                             disabled={avatarLoading}
                             className="relative rounded-full overflow-hidden aspect-square transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
                             style={isSelected ? {
@@ -933,7 +982,7 @@ export default function AccountPage() {
                             aria-pressed={isSelected}
                             title={avatar.label}
                           >
-                            <img src={avatar.url} alt={avatar.label} className="w-full h-full object-cover" loading="lazy" />
+                            <img src={avatar.src} alt={avatar.label} className="w-full h-full object-cover" loading="lazy" />
                             {isSelected && (
                               <div className="absolute inset-0 flex items-center justify-center rounded-full pointer-events-none"
                                 style={{ background: 'hsl(var(--primary) / 0.2)' }}>
@@ -955,15 +1004,17 @@ export default function AccountPage() {
                     <Label htmlFor="name" className="text-sm text-muted-foreground">Name</Label>
                     <Input
                       id="name"
-                      defaultValue={user.name ?? ''}
+                      value={displayName}
+                      disabled={profileSaving}
                       className="bg-muted border-border"
-                      onBlur={async (e) => { await authClient.updateUser({ name: e.target.value }); }}
+                      onChange={e => { setDisplayName(e.target.value); setProfileSaved(false); setProfileError(''); }}
                     />
                     <p className="text-xs text-muted-foreground">This is how you appear across Spellful.</p>
                   </div>
-                  <div className="mt-4">
-                    <Button onClick={handleSaveProfile} className="bg-primary text-primary-foreground">
-                      {profileSaved
+                  <div className="mt-4 space-y-3">
+                    <ProfileSaveFeedback saved={profileSaved} error={profileError} />
+                    <Button onClick={handleSaveProfile} disabled={profileSaving} className="bg-primary text-primary-foreground">
+                      {profileSaving ? 'Saving…' : profileSaved
                         ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span>
                         : 'Save Profile'}
                     </Button>
@@ -974,7 +1025,7 @@ export default function AccountPage() {
                 <SettingsCard>
                   <CardHeading icon={Globe}>{account.profileTab.publicProfileTitle}</CardHeading>
 
-                  <div className="space-y-4">
+                  <div className="space-y-4" onChangeCapture={() => { setPublicProfileSaved(false); setPublicProfileError(''); }}>
                     <div className="space-y-2">
                       <Label className="text-sm text-muted-foreground">{account.profileTab.usernameLabel}</Label>
                       {usernameCooldownDays !== null ? (
@@ -985,7 +1036,7 @@ export default function AccountPage() {
                         <>
                           <div className="flex items-center gap-2">
                             <span className="text-muted-foreground text-sm">@</span>
-                            <Input
+                            <Input id="profile-username"
                               value={usernameInput}
                               onChange={e => {
                                 const v = e.target.value.slice(0, 12);
@@ -1044,6 +1095,7 @@ export default function AccountPage() {
                       </Label>
                       <textarea
                         value={bio}
+                        disabled={publicProfileLoading}
                         onChange={e => setBio(e.target.value)}
                         maxLength={160}
                         rows={3}
@@ -1057,6 +1109,7 @@ export default function AccountPage() {
                       <Label className="text-sm text-muted-foreground">Location</Label>
                       <Input
                         value={location}
+                        disabled={publicProfileLoading}
                         onChange={e => setLocation(e.target.value)}
                         placeholder="City, Country (optional)"
                         className="bg-muted border-border"
@@ -1068,6 +1121,7 @@ export default function AccountPage() {
                       <Label className="text-sm text-muted-foreground">Witch Path</Label>
                       <select
                         value={witchPath}
+                        disabled={publicProfileLoading}
                         onChange={e => setWitchPath(e.target.value)}
                         className="w-full rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                         style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))' }}
@@ -1089,7 +1143,8 @@ export default function AccountPage() {
                         ] as const).map(({ value, label, icon: Icon, desc }) => (
                           <button
                             key={value}
-                            onClick={() => setProfileVisibility(value)}
+                            onClick={() => { setProfileVisibility(value); setPublicProfileSaved(false); setPublicProfileError(''); }}
+                            disabled={publicProfileLoading}
                             className={`p-3 rounded-xl border text-center transition-all focus:outline-none focus:ring-2 focus:ring-primary ${profileVisibility === value ? 'border-primary' : 'border-border hover:border-primary/40'}`}
                             style={profileVisibility === value ? { background: 'hsl(var(--primary) / 0.1)' } : {}}
                             aria-pressed={profileVisibility === value}
@@ -1113,23 +1168,28 @@ export default function AccountPage() {
                       <Switch
                         checked={hideOnlineStatus}
                         onCheckedChange={async (checked) => {
-                          setHideOnlineStatus(checked);
+                          setPresenceError('');
                           setPresenceSaving(true);
                           try {
-                            await fetch('/api/presence/settings', {
+                            const response = await fetch('/api/presence/settings', {
                               method: 'PATCH',
                               headers: { 'Content-Type': 'application/json' },
                               credentials: 'include',
                               body: JSON.stringify({ hideOnlineStatus: checked }),
                             });
+                            if (!response.ok || (await response.json()).ok !== true) throw new Error();
+                            setHideOnlineStatus(checked);
+                          } catch {
+                            setPresenceError('Could not save your online status. Please try again.');
                           } finally { setPresenceSaving(false); }
                         }}
-                        disabled={presenceSaving}
+                        disabled={!privacyLoaded || presenceSaving}
                         aria-label="Hide online status"
                       />
                     </div>
 
-                    {publicProfileError && <p className="text-sm text-destructive">{publicProfileError}</p>}
+                    {presenceError && <p role="alert" className="text-destructive text-sm">{presenceError}</p>}
+                    <ProfileSaveFeedback saved={publicProfileSaved} error={publicProfileError} />
 
                     <div className="flex items-center gap-3 pt-1">
                       <Button onClick={handleSavePublicProfile} disabled={publicProfileLoading} className="bg-primary text-primary-foreground">
@@ -1607,27 +1667,7 @@ export default function AccountPage() {
               {/* ── Astrology Tab ── */}
               <TabsContent value="astro" className="space-y-4">
 
-                {/* Cosmic summary strip — only when values are saved */}
-                {(sunSign || moonSign || risingSign) && (
-                  <div className="rounded-2xl px-5 py-4 flex items-center gap-4 flex-wrap"
-                    style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--primary) / 0.25)' }}>
-                    {[
-                      { label: 'Sun', sign: sunSign, glyph: '☀️' },
-                      { label: 'Moon', sign: moonSign, glyph: '🌙' },
-                      { label: 'Rising', sign: risingSign, glyph: '⬆️' },
-                    ].filter(item => item.sign).map(item => (
-                      <div key={item.label} className="flex items-center gap-2">
-                        <span className="text-base leading-none">{item.glyph}</span>
-                        <div>
-                          <p className="text-xs uppercase tracking-wide" style={{ color: 'hsl(var(--muted-foreground))' }}>{item.label}</p>
-                          <p className="text-sm font-medium leading-tight" style={{ color: 'hsl(var(--foreground))' }}>
-                            {ZODIAC_GLYPHS[item.sign] ?? ''} {item.sign}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <BigThreeSummary sunSign={sunSign} moonSign={moonSign} risingSign={risingSign} />
 
                 <SettingsCard>
                   <div className="flex items-center gap-2 mb-1">
@@ -1636,16 +1676,17 @@ export default function AccountPage() {
                   </div>
                   <p className="text-xs mb-5" style={{ color: 'hsl(var(--muted-foreground))' }}>Your story is written in the stars.</p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2">
+                  <fieldset disabled={birthDetailsSaving} className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-4"
+                    onChangeCapture={() => { setBirthDetailsSaved(false); setBirthDetailsError(''); }}>
+                    <div className="min-w-0 space-y-2">
                       <Label htmlFor="birthDate" className="text-sm text-muted-foreground">{account.astroTab.birthDateLabel}</Label>
                       <Input id="birthDate" type="date" value={birthDate} onChange={e => setBirthDate(e.target.value)}
-                        className="bg-muted border-border" />
+                        className="w-full min-w-0 max-w-full bg-muted border-border" />
                     </div>
-                    <div className="space-y-2">
+                    <div className="min-w-0 space-y-2">
                       <Label htmlFor="birthTime" className="text-sm text-muted-foreground">{account.astroTab.birthTimeLabel}</Label>
                       <Input id="birthTime" type="time" value={birthTime} onChange={e => setBirthTime(e.target.value)}
-                        className="bg-muted border-border" />
+                        className="w-full min-w-0 max-w-full bg-muted border-border" />
                     </div>
                     <div className="space-y-2 sm:col-span-2">
                       <Label htmlFor="birthLocation" className="text-sm text-muted-foreground">{account.astroTab.birthLocationLabel}</Label>
@@ -1672,15 +1713,16 @@ export default function AccountPage() {
                         </select>
                       </div>
                     ))}
-                  </div>
+                  </fieldset>
 
                   <p className="text-xs mt-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Birth details are private and never shown on your public profile.
                   </p>
 
-                  <div className="mt-4">
-                    <Button onClick={handleSaveProfile} className="bg-primary text-primary-foreground">
-                      {profileSaved
+                  <div className="mt-4 space-y-3">
+                    <ProfileSaveFeedback saved={birthDetailsSaved} error={birthDetailsError} successMessage="Birth details saved." />
+                    <Button onClick={handleSaveBirthDetails} disabled={birthDetailsSaving} className="bg-primary text-primary-foreground">
+                      {birthDetailsSaving ? 'Saving…' : birthDetailsSaved
                         ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />{account.astroTab.savedButton}</span>
                         : account.astroTab.saveButton}
                     </Button>
@@ -1697,16 +1739,19 @@ export default function AccountPage() {
                   <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Control who can send you direct messages.
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
                     {([
-                      { value: 'everyone', label: 'Everyone', desc: 'Non-Coven messages go to requests' },
-                      { value: 'coven', label: 'My Coven', desc: 'Only Coven members can message you' },
+                      { value: 'open', label: 'Everyone', desc: 'Anyone can message you directly' },
+                      { value: 'requests', label: 'Requests required', desc: 'New non-Coven contacts go to requests' },
+                      { value: 'mutuals', label: 'Mutual followers', desc: 'You must both follow each other' },
+                      { value: 'coven', label: 'My Coven', desc: 'Only accepted Coven connections can message you' },
                       { value: 'nobody', label: 'Nobody', desc: 'No new messages accepted' },
                     ] as const).map(({ value, label, desc }) => (
                       <button
                         key={value}
                         type="button"
-                        onClick={() => setMessagePermission(value)}
+                        disabled={!privacyLoaded || permSaving}
+                        onClick={() => { setMessagePermission(value); setPermSaved(false); }}
                         className="p-3 rounded-xl border text-left transition-all focus:outline-none focus:ring-2 focus:ring-primary"
                         style={messagePermission === value
                           ? { background: 'hsl(var(--primary) / 0.1)', borderColor: 'hsl(var(--primary))' }
@@ -1731,7 +1776,8 @@ export default function AccountPage() {
                       <button
                         key={value}
                         type="button"
-                        onClick={() => setInvitePermission(value)}
+                        disabled={!privacyLoaded || permSaving}
+                        onClick={() => { setInvitePermission(value); setPermSaved(false); }}
                         className="p-3 rounded-xl border text-left transition-all focus:outline-none focus:ring-2 focus:ring-primary"
                         style={invitePermission === value
                           ? { background: 'hsl(var(--primary) / 0.1)', borderColor: 'hsl(var(--primary))' }
@@ -1744,7 +1790,8 @@ export default function AccountPage() {
                     ))}
                   </div>
 
-                  <Button onClick={handleSavePermissions} disabled={permSaving} className="bg-primary text-primary-foreground text-sm">
+                  {permError && <p role="alert" className="text-destructive mb-2 text-sm">{permError}</p>}
+                  <Button onClick={handleSavePermissions} disabled={!privacyLoaded || permSaving || (messagePermission === savedPermissions.messagePermission && invitePermission === savedPermissions.invitePermission)} className="bg-primary text-primary-foreground text-sm">
                     {permSaving ? 'Saving…' : permSaved ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span> : 'Save Permissions'}
                   </Button>
                 </SettingsCard>
@@ -1772,12 +1819,15 @@ export default function AccountPage() {
                         </div>
                         <Switch
                           checked={notifPrefs[key] ?? true}
-                          onCheckedChange={(checked) => setNotifPrefs((prev) => ({ ...prev, [key]: checked }))}
+                          disabled={!privacyLoaded || notifSaving}
+                          aria-label={label}
+                          onCheckedChange={(checked) => { setNotifSaved(false); setNotifPrefs((prev) => ({ ...prev, [key]: checked })); }}
                         />
                       </div>
                     ))}
                   </div>
-                  <Button onClick={handleSaveNotifPrefs} disabled={notifSaving} className="bg-primary text-primary-foreground text-sm">
+                  {notifError && <p role="alert" className="text-destructive mb-2 text-sm">{notifError}</p>}
+                  <Button onClick={handleSaveNotifPrefs} disabled={!privacyLoaded || notifSaving} className="bg-primary text-primary-foreground text-sm">
                     {notifSaving ? 'Saving…' : notifSaved ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span> : 'Save Preferences'}
                   </Button>
                 </SettingsCard>
@@ -1814,7 +1864,8 @@ export default function AccountPage() {
                 )}
 
                 {/* Data & Privacy */}
-                <SettingsCard>         <CardHeading icon={Download}>Your Data</CardHeading>
+                <div id="your-data" className="scroll-mt-24" />
+                <SettingsCard><CardHeading icon={Download}>Your Data</CardHeading>
                   <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Download a copy of your Spellful data including your profile, posts, and Coven connections.
                   </p>
@@ -1823,54 +1874,14 @@ export default function AccountPage() {
                   </Button>
                 </SettingsCard>
 
-                {/* Account Deletion */}
                 <SettingsCard>
-                  <CardHeading icon={AlertTriangle}>Delete Account</CardHeading>
-                  {deletionScheduledAt ? (
-                    <div className="space-y-3">
-                      <div className="p-3 rounded-xl text-sm" style={{ background: 'hsl(var(--destructive) / 0.1)', border: '1px solid hsl(var(--destructive) / 0.3)', color: 'hsl(var(--destructive))' }}>
-                        Your account is scheduled for deletion on <strong>{new Date(deletionScheduledAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>. You can cancel before then.
-                      </div>
-                      <Button onClick={handleCancelDeletion} disabled={cancelDeletionLoading} variant="outline" className="text-sm">
-                        {cancelDeletionLoading ? 'Cancelling…' : 'Cancel deletion'}
-                      </Button>
-                    </div>
-                  ) : deleteConfirmOpen ? (
-                    <div className="space-y-3">
-                      <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        Your account will be permanently deleted after a 30-day grace period. Enter your password to confirm.
-                      </p>
-                      <Input
-                        type="password"
-                        placeholder="Your current password"
-                        value={deletePassword}
-                        onChange={e => setDeletePassword(e.target.value)}
-                        className="bg-muted border-border"
-                      />
-                      {deleteError && <p className="text-xs text-destructive">{deleteError}</p>}
-                      <div className="flex gap-2">
-                        <Button onClick={handleRequestDeletion} disabled={deleteLoading}
-                          className="text-sm bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                          {deleteLoading ? 'Confirming…' : 'Confirm deletion'}
-                        </Button>
-                        <Button variant="outline" onClick={() => { setDeleteConfirmOpen(false); setDeletePassword(''); setDeleteError(''); }} className="text-sm">
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        Permanently delete your account and all associated data. This cannot be undone after the 30-day grace period.
-                      </p>
-                      <Button onClick={() => setDeleteConfirmOpen(true)} variant="outline"
-                        className="text-sm text-destructive border-destructive/30 hover:bg-destructive/10">
-                        Request account deletion
-                      </Button>
-                    </div>
-                  )}
+                  <CardHeading icon={AlertTriangle}>Delete account</CardHeading>
+                  <Link to="/account/security?manage=deletion" className="inline-flex min-h-11 items-center text-sm text-primary underline">
+                    Request deletion or cancel a scheduled deletion
+                  </Link>
                 </SettingsCard>
 
+                <div id="restricted-members" className="scroll-mt-24" />
                 {/* Restricted Members */}
                 <SettingsCard>
                   <CardHeading icon={ShieldOff}>Restricted Members</CardHeading>
@@ -1878,19 +1889,23 @@ export default function AccountPage() {
                     Members you've restricted cannot message you, view your profile, or interact with your content. They are not notified.
                   </p>
 
-                  {/* Load on tab focus */}
+                  {blockError && <p role="alert" className="mb-2 text-sm text-destructive">{blockError}</p>}
                   {blockedMembers.length === 0 && !blockedLoading && (
                     <button
                       className="text-xs underline mb-3"
                       style={{ color: 'hsl(var(--primary))' }}
                       onClick={async () => {
                         setBlockedLoading(true);
+                        setBlockError('');
                         try {
                           const r = await fetch('/api/blocks', { credentials: 'include' });
-                          if (r.ok) {
-                            const data = await r.json() as { blocks: typeof blockedMembers };
-                            setBlockedMembers(data.blocks);
-                          }
+                          if (!r.ok) throw Error();
+                          const data = await r.json() as { blocks: typeof blockedMembers };
+                          if (!Array.isArray(data.blocks)) throw Error();
+                          setBlockedMembers(data.blocks);
+                          setBlocksLoaded(true);
+                        } catch {
+                          setBlockError('Couldn’t load restricted members. Please try again.');
                         } finally { setBlockedLoading(false); }
                       }}
                     >
@@ -1902,7 +1917,7 @@ export default function AccountPage() {
                     <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>Loading…</p>
                   )}
 
-                  {!blockedLoading && blockedMembers.length === 0 && (
+                  {blocksLoaded && !blockError && !blockedLoading && blockedMembers.length === 0 && (
                     <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       You haven't restricted any members.
                     </p>
@@ -1939,13 +1954,17 @@ export default function AccountPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={unblockingId === b.blockedId}
-                          className="text-xs h-7 shrink-0"
+                          disabled={unblockingId !== null}
+                          className="text-xs min-h-11 shrink-0"
                           onClick={async () => {
                             setUnblockingId(b.blockedId);
+                            setBlockError('');
                             try {
-                              await fetch(`/api/blocks/${b.blockedId}`, { method: 'DELETE', credentials: 'include' });
+                              const response = await fetch(`/api/blocks/${encodeURIComponent(b.blockedId)}`, { method: 'DELETE', credentials: 'include' });
+                              if (!response.ok || (await response.json()).ok !== true) throw Error();
                               setBlockedMembers((prev) => prev.filter((x) => x.id !== b.id));
+                            } catch {
+                              setBlockError('Couldn’t confirm removal of this restriction. Please try again.');
                             } finally { setUnblockingId(null); }
                           }}
                         >

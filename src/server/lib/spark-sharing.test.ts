@@ -13,12 +13,13 @@ vi.mock('@/server/db/client.js', () => ({
     select: () => ({ from: () => ({
       where: mocks.where,
       innerJoin: () => ({ where: mocks.where }),
+      leftJoin: () => ({ where: mocks.where }),
     }) }),
     insert: () => ({ values: mocks.insert }),
   },
 }));
 import chartImage from '../api/community/posts/[id]/chart/GET';
-import { sparkShareMeta } from './spark-share-meta';
+import { sparkShareMeta, publicPostPreview, previewForPost } from './spark-share-meta';
 import { notifyConversationReply } from './community-conversation-notification';
 
 const chart = {
@@ -74,7 +75,42 @@ describe('Spark attachment route access', () => {
     await sparkShareMeta(request, restricted);
     expect(open.json).toHaveBeenCalledWith({ type: 'natal' });
     expect(restricted.sendStatus).toHaveBeenCalledWith(404);
-    expect(query(mocks.where.mock.calls[0][0]).params).toContain('public');
+    const condition = query(mocks.where.mock.calls[0][0]).sql;
+    expect(condition).toContain("= 'public'");
+    expect(condition).toContain('profile_visibility');
+    expect(condition).toContain('members_only');
+  });
+});
+
+describe('outbound conversation previews', () => {
+  it('shows approved artwork with the public caption and projects no private fields', async () => {
+    const reading = {type:'tarot',spreadType:'one-card',includePositions:true,includeInterpretations:false,
+      cards:[{cardId:'the-hermit',displayOrder:0,reversed:false}]};
+    mocks.limit.mockResolvedValue([{title:'What does solitude mean to you?',type:'spark',sparkReading:reading,sparkMedia:[],
+      birthDate:'Private fixture',notes:'Private fixture'}]);
+    expect(await publicPostPreview(12)).toEqual({title:'The Hermit on Spellful',
+      description:'What does solitude mean to you?',image:'/airo-assets/images/tarot/major-arcana/the-hermit'});
+  });
+  it('uses the public author, accessible prose and HTTPS attachment of a forum question', () => {
+    const source = {
+      type: 'question', title: 'When is the full moon?', authorName: 'Ivy', authorUsername: 'ivy123',
+      body: '<p>Before <em>or</em> after midnight?</p><script>omit()</script><p>Thanks &amp; blessings.</p>',
+      sparkMedia: null, sparkReading: null, imageUrl: 'https://example.test/moon.png',
+    };
+    expect(previewForPost(source)).toEqual({
+      title: 'When is the full moon? · Ivy @ivy123 on Spellful',
+      description: 'Before or after midnight? Thanks & blessings.',
+      image: source.imageUrl,
+    });
+    for (const imageUrl of ['//example.test/post', '/assets/../login', 'javascript:bad()', 'https://user:pw@example.test/']) {
+      expect(previewForPost({ ...source, imageUrl }).image).toBe('/airo-assets/images/pages/og-image');
+    }
+  });
+  it('rechecks anonymous visibility after a share changes audience', async () => {
+    mocks.limit.mockResolvedValueOnce([{title:'Public caption',type:'spark',sparkMedia:[],sparkReading:null}]).mockResolvedValueOnce([]);
+    expect((await publicPostPreview(12))?.description).toBe('Public caption');
+    expect(await publicPostPreview(12)).toBeNull();
+    expect(query(mocks.where.mock.calls[1][0]).sql).toContain('profile_visibility');
   });
 });
 

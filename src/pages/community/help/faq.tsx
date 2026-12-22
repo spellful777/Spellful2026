@@ -51,6 +51,19 @@ export default function FaqPage() {
     finally { setLoading(false); }
   }
 
+  useEffect(() => {
+    if (!data) return;
+    function openLinkedQuestion() {
+      const id = Number(window.location.hash.match(/^#faq-(\d+)$/)?.[1]);
+      if (!id || !data?.items.some(item => item.id === id)) return;
+      setOpenIds(ids => new Set([...ids,id]));
+      document.getElementById('faq-'+id)?.scrollIntoView({block:'center'});
+    }
+    openLinkedQuestion();
+    window.addEventListener('hashchange',openLinkedQuestion);
+    return () => window.removeEventListener('hashchange',openLinkedQuestion);
+  }, [data]);
+
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     void loadFaq(search, activeCategory !== 'All' ? activeCategory : undefined);
@@ -107,6 +120,7 @@ export default function FaqPage() {
               </div>
             </div>
 
+            <details id="hexley-commands" className="rounded-xl border border-border bg-card p-3 text-sm"><summary className="cursor-pointer font-semibold text-primary">Summon Hexley · Commands</summary><p className="my-2 text-muted-foreground">Tag @hexley or @spellbot in a post or reply. Type one of these commands and send it when you’re ready.</p><div className="grid gap-2 sm:grid-cols-2"><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley wisdom</code><p className="text-xs text-muted-foreground">Cheeky advice</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley roast me</code><p className="text-xs text-muted-foreground">A friendly roast</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley blessing</code><p className="text-xs text-muted-foreground">A little encouragement</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley fact</code><p className="text-xs text-muted-foreground">Magical history</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley tarot</code><p className="text-xs text-muted-foreground">A Major Arcana card</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley moon</code><p className="text-xs text-muted-foreground">Moon calendar</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley spell</code><p className="text-xs text-muted-foreground">Witchcraft resources</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley surprise me</code><p className="text-xs text-muted-foreground">A mystery reply</p></div><div className="rounded-lg border border-border p-2"><code className="text-primary">@hexley help</code><p className="text-xs text-muted-foreground">Command guide</p></div></div><p className="mt-3 text-xs text-muted-foreground">For sensitive concerns, use the private Report option rather than posting personal details.</p></details>
             {/* Search */}
             <form onSubmit={handleSearch} className="relative">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
@@ -215,7 +229,7 @@ export default function FaqPage() {
 // ── Accordion item ────────────────────────────────────────────────────────────
 function FaqAccordionItem({ item, isOpen, onToggle }: { item: FaqItem; isOpen: boolean; onToggle: () => void }) {
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
+    <div id={'faq-'+item.id} className="rounded-xl border border-border bg-card overflow-hidden">
       <button
         onClick={onToggle}
         className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-muted/30 transition-colors"

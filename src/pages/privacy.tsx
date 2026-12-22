@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -5,109 +6,57 @@ import rehypeRaw from 'rehype-raw';
 
 const markdown = `# <span data-field="businessName" data-type="text" data-editable="true">Spellful</span> Privacy Notice
 
-At <span data-field="businessName" data-type="text" data-editable="true">Spellful</span> ("**we**," or "**us**"), we value the privacy of individuals who use our websites and related services (collectively, our "**Services**"). This Privacy Notice explains how we collect, use, and share the personal information of users of our Services ("**users**," "**you**," or "**your**"). By using our Services, you agree to the collection, use, disclosure, and processing of your information as described by this Privacy Notice.
+This notice covers the Spellful website, app and companion features. What we receive depends on the features you use and the information you choose to share.
 
-Personal information is information that identifies or could be used to identify a specific person. Personal information does not include deidentified information (anonymized or pseudonymized) or aggregated information derived from personal information.
+## Your account and content
 
-We may collect a variety of personal information and other information about you or your devices from various sources, as described below.
+**Account and profile.** We use your email address, sign-in details, name and profile information to run your account. If you connect a sign-in provider, we receive the account details it shares. We also process verification requests, session details, support messages and safety reports to help you sign in, respond to requests and prevent abuse.
 
-## Information You Provide to Us
+**Community and messages.** We store posts, comments, uploaded media, reactions, connections and privacy choices. Your profile and posts can be public, depending on your settings and audience. Others can copy or reshare what they see. Your device encrypts one-to-one text before sending it. We store the encrypted text, participant IDs and timestamps. Group messages, shared cards and system notices are readable by Spellful. Optional inbox notes are also readable by Spellful. We show them to eligible Coven friends for up to 24 hours and regularly remove expired notes. Unread reminders you set are stored on this device. When you report a message, staff receive your reason, any details you provide and information identifying the message and participants.
 
-### Registration Information
+**Groups and safety.** Group messages and guestbook entries are readable by the service. A report can share the selected item, its author, your identity and your notes with authorized reviewers. A one-to-one message report uses the message reference and the details you choose to provide. To report safety issues, contact support@spellful.com.
 
-If you sign up for an account, register to use our Services, or sign up for emails or other updates, we may ask you for basic contact information, such as your name, email address, phone number, and/or mailing address. We may also collect certain demographic information when you register for our Services, including your age, gender, personal interests, income, and/or marital status.
+**Moving private messages.** Your browser stores a messaging key for your account. Before you change devices or clear browser data, go to Messages → Settings → Back up messaging key. Save the encrypted backup and recovery code separately. Use both to link a new device. Resetting the key changes it across your account and can make older messages unreadable for both participants. Anyone with both can read your private messages if they also obtain the encrypted history. Spellful cannot recover a lost private key.
 
-### Communications
+**Personal practice.** We store entries, notes and readings you save to your account, including private Grimoire entries. These can reveal personal beliefs or experiences. We use the birth dates, times, places and signs you provide for astrology features. A birth chart city search sends your search text to OpenStreetMap’s Nominatim service. When you share a chart, we may record your account, the destination platform and the time.
 
-If you contact us directly, we may collect additional information from you. For example, when you reach out to our customer support team, we may ask for your name, email address, mailing address, phone number, or other contact information so that we can verify your identity and communicate with you. We may also store the contents of any message or attachments that you send to us, as well as any information you submit through any of our forms or questionnaires.
+**Spellful Plus.** Apple processes App Store payments. For purchases and restores, we use an account token and Apple’s signed transaction details to link your subscription to your account. We store transaction and product identifiers, subscription status, expiry and purchase updates to manage access. Apple handles your payment card details.
 
-### Events
+## On your device
 
-If you register for an event that we host, whether in-person or online, we may collect relevant information such as your name, address, title, company, phone number, or email address, as well as specific information relevant to the event for which you are registering.
+- **Camera, photos and microphone.** You can choose photos and videos for posts or your profile. Recording a video with sound can use the microphone. Media you upload goes to Spellful.
+- **Location.** Live Sky can use your current position with permission to calculate the sky on your device. You can also enter coordinates manually.
+- **Motion and sound.** Optional tilt and shake controls process motion readings on your device. Spellful generates sound effects and ambient sounds locally without using the microphone. Sensory preferences stay on that installation.
+- **Offline saves.** If you select public Tarot meanings or spread guides for offline use, Spellful stores their identifiers locally. Other people using that device may see your choices even after sign-out. You can remove selections or clear them all in [Offline guides](/grimoire?view=offline).
+- **Private spaces.** If you enable the device lock, iOS checks Face ID, Touch ID or your passcode. Spellful receives the result without receiving your biometric data or passcode. The lock covers selected screens on that device. It does not change how your account data is stored or accessed elsewhere.
+- **Widgets and timers.** Weekly practice checkmarks stay on your device. Where available, Spellful shares the week and ritual count with its widget on your device. Live Activities can display a timer on the Lock Screen. Anyone who can see your screen may see these details.
 
-### User Content
+## Notifications
 
-We may allow you and other Users of our Services to share their own content with others. This may include posts, comments, reviews, or other User-generated content. Unless otherwise noted when creating such content, this information may be shared publicly through our Services.
+Local daily and moon reminders are scheduled on your device. They can continue after sign-out. Apple Watch reminders have separate controls.
 
-### Payment Information
+If you enable iPhone alerts for Coven invitations and replies, our server associates an Apple push token with your signed-in session. We send the token and a generic alert to Apple for delivery. These alerts omit member names and message text. Turning off those alerts in Spellful removes the registration for that session. If you subscribe to web push, we store your browser’s delivery address and subscription keys with your signed-in session.
 
-If you make a purchase through our Services, we (or a third-party payment processor acting on our behalf) may collect your payment-related information, such as credit card or other financial information.
+## Website, usage and service providers
 
-### Job Applications
+We use cookies for sign-in and local storage for preferences and recent pages. Our servers process IP addresses, browser details and activity such as sign-ins and visits to support security and online status. Service providers can receive information needed to host Spellful, deliver email or verification codes and provide features you request. Loading fonts from Google also sends your browser’s request to Google.
 
-If you apply for a job with us, we may collect relevant information such as your name, phone number, email address, position, job history, education history, references, a cover letter, and other similar information.
+With your website analytics opt-in, Spellful measures discovery, requests, replies and connection milestones during the first 14 days after verification. We use a temporary account flag to prevent duplicate milestones. Aggregate counters exclude text, handles, account identifiers and search terms. Revoking the choice stops optional measurement. It cannot reverse anonymous totals. We keep separate operational safety counters for reports, blocks, mutes and response times.
 
-## Information We Collect Automatically When You Use Our Services
+Where offered, optional Airo C2 analytics loads on the website only after you opt in. Spellful reports visits to selected public pages. These events exclude search terms, account identifiers and button text. Your browser also sends network information, including your IP address, when loading the analytics script. The native app skips this website analytics feature.
 
-### Device Information
+You can manage cookies in your browser. Clearing local data may sign you out and remove saved preferences.
 
-We may collect information about the devices and software you use to access our Services, such as your IP address, web browser type, operating system version, device identifiers, and other similar information.
+## Your choices
 
-### Usage Information
+- In [My Account](/account), open **Privacy** to change marketing email preferences or download a copy of selected account data. The export includes profile, post, reply and connection data. You may still receive account and security messages.
+- To [request account deletion](/account/security?manage=deletion), select **Request account deletion** and confirm with your password. You can cancel during the 30-day grace period. When deletion is finalized, shared direct message threads disappear for both participants. Copies saved by others outside Spellful can remain. Deleting a message just for yourself leaves the other participant’s copy available. Contact us if you cannot use this option. Manage any App Store subscription separately through Apple.
+- Review [profile visibility and messaging permissions](/account/privacy) and choose the audience before posting.
+- Open [Sensory experience](/account/sensory) to change motion and sound settings and, on supported devices, the privacy lock, reminders and community alerts. You can also review permissions in your device settings.
 
-To help us understand how you use our Services and to help us improve them, we may collect data about your interactions with our Services. This includes, but is not limited to, information such as crash reports, session lengths and times, the specific pages and other content you view, and any searches you conduct on our site.
+## Other disclosures
 
-### Cookies and Similar Technologies
-
-We and our third-party partners may collect information using cookies, pixel tags, or similar technologies. Cookies are small text files containing a string of alphanumeric characters. We may use both session cookies and persistent cookies. A session cookie disappears after you close your browser. A persistent cookie remains after you close your browser and may be used by your browser on subsequent visits to our Services.
-
-## Information We Receive from Other Sources
-
-We may receive information about you from other sources, including third parties that help us update, expand, and analyze our records, identify new customers, or detect or prevent fraud. What information we receive from third parties is governed by the privacy settings, policies, and/or procedures of the relevant organizations, and we encourage you to review them.
-
-## How We Use the Information We Collect
-
-We may use the information we collect:
-
-- To provide, maintain, improve, and enhance our Services;
-- To understand and analyze how you use our Services and develop new products, services, features, and functionality;
-- To facilitate purchases of products or services that you order;
-- To host events;
-- To allow you to share content with other Users of our Services;
-- To evaluate and process applications for jobs with us;
-- To communicate with you, provide you with updates and other information relating to our Services, provide information that you request, respond to comments and questions, and otherwise provide User support;
-- For marketing and advertising purposes, including developing and providing promotional and advertising materials that may be relevant, valuable or otherwise of interest to you;
-- To detect and prevent fraud, and respond to trust and safety issues that may arise;
-- In connection with generative AI applications;
-- For compliance purposes, including enforcing our Terms of Use or other legal rights, or as may be required by applicable laws and regulations or requested by any judicial process or governmental agency; and
-- For other purposes for which we provide specific notice at the time the information is collected.
-
-## How We Share the Information We Collect
-
-### Service Providers
-
-We may share any information we collect with service providers retained in connection with the provision of our Services. These companies are permitted to use this information to help us provide our Services to improve the services they provide us, and for other purposes disclosed in this Privacy Notice.
-
-### Our Affiliates and Representatives
-
-We may share your information with our affiliates, subsidiaries, and representatives as needed to provide our Services.
-
-### Other Users
-
-Content you post on our websites, including comments, may be displayed to other Users as appropriate.
-
-### Our Advertising and Analytics Partners
-
-We work with our Service Providers and other analytics and/or advertising partners to collect and process certain analytics data regarding your use of our Services and to conduct advertising via cookies, as detailed below. Our Service Providers and other analytics and/or advertising partners may also collect information about your use of other websites, apps, and online resources. Parties that may process your information for advertising and analytics purposes include our Service Providers and may also include:
-
-- **Google** - We may use Google's services to collect and process analytics data about how our Users interact with our Services and to place ads that we think may interest Users and potential users.
-  For more information, see [Google's Privacy & Terms](https://policies.google.com/technologies/partner-sites) page.
-- **Meta** - We may use Meta's services to place ads that we think may interest our users and potential users across Meta's various websites, such as Facebook and Instagram.
-  For more information, see Meta's [Data Policy](https://www.facebook.com/policy.php) and [Privacy Center](https://www.facebook.com/about/basics/advertising).
-- **LinkedIn** - We may use LinkedIn's services to place ads that we think may interest our users and potential users, as well as to advertise openings to potential employees.
-  For more information, see LinkedIn's [Privacy Notice](https://www.linkedin.com/legal/privacy-policy) and [Cookie Policy](https://www.linkedin.com/legal/cookie-policy).
-- **Microsoft** - We may use Microsoft's services to place ads that we think may interest our users and potential users.
-  For more information, see Microsoft's [Advertising Policies](https://help.ads.microsoft.com/apex/index/3/en/52023).
-
-Please note that our Service Providers and advertising and analytics partners may change from time to time. If you would like a current list of the specific parties we are working with to provide analytics and/or advertising services, contact us at <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>. For details about your choices regarding how these partners use your information, see the Your Choices section below.
-
-### As Required by Law and Similar Disclosures
-
-We may access, preserve, and disclose your information if we believe doing so is required or appropriate to: (a) comply with law enforcement requests and legal process, such as a court order or subpoena; (b) respond to your requests; or (c) protect your, our, or others' rights, property, or safety. In particular, we may disclose relevant information to the appropriate third parties if you post any illegal, threatening, or objectionable content on or through the Services.
-
-### Events
-
-We may share your information with event partners or co-sponsors to facilitate the events for which you register.
+We may preserve or disclose information to respond to legal process, protect people’s safety, investigate abuse or respond to your requests.
 
 ### Merger, Sale, or Other Asset Transfers
 
@@ -116,22 +65,6 @@ We may transfer your information to service providers, advisors, potential trans
 ### Consent
 
 We may also disclose your information with your permission.
-
-## Your Choices
-
-### Our Communications
-
-From time to time, you may receive marketing or other informational email messages from us. You can unsubscribe from our promotional and informational emails via the link provided in the emails. After opting out of receiving such messages from us, users may continue to receive administrative messages from us that are necessary to service User accounts.
-
-### Cookies
-
-Most web browsers allow you to manage cookies through the browser settings. To find out more about cookies, you can visit [www.aboutcookies.org](https://www.aboutcookies.org/) or [www.allaboutcookies.org](https://www.allaboutcookies.org/).
-
-### Our Partners
-
-You can learn more about Google's privacy practices and your options for how they use your information on Google's [website](https://policies.google.com/technologies/partner-sites). You can also install the [Google Analytics Opt-out Browser Add-on](https://tools.google.com/dlpage/gaoptout). Meta, the parent company of Facebook, provides information about how it uses the information it collects through our Services in its [Data Policy](https://www.facebook.com/policy.php). You can also learn specifically about Facebook's advertising practices on its [website](https://www.facebook.com/about/basics/advertising).
-
-Some of our advertising partners may be members of the [Network Advertising Initiative](https://optout.networkadvertising.org/) or the [Digital Advertising Alliance](https://optout.aboutads.info/). You can visit those organizations' websites to learn about how you may opt out of receiving web-based personalized ads from their member companies. You can also access any settings offered by your mobile operating system to limit ad tracking. To inquire about your choices regarding our business partners generally, contact us at <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
 
 ## Third-Party Content
 
@@ -160,9 +93,9 @@ We will post any adjustments to the Privacy Notice on this page, and the revised
 
 ## Contact Us
 
-All feedback, comments, requests for technical support, and other communications relating to the Sites and our data collection and processing activities should be directed to: <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
+For questions about this notice, help with your account, or requests about your information, email <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
 
-Last updated: November 17, 2026
+Last updated December 21, 2026
 `;
 
 const components = {
@@ -173,6 +106,7 @@ const components = {
   ul: (props: React.HTMLAttributes<HTMLUListElement>) => <ul className="my-4 ml-6 list-disc" {...props} />,
   ol: (props: React.HTMLAttributes<HTMLOListElement>) => <ol className="my-4 ml-6 list-decimal" {...props} />,
   li: (props: React.HTMLAttributes<HTMLLIElement>) => <li className="my-1" {...props} />,
+  a: (props: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a className="underline underline-offset-4" {...props} />,
   // Pass inline HTML spans through verbatim so the editable-field and section
   // markup (data-field / data-section / data-hidden / style) survives into the
   // DOM. Inert in the published build; the preview dev-tools decorate them.
@@ -181,6 +115,23 @@ const components = {
 
 const PAGE_TITLE = 'Privacy Policy';
 const META_DESCRIPTION = 'Our privacy policy explains what personal information we collect, how we use it, and your rights.';
+
+function AnalyticsChoice() {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    const sync = () => setAvailable(typeof window.revokeAnalyticsConsent === 'function');
+    sync();
+    window.addEventListener('cookie-consent-changed', sync);
+    return () => window.removeEventListener('cookie-consent-changed', sync);
+  }, []);
+  if (!available) return null;
+  return (
+    <button type="button" className="mt-3 min-h-11 underline underline-offset-4"
+      onClick={() => window.revokeAnalyticsConsent?.()}>
+      Change website analytics choice
+    </button>
+  );
+}
 
 export default function PrivacyPage() {
   return (
@@ -192,6 +143,7 @@ export default function PrivacyPage() {
       </Helmet>
       <article className="max-w-none">
         <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]} components={components}>{markdown}</ReactMarkdown>
+        <AnalyticsChoice />
       </article>
     </div>
   );

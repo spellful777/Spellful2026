@@ -10,6 +10,7 @@ import { ChevronRight, Home } from 'lucide-react';
 // ── Human-readable labels for known path segments ────────────────────────────
 const SEGMENT_LABELS: Record<string, string> = {
   // Top-level
+  'seo-guides':        'Free spiritual guides',
   'astrology':         'Astrology',
   'tarot':             'Tarot',
   'cards':             'Cards',
@@ -19,6 +20,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   'moon':              'Moon',
   'phases':            'Phases',
   'herbs':             'Herbs & Crystals',
+  'sensory':           'Sensory experience',
   'grimoire':          'My Grimoire',
   'spells':            'Spell Library',
   'learn':             'Spellful Academy',
@@ -29,6 +31,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   'numerology':        'Numerology',
   'runes':             'Runes',
   'compatibility':     'Compatibility',
+  'shadow-work':       'Shadow Work',
+  'dream-symbols':      'Dream Symbol Library',
   'dream-journal':     'Dream Journal',
   'horoscope':         'Horoscope',
   'about':             'About',
@@ -93,7 +97,7 @@ function buildCrumbs(pathname: string): Crumb[] {
   for (const seg of segments) {
     path += '/' + seg;
     // Skip raw numeric IDs — they produce meaningless labels like "123"
-    if (isRawId(seg)) continue;
+    if (isRawId(seg) || path === '/tarot/cards') continue;
     const label = SEGMENT_LABELS[seg] ?? slugToLabel(seg);
     crumbs.push({ label, href: path });
   }
@@ -109,6 +113,8 @@ export default function Breadcrumbs() {
   if (segments.length < 1) return null;
 
   const crumbs = buildCrumbs(pathname);
+  if (segments[0] === 'u' && segments.length === 2) crumbs[1] = { label: 'Members', href: '/community/discover' };
+  if (pathname === '/account/profile' || pathname === '/account/edit-profile') crumbs[crumbs.length - 1].label = 'Profile Studio';
   if (pathname === '/community/new') {
     crumbs[crumbs.length - 1].label = new URLSearchParams(search).get('kind') === 'spark' ? 'Spark it' : 'New Discussion';
   }

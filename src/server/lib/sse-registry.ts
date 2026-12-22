@@ -13,6 +13,7 @@ import type { Response } from 'express';
 export interface SseEvent {
   type:
     | 'new_message'
+    | 'message_update'
     | 'group_message'
     | 'typing'
     | 'read_receipt'
@@ -33,6 +34,14 @@ export function registerSse(userId: string, res: Response): void {
     set = new Set();
     registry.set(userId, set);
   }
+  // Bound abandoned and very slow clients. Normal tabs reconnect and reconcile via HTTP.
+  if (set.size >= 12) {
+    const oldest = set.values().next().value;
+    if (oldest) {
+      set.delete(oldest);
+      oldest.end();
+    }
+  }
   set.add(res);
 }
 
@@ -51,9 +60,12 @@ export function fanoutToUser(userId: string, event: SseEvent): void {
   const data = `data: ${JSON.stringify(event)}\n\n`;
   for (const res of set) {
     try {
-      res.write(data);
+      if (res.destroyed || res.writableEnded || !res.write(data)) {
+        unregisterSse(userId, res);
+        res.end();
+      }
     } catch {
-      // Connection already closed — will be cleaned up on 'close'
+      unregisterSse(userId, res);
     }
   }
 }
@@ -63,4 +75,11 @@ export function sseConnectionCount(): number {
   let total = 0;
   for (const set of registry.values()) total += set.size;
   return total;
+}
+
+export function closeMemberStreams(userId: string) {
+  const set = registry.get(userId);
+  if (!set) return;
+  registry.delete(userId);
+  for (const res of set) { try { res.end(); } catch { /* Already closed. */ } }
 }

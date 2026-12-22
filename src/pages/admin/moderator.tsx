@@ -1,3 +1,4 @@
+import {PeerTriage,QueuePages,Deadline} from '@/components/admin/PeerTriage';
 /**
  * /admin/moderator — Moderator Console
  * Shows the signed-in moderator's assigned forums and a scoped report queue.
@@ -20,6 +21,7 @@ import { formatDistanceToNow } from 'date-fns';
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 interface Report {
+  ownerId?:string|null; firstResponseAt?:string|null; elapsedHours?:number; priority?:number;
   id: number;
   targetType: string;
   targetId: number;
@@ -52,6 +54,7 @@ export default function ModeratorConsolePage() {
   const canModerate = ['moderator', 'admin', 'owner'].includes(platformRole);
 
   const [statusFilter, setStatusFilter] = useState('pending');
+  const [offset,setOffset]=useState(0),[more,setMore]=useState(false);
   const [reports, setReports] = useState<Report[]>([]);
   const [assignedForums, setAssignedForums] = useState<string[] | 'all'>([]);
   const [loading, setLoading] = useState(true);
@@ -66,18 +69,18 @@ export default function ModeratorConsolePage() {
   const load = useCallback((status: string) => {
     setLoading(true);
     setError('');
-    fetch(`/api/admin/moderator/queue?status=${status}&limit=25`, { credentials: 'include' })
+    fetch(`/api/admin/moderator/queue?status=${status}&limit=25&offset=${offset}`, { credentials: 'include' })
       .then((r) => {
         if (!r.ok) throw new Error(`${r.status}`);
         return r.json() as Promise<QueueResponse>;
       })
       .then((d) => {
-        setReports(d.reports);
+        setReports(d.reports);setMore(d.hasMore);
         setAssignedForums(d.assignedForums);
         setLoading(false);
       })
       .catch((e: Error) => { setError(e.message); setLoading(false); });
-  }, []);
+  }, [offset]);
 
   useEffect(() => {
     if (!isPending && canModerate) load(statusFilter);
@@ -163,7 +166,7 @@ export default function ModeratorConsolePage() {
         <div className="flex gap-2 mb-6">
           {(['pending', 'resolved', 'dismissed'] as const).map((s) => (
             <button key={s}
-              onClick={() => { setStatusFilter(s); setSelected(null); }}
+              onClick={() => { setStatusFilter(s);setOffset(0);setSelected(null); }}
               className="px-3 py-1.5 rounded-full text-xs font-medium border capitalize transition-colors"
               style={{
                 borderColor: statusFilter === s ? 'hsl(var(--primary))' : 'hsl(var(--border))',
@@ -192,7 +195,7 @@ export default function ModeratorConsolePage() {
           </div>
         )}
 
-        {/* Report list */}
+        <QueuePages offset={offset} more={more} go={n=>{setSelected(null);setOffset(n)}}/>
         {(assignedForums === 'all' || (assignedForums as string[]).length > 0) && (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
             <div className="lg:col-span-2 space-y-2">
@@ -221,7 +224,7 @@ export default function ModeratorConsolePage() {
                         {r.categorySlug && (
                           <p className="text-xs text-muted-foreground">Forum: {r.categorySlug}</p>
                         )}
-                        <p className="text-xs text-muted-foreground">{ago(r.createdAt)}</p>
+                        <p className="text-xs text-muted-foreground">{ago(r.createdAt)}</p><Deadline row={r}/>
                       </div>
                     </div>
                   </motion.button>
@@ -241,7 +244,7 @@ export default function ModeratorConsolePage() {
                   <div className="p-5 border-b border-border">
                     <h2 className="text-base font-semibold text-foreground capitalize mb-1">
                       {selected.targetType} Report #{selected.id}
-                    </h2>
+                    </h2><PeerTriage row={selected} key={selected.id} reload={()=>{setSelected(null);load(statusFilter)}}/>
                     <p className="text-xs text-muted-foreground">
                       Target ID: {selected.targetId || selected.targetStringId} · {ago(selected.createdAt)}
                     </p>

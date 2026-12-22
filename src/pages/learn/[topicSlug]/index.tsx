@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
-import { Link, useParams, useNavigate } from 'react-router';
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import ZodiacIcon from '@/components/ZodiacIcon';
+import { samplePath, sampleTitle } from '@/lib/academy-catalog';
+import { Link, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { ChevronRight, BookOpen, CheckCircle, Bookmark, Clock, ArrowLeft } from 'lucide-react';
 import { authClient } from '@/lib/auth/auth-client';
@@ -8,30 +10,10 @@ import { useAcademy } from '@/hooks/useAcademy';
 
 export default function AcademyTopicPage() {
   const { topicSlug } = useParams<{ topicSlug: string }>();
-  const navigate = useNavigate();
-  const { data: sessionData, isPending } = authClient.useSession();
-  const { isCompleted, isBookmarked, loading } = useAcademy();
+  const { data: sessionData } = authClient.useSession();
+  const { isCompleted, isBookmarked } = useAcademy();
 
   const topic = topicSlug ? getTopic(topicSlug) : undefined;
-
-  useEffect(() => {
-    if (!isPending && !sessionData?.session) {
-      void navigate(`/login?redirect=/learn/${topicSlug ?? ''}`);
-    }
-  }, [isPending, sessionData, navigate, topicSlug]);
-
-  if (isPending || loading) {
-    return (
-      <main className="flex items-center justify-center min-h-[60vh]">
-        <div className="text-center">
-          <div className="w-8 h-8 rounded-full border-2 border-t-transparent animate-spin mx-auto mb-3" style={{ borderColor: 'hsl(var(--primary))' }} />
-          <p style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>Loading...</p>
-        </div>
-      </main>
-    );
-  }
-
-  if (!sessionData?.session) return null;
 
   if (!topic) {
     return (
@@ -49,7 +31,7 @@ export default function AcademyTopicPage() {
       <Helmet>
         <title>{topic.title} — Spellful Academy | {topic.lessons.length} Lessons</title>
         <meta name="description" content={`${topic.description} ${topic.lessons.length} lessons with quizzes, glossaries, and progress tracking.`} />
-        <meta name="robots" content="noindex" />
+        <link rel="canonical" href={`https://spellful.com/learn/${topic.slug}`} />
         <meta property="og:title" content={`${topic.title} — Spellful Academy`} />
         <meta property="og:description" content={topic.description} />
         <meta property="og:type" content="website" />
@@ -59,7 +41,7 @@ export default function AcademyTopicPage() {
       <main>
         {/* Header */}
         <section
-          className="py-xxl"
+          className="py-5 sm:py-8"
           style={{ background: 'linear-gradient(180deg, hsl(var(--card-deep)) 0%, hsl(var(--background)) 100%)' }}
         >
           <div className="max-w-content mx-auto px-5 sm:px-6">
@@ -77,12 +59,13 @@ export default function AcademyTopicPage() {
                 className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl shrink-0"
                 style={{ background: 'hsl(var(--muted))' }}
               >
-                {topic.icon}
+                {topic.slug === 'astrology' ? <ZodiacIcon sign="Aries" size={40} /> : topic.icon}
               </div>
               <div>
                 <h1 className="text-4xl md:text-5xl mb-2" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
                   {topic.title}
                 </h1>
+                <div className="mb-3"><ResourceFeedShare path={'/learn/' + topic.slug} title={topic.title} /></div>
                 <p className="text-base mb-3" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
                   {topic.subtitle}
                 </p>
@@ -93,7 +76,7 @@ export default function AcademyTopicPage() {
             </div>
 
             {/* Progress bar */}
-            <div className="mt-6 max-w-sm">
+            {sessionData?.session && <div className="mt-6 max-w-sm">
               <div className="flex justify-between text-xs mb-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                 <span>{completedCount} of {topic.lessons.length} lessons complete</span>
                 <span>{topic.lessons.length > 0 ? Math.round((completedCount / topic.lessons.length) * 100) : 0}%</span>
@@ -107,17 +90,19 @@ export default function AcademyTopicPage() {
                   }}
                 />
               </div>
-            </div>
+            </div>}
           </div>
         </section>
 
         {/* Lessons list */}
-        <section className="py-xxl">
+        <section className="py-5 sm:py-8">
           <div className="max-w-content mx-auto px-5 sm:px-6">
             <h2 className="text-2xl mb-6" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
               Lessons
             </h2>
+            {!sessionData?.session && <p className="mb-3 text-sm text-muted-foreground">Explore the syllabus. A free account unlocks the guided lessons and quizzes.</p>}
             <div className="flex flex-col gap-3">
+              {topic.slug === 'tarot' && <Link className="rounded-xl border border-primary/40 bg-card p-4" to={samplePath}><span className="text-sm text-primary">Free sample · 5 minutes</span><h3 className="font-serif text-xl">{sampleTitle}</h3></Link>}
               {topic.lessons.map((lesson, idx) => {
                 const done = isCompleted(topic.slug, lesson.slug);
                 const bookmarked = isBookmarked(topic.slug, lesson.slug);

@@ -1,32 +1,34 @@
+# Spellful App Store draft
+
 ## Locale
 
 en-US
 
-## Name (27 characters)
+## Name
 
-Spellful: Astrology & Tarot
+Spellful: Witch Community
 
-## Subtitle (29 characters)
+## Subtitle
 
-Daily Horoscope & Birth Chart
+Find Your Coven
 
-## Promotional Text (141 characters)
+## Promotional text
 
-Discover your cosmic self with daily horoscopes, birth charts, tarot readings, moon rituals and astrology. Make magic your own with Spellful.
+Start a conversation with a Spark. Meet your Coven in a weekly ritual, take a minute for guided breathing and choose what to share.
 
-## Keywords (93 characters)
+## Keywords
 
-zodiac,moon,witchcraft,natal,manifestation,grimoire,ritual,divination,spiritual,coven,crystal
+witchcraft,spiritual,pagan,groups,friends,rituals,moon,grimoire,forums,tarot,astrology,meditation
 
-## Keywords If Name Unchanged (96 characters)
+## Keywords if name unchanged
 
-astrology,horoscope,zodiac,birth,chart,tarot,moon,witchcraft,natal,manifestation,grimoire,ritual
+witchcraft,community,spiritual,groups,friends,rituals,moon,grimoire,forums,tarot,astrology
 
-## Support Url
+## Support URL
 
-https://spellful.com/
+https://spellful.com/about#support
 
-## Marketing Url
+## Marketing URL
 
 https://spellful.com/
 
@@ -34,60 +36,38 @@ https://spellful.com/
 
 1.0
 
-## Copyright Proposed
+## Copyright proposed
 
 2026 Spellful
 
-## Primary Category Proposed
+## Primary category proposed
+
+Social Networking
+
+## Secondary category proposed
 
 Lifestyle
 
-## Secondary Category Proposed
+## Description
 
-Reference
-
-## Description (1667 characters)
-
-Discover your cosmic self. Awaken your intuition. Make magic your own.
-
-Spellful is your personal sanctuary for astrology, tarot, moon magic, modern witchcraft and spiritual self-discovery.
-
-DAILY HOROSCOPES & ASTROLOGY
-
-Explore personalized daily horoscopes, zodiac insights and planetary movements. Discover what the cosmos reveals about your everyday life.
-
-BIRTH CHART & SELF-DISCOVERY
-
-Explore your astrological identity through your birth chart, sun sign, moon sign and rising sign. Discover deeper perspectives on your personality and spiritual journey.
-
-TAROT & DIVINATION
-
-Explore a complete 78-card tarot deck with five different spreads. Connect with your intuition through tarot readings and personal reflection.
-
-MOON PHASES & RITUALS
-
-Follow lunar cycles, discover upcoming moon phases and receive personalized ritual guidance aligned with your intentions.
-
-COSMIC CALENDAR
-
-Explore planetary movements, zodiac transitions and upcoming astrological events.
-
-PERSONAL GRIMOIRE
-
-Create your digital Book of Shadows. Save spells, rituals, herbs, crystals, dreams, tarot readings and journal entries.
+Find people who share your practice. Spellful brings witches, pagans and curious seekers together for conversations, gatherings and a weekly ritual.
 
 FIND YOUR COVEN
+Browse public discussions before joining. Follow members who share your interests and catch up with friends on Home. Post a Spark to ask a question, share a photo or describe a practice. Choose your audience and who can reply.
 
-Connect with like-minded spiritual seekers, share wisdom, explore magical interests and discover your community.
+PRACTICE TOGETHER
+Join a Coven Circle or host a gathering with an RSVP poll. Start a private group in Messages or explore a topic in the forums.
 
-PERSONALIZE YOUR EXPERIENCE
+Every week brings seven steps and a shared discussion. Light the on-screen candle for a minute of guided breathing or five minutes of quiet meditation. Your checkmarks stay on your device. Share a reflection with the group only when you choose.
 
-Create your spiritual profile and build a sacred space that reflects your unique magical journey.
+KEEP A GRIMOIRE
+Bookmark a Spark to revisit it in your Grimoire. Save selected public tarot guides for offline reading in the installed app. The offline list excludes personal readings and private entries. Explore the moon calendar, folklore and lessons at your own pace.
 
-Whether you are curious about astrology, exploring manifestation or developing your witchcraft practice, Spellful brings your cosmic world together.
+MAKE IT YOURS
+Adjust sound, touch feedback and motion on supported devices. Manage profile visibility, report posts or replies and block accounts. For help, contact support@spellful.com.
 
-Your journey. Your universe. Your magic.
+Spellful Plus is an optional monthly subscription for profile customization. Payment is charged to your Apple Account at confirmation. The subscription renews automatically unless canceled at least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours before that period ends. Manage or cancel in your Apple Account settings.
 
-Cast. Create. Explore.
-
-Astrology and divination are intended for personal reflection and entertainment.
+Astrology and divination are for reflection and entertainment.
+Privacy policy https://spellful.com/privacy
+Terms of use https://www.apple.com/legal/internet-services/itunes/dev/stdeula/

@@ -40,27 +40,49 @@ const DEFAULT: EntitlementData = {
   },
 };
 
-export function useEntitlement(): { data: EntitlementData; isLoading: boolean; refetch: () => void } {
-  const { session } = useSession();
-  const [data, setData] = useState<EntitlementData>(DEFAULT);
-  const [isLoading, setIsLoading] = useState(false);
+export function useEntitlement() {
+  const { session, isPending, error } = useSession();
+  const userId = session?.user?.id;
   const [tick, setTick] = useState(0);
+  const [result, setResult] = useState<{
+    userId: string;
+    tick: number;
+    data: EntitlementData | null;
+  } | null>(null);
 
   useEffect(() => {
-    if (!session?.user?.id) {
-      setData(DEFAULT);
+    if (!userId) {
+      setResult(null);
       return;
     }
-    setIsLoading(true);
-    fetch('/api/plus/entitlement', { credentials: 'include' })
-      .then((r) => r.json() as Promise<EntitlementData>)
-      .then((d) => { setData(d); setIsLoading(false); })
-      .catch(() => setIsLoading(false));
-  }, [session?.user?.id, tick]);
+    const controller = new AbortController();
+    async function load(id: string) {
+      let data: EntitlementData | null = null;
+      try {
+        const response = await fetch('/api/plus/entitlement', { credentials: 'include', signal: controller.signal });
+        if (response.ok) {
+          const body: EntitlementData = await response.json();
+          if (typeof body?.isPlus === 'boolean') data = body;
+        }
+      } catch {
+        // An unavailable membership check should never trigger an upgrade invitation.
+      }
+      if (!controller.signal.aborted) setResult({ userId: id, tick, data });
+    }
+    void load(userId);
+    return () => controller.abort();
+  }, [userId, tick]);
 
-  const refetch = () => setTick((t) => t + 1);
-
-  return { data, isLoading, refetch };
+  const current = result && result.userId === userId ? result : null;
+  const isLoading = isPending || (!!userId && current?.tick !== tick);
+  const canExplorePlus = !isLoading && (!error || (!userId && error.status === 401))
+    && (!userId || current?.data?.isPlus === false);
+  return {
+    data: current?.data ?? DEFAULT,
+    isLoading,
+    canExplorePlus,
+    refetch: () => setTick((t) => t + 1),
+  };
 }
 
 /**

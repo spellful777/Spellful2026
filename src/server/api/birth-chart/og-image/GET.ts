@@ -1,11 +1,6 @@
 import type { Request, Response } from 'express';
 
-// Zodiac sign glyphs
-const SIGN_GLYPHS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
+import { embeddedZodiacIcon } from '@/lib/embedded-zodiac-icon';
 
 // Sign element colors (hex — SVG doesn't support CSS vars)
 const SIGN_COLORS: Record<string, string> = {
@@ -15,26 +10,18 @@ const SIGN_COLORS: Record<string, string> = {
 };
 
 export default function handler(req: Request, res: Response): void {
-  const sun = String(req.query.sun || 'Aries');
-  const moon = String(req.query.moon || 'Cancer');
-  const rising = String(req.query.rising || 'Libra');
-  const name = String(req.query.name || '').slice(0, 40);
-
-  // eslint-disable-next-line security/detect-object-injection
-  const sunColor = SIGN_COLORS[sun] || '#C9A84C';
-  // eslint-disable-next-line security/detect-object-injection
-  const moonColor = SIGN_COLORS[moon] || '#B8A9D9';
-  // eslint-disable-next-line security/detect-object-injection
-  const risingColor = SIGN_COLORS[rising] || '#C9A84C';
-
-  // eslint-disable-next-line security/detect-object-injection
-  const sunGlyph = SIGN_GLYPHS[sun] || '♈';
-  // eslint-disable-next-line security/detect-object-injection
-  const moonGlyph = SIGN_GLYPHS[moon] || '♋';
-  // eslint-disable-next-line security/detect-object-injection
-  const risingGlyph = SIGN_GLYPHS[rising] || '♎';
-
+  function signName(value: unknown, fallback: string) {
+    const name = String(value ?? '').trim().toLowerCase();
+    return Object.keys(SIGN_COLORS).find(sign => sign.toLowerCase() === name) ?? fallback;
+  }
+  const sun = signName(req.query.sun, 'Aries');
+  const moon = signName(req.query.moon, 'Cancer');
+  const rising = signName(req.query.rising, 'Libra');
+  const name = String(req.query.name || '').slice(0, 40).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const nameLabel = name ? `${name}'s` : 'Your';
+  const sunColor = SIGN_COLORS[sun];
+  const moonColor = SIGN_COLORS[moon];
+  const risingColor = SIGN_COLORS[rising];
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
@@ -83,27 +70,27 @@ export default function handler(req: Request, res: Response): void {
   <!-- Sun card -->
   <rect x="80" y="185" width="310" height="280" rx="16" fill="#1A1530" stroke="${sunColor}" stroke-width="1" stroke-opacity="0.5"/>
   <rect x="80" y="185" width="310" height="280" rx="16" fill="url(#glow-sun)"/>
-  <text x="235" y="255" font-family="Georgia, serif" font-size="52" fill="${sunColor}" text-anchor="middle" opacity="0.9">☉</text>
+  <image href="${embeddedZodiacIcon(sun)}" x="199" y="199" width="72" height="72"/>
   <text x="235" y="300" font-family="Georgia, serif" font-size="13" fill="#B8A9D9" text-anchor="middle" letter-spacing="4" opacity="0.8">SUN SIGN</text>
-  <text x="235" y="355" font-family="Georgia, serif" font-size="36" fill="${sunColor}" text-anchor="middle">${sunGlyph} ${sun}</text>
+  <text x="235" y="355" font-family="Georgia, serif" font-size="36" fill="${sunColor}" text-anchor="middle">${sun}</text>
   <text x="235" y="390" font-family="Georgia, serif" font-size="14" fill="#F5F5F5" text-anchor="middle" opacity="0.6">Core Identity</text>
   <text x="235" y="430" font-family="Georgia, serif" font-size="13" fill="#B8A9D9" text-anchor="middle" opacity="0.5">Your essential self</text>
 
   <!-- Moon card -->
   <rect x="445" y="185" width="310" height="280" rx="16" fill="#1A1530" stroke="${moonColor}" stroke-width="1" stroke-opacity="0.5"/>
   <rect x="445" y="185" width="310" height="280" rx="16" fill="url(#glow-moon)"/>
-  <text x="600" y="255" font-family="Georgia, serif" font-size="52" fill="${moonColor}" text-anchor="middle" opacity="0.9">☽</text>
+  <image href="${embeddedZodiacIcon(moon)}" x="564" y="199" width="72" height="72"/>
   <text x="600" y="300" font-family="Georgia, serif" font-size="13" fill="#B8A9D9" text-anchor="middle" letter-spacing="4" opacity="0.8">MOON SIGN</text>
-  <text x="600" y="355" font-family="Georgia, serif" font-size="36" fill="${moonColor}" text-anchor="middle">${moonGlyph} ${moon}</text>
+  <text x="600" y="355" font-family="Georgia, serif" font-size="36" fill="${moonColor}" text-anchor="middle">${moon}</text>
   <text x="600" y="390" font-family="Georgia, serif" font-size="14" fill="#F5F5F5" text-anchor="middle" opacity="0.6">Emotional Nature</text>
   <text x="600" y="430" font-family="Georgia, serif" font-size="13" fill="#B8A9D9" text-anchor="middle" opacity="0.5">Your inner world</text>
 
   <!-- Rising card -->
   <rect x="810" y="185" width="310" height="280" rx="16" fill="#1A1530" stroke="${risingColor}" stroke-width="1" stroke-opacity="0.5"/>
   <rect x="810" y="185" width="310" height="280" rx="16" fill="url(#glow-rising)"/>
-  <text x="965" y="255" font-family="Georgia, serif" font-size="52" fill="${risingColor}" text-anchor="middle" opacity="0.9">↑</text>
+  <image href="${embeddedZodiacIcon(rising)}" x="929" y="199" width="72" height="72"/>
   <text x="965" y="300" font-family="Georgia, serif" font-size="13" fill="#B8A9D9" text-anchor="middle" letter-spacing="4" opacity="0.8">RISING SIGN</text>
-  <text x="965" y="355" font-family="Georgia, serif" font-size="36" fill="${risingColor}" text-anchor="middle">${risingGlyph} ${rising}</text>
+  <text x="965" y="355" font-family="Georgia, serif" font-size="36" fill="${risingColor}" text-anchor="middle">${rising}</text>
   <text x="965" y="390" font-family="Georgia, serif" font-size="14" fill="#F5F5F5" text-anchor="middle" opacity="0.6">How Others See You</text>
   <text x="965" y="430" font-family="Georgia, serif" font-size="13" fill="#B8A9D9" text-anchor="middle" opacity="0.5">Your outer mask</text>
 
@@ -111,7 +98,7 @@ export default function handler(req: Request, res: Response): void {
   <line x1="200" y1="510" x2="1000" y2="510" stroke="#C9A84C" stroke-width="0.5" opacity="0.25"/>
   <text x="600" y="548" font-family="Georgia, serif" font-size="16" fill="#C9A84C" text-anchor="middle" letter-spacing="3" opacity="0.8">Where the Veil Grows Thin</text>
   <text x="600" y="578" font-family="Georgia, serif" font-size="13" fill="#B8A9D9" text-anchor="middle" letter-spacing="2" opacity="0.5">spellful.com/birth-chart</text>
-`;
+</svg>`;
 
   res.setHeader('Content-Type', 'image/svg+xml');
   res.setHeader('Cache-Control', 'public, max-age=3600');

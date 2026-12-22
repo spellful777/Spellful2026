@@ -1,3 +1,5 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import FolkloreLink from '@/components/FolkloreLink';
 import { moon_ritual } from 'virtual:content';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -5,6 +7,7 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
+import moonRitualWordmark from '@/assets/moon-ritual-planner.png';
 import {
   Sparkles, Save, ChevronDown, ChevronUp, Trash2, Clock,
   BookOpen, Calendar, Flame, Wind, Timer, Zap,
@@ -810,11 +813,14 @@ export default function MoonRitualPage() {
               <Sparkles className="w-3 h-3" />
               {moon_ritual.hero.eyebrow}
             </div>
-            <h1
-              className="text-5xl md:text-6xl mb-4"
-              style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}
-            >
-              {moon_ritual.hero.title}
+            <h1 className="mx-auto mb-4 max-w-md">
+              <img
+                src={moonRitualWordmark}
+                alt={moon_ritual.hero.title}
+                width={1296}
+                height={286}
+                className="block h-auto w-full"
+              />
             </h1>
             <p
               className="text-lg"
@@ -822,6 +828,7 @@ export default function MoonRitualPage() {
             >
               {moon_ritual.hero.subtitle}
             </p>
+            <div className="mt-4"><ResourceFeedShare path="/moon-ritual" title="Moon Ritual Planner" /></div>
           </motion.div>
         </section>
 
@@ -1064,6 +1071,7 @@ export default function MoonRitualPage() {
 
           {/* ── Gate F1: Folklore Library ── */}
           <FolkloreLibrary />
+          <FolkloreLink query="moon" description="Explore sourced lunar folklore, deities and living calendar traditions." />
 
           {/* ── Saved Rituals ── */}
           {isAuthenticated && (

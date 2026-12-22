@@ -1,7 +1,10 @@
-import { useSearchParams } from 'react-router';
-import HomeFeed from './home-feed';
-import { useRef, useState, useEffect } from 'react';
-import { Link } from 'react-router';
+import { PlusLink, PlusNote } from '@/components/PlusNote';
+import { HOME_FEED, COMMUNITY_FEED, isWelcomeHome } from '@/lib/community-navigation';
+import { useRef } from 'react';
+import PublicHome from '@/components/WelcomePage';
+export { default as PublicHome } from '@/components/WelcomePage';
+import CommunityPage from './community/index';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Sparkles, BookOpen, Moon, Star, Leaf, Users, ArrowRight, Lock } from 'lucide-react';
@@ -11,9 +14,9 @@ import { home } from 'virtual:content';
 import { ContentListContext } from '@airo/content';
 import AstroFeed from '@/components/AstroFeed';
 import CommandCenter from '@/components/CommandCenter';
-import { useSession } from '@/lib/auth/auth-client.tsx';
-import { getMoonPhase, moonGlyph } from '@/lib/moon-phase-engine';
-import HomeCovenCard from '@/components/HomeCovenCard';
+import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client.tsx';
+import { useHomeMoon } from '@/components/HomeMoonCycle';
+import { moonGlyph } from '@/lib/moon-phase-engine';
 import { InstallBanner } from '@/components/InstallSpellful';
 
 // ─── Seeded stars (SSR-safe) ──────────────────────────────────────────────────
@@ -42,20 +45,6 @@ const FEATURE_ACCENTS: Record<string, string> = {
   journal: '--grimoire-dream',
   academy: '--accent',
 };
-
-// ─── Live moon data hook ──────────────────────────────────────────────────────
-function useLiveMoon() {
-  const [data, setData] = useState<{ phaseName: string; illumination: number } | null>(null);
-  useEffect(() => {
-    try {
-      const result = getMoonPhase(new Date());
-      setData({ phaseName: result.phase, illumination: Math.round(result.illumination) });
-    } catch {
-      // fall back to content layer value
-    }
-  }, []);
-  return data;
-}
 
 // ─── Section label ────────────────────────────────────────────────────────────
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -152,20 +141,35 @@ function BenefitRow({ icon: Icon, title, desc, accent }: {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 export default function HomePage() {
-  const { session } = useSession();
   const [params] = useSearchParams();
-  if (!session) return <PublicHomePage />;
-  const { user } = session;
-  const username = 'username' in user && typeof user.username === 'string' ? user.username : undefined;
-  return params.get('feed') === 'following' || params.get('feed') === 'explore'
-    ? <HomeFeed key={user.id} username={username} />
-    : <CommandCenter key={user.id} />;
+  const { session, isPending, sessionCheckFailed } = useSession();
+  const feed = params.get('feed');
+  const { pathname, search } = useLocation();
+  if (pathname === '/command-center') {
+    if (isPending) return <p role="status" className="p-5">Loading My Altar…</p>;
+    if (sessionCheckFailed && !session) return <SessionCheckRetry />;
+    return <SpellfulHome />;
+  }
+  // Render the public welcome on the server and before the auth lookup completes.
+  // Explicit feed/composer URLs keep their existing session guards and destinations.
+  if (!session && isWelcomeHome(pathname, search)) return <PublicHome trackView={!isPending} />;
+  if (feed !== 'following' && feed !== 'explore') return <CommunityPage />;
+  if (isPending) return <p role="status" className="p-5">Loading Coven…</p>;
+  if (!session) {
+    if (feed === 'explore') return <Navigate replace to="/community" />;
+    if (sessionCheckFailed) return <SessionCheckRetry />;
+    return <Navigate replace to={`/login?redirect=${encodeURIComponent(HOME_FEED)}`} />;
+  }
+  return <Navigate replace to={feed === 'following' ? '/community?filter=following' : '/community'} />;
 }
 
-function PublicHomePage() {
+const homeTitle = 'My Altar | Spellful';
+const homeDescription = 'Try a free tarot reading, explore your birth chart, and learn witchcraft with Spellful. Join a spiritual community where you can share readings and build your Coven.';
+
+function SpellfulHome() {
   const { session } = useSession();
   const heroRef = useRef<HTMLDivElement>(null);
-  const liveMoon = useLiveMoon();
+  const liveMoon = useHomeMoon();
   const siteUrl = 'https://spellful.com';
 
   const moon = home.moon;
@@ -180,19 +184,19 @@ function PublicHomePage() {
   return (
     <>
       <Helmet>
-        <title>Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals</title>
-        <meta name="description" content="Free witchcraft tools, tarot readings, birth chart calculator, spell library, moon ritual planner, dream journal, and the Spellful Academy — 22 free guided lessons in astrology, tarot, numerology, witchcraft, and more. No ads, no paywalls." />
-        <link rel="canonical" href={siteUrl} />
-        <meta property="og:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
-        <meta property="og:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. No signup, no ads, no app needed." />
+        <title>{homeTitle}</title>
+        <meta name="description" content={homeDescription} />
+        <meta name="robots" content="noindex" />
+        <meta property="og:title" content={homeTitle} />
+        <meta property="og:description" content={homeDescription} />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content={siteUrl} />
+        <meta property="og:url" content={siteUrl + '/command-center'} />
 
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
-        <meta name="twitter:description" content="Free tarot readings, birth chart calculator, spell library, moon ritual planner, and more. No signup, no ads, no app needed." />
+        <meta name="twitter:title" content={homeTitle} />
+        <meta name="twitter:description" content={homeDescription} />
         <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/og-image" />
-        <meta name="twitter:image:alt" content="Spellful — Free Witchcraft Tools, Tarot, Birth Charts &amp; Moon Rituals" />
+        <meta name="twitter:image:alt" content={homeTitle} />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',
           '@graph': [
@@ -201,7 +205,7 @@ function PublicHomePage() {
               '@id': `${siteUrl}/#website`,
               url: siteUrl,
               name: 'Spellful',
-              description: 'Free witchcraft tools — tarot readings, birth charts, spell library, moon rituals, dream journal, and daily cosmic dashboard.',
+              description: homeDescription,
             },
             {
               '@type': 'Organization',
@@ -226,40 +230,15 @@ function PublicHomePage() {
         }).replace(/</g, '\\u003c')}</script>
       </Helmet>
 
-      <main>
+      {!session ? <PublicHome showSeo={false} /> : <main>
 
         {/* ══════════════════════════════════════════════════════════════
-            SIGNED-IN: Command Center shortcut
+            SIGNED-IN: My Altar shortcut
         ══════════════════════════════════════════════════════════════ */}
         {session && (
-          <section className="pt-8 pb-0 px-6" style={{ background: 'hsl(var(--background))' }}>
-            <div className="max-w-6xl mx-auto">
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                className="flex items-center justify-between mb-6"
-              >
-                <div>
-                  <p className="text-xs uppercase mb-1" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.22em' }}>
-                    Welcome back
-                  </p>
-                  <h1 style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)', fontWeight: 400, color: 'hsl(var(--foreground))' }}>
-                    {session.user.name?.split(' ')[0] ?? 'Seeker'}'s Sanctuary
-                  </h1>
-                </div>
-                <Link
-                  to="/dashboard"
-                  className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs transition-all duration-200"
-                  style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.06em' }}
-                >
-                  <Sparkles size={13} />
-                  My Sanctuary
-                </Link>
-              </motion.div>
-              <CommandCenter />
-            </div>
-          </section>
+          <div className="sm:px-6">
+            <CommandCenter key={session.user.id} name={session.user.name} />
+          </div>
         )}
 
         {/* ══════════════════════════════════════════════════════════════
@@ -617,10 +596,6 @@ function PublicHomePage() {
           </section>
         )}
 
-        <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
-          <HomeCovenCard />
-        </div>
-
         {/* ══════════════════════════════════════════════════════════════
             5. WHY JOIN SPELLFUL — guests only
         ══════════════════════════════════════════════════════════════ */}
@@ -673,7 +648,7 @@ function PublicHomePage() {
               >
                 <Lock size={18} style={{ color: 'hsl(var(--muted-foreground))', flexShrink: 0 }} />
                 <p className="text-sm leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
-                  All tools on Spellful are free to explore without an account. Creating a free account unlocks saving, personalization, the community, and your private Grimoire — no credit card, no subscription required.
+                  Some resources are available without an account; other free features require registration. You can read public Community posts as a guest. A free account lets you post, follow members, and save items in your private Grimoire — no credit card, no subscription required.
                 </p>
               </motion.div>
 
@@ -700,6 +675,22 @@ function PublicHomePage() {
             </div>
           </section>
         )}
+
+        <section aria-labelledby="home-community-title" className="px-4 py-8">
+          <div className="mx-auto grid max-w-3xl items-center gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-[9rem_1fr]">
+            <img src="/airo-assets/images/pages/home/community-banner" alt="" loading="lazy" width={240} height={150}
+              className="h-24 w-full rounded-lg object-cover sm:h-full" />
+            <div>
+              <h2 id="home-community-title" className="font-heading text-2xl text-foreground">Connect with the Spellful community</h2>
+              <p className="my-2 text-sm leading-relaxed text-muted-foreground">
+                Browse public posts, follow people you connect with, and share a tarot pull or astrology reading of your own.
+              </p>
+              <Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground">
+                Enter the feed <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </section>
 
         {/* ══════════════════════════════════════════════════════════════
             7. EXPLORE THE CRAFT — all users (editorial cards)
@@ -818,81 +809,9 @@ function PublicHomePage() {
                 ))}
               </div>
             </ContentListContext>
-          </div>
-        </section>
-
-        {/* ══════════════════════════════════════════════════════════════
-            8. SPELLFUL PLUS — all users
-        ══════════════════════════════════════════════════════════════ */}
-        <section className="py-xxl px-6 relative overflow-hidden" style={{ background: 'hsl(var(--card))' }}>
-          {/* Ambient glow */}
-          <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-            <div className="absolute top-1/2 left-1/4 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full" style={{ background: 'hsl(var(--primary) / 0.07)', filter: 'blur(90px)' }} />
-            <div className="absolute top-1/2 right-1/4 translate-x-1/2 -translate-y-1/2 w-64 h-64 rounded-full" style={{ background: 'hsl(var(--accent) / 0.06)', filter: 'blur(80px)' }} />
-          </div>
-          <div className="relative max-w-5xl mx-auto">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.7 }}
-              className="text-center mb-12"
-            >
-              <p className="text-xs font-semibold mb-3" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.18em' }}>
-                SPELLFUL PLUS
-              </p>
-              <h2 className="mb-4" style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 400, color: 'hsl(var(--foreground))', lineHeight: 1.15 }}>
-                Deepen your practice
-              </h2>
-              <p className="text-sm leading-relaxed mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300, maxWidth: '36rem' }}>
-                Spellful is free forever. Plus unlocks advanced tools for practitioners who want to go deeper — exclusive themes, expanded rituals, and a Supporter badge to show your commitment to the community.
-              </p>
-            </motion.div>
-
-            {/* Benefit tiles */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-12">
-              {[
-                { icon: '✦', title: 'Practice Studio', desc: 'A customizable personal practice home with rearrangeable widgets — tarot, moon phase, journal, and routines your way.' },
-                { icon: '🎨', title: 'Celestial Themes', desc: 'Additional celestial color palettes and alternate dashboard layouts to make Spellful feel uniquely yours.' },
-                { icon: '📅', title: 'Routine Builder Pro', desc: 'Unlimited custom practice routines, flexible reminder schedules, and saved templates.' },
-                { icon: '✦', title: 'Supporter Badge', desc: 'An optional celestial emblem you can choose to display on your profile — showing your support for free spiritual education.' },
-              ].map((tile, i) => (
-                <motion.div
-                  key={tile.title}
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: i * 0.1 }}
-                  className="rounded-2xl p-6 flex flex-col gap-3"
-                  style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}
-                >
-                  <span className="text-2xl leading-none" aria-hidden="true">{tile.icon}</span>
-                  <p style={{ fontFamily: 'var(--font-heading)', fontSize: '1.1rem', fontWeight: 400, color: 'hsl(var(--foreground))' }}>{tile.title}</p>
-                  <p className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>{tile.desc}</p>
-                </motion.div>
-              ))}
-            </div>
-
-            {/* CTA */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6 }}
-              className="text-center"
-            >
-              <Link
-                to="/plus"
-                className="inline-flex items-center gap-2 px-10 py-4 rounded-full text-sm font-medium transition-all duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.06em' }}
-              >
-                <Star size={15} />
-                Explore Spellful Plus
-              </Link>
-              <p className="mt-4 text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                Available in the Spellful iOS app · Free tools stay free forever
-              </p>
-            </motion.div>
+            <PlusNote className="mx-auto mt-8 max-w-prose text-center">
+              A membership in <PlusLink /> helps keep Spellful’s tarot readings and Academy lessons free.
+            </PlusNote>
           </div>
         </section>
 
@@ -917,7 +836,7 @@ function PublicHomePage() {
                 Your magic begins here.
               </h2>
               <p className="text-sm leading-relaxed mb-10 mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300, maxWidth: '32rem' }}>
-                Join thousands of witches, pagans, and seekers who have made Spellful their sacred digital home. Free forever.
+                Join witches, pagans, and seekers who are building their sacred digital home. Free forever.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <Link
@@ -943,7 +862,7 @@ function PublicHomePage() {
           </section>
         )}
 
-      </main>
+      </main>}
     </>
   );
 }

@@ -1,3 +1,6 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
+import { OWL_NAME } from '@/lib/owl-identity';
+import { OwlInbox } from '@/components/admin/OwlInbox';
 /**
  * /admin/command-center — Owner Command Center
  * 9-tab unified control panel. Owner-only (platform_role = 'owner').
@@ -52,6 +55,7 @@ const TABS = [
   { id: 'dashboard',     label: 'Dashboard',       icon: LayoutDashboard },
   { id: 'members',       label: 'Members',          icon: Users },
   { id: 'community',     label: 'Community',        icon: MessageSquare },
+  { id: 'owl',           label: `${OWL_NAME} support`, icon: HelpCircle },
   { id: 'messaging',     label: 'Messaging',        icon: Mail },
   { id: 'monetization',  label: 'Monetization',     icon: CreditCard },
   { id: 'email',         label: 'Email Marketing',  icon: TrendingUp },
@@ -596,7 +600,7 @@ function MembersTab() {
             {/* Avatar */}
             <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden" style={{ background: 'hsl(var(--muted))' }}>
               {m.image
-                ? <img src={m.image} alt="" className="w-full h-full object-cover" />
+                ? <img src={uploadedMediaUrl(m.image)} alt="" className="w-full h-full object-cover" />
                 : <span className="text-xs font-bold" style={{ color: 'hsl(var(--muted-foreground))' }}>{(m.name ?? m.username ?? '?')[0]?.toUpperCase()}</span>
               }
             </div>
@@ -1007,6 +1011,7 @@ interface MsgReport {
   convP1Username: string | null;
   convP2Username: string | null;
   totalReportsOnUser: number;
+  activeRestriction: boolean;
 }
 
 interface MsgReportsResponse { reports: MsgReport[]; hasMore: boolean; total: number; }
@@ -1077,6 +1082,8 @@ function MessagingTab() {
 
   async function resolveReport(id: number, action: string) {
     setActionMsg(null);
+    if (action === 'restrict' && !window.confirm('Prevent this member from sending messages until a moderator lifts this restriction?')) return;
+    try {
     const res = await fetch(`/api/admin/messaging/reports/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -1084,32 +1091,36 @@ function MessagingTab() {
     });
     const json = await res.json() as { error?: string };
     if (json.error) { setActionMsg(`Error: ${json.error}`); return; }
-    setActionMsg(`Report #${id} marked as ${action}`);
+    if (!res.ok || !(json as {ok?:boolean}).ok) throw new Error();
+    setActionMsg(action === 'warn' ? 'Warning sent' : action === 'restrict' ? 'Messaging restricted' : action === 'lift' ? 'Restriction lifted' : 'Report reviewed');
     load('reports', offset);
+    } catch { setActionMsg('Error saving the decision. Refresh to check its status.'); }
   }
 
   async function saveConfig() {
     if (!Object.keys(configDraft).length) return;
     setConfigSaving(true);
     setActionMsg(null);
+    try {
     const res = await fetch('/api/admin/messaging/config', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(configDraft),
     });
     const json = await res.json() as { error?: string; config?: MsgConfig };
-    setConfigSaving(false);
+    if (!res.ok || !json.config) throw new Error();
     if (json.error) { setActionMsg(`Error: ${json.error}`); return; }
     setConfig(json.config ?? null);
     setConfigDraft({});
     setActionMsg('Configuration saved');
+    } catch { setActionMsg('Error saving messaging settings. Please retry.'); } finally { setConfigSaving(false); }
   }
 
 
   const VIEWS: { id: MessagingView; label: string }[] = [
     { id: 'analytics', label: 'Analytics' },
-    { id: 'threads',   label: `Threads${threadsData ? ` (${threadsData.total.toLocaleString()})` : ''}` },
-    { id: 'requests',  label: `Requests${reqData ? ` (${reqData.total})` : ''}` },
+    ...(isOwnerActor ? [{ id: 'threads' as const,   label: `Threads${threadsData ? ` (${threadsData.total.toLocaleString()})` : ''}` },
+    { id: 'requests' as const,  label: `Requests${reqData ? ` (${reqData.total})` : ''}` }] : []),
     { id: 'reports',   label: `Reports${reports ? ` (${reports.total})` : ''}` },
     { id: 'config',    label: 'Config' },
   ];
@@ -1147,7 +1158,7 @@ function MessagingTab() {
       {/* E2E notice */}
       <div className="flex items-start gap-2 px-3 py-2 rounded-lg text-xs" style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))', fontFamily: 'var(--font-sans)' }}>
         <Shield className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: 'hsl(var(--accent))' }} />
-        <span>DMs are end-to-end encrypted — only metadata is visible. Group messages are plaintext and visible to moderators reviewing reports.</span>
+        <span>Private text is encrypted. Reports contain the reason and any details the reporter added. Shared cards, system notices and group messages are readable by Spellful.</span>
       </div>
 
       {/* Action / error feedback */}
@@ -1380,7 +1391,7 @@ function MessagingTab() {
                     Report #{r.id} — <span style={{ color: 'hsl(var(--destructive))' }}>{r.reason.replace(/_/g, ' ')}</span>
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                    @{r.reporterUsername ?? '?'} reported @{r.reportedUsername ?? '?'}
+                    {r.reason === 'active_restriction' ? 'Original report removed. Restricted account' : '@' + (r.reporterUsername ?? '?') + ' reported'} @{r.reportedUsername ?? '?'}
                     {r.totalReportsOnUser > 1 && (
                       <span className="ml-1.5 font-semibold" style={{ color: 'hsl(var(--warning))' }}>
                         ({r.totalReportsOnUser} total reports on this user)
@@ -1392,10 +1403,10 @@ function MessagingTab() {
                       "{r.details}"
                     </p>
                   )}
-                  <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
+                  {r.conversationId != null && <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                     Conversation #{r.conversationId} · @{r.convP1Username ?? '?'} ↔ @{r.convP2Username ?? '?'}
                     {' · '}{new Date(r.createdAt).toLocaleDateString()}
-                  </p>
+                  </p>}
                   {r.reviewedAt && (
                     <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                       Reviewed by @{r.reviewerUsername ?? '?'} on {new Date(r.reviewedAt).toLocaleDateString()}
@@ -1414,6 +1425,9 @@ function MessagingTab() {
                   {r.status}
                 </Badge>
               </div>
+              {r.activeRestriction && (
+                <Button size="sm" variant="outline" onClick={() => void resolveReport(r.id, 'lift')}>Lift messaging restriction</Button>
+              )}
               {r.status === 'pending' && (
                 <div className="flex items-center gap-2 pt-1 flex-wrap">
                   <Button size="sm" variant="outline" className="text-xs h-7 px-2 gap-1" style={{ color: 'hsl(var(--success))', borderColor: 'hsl(var(--success) / 0.4)' }} onClick={() => void resolveReport(r.id, 'resolve')}>
@@ -1423,7 +1437,7 @@ function MessagingTab() {
                     <AlertTriangle className="w-3 h-3" />Warn user
                   </Button>
                   <Button size="sm" variant="outline" className="text-xs h-7 px-2 gap-1" style={{ color: 'hsl(var(--destructive))', borderColor: 'hsl(var(--destructive) / 0.4)' }} onClick={() => void resolveReport(r.id, 'restrict')}>
-                    <XCircle className="w-3 h-3" />Restrict
+                    <XCircle className="w-3 h-3" />Restrict messaging
                   </Button>
                   <Button size="sm" variant="ghost" className="text-xs h-7 px-2" style={{ color: 'hsl(var(--muted-foreground))' }} onClick={() => void resolveReport(r.id, 'dismiss')}>
                     Dismiss
@@ -2733,6 +2747,7 @@ function HelpTab() {
 type EmailDays = 7 | 30 | 90;
 
 interface EmailKpis {
+  unconfirmed: number;
   total: number; sent: number; failed: number; skipped: number;
   uniqueRecipients: number; deliveryRate: number | null;
 }
@@ -2751,8 +2766,15 @@ interface EmailScheduler {
 interface EmailMarketingData {
   days: number; since: string;
   scheduler: EmailScheduler | null;
+  growth?: {
+    cohortDays: number;
+    weeklyEngaged: number;
+    previousWeek: number;
+    cohorts: { occasion: string | null; eligible: number; engaged: number }[];
+  } | null;
   kpis: EmailKpis;
   occasions: EmailOccasion[];
+  variants?: { occasion: string; variant: string; sent: number; failed: number; acceptanceRate: number | null }[];
   trend: EmailTrendDay[];
   consent: { categories: EmailConsentCat[]; totalWithAnyConsent: number; totalAllOptedIn: number; };
 }
@@ -2763,13 +2785,19 @@ const OCCASION_LABELS: Record<string, string> = {
   full_moon: 'Full Moon',
   sabbat: 'Sabbat / Seasonal',
   re_engagement: 'Re-engagement',
+  community_check_in: 'Coven conversation invitation',
+  weekly_digest: 'Weekly Coven Digest',
   discovery: 'Feature Discovery',
+  onboarding_practice: 'New Member — First Practice',
+  onboarding_coven: 'New Member — Find Your Coven',
+  anniversary: 'Membership Anniversary',
 };
 
 const CONSENT_LABELS: Record<string, string> = {
   birthday: 'Birthday Wishes',
   moon_seasonal: 'Moon & Seasonal',
-  community: 'Community & Events',
+  community: 'Coven Conversations',
+  weekly_digest: 'Weekly Coven Digest',
   discovery: 'Feature Tips',
   plus_offers: 'Spellful Plus Offers',
 };
@@ -2786,7 +2814,7 @@ function EmailMarketingTab() {
   const load = useCallback(async (d: EmailDays) => {
     setLoading(true); setError('');
     try {
-      const r = await fetch(`/api/admin/command-center/email-marketing?days=${d}`);
+      const r = await fetch(`/api/admin/command-center/email-marketing?days=${d}&growth=1`);
       if (!r.ok) throw new Error(await r.text());
       setData(await r.json() as EmailMarketingData);
     } catch {
@@ -2801,22 +2829,24 @@ function EmailMarketingTab() {
     if (!data?.scheduler) return;
     setPauseLoading(true);
     try {
-      await fetch('/api/moments/status', {
+      const response = await fetch('/api/moments/status', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ paused: !data.scheduler.paused }),
       });
+      if (!response.ok) throw new Error();
       await load(days);
-    } catch { /* non-fatal */ }
+    } catch { setError('Could not change the scheduler status.'); }
     setPauseLoading(false);
   }
 
   async function runNow() {
     setRunLoading(true);
     try {
-      await fetch('/api/moments/run', { method: 'POST' });
+      const response = await fetch('/api/moments/run', { method: 'POST' });
       await load(days);
-    } catch { /* non-fatal */ }
+      if (!response.ok) setError('The scheduler reported an error. Check the latest run below.');
+    } catch { setError('Could not reach the scheduler.'); }
     setRunLoading(false);
   }
 
@@ -2824,6 +2854,12 @@ function EmailMarketingTab() {
   const labelStyle = { color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: '0.75rem', textTransform: 'uppercase' as const, letterSpacing: '0.05em' } as const;
   const valueStyle = { color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)', fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.1 } as const;
   const subStyle = { color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: '0.75rem' } as const;
+
+  const scheduler = data?.scheduler;
+  const schedulerStatus = !scheduler?.lastRunAt ? 'Awaiting first run'
+    : scheduler.lastRunErrorDetail || scheduler.lastRunErrorCount > 0 ? 'Error'
+    : Date.now() - Date.parse(scheduler.lastRunAt) > 45 * 60_000 ? 'Overdue' : 'Healthy';
+  const statusLabel = scheduler?.paused ? 'Paused' : schedulerStatus;
 
   const sortedOccasions = data ? [...data.occasions].sort((a, b) => {
     if (sortCol === 'deliveryRate') return (b.deliveryRate ?? -1) - (a.deliveryRate ?? -1);
@@ -2839,7 +2875,7 @@ function EmailMarketingTab() {
           <h2 className="text-xl font-bold" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}>
             Email Marketing Analytics
           </h2>
-          <p style={subStyle}>Spellful Moments lifecycle emails — real data only</p>
+          <p style={subStyle}>Spellful Moments and community participation</p>
         </div>
         <div className="flex items-center gap-2">
           {([7, 30, 90] as EmailDays[]).map(d => (
@@ -2876,8 +2912,38 @@ function EmailMarketingTab() {
         </div>
       )}
 
-      {!loading && !error && data && (
+      {!loading && data && (
         <>
+          {data.growth ? (
+            <section aria-label="Community growth" style={cardStyle}>
+              <h3 style={labelStyle}>Weekly engaged members</h3>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 my-1">
+                <strong style={valueStyle}>{data.growth.weeklyEngaged.toLocaleString()}</strong>
+                <span style={subStyle}>Last 7 days · {data.growth.previousWeek.toLocaleString()} the week before</span>
+              </div>
+              <p style={subStyle}>Each member counts once for posting, replying or starting a follow that is still active.</p>
+
+              <h3 className="mt-5 mb-1" style={labelStyle}>Participation within seven days</h3>
+              <p style={subStyle}>
+                Signups and provider acceptances during the {data.growth.cohortDays} days ending a week ago.
+                Each campaign counts a member once, from their latest eligible email. Activity may have happened independently of email.
+              </p>
+              {data.growth.cohorts.map(row => (
+                <div key={row.occasion ?? 'signup'} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                  style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                  <span>{row.occasion ? OCCASION_LABELS[row.occasion] ?? row.occasion : 'All new members'}</span>
+                  <div className="flex items-baseline gap-3 tabular-nums">
+                    <span style={subStyle}>{row.engaged.toLocaleString()} of {row.eligible.toLocaleString()}</span>
+                    <strong>{(100 * row.engaged / row.eligible).toFixed(1)}%</strong>
+                  </div>
+                </div>
+              ))}
+              <p className="mt-2" style={subStyle}>Results appear once a group has at least five members with a full week of follow-up.</p>
+            </section>
+          ) : data.growth === null && (
+            <p role="status" style={subStyle}>Community growth metrics are temporarily unavailable.</p>
+          )}
+
           {/* Scheduler status card */}
           <div style={cardStyle}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -2886,22 +2952,11 @@ function EmailMarketingTab() {
                 <div className="flex items-center gap-2 mt-1">
                   <span className="inline-block w-2.5 h-2.5 rounded-full"
                     style={{
-                      background: !data.scheduler
-                        ? 'hsl(var(--muted-foreground))'
-                        : data.scheduler.paused
-                          ? 'hsl(var(--warning))'
-                          : (data.scheduler.consecutiveFailDays > 0 || data.scheduler.lastRunErrorDetail)
-                            ? 'hsl(var(--destructive))'
-                            : 'hsl(var(--success))',
+                      background: statusLabel === 'Healthy' ? 'hsl(var(--success))'
+                        : statusLabel === 'Error' ? 'hsl(var(--destructive))' : 'hsl(var(--warning))',
                     }} />
                   <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
-                    {!data.scheduler
-                      ? 'No state yet'
-                      : data.scheduler.paused
-                        ? 'Paused'
-                        : (data.scheduler.consecutiveFailDays > 0 || data.scheduler.lastRunErrorDetail)
-                          ? 'Error'
-                          : 'Healthy'}
+                    {statusLabel}
                   </span>
                 </div>
                 {data.scheduler && (
@@ -2941,12 +2996,13 @@ function EmailMarketingTab() {
           {/* KPI cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Total Sends', value: data.kpis.total.toLocaleString(), sub: `last ${days} days` },
-              { label: 'Delivered', value: data.kpis.sent.toLocaleString(), sub: 'status = sent' },
+              { label: 'Campaign records', value: data.kpis.total.toLocaleString(), sub: `last ${days} days` },
+              { label: 'Accepted by email provider', value: data.kpis.sent.toLocaleString(), sub: 'Gateway receipt recorded' },
               { label: 'Failed', value: data.kpis.failed.toLocaleString(), sub: 'status = failed', warn: data.kpis.failed > 0 },
-              { label: 'Skipped', value: data.kpis.skipped.toLocaleString(), sub: 'dedup / no consent' },
-              { label: 'Unique Recipients', value: data.kpis.uniqueRecipients.toLocaleString(), sub: 'deduplicated' },
-              { label: 'Delivery Rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ total', note: 'Provider-accepted; not confirmed inbox delivery' },
+              { label: 'Skipped', value: data.kpis.skipped.toLocaleString(), sub: 'Logged skips' },
+              { label: 'Unique recipients', value: data.kpis.uniqueRecipients.toLocaleString(), sub: 'Provider accepted at least once' },
+              { label: 'Unconfirmed', value: (data.kpis.unconfirmed ?? 0).toLocaleString(), sub: 'Missing gateway acknowledgement', warn: data.kpis.unconfirmed > 0 },
+              { label: 'Acceptance rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ (sent + failed)', note: 'Based on gateway receipts' },
             ].map(k => (
               <div key={k.label} style={cardStyle}>
                 <p style={labelStyle}>{k.label}</p>
@@ -2961,7 +3017,7 @@ function EmailMarketingTab() {
           {data.kpis.total === 0 && (
             <div className="p-4 rounded-xl text-center" style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
               <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                No Moments emails have been sent in the last {days} days. The scheduler runs daily — check back after the first run.
+                There are no Moments campaign records for the last {days} days.
               </p>
             </div>
           )}
@@ -3016,8 +3072,28 @@ function EmailMarketingTab() {
                 </table>
               </div>
               <p style={{ ...subStyle, marginTop: '0.75rem', fontStyle: 'italic' }}>
-                Delivery rate = sent ÷ total attempts. Does not confirm inbox delivery or open tracking.
+                Acceptance rate uses sent ÷ (sent + failed). It does not confirm inbox delivery or engagement.
               </p>
+              {(data.variants?.length ?? 0) > 0 && (
+                <div className="mt-5 overflow-x-auto">
+                  <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Creative variant outcomes</p>
+                  <table className="w-full text-sm" style={{ fontFamily: 'var(--font-sans)', borderCollapse: 'collapse' }}>
+                    <thead><tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                      {['Campaign', 'Variant', 'Accepted', 'Failed', 'Acceptance'].map(label => <th key={label} className="py-2 px-2 text-left" style={subStyle}>{label}</th>)}
+                    </tr></thead>
+                    <tbody>{data.variants?.map(v => (
+                      <tr key={v.occasion + ':' + v.variant} style={{ borderBottom: '1px solid hsl(var(--border)/0.5)' }}>
+                        <td className="py-2 px-2">{OCCASION_LABELS[v.occasion] ?? v.occasion}</td>
+                        <td className="py-2 px-2">{v.variant.toUpperCase()}</td>
+                        <td className="py-2 px-2">{v.sent.toLocaleString()}</td>
+                        <td className="py-2 px-2">{v.failed.toLocaleString()}</td>
+                        <td className="py-2 px-2">{v.acceptanceRate === null ? '—' : v.acceptanceRate + '%'}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                  <p style={{ ...subStyle, marginTop: '0.5rem' }}>Operational results only. Do not infer a winning creative from send counts; retention and opt-out outcomes require a separately designed experiment.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -3060,7 +3136,7 @@ function EmailMarketingTab() {
                 <p style={subStyle}>members with ≥1 category</p>
               </div>
               <div>
-                <p style={labelStyle}>All 5 categories opted in</p>
+                <p style={labelStyle}>All categories opted in</p>
                 <p style={valueStyle}>{data.consent.totalAllOptedIn.toLocaleString()}</p>
                 <p style={subStyle}>fully consented members</p>
               </div>
@@ -3076,7 +3152,7 @@ function EmailMarketingTab() {
                         <span style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)', fontSize: '0.8rem' }}>
                           {CONSENT_LABELS[c.category] ?? c.category}
                         </span>
-                        <span style={subStyle}>{c.optedIn.toLocaleString()} opted in ({pct}%)</span>
+                        <span style={subStyle}>{total ? `${c.optedIn.toLocaleString()} of ${total.toLocaleString()} preferences opted in (${pct}%)` : 'No choices recorded'}</span>
                       </div>
                       <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'hsl(var(--muted))' }}>
                         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'hsl(var(--primary))' }} />
@@ -3321,6 +3397,7 @@ export default function CommandCenterPage() {
     switch (activeTab) {
       case 'dashboard':    return <DashboardTab />;
       case 'integrations': return <IntegrationsTab />;
+      case 'owl':          return <OwlInbox />;
       case 'help':         return <HelpTab />;
       case 'members':
         return <MembersTab />;

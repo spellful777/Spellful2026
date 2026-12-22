@@ -240,12 +240,15 @@ function obliquity(jd: number): number {
 }
 
 // Ascendant calculation
-function calcAscendant(jd: number, lat: number, lon: number): number {
+export function calcAscendant(jd: number, lat: number, lon: number): number {
   const lst = toRad(localSiderealTime(jd, lon));
   const eps = toRad(obliquity(jd));
   const latR = toRad(lat);
   const asc = Math.atan2(Math.cos(lst), -(Math.sin(lst) * Math.cos(eps) + Math.tan(latR) * Math.sin(eps)));
-  return norm360(toDeg(asc));
+  // Beyond a polar circle this intersection can be on the western horizon.
+  // Project its equatorial direction onto local east to select the rising point.
+  const east = -Math.sin(lst) * Math.cos(asc) + Math.cos(lst) * Math.sin(asc) * Math.cos(eps);
+  return norm360(toDeg(asc) + (east < 0 ? 180 : 0));
 }
 
 // Midheaven (MC)
@@ -282,7 +285,7 @@ function getHouseForPlanet(lon: number, houses: number[]): number {
   return 1;
 }
 
-function toLonPosition(lon: number, retro: boolean): PlanetPosition {
+export function toLonPosition(lon: number, retro: boolean): PlanetPosition {
   const signIndex = Math.floor(lon / 30);
   const degInSign = lon - signIndex * 30;
   return {

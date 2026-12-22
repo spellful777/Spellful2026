@@ -1,5 +1,8 @@
+import { feel } from '@/lib/sensory';
+import { folkloreEntries, folklorePath } from '@/lib/folklore-data';
 import { useState, useRef } from 'react';
-import { Link, useNavigate, useSearchParams, useLocation } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams, useLocation } from 'react-router';
+import { PUBLIC_COMPOSE } from '@/lib/community-navigation';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -14,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
+import { sparkBodyHtml } from '@/lib/sparks';
 import { renderSharedReading, sharedReadingSchema } from '@/lib/shared-reading';
 import { community_new } from 'virtual:content';
 
@@ -245,7 +249,15 @@ function PostPreview({
 
 export default function NewPostPage() {
   const [params] = useSearchParams();
-  return params.get('kind') === 'spark' ? <SparkComposer /> : <DiscussionComposer />;
+  const location = useLocation();
+  const discussion = params.get('kind') === 'discussion' || params.has('category') ||
+    params.has('followUp') || params.has('folklore') || location.state?.handoff || location.state?.reading ||
+    (params.has('quote') && params.get('kind') !== 'spark');
+  if (discussion) return <DiscussionComposer />;
+  // Preserve explicit forum, quote and reading destinations. Generic compose
+  // links now open a modal above the Public feed, including older bookmarks.
+  if (!['forum', 'quote', 'quoteReply', 'reading'].some(key => params.has(key))) return <Navigate replace to={PUBLIC_COMPOSE} />;
+  return <SparkComposer key={location.key} />;
 }
 
 function DiscussionComposer() {
@@ -262,6 +274,7 @@ function DiscussionComposer() {
   const { categories, loading: catsLoading } = useCommunityCategories();
 
   const location = useLocation();
+  const folklore = folkloreEntries.find(entry => entry.slug === params.get('folklore'));
   const initialReading = sharedReadingSchema.safeParse(location.state?.reading);
   const [reading, setReading] = useState(() => initialReading.success ? initialReading.data : null);
   const [selectedCards, setSelectedCards] = useState<number[]>(() => reading?.cards.map(card => card.displayOrder) ?? []);
@@ -270,12 +283,13 @@ function DiscussionComposer() {
 
   // Form state
   const [postType, setPostType] = useState<PostType>('discussion');
-  const [categoryId, setCategoryId] = useState<number | ''>('');
-  const [title, setTitle] = useState(reading ? 'My tarot reading' : '');
-  const [body, setBody] = useState(() => typeof location.state?.discussionBody === 'string' ? location.state.discussionBody : '');
-  const [tags, setTags] = useState('');
+  const [categoryId, setCategoryId] = useState<number | ''>(() => Number(params.get('category')) || '');
+  const [title, setTitle] = useState(reading ? 'My tarot reading' : folklore ? folklore.title : '');
+  const [body, setBody] = useState(() => typeof location.state?.discussionBody === 'string' ? location.state.discussionBody : folklore ? 'I found this story in the Spellful Folklore Library: https://spellful.com' + folklorePath(folklore.slug) : '');
+  const [tags, setTags] = useState(folklore ? 'folklore, mythology' : '');
   const [imageUrl, setImageUrl] = useState(() => typeof location.state?.discussionImage === 'string' ? location.state.discussionImage : '');
-  const [audience, setAudience] = useState<'public' | 'coven'>('public');
+  const [audience, setAudience] = useState<'public' | 'coven'>(location.state?.discussionAudience === 'coven' ? 'coven' : 'public');
+  function returnToDraft(event: React.MouseEvent) { if (location.state?.handoff && window.history.state?.idx > 0) { event.preventDefault(); navigate(-1); } }
   const [showPoll, setShowPoll] = useState(false);
   const [poll, setPoll] = useState<PollDraft>({ question: '', choices: ['', ''], closesAt: '' });
   const [showPreview, setShowPreview] = useState(false);
@@ -284,7 +298,7 @@ function DiscussionComposer() {
   const formRef = useRef<HTMLFormElement>(null);
 
   if (!isPending && !session) {
-    navigate(`/login?redirect=${encodeURIComponent(quotedPostId ? `/community/new?quote=${quotedPostId}` : '/community/new')}`);
+    navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`);
     return null;
   }
 
@@ -303,7 +317,7 @@ function DiscussionComposer() {
     if (title.trim().length < 5) return community_new.errors.titleTooShort;
     if (!reading) {
       if (!body.trim()) return community_new.errors.bodyRequired;
-      if (body.trim().length < 20) return community_new.errors.bodyTooShort;
+      // Forum discussions can also be short.
     }
     if (showPoll) {
       if (!poll.question.trim()) return community_new.errors.pollQuestion;
@@ -324,7 +338,7 @@ function DiscussionComposer() {
       categoryId: Number(categoryId),
       type: postType,
       title: title.trim(),
-      body: body.trim(),
+      body: location.state?.handoff ? sparkBodyHtml(body) : body.trim(),
       tags,
       audience,
       quotedPostId,
@@ -350,8 +364,10 @@ function DiscussionComposer() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(dataToSend),
       });
-      const data = await res.json().catch(() => ({})) as { id?: number; error?: string };
+      const data = await res.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean };
+      if (res.ok && data.privateReport) { navigate('/community/notifications'); return; }
       if (!res.ok || !data.id) throw new Error(data.error ?? community_new.errors.generic);
+      feel('post');
       navigate(followUpPostId ? `${destination}#reply-${data.id}` : `/community/post/${data.id}`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : community_new.errors.generic);
@@ -373,13 +389,14 @@ function DiscussionComposer() {
         <div className="border-b border-border bg-[hsl(var(--card-deep))]">
           <div className="max-w-2xl mx-auto px-4 py-6">
             <Link
-              to={destination}
+              to={destination} onClick={returnToDraft}
               className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> {community_new.backLabel}
             </Link>
             <h1 className="font-heading text-2xl md:text-3xl text-foreground">{followUpPostId ? 'Post a reading follow-up' : community_new.pageTitle}</h1>
             <p className="text-sm text-muted-foreground mt-1">{community_new.pageSubtitle}</p>
+            {location.state?.attachmentNote && <p role="status">{location.state.attachmentNote}</p>}
           </div>
         </div>
 
@@ -652,7 +669,7 @@ function DiscussionComposer() {
                     <Sparkles className="size-4" />
                     {submitting ? community_new.submittingLabel : followUpPostId ? 'Post follow-up' : community_new.submitLabel}
                   </Button>
-                  <Link to={destination}>
+                  <Link to={destination} onClick={returnToDraft}>
                     <Button type="button" variant="ghost" className="text-muted-foreground">
                       {community_new.cancelLabel}
                     </Button>

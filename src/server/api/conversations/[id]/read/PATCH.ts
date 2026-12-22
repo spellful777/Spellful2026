@@ -1,44 +1,36 @@
-/**
- * PATCH /api/conversations/:id/read
- * Marks all unread messages from the other participant as read (readAt = NOW()).
- * Called when the recipient opens a thread.
- */
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
-import { conversations } from '@/server/db/schema.js';
-import { eq, sql } from 'drizzle-orm';
+import { messages } from '@/server/db/schema.js';
+import { sql } from 'drizzle-orm';
 import { fanoutToUser } from '@/server/lib/sse-registry.js';
+import { threadAccess, validMessage, notHidden } from '@/server/lib/dm-access.js';
 
+/** Only an explicit acknowledgement from a rendered, focused thread advances read state. */
 export default async function handler(req: Request<{ id: string }>, res: Response) {
-  const session = await getAuthSession(req);
-  if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
-  const myId = session.user.id;
-  const convId = parseInt(req.params.id);
-  if (isNaN(convId)) return res.status(400).json({ error: 'Invalid id' });
-
-  const [conv] = await db.select().from(conversations).where(eq(conversations.id, convId)).limit(1);
-  if (!conv) return res.status(404).json({ error: 'Not found' });
-  if (conv.participant1Id !== myId && conv.participant2Id !== myId) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-
-  await db.execute(sql`
-    UPDATE messages
-    SET read_at = NOW()
-    WHERE conversation_id = ${convId}
-      AND sender_id != ${myId}
-      AND read_at IS NULL
+  const me = (await getAuthSession(req))?.user?.id;
+  if (!me) return res.status(401).json({ error: 'Unauthorized' });
+  const id = Number(req.params.id);
+  const through = req.body?.throughId;
+  if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(through) || through <= 0)
+    return res.status(400).json({ error: 'A visible message is required.' });
+  const ctx = await threadAccess(me, id);
+  if ('error' in ctx) return res.status(ctx.status).json({ error: ctx.error });
+  const [target] = await db.select({ id: messages.id }).from(messages)
+    .where(validMessage(me, id, ctx.cutoff, through)).limit(1);
+  if (!target) return res.status(404).json({ error: 'Message unavailable' });
+  const [changed] = await db.execute(sql`
+    UPDATE messages SET read_at = NOW(), delivered_at = COALESCE(delivered_at, NOW()),
+      receipt_at = ${ctx.sendReceipts ? sql`NOW()` : sql`NULL`}
+    WHERE conversation_id = ${id} AND sender_id = ${ctx.peer}
+      AND id > ${ctx.cutoff} AND id <= ${through}
+      AND status = 'sent' AND read_at IS NULL AND deleted_at IS NULL AND ${notHidden(me)}
   `);
-
-  // SSE fanout — notify the other participant their messages were read
-  const otherId = conv.participant1Id === myId ? conv.participant2Id : conv.participant1Id;
-  if (otherId) {
-    fanoutToUser(otherId, {
-      type: 'read_receipt',
-      payload: { conversationId: convId, readBy: myId },
+  if (changed.affectedRows > 0) {
+    fanoutToUser(me, { type: 'unread_count', payload: { conversationId: id } });
+    if (ctx.sendReceipts) fanoutToUser(ctx.peer, {
+      type: 'read_receipt', payload: { conversationId: id, readBy: me },
     });
   }
-
-  res.json({ ok: true });
+  res.json({ ok: true, throughId: through });
 }

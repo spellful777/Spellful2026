@@ -1,16 +1,20 @@
 import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * MessagingBell — glass-style inbox notification widget for the header.
- * Shows unread count badge, pulsing online dot, and a dropdown of recent conversations.
+ * Uses the shared unread count and only fetches recent conversations on open.
  * Messages are E2E encrypted so previews show sender name only.
  */
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '@/lib/auth/auth-client';
+import { useNotificationCounts } from '@/hooks/useNotificationCounts';
+import { inboxTotal } from '@/lib/notification-state';
 import { Link } from 'react-router';
 import { Mail, MessageCircle, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface ConvSummary {
-  id: string;
+  id: number;
   updatedAt: string;
   otherUser: { id: string; name: string | null; image: string | null; username: string | null } | null;
   unreadCount: number;
@@ -49,82 +53,60 @@ function Avatar({ user }: { user: ConvSummary['otherUser'] }) {
 
 export default function MessagingBell() {
   const [open, setOpen] = useState(false);
-  const [convs, setConvs] = useState<ConvSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [, setPrevTotal] = useState(0);
-  const [newAlert, setNewAlert] = useState(false);
+  const userId = useSession().session?.user.id;
+  const { counts } = useNotificationCounts();
+  const totalUnread = inboxTotal(counts);
   const ref = useRef<HTMLDivElement>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const totalUnread = convs.reduce((s, c) => s + c.unreadCount, 0);
-
-  const fetchConvs = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const r = await fetch('/api/conversations');
-      if (!r.ok) return;
-      const raw = await r.json() as { conversations?: ConvSummary[] } | ConvSummary[];
-      const data: ConvSummary[] = Array.isArray(raw) ? raw : (raw.conversations ?? []);
-      setConvs(data);
-      const newTotal = data.reduce((s, c) => s + c.unreadCount, 0);
-      setPrevTotal((prev) => {
-        if (newTotal > prev && prev > 0) setNewAlert(true);
-        return newTotal;
-      });
-    } catch {
-      // silent fail
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, []);
-
-  // Initial load + poll every 30s
-  useEffect(() => {
-    fetchConvs();
-    pollRef.current = setInterval(() => fetchConvs(true), 30000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [fetchConvs]);
-
-  // Clear new-alert after 4s
-  useEffect(() => {
-    if (!newAlert) return;
-    const t = setTimeout(() => setNewAlert(false), 4000);
-    return () => clearTimeout(t);
-  }, [newAlert]);
+  const query = useQuery({
+    queryKey: ['inbox-preview', userId],
+    enabled: open && !!userId,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    queryFn: async ({ signal }) => {
+      const r = await fetch('/api/conversations?limit=5', { credentials: 'include', cache: 'no-store', signal });
+      if (!r.ok) throw new Error('Could not load conversations');
+      const raw = await r.json() as { conversations: ConvSummary[] };
+      return raw.conversations;
+    },
+  });
+  const recentConvs = query.data ?? [];
+  const loading = query.isFetching;
+  useEffect(() => { setOpen(false); }, [userId]);
 
   // Close on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    if (!open) return;
+    const exit = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        ref.current?.querySelector('button')?.focus();
+      }
+    };
     document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  // Refresh on open
-  const handleOpen = () => {
-    setOpen((v) => !v);
-    setNewAlert(false);
-    fetchConvs();
-  };
-
-  const recentConvs = convs.slice(0, 5);
+    document.addEventListener('keydown', exit);
+    return () => {
+      document.removeEventListener('mousedown', handler);
+      document.removeEventListener('keydown', exit);
+    };
+  }, [open]);
 
   return (
     <div ref={ref} className="relative flex items-center">
       {/* Trigger button */}
       <button
-        onClick={handleOpen}
+        onClick={() => setOpen(value => !value)}
         aria-label={`Messages${totalUnread > 0 ? `, ${totalUnread} unread` : ''}`}
         aria-expanded={open}
-        className="relative flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="gold-mail-action relative flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         style={{
           background: open
             ? 'hsl(var(--primary) / 0.15)'
             : 'hsl(var(--card) / 0.5)',
           backdropFilter: 'blur(8px)',
           border: '1px solid hsl(var(--primary) / 0.2)',
-          boxShadow: newAlert ? '0 0 12px hsl(var(--primary) / 0.4)' : undefined,
         }}
       >
         {/* Mail icon */}
@@ -146,31 +128,7 @@ export default function MessagingBell() {
           </motion.span>
         )}
 
-        {/* Pulsing online dot */}
-        <span
-          className="absolute bottom-0.5 right-0.5 w-2 h-2 rounded-full border border-background"
-          style={{ background: 'hsl(var(--success))' }}
-        >
-          <span
-            className="absolute inset-0 rounded-full animate-ping"
-            style={{ background: 'hsl(var(--success) / 0.6)' }}
-          />
-        </span>
       </button>
-
-      {/* New message flash ring */}
-      <AnimatePresence>
-        {newAlert && (
-          <motion.span
-            initial={{ opacity: 0.8, scale: 1 }}
-            animate={{ opacity: 0, scale: 1.8 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.9 }}
-            className="absolute inset-0 rounded-xl pointer-events-none"
-            style={{ border: '2px solid hsl(var(--primary) / 0.6)' }}
-          />
-        )}
-      </AnimatePresence>
 
       {/* Dropdown */}
       <AnimatePresence>
@@ -219,6 +177,14 @@ export default function MessagingBell() {
               </Link>
             </div>
 
+            {counts.requests > 0 && <Link className="block px-4 py-3 text-sm text-primary"
+              onClick={() => setOpen(false)} to="/messages?folder=requests">
+              Message requests ({counts.requests})
+            </Link>}
+            {!!counts.groups && <Link className="block px-4 py-3 text-sm text-primary"
+              onClick={() => setOpen(false)} to="/messages">
+              Group messages ({counts.groups})
+            </Link>}
             {/* Conversation list */}
             <div className="max-h-72 overflow-y-auto">
               {loading && recentConvs.length === 0 ? (
@@ -231,16 +197,18 @@ export default function MessagingBell() {
                     }}
                   />
                 </div>
+              ) : query.isError ? (
+                <button className="px-4 py-3 text-sm" onClick={() => void query.refetch()}>Couldn’t load messages. Retry</button>
               ) : recentConvs.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-2">
                   <Mail size={24} className="text-muted-foreground" />
-                  <p className="text-xs text-muted-foreground">No messages yet</p>
+                  <p className="text-xs text-muted-foreground">No direct messages yet</p>
                 </div>
               ) : (
                 recentConvs.map((conv) => (
                   <Link
                     key={conv.id}
-                    to={`/messages/${conv.id}`}
+                    to={`/messages?conversation=${conv.id}`}
                     onClick={() => setOpen(false)}
                     className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                     style={{

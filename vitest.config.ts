@@ -1,5 +1,6 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { contentPlugin } from './export-plugins/content-plugin';
 import { existsSync } from 'node:fs';
 import path from 'path';
 
@@ -8,10 +9,13 @@ const contentRuntimeStub: string = path.resolve(__dirname, './src/test/content-r
 const contentRuntimeAlias: string = existsSync(contentRuntimeFixture) ? contentRuntimeFixture : contentRuntimeStub;
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), contentPlugin()],
   test: {
     environment: 'jsdom',
     globals: true,
+    // These three files use node:test. Run them with the Node runner in test:all.
+    exclude: [...configDefaults.exclude, 'qa/peers/**', 'scripts/app-store-select-build.test.mjs',
+      'scripts/app-store-status.test.mjs', 'scripts/ios-release-manifest.test.mjs'],
     setupFiles: './src/test/setup.ts',
     // Use forks pool to isolate memory per test file (prevents OOM)
     pool: 'forks',

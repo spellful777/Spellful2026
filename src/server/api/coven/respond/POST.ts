@@ -1,3 +1,4 @@
+import {productCount,reciprocal} from '@/server/lib/peer-metrics.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { covenConnections } from '@/server/db/schema.js';
@@ -24,6 +25,12 @@ export default async function handler(req: Request, res: Response) {
       if (!confirmed) return res.status(409).json({ error: 'Request is no longer pending' });
     }
 
+    if(result.affectedRows && status==='accepted'){
+      const me=session.user.id;
+      productCount(me,'coven_request_accepted','profile');
+      void db.select({sender:covenConnections.requesterId}).from(covenConnections).where(ownedRequest).limit(1)
+        .then(([row])=>{if(row)reciprocal(row.sender,me)}).catch(()=>{});
+    }
     res.json({ ok: true });
   } catch (err) {
     console.error(JSON.stringify({ event: 'coven.respond.error', msg: String(err).slice(0, 120) }));

@@ -5,6 +5,7 @@ import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { URL } from "node:url";
+import { prepareMediaRuntime } from './scripts/media-runtime.mjs';
 
 
 
@@ -30,9 +31,30 @@ function apiDevPlugin(): Plugin {
     name: "api-dev",
     apply: "serve",
     configureServer(server: ViteDevServer) {
+      // Prepare once in hosted previews without delaying their health check.
+      if (process.env.NODE_ENV === 'production') {
+        void prepareMediaRuntime().catch(() =>
+          console.error('spark.media.runtime.unavailable: check media cache permissions and npm registry access'));
+      }
+      const startupMigration = process.env.NODE_ENV === 'production'
+        ? server.ssrLoadModule('/src/server/db/migrate-startup.ts').then(mod => mod.runStartupMigration())
+        : undefined;
+      if (startupMigration) {
+        let closed = false;
+        let stop: (() => void) | undefined;
+        server.httpServer?.once('close', () => { closed = true; stop?.(); });
+        void startupMigration.then(() => server.ssrLoadModule('/src/server/lib/moments-scheduler.ts'))
+          .then(mod => {
+            if (closed) return;
+            stop = mod.stopMomentsScheduler;
+            mod.startMomentsScheduler();
+          }).catch(() => console.error('moments.scheduler.start_failed'));
+      }
+
       server.middlewares.use(async (req, res, next) => {
-        if (!req.url?.startsWith("/api")) return next();
+        if (!req.url?.startsWith("/api") && !req.url?.startsWith('/airo-assets/uploads/avatars/')) return next();
         try {
+          await startupMigration;
           const mod = await server.ssrLoadModule("/src/server/entry.ts");
           const handler = mod.default;
           handler(req, res, next);

@@ -3,6 +3,7 @@ Allow: /
 
 # Auth-only and private pages — no crawling needed
 Disallow: /account
+Disallow: /command-center
 Disallow: /sanctuary
 Disallow: /dashboard
 Disallow: /grimoire
