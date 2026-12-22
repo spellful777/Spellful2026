@@ -1,3 +1,4 @@
+import { renderToString } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -66,4 +67,27 @@ it.each(['custom photo', 'default avatar'])('preserves unsaved fields through a 
   expect(bio).toHaveValue('My unsaved bio');
   expect(location).toHaveValue('My unsaved town');
   expect(screen.getByRole('img', { name: "Luna's profile photo" })).toHaveAttribute('src', uploaded);
+});
+
+
+it('renders the profile shortcuts without browser storage on a direct page load', () => {
+  vi.stubGlobal('localStorage', undefined);
+  const html = renderToString(<MemoryRouter initialEntries={['/account']}><AccountPage /></MemoryRouter>);
+  for (const url of ['/command-center', '/horoscope', '/grimoire', '/u/~member']) {
+    expect(html).toContain('href="' + url + '"');
+  }
+});
+
+it('applies accessibility choices even if storage is restricted', async () => {
+  vi.stubGlobal('localStorage', {
+    getItem() { throw new DOMException('Unavailable', 'SecurityError'); },
+    setItem() { throw new DOMException('Unavailable', 'SecurityError'); },
+  });
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ applications: [], categories: [], badges: [] })));
+  render(<MemoryRouter><AccountPage /></MemoryRouter>);
+  await userEvent.click(screen.getByRole('tab', { name: 'Accessibility' }));
+  const option = await screen.findByRole('button', { name: /^Larger$/i });
+  await userEvent.click(option);
+  expect(document.documentElement).toHaveClass('font-size-larger');
+  document.documentElement.classList.remove('font-size-larger');
 });

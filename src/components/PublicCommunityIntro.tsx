@@ -1,11 +1,11 @@
-import FolkloreLink from '@/components/FolkloreLink';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 const title = 'A Spiritual Community for Witches | Spellful';
 const description = 'Find your witch community on Spellful. Browse conversations about tarot and moon rituals, then join this free witchy social network to reply and build your Coven.';
 
 export default function PublicCommunityIntro() {
+  const { pathname } = useLocation();
   return (
     <section className="rounded-xl border border-primary/30 bg-card p-3">
       <Helmet>
@@ -14,16 +14,15 @@ export default function PublicCommunityIntro() {
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://spellful.com/community" />
+        <meta property="og:url" content={'https://spellful.com' + pathname} />
         <meta name="twitter:title" content={title} />
         <meta name="twitter:description" content={description} />
       </Helmet>
-      <h1 className="font-heading text-lg">Find your witch community</h1>
-      <p className="my-2 text-sm text-muted-foreground">Spellful is a witchy social network where you can ask how another reader interpreted a card or share what you tried at the last full moon. Browse the spiritual community freely. Join to reply, follow members, and build your Coven. Coming from WitchTok? Explore the <Link className="text-primary underline" to="/witchtok">WitchTok beginner’s guide</Link>.</p>
-      <FolkloreLink description="Find folklore, folk magic and mythology to discuss with the community." />
+      <h1 className="font-heading text-xl">Find your magic. Find your people.</h1>
+      <p className="mb-2 mt-1 text-sm text-muted-foreground">Read public Sparks from witches and spiritual seekers. Join to reply, follow people and build your Coven.</p>
       <div className="flex flex-wrap items-center gap-3">
         <Link className="social-primary" to="/signup?from=community">Create free account</Link>
-        <Link className="text-sm text-primary" to="/login?redirect=%2Fcommunity">Sign in</Link>
+        <Link className="inline-flex min-h-11 items-center text-sm text-primary" to="/community/search">Find a post</Link>
       </div>
     </section>
   );

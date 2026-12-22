@@ -86,6 +86,22 @@ it('uses the signed-in native transport only for GIPHY configuration GET request
   expect(originalFetch).toHaveBeenCalledTimes(3);
 });
 
+it('uses the sign-in session for member actions and isolates third-party URLs', async () => {
+  const browser = vi.fn().mockResolvedValue(new Response('{}'));
+  vi.stubGlobal('fetch', browser);
+  nativeRequest.mockResolvedValue({ status: 200, headers: {'content-type':'application/json'}, data: {ok:true} });
+  await import('../native-api');
+  await fetch('/api/account/delete');
+  await fetch('/api/account/delete', {method:'DELETE'});
+  for (const path of ['plus/verify-purchase', 'community/blocks', 'community/reports', 'push/apple', 'coven/request']) {
+    await fetch('/api/' + path, {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  }
+  await fetch('https://outside.invalid/api/push/apple',{method:'POST'});
+  expect(nativeRequest).toHaveBeenCalledTimes(7);
+  expect(browser).toHaveBeenCalledTimes(1);
+  for (const [req] of nativeRequest.mock.calls) expect(req.url).toMatch(/^https:\/\/spellful\.com\/api\//);
+});
+
 it('uses the Android sign-in session for purchase verification and Plus access', async () => {
   platform.mockReturnValue('android');
   vi.stubGlobal('fetch', vi.fn());

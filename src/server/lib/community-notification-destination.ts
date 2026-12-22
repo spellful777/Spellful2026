@@ -35,7 +35,7 @@ interface Destination {
 function resourceLink(message: string): { text: string; path: string | null } {
   const newline = message.lastIndexOf('\n');
   const candidate = message.slice(newline + 1).trim();
-  if (newline < 0 || !/^\/(?!\/)/.test(candidate) || /[\\\s\u0000-\u001f]/.test(candidate))
+  if (newline < 0 || !/^\/(?!\/)/.test(candidate) || /[\\\s\p{Cc}]/u.test(candidate))
     return { text: message, path: null };
   try {
     const url = new URL(candidate, 'https://spellful.com');
@@ -59,6 +59,7 @@ function readableOwlMail(viewer: string) {
     eq(messages.senderId, OWL_ID),
     eq(messages.status, 'sent'),
     isNull(messages.deletedAt),
+    sql`NOT EXISTS (SELECT 1 FROM message_user_hidden h WHERE h.user_id = ${viewer} AND h.message_id = ${messages.id})`,
     gt(messages.id, sql`coalesce(${conversationUserState.clearedThroughMessageId}, 0)`),
     sql`not exists(select 1 from ${messageRequests} where ${messageRequests.conversationId} = ${conversations.id}
       and ${messageRequests.status} = 'declined')`,
@@ -84,6 +85,7 @@ export async function communityNotificationDestination(viewer: string, row: Acti
     destinationLabel: row.replyId ? 'View reply' : 'View post',
   };
 
+  if (row.type === 'mod_notice' && !/application/i.test(row.message)) return details;
   if (row.type === 'mod_notice') return { message: row.message, href: '/account/applications', destinationLabel: 'View application' };
   if (row.type === 'follow' && row.actorUsername) return {
     message: row.message, href: '/u/' + encodeURIComponent(row.actorUsername), destinationLabel: 'View profile',

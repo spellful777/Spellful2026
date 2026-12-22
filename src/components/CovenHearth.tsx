@@ -269,7 +269,7 @@ function EmptyHearth() {
         Be the first to spark a conversation today.
       </p>
       <Link
-        to="/community/new"
+        to="/community/new?kind=discussion"
         className="inline-flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-80"
         style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}
       >

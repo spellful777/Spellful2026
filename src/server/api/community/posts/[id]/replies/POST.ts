@@ -1,3 +1,6 @@
+import {productCount,reciprocal} from '@/server/lib/peer-metrics.js';
+import { mediaDescriptions } from '@/lib/media-description';
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { communityQuestionText } from '@/lib/community-mentions';
 import { OWL_ID, isOwlReport } from '@/lib/spellful-owl';
 import { owlConversation } from '@/server/lib/community-owl.js';
@@ -7,6 +10,7 @@ import { fitsSparkMedia, maxSparkPhotos } from '@/server/lib/spark-media.js';
 import { replyPreviewFields } from '@/server/lib/reply-preview.js';
 import { replyPermission } from '@/server/lib/conversation-settings.js';
 import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
+import { sendAppleAlert } from '@/server/lib/apple-alerts.js';
 import { notifyConversationReply } from '@/server/lib/community-conversation-notification.js';
 import { SPARK_COMMENT_LIMIT, commentGifUrl } from '@/lib/spark-comments';
 import { countSparkCharacters, sparkBodyHtml } from '@/lib/sparks';
@@ -31,7 +35,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const postId = Number(req.params.id);
   if (!Number.isSafeInteger(postId) || postId < 1) return res.status(400).json({ error: 'Invalid id' });
 
-  const [post] = await db.select({ userId: communityPosts.userId, type: communityPosts.type, isLocked: communityPosts.isLocked }).from(communityPosts).where(visiblePostForMember(postId, session.user.id)).limit(1);
+  const [post] = await db.select({ userId: communityPosts.userId,audience:communityPosts.audience, type: communityPosts.type, isLocked: communityPosts.isLocked }).from(communityPosts).where(visiblePostForMember(postId, session.user.id)).limit(1);
   if (!post) return res.status(404).json({ error: 'Post not found' });
   const questionText = typeof req.body.body !== 'string' ? '' : post.type==='spark' ? req.body.body : communityQuestionText(req.body.body);
   if (isOwlReport(questionText)) {
@@ -40,6 +44,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return receiveOwlReport(res,{member:session.user.id,postId,replyId:req.body.parentId ?? undefined,
       details:questionText,token:req.body.draftToken});
   }
+  if (blockedText(req.body.body)) return res.status(422).json({ error: filterMessage });
   if (post.isLocked) return res.status(403).json({ error: 'Post is locked' });
 
   const { suppressLinkPreview, body = '', parentId, followUp = false, sharedReading, gifUrl: rawGif, mediaIds = [] } = req.body as {
@@ -50,6 +55,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       !mediaIds.every(isSparkMediaId) || new Set(mediaIds).size !== mediaIds.length) {
     return res.status(400).json({ error: 'Invalid reply attachments.' });
   }
+  const descriptions = mediaDescriptions(req.body.mediaDescriptions, mediaIds.length);
+  if (!descriptions) return res.status(400).json({ error: 'Check the attachment descriptions.' });
+  if (blockedText(...descriptions)) return res.status(422).json({ error: filterMessage });
   const gifUrl = commentGifUrl(rawGif);
   if (rawGif != null && !gifUrl) return res.status(400).json({ error: 'Invalid GIF link' });
   if (gifUrl && mediaIds.length) return res.status(400).json({ error: 'Choose one GIF, photos, or one video.' });
@@ -85,7 +93,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     }
     const [parent] = await db.select({ depth: communityReplies.depth, userId: communityReplies.userId })
       .from(communityReplies)
-      .where(and(eq(communityReplies.id, parentId), eq(communityReplies.postId, postId), sql`${communityReplies.id} in (${readableReplies(session.user.id)})`))
+      .where(and(eq(communityReplies.id, parentId), eq(communityReplies.postId, postId), sql`${communityReplies.id} in (${readableReplies(session.user.id, postId)})`))
       .limit(1);
     if (!parent || await isBlocked(session.user.id, parent.userId)) {
       return res.status(404).json({ error: 'Parent reply not found' });
@@ -96,6 +104,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
   let invalidMedia = false;
+  let alertRecipients: string[] = [];
   const {item, replay, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['reply', postId, req.body], async tx => {
     const [allowed] = await tx.select({ canReply: replyPermission(session.user.id) }).from(communityPosts)
       .where(visiblePostForMember(postId, session.user.id)).limit(1).for('update');
@@ -115,7 +124,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       parentId: parentId ?? null,
       body: followUp ? `<p><strong>Author follow-up</strong></p>${replyBody}${readingHtml}` : replyBody,
       gifUrl,
-      sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
+      sparkMedia: mediaIds.length ? mediaIds.map((id, i) => descriptions[i] ? { ...byId.get(id)!, description: descriptions[i] } : byId.get(id)!) : null,
       suppressLinkPreview: suppressLinkPreview === true,
       depth,
     });
@@ -124,6 +133,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     await tx.update(communityPosts).set({ replyCount: sql`COALESCE(reply_count, 0) + 1` })
       .where(eq(communityPosts.id, postId));
     const recipients = await notifyConversationReply({postId,replyId:result.insertId,actor:session.user.id,owner:post.userId,parent:parentAuthor}, tx);
+    alertRecipients = recipients;
     if (!followUp) await notifyCommunityMentions({tx,html:replyBody,actorId:session.user.id,postId,replyId:result.insertId,alreadyNotified:recipients});
     await owlConversation(tx,{member:session.user.id,postId,replyId:result.insertId,depth,text:questionText,toOwl:parentAuthor===OWL_ID});
     return {id: result.insertId};
@@ -132,6 +142,8 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!item && !conflict) return res.status(403).json({error:'Replies are restricted by the author.'});
   if (conflict || !item) return res.status(409).json({error:'This submission belongs to a different draft.'});
   const replyId = item.id;
+  // Only dispatch after commit. Use recipients already checked for mutes, visibility and blocks.
+  if (!replay) for (const recipient of alertRecipients) void sendAppleAlert(recipient, 'reply');
   if (followUp && !replay) {
     await notifyCommunityFollowUp(postId, replyId, session.user.id).catch(() => {
       console.error('community.follow-up-notifications.failed');
@@ -140,5 +152,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   const [reply] = await db.select(replyPreviewFields).from(communityReplies)
     .innerJoin(user, eq(user.id, communityReplies.userId)).where(eq(communityReplies.id, replyId)).limit(1);
+  if(!replay){
+    productCount(session.user.id,'reply_published','forum');
+    if(post.audience==='public')reciprocal(parentAuthor??post.userId,session.user.id);
+  }
   res.status(replay ? 200 : 201).json({ id: replyId, reply });
 }

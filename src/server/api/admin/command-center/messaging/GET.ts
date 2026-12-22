@@ -12,7 +12,7 @@ import { hasRole } from '@/server/lib/require-role.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
-  if (!session?.user?.id || !hasRole(session as { user?: Record<string, unknown> }, 'admin')) {
+  if (!session?.user?.id || !hasRole(session as { user?: Record<string, unknown> }, 'owner')) {
     return res.status(403).json({ error: 'Forbidden' });
   }
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
@@ -61,7 +61,7 @@ export default async function handler(req: Request, res: Response) {
       participant1Username: sql`(SELECT username FROM user WHERE id = ${conversations.participant1Id})`,
       participant2Name:  sql`(SELECT name FROM user WHERE id = ${conversations.participant2Id})`,
       participant2Username: sql`(SELECT username FROM user WHERE id = ${conversations.participant2Id})`,
-      messageCount:      sql`(SELECT COUNT(*) FROM messages WHERE conversation_id = ${conversations.id})`,
+      messageCount:      sql`(SELECT COUNT(*) FROM messages WHERE conversation_id = ${conversations.id} AND status = 'sent' AND deleted_at IS NULL)`,
     })
       .from(conversations)
       .orderBy(desc(conversations.updatedAt))

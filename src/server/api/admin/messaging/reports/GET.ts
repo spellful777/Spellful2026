@@ -30,6 +30,17 @@ export default async function handler(req: Request, res: Response) {
       ? sql`mr.status != 'pending'`
       : sql`mr.status = 'pending'`;
 
+  // A reporter may delete their account. Keep independent restrictions
+  // reviewable without retaining the deleted person's name, notes or thread.
+  const source = status === 'pending' ? sql`message_reports` : sql`(
+    SELECT id, message_id, conversation_id, reporter_id, reported_user_id, reason, details,
+      status, created_at, reviewed_at, reviewed_by FROM message_reports
+    UNION ALL
+    SELECT x.report_id, NULL, NULL, NULL, x.user_id, 'active_restriction', NULL,
+      'restrict', NULL, NULL, NULL FROM messaging_restrictions x
+    WHERE NOT EXISTS (SELECT 1 FROM message_reports old WHERE old.id=x.report_id)
+  )`;
+
   const [rows, countRow] = await Promise.all([
     db.execute(sql`
       SELECT
@@ -39,6 +50,7 @@ export default async function handler(req: Request, res: Response) {
         mr.reason,
         mr.details,
         mr.status,
+        EXISTS(SELECT 1 FROM messaging_restrictions x WHERE x.report_id=mr.id) AS active_restriction,
         mr.created_at,
         mr.reviewed_at,
         reporter.username  AS reporter_username,
@@ -50,7 +62,7 @@ export default async function handler(req: Request, res: Response) {
         p1.username AS conv_p1_username,
         p2.username AS conv_p2_username,
         (SELECT COUNT(*) FROM message_reports mr2 WHERE mr2.reported_user_id = mr.reported_user_id) AS total_reports_on_user
-      FROM message_reports mr
+      FROM ${source} mr
       LEFT JOIN user reporter ON reporter.id = mr.reporter_id
       LEFT JOIN user reported ON reported.id = mr.reported_user_id
       LEFT JOIN user reviewer ON reviewer.id = mr.reviewed_by
@@ -58,11 +70,11 @@ export default async function handler(req: Request, res: Response) {
       LEFT JOIN user p1 ON p1.id = c.participant1_id
       LEFT JOIN user p2 ON p2.id = c.participant2_id
       WHERE ${statusClause}
-      ORDER BY mr.created_at DESC
+      ORDER BY mr.id DESC
       LIMIT ${limit + 1} OFFSET ${offset}
     `),
     db.execute(sql`
-      SELECT COUNT(*) AS n FROM message_reports mr WHERE ${statusClause}
+      SELECT COUNT(*) AS n FROM ${source} mr WHERE ${statusClause}
     `),
   ]);
 
@@ -73,6 +85,7 @@ export default async function handler(req: Request, res: Response) {
     reason: string;
     details: string | null;
     status: string;
+    active_restriction: number;
     created_at: string;
     reviewed_at: string | null;
     reporter_username: string | null;
@@ -97,6 +110,7 @@ export default async function handler(req: Request, res: Response) {
       reason:              r.reason,
       details:             r.details,
       status:              r.status,
+      activeRestriction: Boolean(r.active_restriction),
       createdAt:           r.created_at,
       reviewedAt:          r.reviewed_at,
       reporterUsername:    r.reporter_username,

@@ -1,8 +1,8 @@
 import SparkCard from '@/components/SparkCard';
 import { JoinForum } from '@/components/ForumDirectory';
 import { COMMUNITY_GROUPS } from '@/lib/community-navigation';
-import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import {
@@ -23,14 +23,23 @@ export default function CategoryPage() {
   const { slug } = useParams<{ slug: string }>();
   const { session } = useSession();
   const [joined, setJoined] = useState<Record<string, boolean>>({});
-  const [filter, setFilter] = useState<PostFilter>('active');
-  const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const filter: PostFilter = params.get('filter') === 'chronological' ? 'chronological' : 'active';
+  const number = Number(params.get('page'));
+  const page = Number.isSafeInteger(number) && number > 0 ? number : 1;
+  const listTitle = useRef<HTMLHeadingElement>(null);
 
   const { categories, loading: catsLoading } = useCommunityCategories();
   const category = categories.find((c) => c.slug === slug);
-  const { posts, total, pages, loading: postsLoading, error, reload } = useCommunityPosts(filter, slug, page, undefined, true, 'forum');
+  const { posts, total, pages, loading: postsLoading, error, reload } = useCommunityPosts(filter, slug, page, undefined, true, 'forum', session?.user.id);
 
-  const handleFilter = (f: PostFilter) => { setFilter(f); setPage(1); };
+  function browse(next: number, order: PostFilter = filter) {
+    const updated = new URLSearchParams(params);
+    if (next === 1) updated.delete('page'); else updated.set('page', String(next));
+    if (order === 'active') updated.delete('filter'); else updated.set('filter', order);
+    setParams(updated, {preventScrollReset:true});
+    listTitle.current?.focus();
+  }
 
   const title = category ? `${category.name} — Spellful Community` : 'Category — Spellful Community';
 
@@ -72,12 +81,13 @@ export default function CategoryPage() {
         <div className="max-w-4xl mx-auto px-4 py-6">
           {/* Toolbar */}
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-            <div className="flex items-center gap-1">
+            <div role="group" aria-label="Sort discussions" className="flex items-center gap-1">
               {FILTERS.map(({ value, label }) => (
                 <button
                   key={value}
-                  onClick={() => handleFilter(value)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                  type="button" aria-pressed={filter === value}
+                  onClick={() => browse(1, value)}
+                  className={`min-h-11 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                     filter === value
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-muted text-muted-foreground hover:text-foreground'
@@ -87,28 +97,32 @@ export default function CategoryPage() {
                 </button>
               ))}
             </div>
-            <Link to={'/community/new?kind=spark&forum=' + encodeURIComponent(slug ?? '')}>
-              <Button size="sm" className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90">
-                <PenLine className="w-3.5 h-3.5" /> Post
-              </Button>
-            </Link>
+            {category && <Button asChild className="min-h-11 gap-2">
+              <Link to={'/community/new?kind=spark&forum=' + encodeURIComponent(category.slug)}>
+                <PenLine aria-hidden className="w-3.5 h-3.5" /> Post to forum
+              </Link>
+            </Button>}
           </div>
 
-          <Link className="text-sm text-primary underline" to={'/community/new?category=' + (category?.id ?? '')}>Start a long-form discussion</Link>
-          {/* Post list */}
+          {category && <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to={'/community/new?category=' + category.id}>Start a long-form discussion</Link>}
+          <h2 ref={listTitle} tabIndex={-1} className="my-3 scroll-mt-24 text-base font-semibold focus-visible:outline-primary">
+            {filter === 'active' ? 'Active' : 'Newest'} discussions · Page {page}
+          </h2>
           {postsLoading ? (
-            <div className="space-y-3">
+            <div role="status" className="space-y-3">
+              <span className="sr-only">Loading discussions…</span>
               {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
             </div>
           ) : error ? <button onClick={reload}>Couldn’t load discussions. Retry</button> : posts.length === 0 ? (
             <div className="rounded-xl border border-border bg-card p-10 text-center">
               <Sparkles className="w-8 h-8 text-primary/40 mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground">{community_category.emptyText}</p>
-              <Link to={'/community/new?category=' + category?.id}>
-                <Button size="sm" variant="outline" className="gap-2 mt-4">
-                  <PenLine className="w-3.5 h-3.5" /> {community_category.startFirstLabel}
-                </Button>
-              </Link>
+              <p role="status" className="text-sm text-muted-foreground">{page > 1 ? 'No more discussions on this page.' : community_category.emptyText}</p>
+              {page > 1 ? <Button className="mt-4 min-h-11" onClick={() => browse(1)}>First page</Button> :
+                category && <Button asChild variant="outline" className="min-h-11 gap-2 mt-4">
+                  <Link to={'/community/new?category=' + category.id}>
+                    <PenLine aria-hidden className="w-3.5 h-3.5" /> {community_category.startFirstLabel}
+                  </Link>
+                </Button>}
             </div>
           ) : (
             <div className="space-y-2">
@@ -118,15 +132,15 @@ export default function CategoryPage() {
 
           {/* Pagination */}
           {pages > 1 && (
-            <div className="flex items-center justify-center gap-2 mt-6">
-              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            <nav aria-label="Discussion pages" className="flex items-center justify-center gap-2 mt-6">
+              <Button variant="outline" className="min-h-11" disabled={page <= 1} onClick={() => browse(page - 1)}>
                 Previous
               </Button>
               <span className="text-xs text-muted-foreground">Page {page} of {pages}</span>
-              <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
+              <Button variant="outline" className="min-h-11" disabled={page >= pages} onClick={() => browse(page + 1)}>
                 Next
               </Button>
-            </div>
+            </nav>
           )}
         </div>
       </main>

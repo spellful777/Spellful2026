@@ -1,3 +1,5 @@
+import { useNotificationCounts } from '@/hooks/useNotificationCounts';
+import { inboxTotal } from '@/lib/notification-state';
 import AstroEventDetail from '@/components/AstroEventDetail';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -324,36 +326,7 @@ function HomeActivity() {
   const userId = useSession().session?.user?.id;
   const queryClient = useQueryClient();
   const summary = useSocialSummary();
-  const [unreadMessages, setUnreadMessages] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    let pending = false;
-    async function refreshUnread() {
-      if (document.hidden || pending || controller.signal.aborted) return;
-      pending = true;
-      try {
-        const response = await fetch('/api/conversations', { signal: controller.signal, cache: 'no-store' });
-        if (!response.ok) return;
-        type ConversationCount = { unreadCount?: number };
-        const raw = await response.json() as ConversationCount[] | { conversations?: ConversationCount[] };
-        const conversations = Array.isArray(raw) ? raw : raw.conversations;
-        if (!Array.isArray(conversations) || controller.signal.aborted) return;
-        setUnreadMessages(conversations.reduce((total, conversation) =>
-          total + (Number.isFinite(conversation.unreadCount) ? Math.max(0, Math.floor(conversation.unreadCount!)) : 0), 0));
-      } catch { /* Keep the last confirmed unread count. */ }
-      finally { pending = false; }
-    }
-    void refreshUnread();
-    const timer = window.setInterval(refreshUnread, 15000);
-    window.addEventListener('focus', refreshUnread);
-    document.addEventListener('visibilitychange', refreshUnread);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-      window.removeEventListener('focus', refreshUnread);
-      document.removeEventListener('visibilitychange', refreshUnread);
-    };
-  }, []);
+  const unreadMessages = inboxTotal(useNotificationCounts().counts);
   type RecentReply = { id: number; postId: number; replyId: number; title: string; author: string; body: string };
   const { data: activity } = useQuery({
     queryKey: notificationReplySummaryKey(userId),
@@ -386,7 +359,7 @@ function HomeActivity() {
     </Link>
     <Link to="/messages" className="coven-press flex min-h-12 min-w-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
       <Mail className="size-5 shrink-0 text-primary" strokeWidth={1.6} aria-hidden="true" /> <span className="whitespace-nowrap leading-tight">Inbox</span>
-      {unreadMessages > 0 && <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground tabular-nums" aria-label={`${unreadMessages} unread ${unreadMessages === 1 ? 'message' : 'messages'}`}>{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
+      {unreadMessages > 0 && <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground tabular-nums" aria-label={`${unreadMessages} unread inbox ${unreadMessages === 1 ? 'item' : 'items'}`}>{unreadMessages > 99 ? '99+' : unreadMessages}</span>}
     </Link>
   </section>
     {latest ? <article className="coven-invitation">
@@ -632,7 +605,7 @@ export default function CommandCenter({ name }: { name?: string | null }) {
               className="mb-1 break-words font-normal leading-tight text-foreground"
               style={{ fontFamily: 'var(--font-heading)', fontSize: 'clamp(1.8rem, 4vw, 2.6rem)' }}
             >
-              {firstName ? `${firstName}'s Sanctuary` : 'Your Sanctuary'}
+              {firstName ? `${firstName}’s Altar` : 'My Altar'}
             </h1>
             <p className="text-[0.95rem] font-light italic text-muted-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
               The stars are brighter with you here.
@@ -659,9 +632,9 @@ export default function CommandCenter({ name }: { name?: string | null }) {
         <DailyGuidanceCard {...guidance} />
         <HomeActivity />
         <InnerUniverseGrid />
-        <Link to="/community" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
+        <Link to="/" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
           <span className="relative shrink-0" aria-hidden="true"><Moon className="size-5" strokeWidth={1.6} /><Sparkles className="absolute -right-1 -top-1 size-3" strokeWidth={1.5} /></span>
-          <span className="relative z-10 whitespace-nowrap">For You</span>
+          <span className="relative z-10 whitespace-nowrap">Public feed</span>
           <svg className="pointer-events-none ml-auto h-9 w-[48%] text-primary" viewBox="0 0 180 36" fill="none" aria-hidden="true" focusable="false">
             <path d="M1 27 C35 43 55 2 90 15 S135 36 179 5" stroke="currentColor" strokeOpacity=".22" strokeDasharray="1 5" strokeLinecap="round" />
             <g fill="currentColor" style={{ filter: 'drop-shadow(0 0 2px hsl(var(--primary) / 0.3))' }}>

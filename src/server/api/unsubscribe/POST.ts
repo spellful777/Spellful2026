@@ -20,13 +20,11 @@ export default async function handler(req: Request, res: Response) {
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
 
   // Opt out of all marketing categories
-  for (const cat of MARKETING_CATEGORIES) {
-    await db.execute(
-      sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
-          VALUES (${payload.sub}, ${cat.id}, 0, 'unsubscribe_link', '1.0')
-          ON DUPLICATE KEY UPDATE consented = 0, source = 'unsubscribe_link', updated_at = NOW()`,
-    );
-  }
+  const rows = MARKETING_CATEGORIES.map(cat =>
+    sql`(${payload.sub}, ${cat.id}, 0, 'unsubscribe_link', '1.1')`);
+  await db.execute(sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
+    VALUES ${sql.join(rows, sql`, `)}
+    ON DUPLICATE KEY UPDATE consented = 0, source = 'unsubscribe_link', version = '1.1', updated_at = NOW()`);
 
   return res.json({ ok: true });
 }

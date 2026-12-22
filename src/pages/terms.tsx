@@ -45,6 +45,8 @@ The Sites may include content provided by persons or entities other than <span d
 
 ## Content Standards
 
+**Child safety and reporting.** We prohibit child sexual abuse and exploitation, including grooming, sexual solicitation of minors, sextortion and child sexual abuse material. Report suspected violations using Report or contact support@spellful.com. Do not send or forward illegal images. We remove confirmed prohibited material, restrict offending accounts and report confirmed child sexual abuse material to the appropriate authorities as required. See the [Community Rules](/community/help/safety).
+
 You agree that you will not post any User Content that (a) infringes on or violates any intellectual property rights, (b) fails to comply with applicable laws and regulations, or (c) contains any expressions of hate, abuse, offensive images or conduct, or any similar content. Without limiting the foregoing, User Content must not:
 
 - contain any defamatory, libelous, slanderous, obscene, indecent, abusive, offensive, harassing, violent, hateful, inflammatory, sexually explicit, pornographic, or otherwise objectionable (as determined by <span data-field="businessName" data-type="text" data-editable="true">Spellful</span> in its sole discretion) material;

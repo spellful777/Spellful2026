@@ -1,4 +1,5 @@
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import FolkloreLink from '@/components/FolkloreLink';
 import { CovenConversation } from '@/components/CovenConversation';
 import { useEffect } from 'react';
@@ -295,6 +296,7 @@ export default function ResourcesPage() {
             </Link>
           </footer>
         </div>
+        <RelatedSeoGuides />
       </main>
     </>
   );

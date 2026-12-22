@@ -11,7 +11,7 @@ vi.mock('@/server/lib/community-owl.js', () => ({ claimFirstPost: mocks.first, o
 vi.mock('@/server/lib/owl-report.js', () => ({ receiveOwlReport: vi.fn() }));
 vi.mock('@/server/lib/community-mention-notifications.js', () => ({ notifyCommunityMentions: vi.fn() }));
 vi.mock('@/server/db/client.js', () => ({
-  db: { select: (fields: Record<string, unknown>) => ({ from: () => ({ where: () => ({
+  db: { select: () => ({ from: () => ({ where: () => ({
     limit: mocks.spell, orderBy: () => ({ limit: async () => [{ id: 1 }] }),
   }) }) }) },
 }));
@@ -39,7 +39,7 @@ beforeEach(()=> {
 describe('share a result to the feed API',()=>{
   it('publishes the canonical horoscope with no caption or forum and returns its actual post ID',async()=>{
     const res=await request(app).post('/api/community/posts').send({type:'spark',body:'',audience:'public',sparkTopic:'Astrology',sparkReading:forecast}).expect(201);
-    expect(res.body).toEqual({id:42});
+    expect(res.body).toEqual({id:42, publiclyVisible:true});
     expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({type:'spark',forumPost:false,body:'',title:'',audience:'public',sparkReading:forecast}));
     expect(mocks.insert.mock.calls[0][0].sparkReading).not.toHaveProperty('moonContext');
     expect(mocks.insert.mock.calls[0][0].sparkReading).not.toHaveProperty('risingContext');

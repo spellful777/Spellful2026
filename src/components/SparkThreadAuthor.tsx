@@ -13,36 +13,42 @@ type Author = {
   createdAt: string;
 };
 
-export function shortSparkAge(date: Date) {
+export function shortSparkAge(date: Date, relative = false) {
   const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
   if (minutes < 1) return 'now';
   if (minutes < 60) return minutes + 'm';
   if (minutes < 1440) return Math.floor(minutes / 60) + 'h';
   if (minutes < 10080) return Math.floor(minutes / 1440) + 'd';
+  if (relative) return Math.floor(minutes / 10080) + 'w';
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 }
 
-export function SparkThreadAuthor({ author, edited }: { author: Author; edited?: boolean }) {
+export function SparkThreadAuthor({ author, edited, permalinkReply }: { author: Author; edited?: boolean; permalinkReply?: boolean }) {
   const name = author.authorName || author.authorUsername || 'Member';
   const slug = author.authorUsername || (author.userId && '~' + author.userId);
   const date = new Date(author.createdAt);
+  const profileClass = permalinkReply ? 'flex min-w-0 items-center gap-1.5 text-left hover:underline' : 'spark-thread-identity';
   const identity = <>
-    <div aria-hidden="true" className="spark-thread-avatar">
+    <div aria-hidden="true" className={permalinkReply ? 'absolute left-4 top-3 size-9' : 'spark-thread-avatar'}>
       <AvatarWithFrame userId={author.userId} src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
         frameKey={author.authorFrame ?? ''} fitContainer size={28} alt="" />
     </div>
-    <span className="spark-author-name">
+    <span className={permalinkReply ? 'flex min-w-0 items-center text-sm text-foreground [&>strong]:truncate' : 'spark-author-name'}>
       <strong>{name}</strong>
       <OfficialAccountBadge official={author.authorOfficial} />
     </span>
-    {author.authorUsername && <span className="spark-thread-handle">@{author.authorUsername}</span>}
+    {author.authorUsername && <span className={permalinkReply ? 'truncate' : 'spark-thread-handle'}>@{author.authorUsername}</span>}
   </>;
-  return <div className="spark-thread-byline">
+  return <div className={permalinkReply ? 'flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-muted-foreground' : 'spark-thread-byline'}>
     {slug
-      ? <FeedProfilePreview className="spark-thread-identity" slug={slug} name={name} official={author.authorOfficial}>{identity}</FeedProfilePreview>
-      : <span className="spark-thread-identity">{identity}</span>}
-    <span aria-hidden="true">·</span>
-    <time dateTime={author.createdAt} title={date.toLocaleString()}>{shortSparkAge(date)}</time>
+      ? <FeedProfilePreview className={profileClass} slug={slug} name={name} official={author.authorOfficial}>{identity}</FeedProfilePreview>
+      : <span className={profileClass}>{identity}</span>}
+    {Number.isFinite(date.getTime()) && <>
+      <span aria-hidden="true">·</span>
+      <time suppressHydrationWarning={permalinkReply} dateTime={author.createdAt} title={date.toLocaleString()}>
+        {shortSparkAge(date, permalinkReply)}
+      </time>
+    </>}
     {edited && <span>· edited</span>}
   </div>;
 }

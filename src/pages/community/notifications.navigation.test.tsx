@@ -95,3 +95,17 @@ describe('opening Activity', () => {
     expect(screen.queryByRole('link', { name: /^Open message/ })).toBeNull();
   });
 });
+
+it('keeps Coven requests compact and filters activity without losing the full inbox', async () => {
+  mount({ isRead: true });
+  expect(await screen.findByRole('link', { name: 'View Coven requests' })).toBeInTheDocument();
+  expect(screen.getByText('No pending invitations')).toBeVisible();
+  expect(screen.queryByText(/Pending Coven requests/)).toBeNull();
+  const notification = await screen.findByText('Your private reply is ready.');
+  expect(notification).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Unread/ }));
+  expect(screen.getByText('No unread activity here')).toBeVisible();
+  expect(screen.queryByText('Your private reply is ready.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  expect(screen.getByText('Your private reply is ready.')).toBeVisible();
+});

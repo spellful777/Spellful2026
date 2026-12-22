@@ -1,3 +1,4 @@
+import type { Request as ExpressRequest } from 'express';
 import { StrictMode, Suspense } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
@@ -12,6 +13,7 @@ import {
 } from 'react-router';
 
 import RootLayout from './layouts/RootLayout';
+import { completeSocialHead } from './lib/seo-document';
 import Spinner from './components/Spinner';
 import { JsonLdSiteUrlProvider } from './lib/json-ld-site-url-context';
 import { routes } from './routes';
@@ -48,14 +50,17 @@ const routeTree: RouteObject[] = [
 
 const handler = createStaticHandler(routeTree);
 
-export async function render(url: string, siteOrigin?: string): Promise<RenderResult> {
+export async function render(url: string, siteOrigin?: string, _socialPreviewImage?: string, req?: ExpressRequest): Promise<RenderResult> {
   // createStaticHandler works off a WHATWG Request. We only need the pathname +
   // search; scheme/host don't affect routing. Using a stable sentinel host
   // avoids env-dependent URL parsing.
   const context = await handler.query(new Request(new URL(url, siteOrigin || 'http://ssr')), {
-    requestContext: {publicPostPreview: async (id:number) => {
-      const { publicPostPreview } = await import('./server/lib/spark-share-meta');
-      return publicPostPreview(id);
+    requestContext: {publicSpell: async (slug: string) => {
+      const { getPublicSpell } = await import('./server/lib/public-spell-seo');
+      return getPublicSpell(slug);
+    }, publicPostThread: async (id: number) => {
+      const { publicPostThread } = await import('./server/lib/public-post-thread');
+      return publicPostThread(id, req);
     }},
   });
 
@@ -113,5 +118,5 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
     : '';
 
   const notFound = context.matches.some(match => match.route.id === 'airo-not-found');
-  return { html, head, status: notFound ? 404 : context.statusCode };
+  return { html, head: completeSocialHead(head), status: notFound ? 404 : context.statusCode };
 }

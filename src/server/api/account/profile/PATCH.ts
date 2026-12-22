@@ -36,6 +36,7 @@ export default async function handler(req: Request, res: Response) {
 
   const [me] = await db
     .select({
+      isInternalQa: user.isInternalQa,
       username: user.username,
       usernameNormalized: user.usernameNormalized,
       usernameChangedAt: user.usernameChangedAt,
@@ -44,6 +45,9 @@ export default async function handler(req: Request, res: Response) {
     .where(eq(user.id, myId))
     .limit(1);
   if (!me) return res.status(404).json({ error: 'User not found' });
+  if (me.isInternalQa && body.visibility !== undefined && body.visibility !== 'private') {
+    return res.status(403).json({ error: 'Internal QA accounts must remain private' });
+  }
 
   const update: Record<string, unknown> = {};
 

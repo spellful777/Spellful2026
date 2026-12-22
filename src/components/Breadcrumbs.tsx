@@ -10,6 +10,7 @@ import { ChevronRight, Home } from 'lucide-react';
 // ── Human-readable labels for known path segments ────────────────────────────
 const SEGMENT_LABELS: Record<string, string> = {
   // Top-level
+  'seo-guides':        'Free spiritual guides',
   'astrology':         'Astrology',
   'tarot':             'Tarot',
   'cards':             'Cards',
@@ -19,6 +20,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   'moon':              'Moon',
   'phases':            'Phases',
   'herbs':             'Herbs & Crystals',
+  'sensory':           'Sensory experience',
   'grimoire':          'My Grimoire',
   'spells':            'Spell Library',
   'learn':             'Spellful Academy',
@@ -95,7 +97,7 @@ function buildCrumbs(pathname: string): Crumb[] {
   for (const seg of segments) {
     path += '/' + seg;
     // Skip raw numeric IDs — they produce meaningless labels like "123"
-    if (isRawId(seg)) continue;
+    if (isRawId(seg) || path === '/tarot/cards') continue;
     const label = SEGMENT_LABELS[seg] ?? slugToLabel(seg);
     crumbs.push({ label, href: path });
   }

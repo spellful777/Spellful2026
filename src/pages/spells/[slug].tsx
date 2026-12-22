@@ -1,6 +1,6 @@
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLoaderData, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -73,7 +73,7 @@ interface RatingDist {
   count: number;
 }
 
-interface SpellDetailResponse {
+export interface SpellDetailResponse {
   spell: SpellDetail;
   relatedSpells: SpellCardData[];
   reviews: Review[];
@@ -442,11 +442,12 @@ function ReviewItem({
 export default function SpellDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { session } = useSession();
-  const [data, setData] = useState<SpellDetailResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initial = useLoaderData() as SpellDetailResponse | null;
+  const [data, setData] = useState<SpellDetailResponse | null>(initial);
+  const [loading, setLoading] = useState(!initial);
   const [notFound, setNotFound] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [saveCount, setSaveCount] = useState(0);
+  const [saveCount, setSaveCount] = useState(initial?.spell.saveCount ?? 0);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveMsg, setSaveMsg] = useState('');
   const [reviewRating, setReviewRating] = useState(0);
@@ -504,7 +505,7 @@ export default function SpellDetailPage() {
   };
 
   useEffect(() => {
-    setLoading(true);
+    if (data?.spell.slug !== slug) setLoading(true);
     setNotFound(false);
     fetchData();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -564,6 +565,7 @@ export default function SpellDetailPage() {
   if (notFound || !data) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center gap-4 bg-background">
+        <Helmet><title>Spell unavailable | Spellful</title><meta name="robots" content="noindex" /></Helmet>
         <p className="text-2xl" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{spell_detail.notFoundTitle}</p>
         <Link to="/spells"><Button variant="outline">Back to Spell Library</Button></Link>
       </main>
@@ -583,6 +585,7 @@ export default function SpellDetailPage() {
         <meta name="description" content={spell.subtitle || spell.purpose.slice(0, 155)} />
         <meta property="og:title" content={`${spell.title} — Spellful Spell Library`} />
         <meta property="og:description" content={spell.subtitle || spell.purpose.slice(0, 155)} />
+        <link rel="canonical" href={`${siteUrl}/spells/${spell.slug}`} />
         <meta property="og:url" content={`${siteUrl}/spells/${spell.slug}`} />
         <meta property="og:type" content="article" />
         <meta property="og:image" content="https://spellful.com/airo-assets/images/pages/og-image" />

@@ -1,5 +1,4 @@
 import { uploadedMediaUrl } from '@/lib/native-api';
-import MyCoven from '@/components/MyCoven';
 import { COMMUNITY_REQUESTS } from '@/lib/community-navigation';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -8,15 +7,14 @@ import { markCommunityNotificationsRead } from '@/lib/notification-state';
 import { activityDestination, activityDestinationLabel, activityMessage } from '@/lib/activity-destination';
 import { Link, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowLeft, Bell, BellOff, CheckCheck, Heart,
-  MessageSquare, AtSign, CheckCircle2, UserPlus, Sparkles, ChevronRight,
+  MessageSquare, AtSign, CheckCircle2, UserPlus, ChevronRight, UsersRound,
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, isToday, isYesterday, isThisWeek } from 'date-fns';
 import { community_notifications } from 'virtual:content';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -39,6 +37,16 @@ interface CommunityNotification {
 interface NotifResponse {
   notifications: CommunityNotification[];
   unread: number;
+}
+
+type ActivityFilter = 'all' | 'unread';
+
+function activityGroup(createdAt: string) {
+  const date = new Date(createdAt);
+  if (isToday(date)) return 'Today';
+  if (isYesterday(date)) return 'Yesterday';
+  if (isThisWeek(date)) return 'This week';
+  return 'Earlier';
 }
 
 // ── Icon map ──────────────────────────────────────────────────────────────────
@@ -65,14 +73,19 @@ function NotifRow({
   mutedPostIds,
   onRead,
   onToggleMute,
+  page,
+  filter,
 }: {
   notif: CommunityNotification;
   mutedPostIds: Set<number>;
   onRead: (notification: CommunityNotification) => void;
   onToggleMute: (postId: number) => void;
+  page: number;
+  filter: ActivityFilter;
 }) {
   const isConversation = ['unavailable', 'direct_reply', 'reply', 'like'].includes(notif.type);
-  const ago = formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true });
+  const created = new Date(notif.createdAt);
+  const ago = Number.isFinite(created.getTime()) ? formatDistanceToNow(created, { addSuffix: true }) : '';
   const isMuted = notif.postId ? mutedPostIds.has(notif.postId) : false;
   const destination = activityDestination(notif);
   const message = activityMessage(notif);
@@ -90,73 +103,64 @@ function NotifRow({
     window.history.replaceState({
       ...window.history.state,
       activityY: window.scrollY,
-      activityPages: Math.max(1, Math.ceil(document.querySelectorAll('[data-activity-row]').length / 30)),
+      activityPages: page,
+      activityFilter: filter,
     }, '');
     if (!notif.isRead) onRead(notif);
   };
 
   const content = <>
-    {!isConversation && <span className="block text-sm text-foreground leading-snug">
+    {!isConversation && <span className="block text-sm text-foreground leading-snug break-words">
       {notif.actorName && <span className="font-semibold">{notif.actorName}</span>}{' '}
       <span className="text-muted-foreground">{typeLabel}</span>
     </span>}
-    {message && <span className={`mt-0.5 block text-sm leading-relaxed ${notif.type === 'unavailable' ? 'text-muted-foreground' : 'text-foreground'}`}>{message}</span>}
-    <span className="mt-1.5 block text-[10px] text-muted-foreground">{ago}</span>
+    {message && <span className={`mt-0.5 block whitespace-pre-wrap break-words text-sm leading-relaxed ${notif.type === 'unavailable' ? 'text-muted-foreground' : 'text-foreground'}`}>{message}</span>}
+
   </>;
 
   return (
-    <motion.div
-      data-activity-row={notif.id}
-      layout
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18, ease: 'easeOut' as const }}
-      className={`group relative rounded-xl border p-4 flex items-start gap-3 transition-colors ${
-        notif.isRead ? 'border-border bg-card' : 'border-primary/30 bg-primary/5'
-      } ${destination ? 'hover:border-primary/50 active:bg-primary/10' : ''}`}
-    >
+    <article data-activity-row={notif.id} data-unread={!notif.isRead || undefined}
+      className="activity-item group relative flex items-start gap-3 px-3 py-3 sm:px-4">
       {!notif.isRead && <span className="sr-only">Unread activity</span>}
-      <div className="mt-1 shrink-0" aria-hidden="true">
-        <div className={`w-2 h-2 rounded-full ${notif.isRead ? 'bg-transparent' : 'bg-primary'}`} />
+      <div className="relative shrink-0" aria-hidden="true">
+        {notif.actorImage ? <img src={uploadedMediaUrl(notif.actorImage)} alt="" loading="lazy"
+          className="size-10 rounded-full object-cover sm:size-11" />
+          : <div className="grid size-10 place-items-center rounded-full bg-muted sm:size-11"><NotifIcon type={notif.type} /></div>}
+        {notif.actorImage && <span className="activity-type-icon"><NotifIcon type={notif.type} /></span>}
       </div>
-
-      {notif.actorImage ? (
-        <img src={uploadedMediaUrl(notif.actorImage)} alt="" className="w-8 h-8 rounded-full object-cover shrink-0" />
-      ) : (
-        <div aria-hidden="true" className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
-          <NotifIcon type={notif.type} />
-        </div>
-      )}
 
       <div className="flex-1 min-w-0">
         {destination ? <Link
           to={destination}
           state={{ fromActivity: true }}
           onClick={handleClick}
-          className="block after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary focus-visible:after:ring-offset-2 focus-visible:after:ring-offset-background"
+          className="block after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary"
         >
           <span className="sr-only">{activityDestinationLabel(destination, notif.replyId)}: </span>
           {content}
         </Link> : <div>{content}</div>}
 
-        {(!notif.isRead || notif.postId) && <div className="mt-1 flex flex-wrap items-center gap-x-3">
+        <div className="activity-item-meta flex flex-wrap items-center gap-x-3">
+          {ago && <time dateTime={notif.createdAt} className="text-xs text-muted-foreground">{ago}</time>}
           {!notif.isRead && <button
             onClick={() => onRead(notif)}
-            className="relative z-10 min-h-11 min-w-11 text-xs text-primary hover:underline focus-visible:outline-primary"
+            className="relative z-10 min-h-11 min-w-11 text-xs font-medium text-primary hover:underline focus-visible:outline-primary"
           >Mark read</button>}
           {notif.postId && <button
             onClick={() => onToggleMute(notif.postId!)}
-            className="relative z-10 min-h-11 text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1 focus-visible:outline-primary"
+            className="relative z-10 min-h-11 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 focus-visible:outline-primary"
           >
             {isMuted
               ? <><Bell className="w-3 h-3" /> {community_notifications.unmuteThreadLabel}</>
               : <><BellOff className="w-3 h-3" /> {community_notifications.muteThreadLabel}</>}
           </button>}
-        </div>}
+        </div>
       </div>
-
-      {destination && <ChevronRight aria-hidden="true" className="mt-1 w-4 h-4 shrink-0 text-muted-foreground group-hover:text-primary" />}
-    </motion.div>
+      <div className="flex shrink-0 items-center gap-1 pt-1" aria-hidden="true">
+        {!notif.isRead && <span className="size-2 rounded-full bg-primary" />}
+        {destination && <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary" />}
+      </div>
+    </article>
   );
 }
 
@@ -169,6 +173,8 @@ export default function NotificationsPage() {
   const pendingRequests = useSocialSummary()?.pendingRequests ?? 0;
   const [notifications, setNotifications] = useState<CommunityNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  const [filter, setFilter] = useState<ActivityFilter>(() => typeof window !== 'undefined' && window.history.state?.activityFilter === 'unread' ? 'unread' : 'all');
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -181,9 +187,10 @@ export default function NotificationsPage() {
   const load = useCallback(async (p: number, append = false) => {
     const version = loadVersion.current;
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch(`/api/community/notifications?page=${p}`, { cache: 'no-store' });
-      if (!res.ok) return false;
+      if (!res.ok) throw new Error('Unable to load activity');
       const data = await res.json() as NotifResponse;
       if (version !== loadVersion.current) return false;
       setNotifications((prev) => append ? [...prev, ...data.notifications] : data.notifications);
@@ -193,6 +200,7 @@ export default function NotificationsPage() {
       setPage(p);
       return true;
     } catch {
+      if (version === loadVersion.current) setLoadError(true);
       return false;
     } finally {
       if (version === loadVersion.current) setLoading(false);
@@ -256,24 +264,35 @@ export default function NotificationsPage() {
   };
 
   const toggleMute = async (postId: number) => {
-    const res = await fetch('/api/community/mute', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ postId, muted: !mutedPostIds.has(postId) }),
-    });
-    if (res.ok) {
+    try {
+      const res = await fetch('/api/community/mute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ postId, muted: !mutedPostIds.has(postId) }),
+      });
+      if (!res.ok) throw new Error('Could not update thread');
       const data = await res.json() as { muted: boolean };
       setMutedPostIds((prev) => {
         const next = new Set(prev);
         if (data.muted) next.add(postId); else next.delete(postId);
         return next;
       });
+    } catch {
+      setReadFeedback({ error: true, message: 'Could not update this thread. Please try again.' });
     }
   };
 
   const loadMore = () => {
     if (!loading) void load(page + 1, true);
   };
+  const visible = filter === 'unread' ? notifications.filter(notification => !notification.isRead) : notifications;
+  const groups = new Map<string, CommunityNotification[]>();
+  for (const notification of visible) {
+    const group = activityGroup(notification.createdAt);
+    const rows = groups.get(group) ?? [];
+    rows.push(notification);
+    groups.set(group, rows);
+  }
 
   return (
     <>
@@ -283,110 +302,66 @@ export default function NotificationsPage() {
         <meta name="robots" content="noindex" />
       </Helmet>
 
-      <main className="min-h-screen">
-        {/* Header */}
-        <div className="border-b border-border bg-[hsl(var(--card-deep))]">
-          <div className="max-w-2xl mx-auto px-4 py-6">
-            <Link to={COMMUNITY_REQUESTS} className="mb-3 flex min-h-11 items-center justify-between rounded-lg border border-border px-3 text-sm">
-              Coven requests {pendingRequests > 0 && <span className="text-primary">{pendingRequests} pending</span>}
-            </Link>
-            <Link
-              to="/community"
-              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" /> {community_notifications.backLabel}
-            </Link>
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <Bell className="w-6 h-6 text-primary" />
-                  {unread > 0 && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-destructive text-[9px] font-bold text-white flex items-center justify-center">
-                      {unread > 9 ? '9+' : unread}
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <h1 className="font-heading text-2xl text-foreground">{community_notifications.pageTitle}</h1>
-                  {unread > 0 && (
-                    <p className="text-xs text-muted-foreground mt-0.5">{unread} unread</p>
-                  )}
-                </div>
-              </div>
-
-              {unread > 0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={markAllRead}
-                  disabled={markingAll}
-                  className="gap-1.5 text-xs border-border"
-                >
-                  <CheckCheck className="w-3.5 h-3.5" />
-                  {community_notifications.markAllRead}
-                </Button>
-              )}
-            </div>
+      <main className="activity-inbox mx-auto min-h-[70vh] max-w-2xl px-3 pb-8 pt-3 sm:px-5 md:pt-6">
+        <header className="activity-topbar">
+          <Link to="/community" aria-label={community_notifications.backLabel}
+            className="activity-back grid size-11 shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground hover:text-primary">
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <h1 className="activity-title font-heading text-2xl leading-tight text-foreground">{community_notifications.pageTitle}</h1>
+            <p className="text-xs text-muted-foreground">{unread > 0 ? `${unread} unread` : 'Notifications'}</p>
           </div>
+          {unread > 0 && <Button variant="ghost" size="sm" onClick={markAllRead} disabled={markingAll}
+            className="min-h-11 shrink-0 gap-1.5 px-2 text-xs text-primary" aria-label={community_notifications.markAllRead}>
+            <CheckCheck className="size-4" aria-hidden="true" /> <span>Mark all read</span>
+          </Button>}
+        </header>
+
+        <Link to={COMMUNITY_REQUESTS} aria-label="View Coven requests" className="activity-requests group flex min-h-16 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2 sm:px-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><UsersRound className="size-5" aria-hidden="true" /></span>
+          <span className="min-w-0 flex-1">
+            <strong className="block text-sm font-medium text-foreground">Coven requests</strong>
+            <span className="block text-xs text-muted-foreground">{pendingRequests ? `${pendingRequests} pending ${pendingRequests === 1 ? 'invitation' : 'invitations'}` : 'No pending invitations'}</span>
+          </span>
+          {pendingRequests > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{pendingRequests > 99 ? '99+' : pendingRequests}</span>}
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
+        </Link>
+
+        <div className="activity-filter mt-3 grid grid-cols-2 gap-1 rounded-full border border-border bg-card/70 p-1" role="group" aria-label="Filter activity">
+          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')} className="min-h-11 rounded-full text-sm font-medium">All</button>
+          <button type="button" aria-pressed={filter === 'unread'} onClick={() => setFilter('unread')} className="min-h-11 rounded-full text-sm font-medium">Unread {unread > 0 && <span className="ml-1 text-xs">({unread})</span>}</button>
         </div>
 
-        <div className="max-w-2xl mx-auto px-4 py-8">
-          {readFeedback && (
-            <p role={readFeedback.error ? 'alert' : 'status'}
-              className={`mb-4 rounded-lg border px-3 py-2 text-sm ${readFeedback.error
-                ? 'border-destructive/30 bg-destructive/5 text-destructive'
-                : 'border-primary/30 bg-primary/5 text-foreground'}`}>
-              {readFeedback.message}
-            </p>
-          )}
-          {session?.user?.id && <MyCoven key={session.user.id} currentUserId={session.user.id} requestsOnly />}
-          {loading && notifications.length === 0 ? (
-            <div className="space-y-3">
-              {[...Array(5)].map((_, i) => (
-                <Skeleton key={i} className="h-20 rounded-xl" />
-              ))}
-            </div>
-          ) : notifications.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl border border-border bg-card p-12 text-center"
-            >
-              <Sparkles className="w-8 h-8 text-primary/40 mx-auto mb-3" />
-              <h2 className="font-heading text-lg text-foreground mb-1">{community_notifications.emptyTitle}</h2>
-              <p className="text-sm text-muted-foreground">{community_notifications.emptyText}</p>
-            </motion.div>
-          ) : (
-            <>
-              <AnimatePresence mode="popLayout">
-                <div className="space-y-2">
-                  {notifications.map((n) => (
-                    <NotifRow
-                      key={n.id}
-                      notif={n}
-                      mutedPostIds={mutedPostIds}
-                      onRead={markRead}
-                      onToggleMute={toggleMute}
-                    />
-                  ))}
-                </div>
-              </AnimatePresence>
+        {readFeedback && <p role={readFeedback.error ? 'alert' : 'status'}
+          className={`mt-3 rounded-lg border px-3 py-2 text-sm ${readFeedback.error ? 'border-destructive/30 bg-destructive/5 text-destructive' : 'border-primary/30 bg-primary/5 text-foreground'}`}>
+          {readFeedback.message}
+        </p>}
 
-              {hasMore && (
-                <div className="mt-6 text-center">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={loadMore}
-                    disabled={loading}
-                    className="border-border text-muted-foreground"
-                  >
-                    {loading ? 'Loading…' : 'Load more'}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
+        <div className="mt-3 space-y-4">
+          {loading && notifications.length === 0 ? <div className="space-y-1 rounded-xl border border-border bg-card p-3" aria-label="Loading activity">
+            {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-16 rounded-lg" />)}
+          </div> : loadError && !notifications.length ? <div role="alert" className="rounded-xl border border-border bg-card p-4 text-center">
+            <p className="text-sm">Couldn't load your activity.</p>
+            <Button variant="ghost" onClick={() => void load(1)} className="mt-1 min-h-11 text-primary">Try again</Button>
+          </div> : visible.length === 0 ? <div className="flex flex-col items-center rounded-xl border border-border bg-card px-4 py-6 text-center">
+            <span className="mb-2 grid size-11 place-items-center rounded-full bg-primary/10 text-primary"><Bell className="size-5" aria-hidden="true" /></span>
+            <h2 className="text-base font-semibold">{filter === 'unread' ? 'No unread activity here' : community_notifications.emptyTitle}</h2>
+            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">{filter === 'unread'
+              ? (hasMore && unread > 0 ? 'Load more activity to find earlier unread notifications.' : 'You have no unread notifications in this list.')
+              : community_notifications.emptyText}</p>
+          </div> : Array.from(groups, ([name, rows]) => <section key={name} aria-label={name}>
+            <h2 className="mb-1.5 px-1 text-xs font-semibold text-muted-foreground">{name}</h2>
+            <div className="activity-list overflow-hidden rounded-xl border border-border bg-card">
+              {rows.map(n => <NotifRow key={n.id} notif={n} mutedPostIds={mutedPostIds}
+                onRead={markRead} onToggleMute={toggleMute} page={page} filter={filter} />)}
+            </div>
+          </section>)}
+          {hasMore && <div className="text-center">
+            <Button variant="outline" onClick={loadMore} disabled={loading} className="min-h-11 rounded-full border-border text-sm">
+              {loading ? 'Loading…' : loadError ? 'Retry loading activity' : 'Load more'}
+            </Button>
+          </div>}
         </div>
       </main>
     </>
