@@ -903,13 +903,13 @@ function DirectThread({
                   value={draft}
                   aria-label={editingMsg ? 'Edit message' : 'Write a message'}
                   onChange={e => setDraft(e.target.value)}
-                  onFocus={() => void refreshOtherUserKey()}
-                  placeholder={editingMsg ? 'Edit your message…' : 'Write a message…'}
+                  disabled={!otherUserPublicKey || loadingMsgs || !!loadError}
+                  placeholder={!otherUserPublicKey ? 'Waiting for private messaging setup…' : editingMsg ? 'Edit your message…' : 'Write a message…'}
                   className="flex-1 rounded-full bg-muted border-border"
                   maxLength={2000}
                   autoComplete="off"
                 />
-                <Button type="submit" aria-label={editingMsg ? 'Save edit' : 'Send message'} size="icon" disabled={!draft.trim() || sending || loadingMsgs || loadError}
+                <Button type="submit" aria-label={editingMsg ? 'Save edit' : 'Send message'} size="icon" disabled={!otherUserPublicKey || !draft.trim() || sending || loadingMsgs || loadError}
                   className="rounded-full bg-primary text-primary-foreground flex-shrink-0">
                   {editingMsg ? <Check className="w-4 h-4" /> : <Send className="w-4 h-4" />}
                 </Button>
@@ -919,7 +919,8 @@ function DirectThread({
               )}
               {!otherUserPublicKey && !sendError && (
                 <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                  This member needs to set up private messages before you can send.
+                  Private messaging is unavailable until this member signs in.{' '}
+                  <button type="button" className="underline" onClick={() => void refreshOtherUserKey()}>Check again</button>
                 </p>
               )}
               <div className="flex items-center justify-center gap-2 mt-1.5">
@@ -1928,8 +1929,7 @@ function MemberInbox() {
 
   }
 
-  // ── Re-fetch the other user's public key (called on input focus so the UI
-  //    unlocks as soon as the recipient opens Messages for the first time) ────
+  // Check again after the recipient has signed in and registered a key.
   async function refreshOtherUserKey() {
     if (otherUserPublicKey || !activeOtherUser) return; // already have it
     try {
@@ -2733,7 +2733,7 @@ function MemberInbox() {
                 }}
                 sending={sending}
                 handleSend={handleSend}
-                otherUserPublicKey={otherUserPublicKey}
+                otherUserPublicKey={keyReady ? otherUserPublicKey : null}
                 openMenuId={openMenuId}
                 setOpenMenuId={setOpenMenuId}
                 updateMessageStatus={updateMessageStatus}

@@ -50,8 +50,12 @@ beforeEach(()=>{
   mocks.execute.mockImplementation(async (query:SQL)=>{
     const built=dialect.sqlToQuery(query);
     const statement = database.prepare(built.sql.replace(/ FOR UPDATE/g,'').replace(/NOW\(\)/g,'CURRENT_TIMESTAMP'));
-    if (/^\s*SELECT/i.test(built.sql)) return [statement.all(...built.params)];
-    return [{affectedRows:statement.run(...built.params).changes}];
+    const params = built.params.map(value => {
+      if (value === null || typeof value === 'number' || typeof value === 'string' || typeof value === 'bigint') return value;
+      throw new TypeError('Unsupported test database parameter');
+    });
+    if (/^\s*SELECT/i.test(built.sql)) return [statement.all(...params)];
+    return [{affectedRows:statement.run(...params).changes}];
   });
 });
 afterEach(()=>database.close());

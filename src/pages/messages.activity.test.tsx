@@ -184,6 +184,18 @@ describe('Member inbox controls', () => {
     } finally { confirm.mockRestore(); }
   });
 
+  it('holds composition until a recipient key is available and supports retry', async () => {
+    show('?conversation=12');
+    await screen.findByText('Newest message');
+    const field = screen.getByRole('textbox', { name: 'Write a message' });
+    expect(field).toBeDisabled();
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, options) => String(input).startsWith('/api/keys?')
+      ? Response.json({ publicKey: 'fixture' }) : base(input, options));
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(field).toBeEnabled());
+  });
+
   it('restores trash to private drafts without a send status', async () => {
     const base = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (input, options) => {
