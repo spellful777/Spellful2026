@@ -8,6 +8,7 @@ import type { CommunityPostDetail, CommunityReply } from '@/hooks/useCommunityPo
 vi.mock('@/lib/auth/auth-client', () => ({
   useSession: () => ({ session: { user: { id: 'reader' } }, isPending: false }),
 }));
+vi.mock('@/components/HomeSocialMenu', () => ({ default: () => null }));
 vi.mock('@/components/BlockUserSheet', () => ({ BlockUserSheet: () => null }));
 vi.mock('@/components/ReportModal', () => ({ ReportModal: () => null }));
 vi.mock('@/components/AppealModal', () => ({ default: () => null }));

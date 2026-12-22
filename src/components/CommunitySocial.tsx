@@ -5,9 +5,9 @@ import { Link, useLocation, useNavigate, useNavigationType } from 'react-router'
 import PublicCommunityIntro from './PublicCommunityIntro';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { returningFollow, type FollowPosition } from './FollowMember';
-import HomeSocialMenu from './HomeSocialMenu';
+import CommunityShell from './CommunityShell';
 import { CovenConversation } from './CovenConversation';
-import SparkCard from './SparkCard';
+import PostCard from './PostCard';
 import SparkComposer from './SparkComposer';
 import PostPublishedNotice from './PostPublishedNotice';
 import FeedDiscovery from './FeedDiscovery';
@@ -362,9 +362,8 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const questionAfter = Math.min(4, displayed.length) - 1;
   const discoverAfter = Math.min(7, displayed.length) - 1;
   return <FeedQuoteContext.Provider value={viewer ? openComposer : null}>
-    <main data-keyboard={keyboard || undefined} data-feed-pages={pages.current} className="home-feed community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
+    <CommunityShell viewer={viewer} username={username} image={image} data-keyboard={keyboard || undefined} data-feed-pages={pages.current}>
     <Helmet><title>{viewer ? 'Community | Spellful' : 'Spellful Social · Public community'}</title></Helmet>
-    <HomeSocialMenu community visitor={!viewer} username={username} memberId={viewer} image={image} />
     {viewer && !draft && !keyboard && <button ref={postButton} type="button" className="feed-compose-button gold-action" aria-label="New post" onClick={() => openComposer()}>
       <SquarePen size={20} aria-hidden="true" />Post
     </button>}
@@ -412,7 +411,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       {previous && <button type="button" className="min-h-11 text-sm text-primary underline"
         disabled={busy} onClick={() => void load('back')}>Load earlier posts</button>}
       {displayed.map((post, index) => <Fragment key={post.id}>
-        <SparkCard compact post={post} onDeleted={postDeleted} canInteract={!!viewer}
+        <PostCard variant="feed" post={post} onDeleted={postDeleted} canInteract={!!viewer}
           feedPosition={viewer ? undefined : () => positionFor(document.querySelector<HTMLElement>('[data-feed-post-id="' + post.id + '"]'))} />
         {!previous && !personal && index === questionAfter && <CovenConversation source="daily" label="Daily question" inline />}
         {!previous && !personal && index === discoverAfter && <FeedDiscovery viewer={viewer} />}
@@ -422,5 +421,5 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
           ? <><p>{friends ? 'Posts from your accepted Coven friends appear here.' : 'Follow someone who shares your interests to see their posts here.'}</p><Link className="inline-flex min-h-11 items-center text-primary underline" to="/community/discover?tab=interests">{friends ? 'Find Coven friends' : 'Find people to follow'}</Link></> : null : <button onClick={() => void load()}>Load more posts</button>}</div>
       {!personal && !displayed.length && !busy && !error && <FeedDiscovery key={epoch} viewer={viewer} />}
     </>}
-  </main></FeedQuoteContext.Provider>;
+  </CommunityShell></FeedQuoteContext.Provider>;
 }

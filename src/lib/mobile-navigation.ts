@@ -23,7 +23,7 @@ export function mobileDestination(path: string, search = ''): MobileDestination 
     return 'Profile';
   }
   if (path === '/' && params.get('compose') === '1') return 'Post';
-  if (path === '/' || (path === '/community' && [null, 'feed', 'following', 'friends'].includes(params.get('view')))) return 'Home';
+  if (path === '/' || /^\/community\/post\/[^/]+\/?$/.test(path) || (path === '/community' && [null, 'feed', 'following', 'friends'].includes(params.get('view')))) return 'Home';
   if (path === '/community/new') return 'Post';
   if (belongsTo(path, ['/community/discover', '/community/search'])) return 'Discover';
   if (belongsTo(path, ['/community', '/messages', '/circles'])) return 'Coven';

@@ -59,9 +59,10 @@ interface HomeSocialMenuProps {
   sparkRef?: Ref<HTMLAnchorElement>;
   floatingSpark?: boolean;
   community?: boolean;
+  hideCommunityHeading?: boolean;
 }
 
-export default function HomeSocialMenu({ visitor, username, memberId, image, sparkRef, floatingSpark, community }: HomeSocialMenuProps) {
+export default function HomeSocialMenu({ visitor, username, memberId, image, sparkRef, floatingSpark, community, hideCommunityHeading }: HomeSocialMenuProps) {
   const pendingRequests = useSocialSummary(!visitor)?.pendingRequests ?? 0;
   const location = useLocation();
   const slug = username || (memberId && '~' + memberId);
@@ -69,10 +70,10 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
   if (community) return <header className="space-y-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <SocialWordmark />
-      <h1 className="sr-only">Community</h1>
+      {!hideCommunityHeading && <h1 className="sr-only">Community</h1>}
       <div className="community-header-controls">
         <Link to={visitor ? '/community/search' : '/community/discover'} aria-label={visitor ? 'Search public posts' : 'Search people'}><Search size={17} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Search</span></Link>
-        {visitor ? <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in</Link> : <>
+        {visitor ? <Link className="social-primary" aria-label="Sign in to Spellful" to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in</Link> : <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><button type="button" aria-label={pendingRequests ? `Activity, ${pendingRequests} pending Coven requests` : 'Activity'}>
               <Bell size={19} aria-hidden="true" /><span className="sr-only">Activity</span>

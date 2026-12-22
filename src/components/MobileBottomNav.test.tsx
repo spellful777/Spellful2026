@@ -41,3 +41,12 @@ it.each([true, false])('opens the public-feed composer from Post (signed in: %s)
   expect(screen.getByText(member ? PUBLIC_COMPOSE : '/login?redirect=' + encodeURIComponent(PUBLIC_COMPOSE))).toBeInTheDocument();
   if (member) expect(post).toHaveAttribute('aria-current', 'page');
 });
+
+
+it('keeps Home active on a post thread and preserves all five destinations', () => {
+  lookup.mockReturnValue({ session: null, isPending: false });
+  render(<MemoryRouter initialEntries={['/community/post/24']}><MobileBottomNav /></MemoryRouter>);
+  const nav = within(screen.getByRole('navigation', { name: 'Mobile bottom navigation' }));
+  expect(nav.getAllByRole('link').map(link => link.textContent)).toEqual(['Home', 'Discover', 'Post', 'Coven', 'Profile']);
+  expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+});
