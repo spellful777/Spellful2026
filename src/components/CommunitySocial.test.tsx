@@ -166,9 +166,11 @@ it('keeps three feed pages and restores the selected card in one request on Back
     await act(async () => {await router.navigate(-1);});
     const selected = await screen.findByText('Post 32');
     await waitFor(() => expect(selected.closest('article')).toHaveFocus());
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(request.mock.calls[0][0]).toContain('beforeId=41');
-    expect(request.mock.calls[0][0]).toContain('beforeRank=41');
+    // Ignore the independent Friends unread indicator polling afterId.
+    const timeline = request.mock.calls.map(([url]) => url).filter(url => !url.includes('afterId='));
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0]).toContain('beforeId=41');
+    expect(timeline[0]).toContain('beforeRank=41');
     fireEvent.click(screen.getByText('Load earlier posts'));
     expect(await screen.findByText('Post 60')).toBeVisible();
   } finally {
