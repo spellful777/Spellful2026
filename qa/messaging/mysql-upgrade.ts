@@ -119,6 +119,7 @@ async function verify(db: Connection) {
     await db.execute(`INSERT INTO conversation_drafts (user_id,group_id,content) VALUES ('reader',1,?)
       ON DUPLICATE KEY UPDATE content=VALUES(content), updated_at=NOW()`, [content]);
   }
+  await db.execute("INSERT INTO messaging_notes (user_id,note_text,expires_at_ms) VALUES ('reader','The Moon',1800000000000)");
   await db.execute("INSERT INTO user_public_keys (user_id,public_key) VALUES ('reader','fixture')");
   await db.execute("INSERT INTO message_user_hidden VALUES ('reader',1),('reader',2)");
   await db.execute("INSERT INTO messaging_restrictions (report_id,user_id) VALUES (7,'reader')");
@@ -141,6 +142,7 @@ async function verify(db: Connection) {
   assert.deepEqual(visible.map(row => row.id), [21,22]);
   await count("conversation_drafts WHERE user_id='reader' AND group_id=1 AND content='replacement'", 1);
   await count("conversation_drafts WHERE user_id='reader' AND group_id IS NULL", 2);
+  await count("messaging_notes WHERE user_id='reader' AND note_text='The Moon' AND expires_at_ms=1800000000000", 1);
   await count("user_public_keys WHERE user_id='reader' AND public_key='fixture'", 1);
   await count('push_subscriptions WHERE session_id IS NULL AND endpoint_hash IS NULL', 2);
   await count("push_subscriptions WHERE session_id='browser'", 1);
@@ -151,7 +153,7 @@ async function verify(db: Connection) {
   await count('message_user_hidden WHERE message_id=1', 0);
   await count('message_user_hidden WHERE message_id=2', 1);
   await db.execute("DELETE FROM user WHERE id='reader'");
-  for (const table of ['user_public_keys','message_user_hidden','messaging_restrictions']) await count(table, 0);
+  for (const table of ['messaging_notes','user_public_keys','message_user_hidden','messaging_restrictions']) await count(table, 0);
   console.log('Inbox upgrade passed twice, including duplicate recovery, history, drafts, subscriptions and cascades.');
 }
 

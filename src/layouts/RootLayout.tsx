@@ -80,6 +80,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const welcomeHome = !session && isWelcomeHome(pathname, search);
   const communityHome = (pathname === '/' && !welcomeHome) || (pathname === '/community' && [null,'feed','following','friends','groups','forums'].includes(new URLSearchParams(search).get('view')));
   const exploreHome = pathname === '/explore';
+  const messageInbox = path === '/messages';
   const activityInbox = path === '/community/notifications' || path.startsWith('/community/notifications/');
   const hasFeedHeader = exploreHome || communityHome || pathname === '/circles';
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
@@ -108,14 +109,14 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
       <div className={isPostThread ? undefined : `${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
-        {!isPostThread && !hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
+        {!isPostThread && !messageInbox && !hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
         <NativeSession viewerId={viewerId}>{children}</NativeSession>
       </div>
       {!isPostThread && <>
-        {communityHome || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />}
+        {!messageInbox && (communityHome || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />)}
         <MobileBottomNav />
-        {!communityHome && !exploreHome && !welcomeHome && <BackToTop />}
-        {!communityHome && !activityInbox && !welcomeHome && <RecentlyVisited />}
+        {!messageInbox && !communityHome && !exploreHome && !welcomeHome && <BackToTop />}
+        {!messageInbox && !communityHome && !activityInbox && !welcomeHome && <RecentlyVisited />}
       </>}
       {!isPending && viewerId && !['/signup', '/login'].includes(pathname.replace(/\/$/, '')) && (
         <MemberWalkthrough key={viewerId} memberId={viewerId}

@@ -295,6 +295,13 @@ export const userPresence = mysqlTable('user_presence', {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Direct Messages ──────────────────────────────────────────────────────────
+// One optional, short-lived status per member. Never expose notes through profile reads.
+export const messagingNotes = mysqlTable('messaging_notes', {
+  userId: varchar('user_id', { length: 36 }).primaryKey().references(() => user.id, { onDelete: 'cascade' }),
+  text: varchar('note_text', { length: 60 }).notNull(),
+  expiresAt: bigint('expires_at_ms', { mode: 'number' }).notNull(),
+}, t => [index('idx_messaging_note_expiry').on(t.expiresAt)]);
+
 export const conversations = mysqlTable('conversations', {
   id: int('id').primaryKey().autoincrement(),
   participant1Id: varchar('participant1_id', { length: 36 })

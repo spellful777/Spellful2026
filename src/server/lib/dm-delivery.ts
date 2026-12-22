@@ -7,8 +7,9 @@ import { messagingDenial } from './messaging-enforcement.js';
 import { fanoutToUser } from './sse-registry.js';
 import { sendPushToUser } from './push-notify.js';
 import { forbidden, missing, notHidden, threadAccess, validMessage, requiresRequest, type DmError } from './dm-access.js';
+import { currentDeliveryKeys, staleKeys, type DeliveryKeys } from './dm-delivery-keys.js';
 
-type Send = {
+type Send = DeliveryKeys & {
   ciphertext?: string; iv?: string; replyToId?: number | null; idempotencyKey?: string;
   draftId?: number; sendDraft?: boolean;
   /** Only pass server-built cards. Never spread the HTTP request into a Send. */
@@ -60,6 +61,7 @@ export async function deliverDm(me: string, conversationId: number, options: Sen
       ({ ciphertext, iv, replyToId } = draft);
     }
     if (!card && !validEnvelope(ciphertext, iv)) return invalid;
+    if (!card && !await currentDeliveryKeys(tx, me, ctx.peer, options)) return staleKeys;
     if (replyToId != null) {
       if (!Number.isSafeInteger(replyToId) || replyToId <= 0) return invalid;
       const [parent] = await tx.select({ id: messages.id }).from(messages)
@@ -116,6 +118,7 @@ export async function saveDmDraft(me: string, conversationId: number, body: Send
       return { cleared: true };
     }
     if (ctx.sendPolicy === 'deny') return forbidden;
+    if (!await currentDeliveryKeys(tx, me, ctx.peer, body)) return staleKeys;
     await tx.execute(sql`DELETE FROM messages WHERE conversation_id = ${conversationId}
       AND sender_id = ${me} AND status = 'draft' AND idempotency_key = 'autosave'`);
     await tx.execute(sql`UPDATE messages SET status = 'trashed'

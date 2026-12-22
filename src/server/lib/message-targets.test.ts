@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
+import { generateKeyPairSync } from 'node:crypto';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { getTableColumns, getTableName, type SQL } from 'drizzle-orm';
 import { conversations, messages, messageRequests, conversationUserState } from '@/server/db/schema';
@@ -152,6 +153,30 @@ describe('exact Messenger notification destinations', () => {
 
 describe('member-specific inbox lifecycle', () => {
   const encrypted = { iv: 'a'.repeat(16), ciphertext: 'b'.repeat(24) };
+  it('checks both public keys inside writes and preserves a draft across a concurrent reset', async () => {
+    const point = () => JSON.stringify(generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ format: 'jwk' }));
+    const senderPublicKey = point();
+    const recipientPublicKey = point();
+    const pair = { senderPublicKey, recipientPublicKey };
+    const db = fixture.database!;
+    db.prepare("INSERT INTO user_public_keys VALUES ('recipient', ?), ('sender', ?)").run(senderPublicKey, recipientPublicKey);
+    const draft = await request({}, '1', send, { ...encrypted, ...pair, status: 'draft' });
+    expect(draft.status).toBe(201);
+    const draftId = String(draft.body.id);
+    const rotated = point();
+    db.prepare("UPDATE user_public_keys SET public_key=? WHERE user_id='sender'").run(rotated);
+    expect((await request({}, draftId, mutate, { ...pair, status: 'sent' })).status).toBe(409);
+    expect((await request({}, '1', send, { ...encrypted, ...pair, status: 'draft' })).status).toBe(409);
+    expect((await request({}, '1', send, { ...encrypted, ...pair })).status).toBe(409);
+    expect((await request({}, '1', send, { ...encrypted, recipientPublicKey: rotated })).status).toBe(409);
+    expect(db.prepare('SELECT status FROM messages WHERE id=?').get(draftId)?.status).toBe('draft');
+    const sent = await request({}, '1', send, { ...encrypted, senderPublicKey, recipientPublicKey: rotated });
+    expect(sent.status).toBe(201);
+    expect((await request({}, String(sent.body.id), mutate, { ...encrypted, ...pair })).status).toBe(409);
+    db.prepare("UPDATE user_public_keys SET public_key=? WHERE user_id='recipient'").run(point());
+    expect((await request({}, '1', send, { ...encrypted, senderPublicKey, recipientPublicKey: rotated })).status).toBe(409);
+  });
+
   it('merges strict legacy choices and preserves explicit open or request decisions', () => {
     expect(inboxPermission('everyone', 'everyone')).toBe('requests');
     expect(inboxPermission('coven', 'requests')).toBe('connections');

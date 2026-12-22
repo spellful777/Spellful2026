@@ -8,10 +8,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid id' });
   const { status = 'sent', ciphertext, iv, replyToId, idempotencyKey, draftId, clearDraft } = req.body ?? {};
+  const { senderPublicKey, recipientPublicKey } = req.body ?? {};
   if (!['draft', 'sent'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
   const result = status === 'draft'
-    ? await saveDmDraft(me, id, { ciphertext, iv, draftId, clearDraft })
-    : await deliverDm(me, id, { ciphertext, iv, replyToId, idempotencyKey, draftId });
+    ? await saveDmDraft(me, id, { senderPublicKey, recipientPublicKey, ciphertext, iv, draftId, clearDraft })
+    : await deliverDm(me, id, { senderPublicKey, recipientPublicKey, ciphertext, iv, replyToId, idempotencyKey, draftId });
   if ('error' in result) return res.status(result.status).json({ error: result.error });
   res.status(201).json(result);
 }

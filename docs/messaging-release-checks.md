@@ -36,3 +36,19 @@ Keep the registration guard and draft restore guard in place during rollback. Re
 | 20 | Open a group, leave, return and compare desktop with mobile. | Group badges clear to the last visible message. Leaving ends access and removes unread counts. |
 
 A lost key cannot be reconstructed from the server. Link a device before clearing the original browser. An encrypted backup is usable only with its separate code. Group content, system notices and shared cards remain readable by the service.
+
+## Device setup, message history and Notes
+
+The web client reads its registration with an authenticated `GET /api/keys?self=<account-id>`. Only a verified response with both `publicKey` and `keyVersion` null permits initial registration. A version with no usable public key requires explicit recovery. `POST /api/keys` still accepts an initial public key and never replaces it implicitly. A confirmed reset adds `reset: true` and the observed `expectedKeyVersion`. The version is derived from the existing registration. There is no key table migration.
+
+New clients include `senderPublicKey` and `recipientPublicKey` on encrypted sends, draft saves, draft delivery and edits. Both are public JWK strings. The write transaction checks them against the directory and rejects stale assertions with HTTP 409. Older clients that omit both assertions are supported. A reset changes the account key across devices and may make earlier messages unreadable for both participants. Prefer linking with a backup. Never rotate a real member's key during QA.
+
+The inbox upgrade adds `messaging_notes` with a cascading user primary key, 60-character note and indexed expiration in epoch milliseconds. Authenticated `GET /api/messaging/notes` returns the viewer and up to 50 eligible Coven friends, with optional unexpired notes and permission-aware presence. `PUT` accepts the session user's ID and text, or null text for removal. The server sets a 24-hour lifetime and checks expiration on every read. Hourly cleanup removes expired rows. Notes are readable by the service. A local unread reminder only affects that device and never rewinds another member's receipts.
+
+| Test account | Steps | Expected result |
+| --- | --- | --- |
+| New | Sign in with no storage or registration. Open Messages. Choose Moon check-in, select a permitted peer and send. Reload and exchange another DM. | One public registration, editable draft, one delivered copy per send and readable replies after reload. |
+| Grandfathered | Use an existing member with no registration and a mix of valid historical text, system notices and unreadable rows. Open a deep link before key setup completes. | Inbox opens immediately, setup runs silently, valid rows remain readable, only inaccessible rows say “Earlier message unavailable on this device”. New messages work. |
+| Second device | Use a separate browser. Confirm browsing works, retry, then link using Messages → Settings → Back up messaging key on the original. Test cancel and confirmed reset separately on a disposable account. | Retry checks session and registration. Linking restores readable history. Cancel leaves the key unchanged. A confirmed reset permits fresh sends, prompts other devices to relink and rejects stale sends. |
+| Friend notes | Publish, update, reply and remove a note. Test block, hidden presence and expiry with two accounts. | Only eligible friends see active notes. Reply opens the right DM without sending. Removal and expiry hide the text. |
+| Inbox actions | Test 320px, 390px and desktop. Delay and reject an archive or send, type a new draft and retry. | One centered column with accessible Back and Settings actions. No duplicate send or lost newer draft. Failed changes roll back. |
