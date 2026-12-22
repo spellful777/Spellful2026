@@ -1,7 +1,7 @@
 import type { SparkReading } from '@/lib/spark-reading';
 import type { ProfileFeature } from '@/lib/profile-feature';
 import type { SparkMedia } from '@/lib/spark-media';
-import { mysqlTable, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex } from 'drizzle-orm/mysql-core';
+import { mysqlTable, bigint, int, tinyint, varchar, text, boolean, timestamp, json, index, uniqueIndex, foreignKey } from 'drizzle-orm/mysql-core';
 // Note: tinyint imported above; used for TINYINT columns
 
 // ─── BetterAuth tables ───────────────────────────────────────────────────────
@@ -67,6 +67,8 @@ export const user = mysqlTable('user', {
   discoverable: boolean('discoverable').default(true),                         // appear in member discovery / suggestions
   searchIndexed: boolean('search_indexed').default(true),                      // appear in on-site search results
   guestbookEnabled: boolean('guestbook_enabled').default(true),                // allow others to leave guestbook messages
+  homeFeedView: varchar('home_feed_view', { length: 16 }).notNull().default('following'),
+  shareFollowers: boolean('share_followers').notNull().default(false),
   mentionsAllowed: boolean('mentions_allowed').default(true),                  // allow others to @mention this user
   notifPreviewPrivate: boolean('notif_preview_private').default(false),        // hide message content from lock-screen notifications
   birthdayVisibility: varchar('birthday_visibility', { length: 20 }).default('coven'), // public | coven | private
@@ -512,6 +514,7 @@ export const candles = mysqlTable('candles', {
 // ─── Spellful Community ───────────────────────────────────────────────────────
 
 export const communityCategories = mysqlTable('community_categories', {
+  membersOnly: boolean('members_only').notNull().default(false),
   id: int('id').primaryKey().autoincrement(),
   name: varchar('name', { length: 100 }).notNull(),
   slug: varchar('slug', { length: 100 }).notNull().unique(),
@@ -521,6 +524,15 @@ export const communityCategories = mysqlTable('community_categories', {
   isActive: boolean('is_active').default(true),
   createdAt: timestamp('created_at').defaultNow(),
 });
+
+export const forumMemberships = mysqlTable('community_forum_memberships', {
+  categoryId: int('category_id').notNull(),
+  userId: varchar('user_id', { length: 36 }).notNull(),
+}, table => [
+  uniqueIndex('uq_forum_member').on(table.categoryId, table.userId),
+  foreignKey({ name: 'fk_forum_member_category', columns: [table.categoryId], foreignColumns: [communityCategories.id] }).onDelete('cascade'),
+  foreignKey({ name: 'fk_forum_member_user', columns: [table.userId], foreignColumns: [user.id] }).onDelete('cascade'),
+]);
 
 export const communityPosts = mysqlTable('community_posts', {
   id: int('id').primaryKey().autoincrement(),
@@ -540,6 +552,7 @@ export const communityPosts = mysqlTable('community_posts', {
   isLocked: boolean('is_locked').default(false),
   isHidden: boolean('is_hidden').default(false),
   acceptedReplyId: int('accepted_reply_id'),
+  circleId: int('circle_id'),
   audience: varchar('audience', { length: 20 }).default('public'), // public | coven
   likeCount: int('like_count').default(0),
   replyCount: int('reply_count').default(0),
@@ -587,6 +600,14 @@ export const communityBookmarks = mysqlTable('community_bookmarks', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
+export const communityPostFollowers = mysqlTable('community_post_followers', {
+  postId: int('post_id').notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow(),
+}, table => [
+  uniqueIndex('uq_community_post_follow').on(table.postId, table.userId),
+  index('idx_community_post_follower').on(table.userId),
+]);
 export const communityReplyFavorites = mysqlTable('community_reply_favorites', {
   userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
   replyId: int('reply_id').notNull().references(() => communityReplies.id, { onDelete: 'cascade' }),
@@ -1145,13 +1166,16 @@ export const creatorApplicationEvents = mysqlTable(
   'creator_application_events',
   {
     id: int('id').primaryKey().autoincrement(),
-    applicationId: int('application_id').notNull().references(() => creatorApplications.id, { onDelete: 'cascade' }),
+    applicationId: int('application_id').notNull(),
     actorId: varchar('actor_id', { length: 36 }).references(() => user.id, { onDelete: 'set null' }),
     eventType: varchar('event_type', { length: 50 }).notNull(), // submitted | info_requested | approved | rejected | withdrawn | note_added
     note: text('note').default(''), // public-facing message (no internal staff notes)
     createdAt: timestamp('created_at').defaultNow(),
   },
-  (t) => [index('idx_cae_app').on(t.applicationId)],
+  (t) => [
+    index('idx_cae_app').on(t.applicationId),
+    foreignKey({ name: 'fk_cae_application', columns: [t.applicationId], foreignColumns: [creatorApplications.id] }).onDelete('cascade'),
+  ],
 );
 
 // ─── RBAC — User Badges ───────────────────────────────────────────────────────

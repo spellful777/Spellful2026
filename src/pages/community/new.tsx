@@ -1,3 +1,4 @@
+import { useSpellfulCircles } from '@/hooks/useSpellfulCircles';
 import { useState, useRef } from 'react';
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -14,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
-import { renderSharedReading, sharedReadingSchema } from '@/lib/shared-reading';
+import { renderSharedReading, selectSharedReadingItems, sharedReadingItems, sharedReadingSchema } from '@/lib/shared-reading';
 import { community_new } from 'virtual:content';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -252,6 +253,12 @@ function DiscussionComposer() {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const groupRequired = params.get('destination') === 'group';
+  const requestedCircle = Number(params.get('circle'));
+  const [circleId, setCircleId] = useState<number | null>(() => Number.isSafeInteger(requestedCircle) && requestedCircle > 0 ? requestedCircle : null);
+  const { circles, loading: circlesLoading } = useSpellfulCircles();
+  const memberCircles = circles.filter(circle => circle.my_status === 'active');
+  const selectedCircle = memberCircles.find(circle => circle.id === circleId);
   const quote = Number(params.get('quote'));
   const quotedPostId = Number.isSafeInteger(quote) && quote > 0 ? quote : undefined;
   const followUp = Number(params.get('followUp'));
@@ -264,14 +271,15 @@ function DiscussionComposer() {
   const location = useLocation();
   const initialReading = sharedReadingSchema.safeParse(location.state?.reading);
   const [reading, setReading] = useState(() => initialReading.success ? initialReading.data : null);
-  const [selectedCards, setSelectedCards] = useState<number[]>(() => reading?.cards.map(card => card.displayOrder) ?? []);
-  const sharedReading = reading ? { ...reading, cards: reading.cards.filter(card => selectedCards.includes(card.displayOrder)) } : null;
-  const selectedPreview = sharedReading?.cards.length ? renderSharedReading(sharedReading) : null;
+  const readingItems = reading ? sharedReadingItems(reading) : [];
+  const [selectedItems, setSelectedItems] = useState<string[]>(() => readingItems.map(item => item.id));
+  const sharedReading = reading ? selectSharedReadingItems(reading, selectedItems) : null;
+  const selectedPreview = sharedReading && selectedItems.length ? renderSharedReading(sharedReading) : null;
 
   // Form state
   const [postType, setPostType] = useState<PostType>('discussion');
   const [categoryId, setCategoryId] = useState<number | ''>('');
-  const [title, setTitle] = useState(reading ? 'My tarot reading' : '');
+  const [title, setTitle] = useState(reading ? `My ${reading.type} reading` : '');
   const [body, setBody] = useState(() => typeof location.state?.discussionBody === 'string' ? location.state.discussionBody : '');
   const [tags, setTags] = useState('');
   const [imageUrl, setImageUrl] = useState(() => typeof location.state?.discussionImage === 'string' ? location.state.discussionImage : '');
@@ -290,14 +298,21 @@ function DiscussionComposer() {
 
   const selectedCategory = categories.find((c) => c.id === categoryId);
 
+  const destinationLabel = selectedCircle ? selectedCircle.name + ' · Circle members'
+    : circleId ? 'Circle unavailable'
+    : groupRequired ? 'Choose a group'
+    : 'Coven feed · ' + (audience === 'coven' ? 'Your Coven' : 'Spellful members');
+
   const validate = (): string => {
     if (followUpPostId) {
-      if (reading && !selectedPreview) return 'Select at least one valid card to share.';
+      if (reading && !selectedPreview) return 'Select at least one result to share.';
       if (!canPostFollowUp) return 'This discussion is unavailable for a follow-up.';
       if (!selectedPreview && !body.trim()) return 'Add a note or select a tarot card.';
       return '';
     }
-    if (reading && !selectedPreview) return 'Select at least one valid card to share.';
+    if (reading && !selectedPreview) return 'Select at least one result to share.';
+    if (groupRequired && !circleId) return 'Choose a group before publishing.';
+    if (circleId && !selectedCircle) return 'Join this Circle before posting a discussion.';
     if (!categoryId) return community_new.errors.categoryRequired;
     if (!title.trim()) return community_new.errors.titleRequired;
     if (title.trim().length < 5) return community_new.errors.titleTooShort;
@@ -326,7 +341,8 @@ function DiscussionComposer() {
       title: title.trim(),
       body: body.trim(),
       tags,
-      audience,
+      audience: circleId ? 'public' : audience,
+      circleId: circleId ?? undefined,
       quotedPostId,
       sharedReading: sharedReading ?? undefined,
       imageUrl: imageUrl.trim() || undefined,
@@ -408,6 +424,7 @@ function DiscussionComposer() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
               >
+                <p className="mb-3 text-sm">Destination: {destinationLabel}</p>
                 <PostPreview
                   type={postType}
                   categoryName={selectedCategory?.name ?? ''}
@@ -444,27 +461,27 @@ function DiscussionComposer() {
                 )}
                 {reading && (
                   <fieldset className="space-y-3 rounded-xl border border-border bg-card p-4">
-                    <legend className="px-1 font-semibold">Share a tarot reading</legend>
-                    {!followUpPostId && <p className="text-sm">Destination: Coven feed · {audience === 'coven' ? 'Your Coven' : 'Spellful members'}{selectedCategory ? ` · ${selectedCategory.name}` : ''}</p>}
-                    <p className="text-sm text-muted-foreground">Choose what to include. Your original reading question and private notes stay private. Add your own caption or question in the post body.</p>
+                    <legend className="px-1 font-semibold">{reading.type === 'astrology' ? 'Share a birth chart' : `Share a ${reading.type} reading`}</legend>
+                    {!followUpPostId && <p className="text-sm">Destination: {destinationLabel}{selectedCategory ? ` · ${selectedCategory.name}` : ''}</p>}
+                    <p className="text-sm text-muted-foreground">Choose what to include. Your original reading question, name, birth details, and private notes stay private. Add your own caption or question in the post body.</p>
                     <div className="space-y-1">
-                      {reading.cards.map(card => (
-                        <label key={card.displayOrder} className="flex items-center gap-2 text-sm">
-                          <input type="checkbox" checked={selectedCards.includes(card.displayOrder)} onChange={event => {
+                      {readingItems.map(item => (
+                        <label key={item.id} className="flex items-center gap-2 text-sm">
+                          <input type="checkbox" checked={selectedItems.includes(item.id)} onChange={event => {
                             const checked = event.target.checked;
-                            setSelectedCards(current => checked ? [...current, card.displayOrder] : current.filter(order => order !== card.displayOrder));
+                            setSelectedItems(current => checked ? [...current, item.id] : current.filter(id => id !== item.id));
                           }} />
-                          {card.cardId.replaceAll('-', ' ')}{card.reversed ? ' (reversed)' : ''}
+                          {item.label}
                         </label>
                       ))}
                     </div>
-                    <label className="flex items-center gap-2 text-sm">
+                    {reading.type === 'tarot' && <label className="flex items-center gap-2 text-sm">
                       <input type="checkbox" checked={reading.includePositions} onChange={event => setReading({ ...reading, includePositions: event.target.checked })} />
                       Include spread positions
-                    </label>
+                    </label>}
                     <label className="flex items-center gap-2 text-sm">
                       <input type="checkbox" checked={reading.includeInterpretations} onChange={event => setReading({ ...reading, includeInterpretations: event.target.checked })} />
-                      Include card interpretations
+                      Include interpretations
                     </label>
                     {selectedPreview && <CommunityPostBody html={selectedPreview} />}
                     <Button type="button" variant="outline" size="sm" onClick={() => setReading(null)}>Remove reading</Button>
@@ -502,11 +519,12 @@ function DiscussionComposer() {
 
                 {/* ── Category ── */}
                 <div>
-                  <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+                  <label htmlFor="discussion-category" className="block text-xs font-semibold text-foreground/70 mb-1.5">
                     {community_new.categoryLabel} <span className="text-destructive">*</span>
                   </label>
                   <div className="relative">
                     <select
+                      id="discussion-category"
                       value={categoryId}
                       onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : '')}
                       className="w-full appearance-none rounded-lg border border-input bg-muted px-3 py-2.5 pr-8 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
@@ -563,6 +581,25 @@ function DiscussionComposer() {
                   <p className="text-[10px] text-muted-foreground mt-1">{community_new.tagsHint}</p>
                 </div>
 
+                <div className="text-sm">
+                  <label htmlFor="discussion-destination">Post to</label>
+                  <select id="discussion-destination"
+                    className="mt-1 block w-full rounded-lg border border-border bg-muted p-2"
+                    value={circleId ?? ''}
+                    disabled={circlesLoading}
+                    onChange={event => setCircleId(event.target.value ? Number(event.target.value) : null)}
+                  >
+                    <option value="" disabled={groupRequired}>{groupRequired ? "Choose a group…" : "Coven feed"}</option>
+                    {circleId && !selectedCircle && <option value={circleId}>Circle unavailable</option>}
+                    {memberCircles.map(circle => <option key={circle.id} value={circle.id}>{circle.name} · members only</option>)}
+                  </select>
+                </div>
+
+                {groupRequired && !circlesLoading && !memberCircles.length && (
+                  <p className="text-sm">Join a Circle to share this reading. <Link to="/circles" className="text-primary underline">Browse Circles</Link></p>
+                )}
+
+                {!circleId && !groupRequired && <>
                 {/* ── Audience ── */}
                 <div>
                   <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
@@ -589,6 +626,8 @@ function DiscussionComposer() {
                     ))}
                   </div>
                 </div>
+
+                </>}
 
                 {/* ── Image URL ── */}
                 <div>
@@ -647,7 +686,8 @@ function DiscussionComposer() {
                 <div className="flex items-center gap-3 pt-2">
                   <Button
                     type="submit"
-                    disabled={submitting || (followUpPostId !== null && !canPostFollowUp)}
+                    disabled={submitting || (groupRequired && !selectedCircle) || (followUpPostId !== null && !canPostFollowUp)}
+                    className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     <Sparkles className="size-4" />
                     {submitting ? community_new.submittingLabel : followUpPostId ? 'Post follow-up' : community_new.submitLabel}

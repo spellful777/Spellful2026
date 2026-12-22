@@ -56,6 +56,7 @@ export interface CommunityPostDetail {
   isLocked: boolean;
   isHidden: boolean;
   audience: string | null;
+  circleId?: number | null;
   acceptedReplyId: number | null;
   likeCount: number;
   replyCount: number;
@@ -75,6 +76,7 @@ export interface CommunityPostDetail {
   liked: boolean;
   bookmarked: boolean;
   muted: boolean;
+  followingConversation?: boolean | null;
 }
 
 export function usePostDetail(postId: number | null, viewerId?: string | null) {

@@ -17,7 +17,7 @@ import { Link, useParams, useNavigate, useLocation, useLoaderData } from 'react-
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  ArrowLeft, ThumbsUp, Bookmark, Flag, MessageSquare,
+  ArrowLeft, ThumbsUp, Bookmark, Flag, MessageSquare, Bell, BellOff,
   HelpCircle, Pin, Lock, CheckCircle2, MoreHorizontal,
   Eye, Tag, Share2, Sparkles, Send, MapPin, Pencil, Trash2,
 } from 'lucide-react';
@@ -565,6 +565,8 @@ export default function PostThreadPage() {
     target.scrollIntoView({ block: 'start' });
   }, [hash, postLoading, repliesLoading, repliesError]);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  const [followPending, setFollowPending] = useState(false);
+  const [followError, setFollowError] = useState('');
   const [showShareToast, setShowShareToast] = useState(false);
 
   const [muting, setMuting] = useState(false);
@@ -652,6 +654,27 @@ export default function PostThreadPage() {
     await fetch(`/api/community/replies/${replyId}/like`, { method: 'POST' });
     reloadReplies();
   };
+
+  async function updateConversationFollow() {
+    if (!post || followPending || typeof post.followingConversation !== 'boolean') return;
+    const id = post.id;
+    const following = !post.followingConversation;
+    setFollowPending(true);
+    setFollowError('');
+    try {
+      const response = await fetch(`/api/community/posts/${id}/follow`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ following }),
+      });
+      if (!response.ok) throw new Error();
+      setPost(current => current?.id === id ? { ...current, followingConversation: following } : current);
+    } catch {
+      setFollowError('Could not update your conversation follow. Try again.');
+    } finally {
+      setFollowPending(false);
+    }
+  }
 
   const sharePost = () => {
     navigator.clipboard.writeText(window.location.href).catch(() => {});
@@ -876,7 +899,21 @@ export default function PostThreadPage() {
                 </button>
                 )}
 
-                {post.type !== 'spark' && post.audience === 'public' && !post.isHidden && (
+                {typeof post.followingConversation === 'boolean' && session?.user?.id !== post.userId && (
+                  <Button
+                    size="sm"
+                    variant={post.followingConversation ? 'secondary' : 'outline'}
+                    onClick={updateConversationFollow}
+                    disabled={followPending}
+                    aria-pressed={post.followingConversation}
+                  >
+                    {post.followingConversation ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
+                    {post.followingConversation ? 'Following conversation' : 'Follow conversation'}
+                  </Button>
+                )}
+                {followError && <p role="status" className="w-full text-sm text-destructive">{followError}</p>}
+
+                {post.type !== 'spark' && post.audience === 'public' && !post.circleId && !post.isHidden && (
                   <Link
                     to={'/community/new?quote=' + post.id}
                     className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-muted-foreground hover:border-primary/40 hover:text-foreground"

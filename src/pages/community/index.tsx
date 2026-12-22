@@ -7,14 +7,13 @@ import { motion } from 'motion/react';
 import {
   Wand2, Layers, Moon, Leaf, Heart, BookOpen, Sparkles, Globe,
   Bell, Bookmark, TrendingUp, MessageSquare, HelpCircle,
-  Pin, Lock, Eye, ChevronRight, Search, Users, Star, Building2,
+  Pin, Lock, Eye, ChevronRight, Search, Users, Star, Building2, Flag,
 } from 'lucide-react';
-import { useSession } from '@/lib/auth/auth-client';
-import SparkCard from '@/components/SparkCard';
-import { SPARK_COMPOSE, COMMUNITY_FAVORITES } from '@/lib/community-navigation';
 import SparkHeartButton from '@/components/SparkHeartButton';
 import SparkIcon from '@/components/SparkIcon';
 import SparkItLink from '@/components/SparkItLink';
+import { useSession } from '@/lib/auth/auth-client';
+import { ReportModal } from '@/components/ReportModal';
 import MyCoven from '@/components/MyCoven';
 import { UsernameSetupModal } from '@/components/UsernameSetupModal';
 import { useCommunityCategories, useCommunityPosts, useCommunityNotifications, type PostFilter } from '@/hooks/useCommunity';
@@ -25,7 +24,7 @@ import { formatDistanceToNow } from 'date-fns';
 import FriendUpdatesFeed from '@/components/FriendUpdatesFeed';
 import SinceYouWereAwayBanner from '@/components/SinceYouWereAwayBanner';
 import CovenHearth from '@/components/CovenHearth';
-import { COMMUNITY_FEED, COMMUNITY_GROUPS, COMMUNITY_UPDATES } from '@/lib/community-navigation';
+import { COMMUNITY_FEED, COMMUNITY_GROUPS, COMMUNITY_UPDATES, COMMUNITY_FAVORITES, SPARK_COMPOSE } from '@/lib/community-navigation';
 import CosmicPulse from "@/components/CosmicPulse";
 
 // ── Community stats strip ─────────────────────────────────────────────────────
@@ -128,7 +127,9 @@ const FILTERS: { value: PostFilter; label: string }[] = [
 
 // ── Post card ─────────────────────────────────────────────────────────────────
 export function PostCard({ post }: { post: ReturnType<typeof useCommunityPosts>['posts'][number] }) {
-  if (post.type === 'spark') return <SparkCard post={post} />;
+  const { session } = useSession();
+  const [reportOpen, setReportOpen] = useState(false);
+  const canReport = Boolean(session?.user.id && session.user.id !== post.userId);
   const tags = post.tags ? post.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
   const ago = formatDistanceToNow(new Date(post.createdAt), { addSuffix: true });
 
@@ -162,6 +163,11 @@ export function PostCard({ post }: { post: ReturnType<typeof useCommunityPosts>[
             ) : <span>{post.authorName ?? 'Unknown'}</span>}
             <span>·</span>
             <span>{ago}</span>
+            {post.circleId && post.circleName && (
+              <Link to={`/circles/${post.circleId}`} className="relative z-10 rounded text-primary underline">
+                From {post.circleName}
+              </Link>
+            )}
             {post.categoryName && (
               <>
                 <span>·</span>
@@ -231,7 +237,21 @@ export function PostCard({ post }: { post: ReturnType<typeof useCommunityPosts>[
         <span className="flex items-center gap-1">
           <Eye className="w-3 h-3" /> {post.viewCount}
         </span>
+        {canReport && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="relative z-10 ml-auto"
+            aria-label={`Report Spark: ${post.title}`}
+            onClick={() => setReportOpen(true)}
+          >
+            <Flag className="h-4 w-4" aria-hidden="true" />
+            Report
+          </Button>
+        )}
       </div>
+      {reportOpen && <ReportModal open onClose={() => setReportOpen(false)} targetType="post" targetId={post.id} />}
     </article>
   );
 }

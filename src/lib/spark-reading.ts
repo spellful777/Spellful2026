@@ -26,7 +26,7 @@ export function horoscopeSnapshot(forecast: Omit<SharedHoroscope, 'type'>): Shar
   return { type: 'horoscope', sign: forecast.sign, date: forecast.date, headline: forecast.headline, body: forecast.body };
 }
 
-export type SparkReading = z.infer<typeof natal> | z.infer<typeof sharedReadingSchema> | SharedHoroscope;
+export type SparkReading = z.infer<typeof natal> | Extract<z.infer<typeof sharedReadingSchema>, { type: 'tarot' }> | SharedHoroscope;
 
 export function parseSparkReading(value: unknown): SparkReading | null {
   const daily = horoscope.safeParse(value);
@@ -34,11 +34,12 @@ export function parseSparkReading(value: unknown): SparkReading | null {
   const chart = natal.safeParse(value);
   if (chart.success) return chart.data;
   const tarot = sharedReadingSchema.safeParse(value);
-  if (!tarot.success) return null;
-  const spread = SPREADS.find(item => item.id === tarot.data.spreadType);
-  if (!spread || !tarot.data.includePositions || tarot.data.cards.length !== spread.positions.length ||
-    tarot.data.cards.some(card => card.displayOrder >= spread.positions.length)) return null;
-  return projectTarot(tarot.data) ? tarot.data : null;
+  if (!tarot.success || tarot.data.type !== 'tarot') return null;
+  const reading = tarot.data;
+  const spread = SPREADS.find(item => item.id === reading.spreadType);
+  if (!spread || !reading.includePositions || reading.cards.length !== spread.positions.length ||
+    reading.cards.some(card => card.displayOrder >= spread.positions.length)) return null;
+  return projectTarot(reading) ? reading : null;
 }
 
 export function natalWheelSvg(chart: Extract<SparkReading, { type: 'natal' }>) {

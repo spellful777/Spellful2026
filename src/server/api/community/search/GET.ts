@@ -1,4 +1,4 @@
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { activeCircleMember, forumAllows, postAudienceAllows } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityCategories, user } from '@/server/db/schema.js';
@@ -19,10 +19,16 @@ export default async function handler(req: Request, res: Response) {
 
   if (!q && !tag) return res.json({ posts: [], total: 0, hasMore: false });
 
+  const circleId = typeof req.query.circle === 'string' && req.query.circle ? Number(req.query.circle) : undefined;
+  if (circleId !== undefined && (!Number.isSafeInteger(circleId) || circleId < 1)) {
+    return res.status(400).json({ error: 'Invalid Circle' });
+  }
+
   const conditions: (SQL | undefined)[] = [
     eq(communityPosts.isHidden, false),
     postAudienceAllows(myId),
   ];
+  if (circleId !== undefined) conditions.push(eq(communityPosts.circleId, circleId), activeCircleMember(circleId, myId));
   if (q) {
     conditions.push(or(like(communityPosts.title, `%${q}%`), like(communityPosts.body, `%${q}%`), like(communityPosts.tags, `%${q}%`)));
   }
@@ -30,8 +36,9 @@ export default async function handler(req: Request, res: Response) {
     conditions.push(sql`locate(concat(',', lower(${tag}), ','), concat(',', replace(replace(lower(trim(${communityPosts.tags})), ', ', ','), ' ,', ','), ',')) > 0`);
   }
   if (category) {
-    const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(eq(communityCategories.slug, category)).limit(1);
-    if (cat) conditions.push(eq(communityPosts.categoryId, cat.id));
+    const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(and(eq(communityCategories.slug, category), forumAllows(myId))).limit(1);
+    if (!cat) return res.status(404).json({ error: 'Category not found' });
+    conditions.push(eq(communityPosts.categoryId, cat.id));
   }
 
   const posts = await db.select({

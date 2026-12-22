@@ -94,6 +94,8 @@ import bug_reports__post from "./api/bug-reports/POST";
 import candles__get from "./api/candles/GET";
 import checkin__today__get from "./api/checkin/today/GET";
 import checkin__today__post from "./api/checkin/today/POST";
+import getCircleSettings from "./api/circles/[id]/settings/GET";
+import updateCircleSettings from "./api/circles/[id]/settings/PATCH";
 import circles__get from "./api/circles/GET";
 import circles__id__join__post from "./api/circles/[id]/join/POST";
 import community__blocks__post from "./api/community/blocks/POST";
@@ -117,6 +119,7 @@ import community__posts__id__delete from "./api/community/posts/[id]/DELETE";
 import community__posts__id__get from "./api/community/posts/[id]/GET";
 import community__posts__id__put from "./api/community/posts/[id]/PUT";
 import community__posts__id__accept_answer__post from "./api/community/posts/[id]/accept-answer/POST";
+import setCommunityPostFollow from "./api/community/posts/[id]/follow/PUT";
 import community__posts__id__bookmark__post from "./api/community/posts/[id]/bookmark/POST";
 import community__posts__id__like__post from "./api/community/posts/[id]/like/POST";
 import community__posts__id__poll__vote__post from "./api/community/posts/[id]/poll/vote/POST";
@@ -233,6 +236,7 @@ import profile__username__get from "./api/profile/[username]/GET";
 import profile__username__badges__get from "./api/profile/[username]/badges/GET";
 import profile__username__collections__get from "./api/profile/[username]/collections/GET";
 import profile__username__featured__get from "./api/profile/[username]/featured/GET";
+import getProfileFollowers from "./api/profile/[username]/followers/GET";
 import profile__username__gallery__get from "./api/profile/[username]/gallery/GET";
 import profile__username__guestbook__get from "./api/profile/[username]/guestbook/GET";
 import profile__username__guestbook__post from "./api/profile/[username]/guestbook/POST";
@@ -557,6 +561,7 @@ app.use(
         mediaSrc: ["'self'", "blob:", "https:"],
         connectSrc: [
           "'self'",
+          "https://nominatim.openstreetmap.org/search", // Birth-chart city lookup
           "https://csp.secureserver.net",
           "https://csp.test-secureserver.net",
         ],
@@ -719,6 +724,8 @@ app.get("/api/candles", candles__get);
 app.get("/api/checkin/today", checkin__today__get);
 app.post("/api/checkin/today", checkin__today__post);
 app.get("/api/circles", circles__get);
+app.get("/api/circles/:id/settings", getCircleSettings);
+app.patch("/api/circles/:id/settings", updateCircleSettings);
 app.post("/api/circles/:id/join", circles__id__join__post);
 app.post("/api/community/blocks", community__blocks__post);
 app.get("/api/community/comment-link-preview", uploadLimiter, commentLinkPreview);
@@ -750,6 +757,7 @@ app.get("/api/community/posts/:id/chart.svg", sparkChartImage);
 app.get("/api/community/posts/:id", community__posts__id__get);
 app.put("/api/community/posts/:id", community__posts__id__put);
 app.post("/api/community/posts/:id/accept-answer", community__posts__id__accept_answer__post);
+app.put("/api/community/posts/:id/follow", setCommunityPostFollow);
 app.post("/api/community/posts/:id/bookmark", community__posts__id__bookmark__post);
 app.post("/api/community/posts/:id/reshare", sparkReshare);
 app.post("/api/community/posts/:id/like", community__posts__id__like__post);
@@ -869,6 +877,7 @@ app.get("/api/profile/:username", profile__username__get);
 app.get("/api/profile/:username/badges", profile__username__badges__get);
 app.get("/api/profile/:username/collections", profile__username__collections__get);
 app.get("/api/profile/:username/featured", profile__username__featured__get);
+app.get("/api/profile/:username/followers", getProfileFollowers);
 app.get("/api/profile/:username/gallery", profile__username__gallery__get);
 app.get("/api/profile/:username/guestbook", profile__username__guestbook__get);
 app.post("/api/profile/:username/guestbook", profile__username__guestbook__post);

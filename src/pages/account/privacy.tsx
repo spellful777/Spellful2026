@@ -15,7 +15,11 @@ import {
 import { privacy_sanctuary as pg } from 'virtual:content';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+import { FeedRankingDetails } from '@/components/FeedRankingDetails';
+import { feedViewOptions, homeFeedViews, isHomeFeedView, type HomeFeedView } from '@/lib/home-feed';
+
 interface PrivacySettings {
+  homeFeedView: HomeFeedView;
   profileVisibility: 'public' | 'coven' | 'private';
   discoverable: boolean;
   searchIndexed: boolean;
@@ -26,6 +30,7 @@ interface PrivacySettings {
   birthdayVisibility: 'public' | 'coven' | 'private';
   shareBirthdayInFeed: boolean;
   guestbookEnabled: boolean;
+  shareFollowers: boolean;
   mentionsAllowed: boolean;
   notifPreviewPrivate: boolean;
   bioVisibility: 'public' | 'coven' | 'private';
@@ -153,6 +158,26 @@ export default function PrivacySanctuaryPage() {
         ) : (
           <div className="space-y-5">
 
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Feed and ranking transparency</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm text-muted-foreground">
+                <div className="space-y-2">
+                  <Label htmlFor="home-feed-default">Default Home feed</Label>
+                  <select id="home-feed-default" value={settings.homeFeedView ?? 'following'}
+                    className="block min-h-11 w-full rounded-md border border-input bg-background px-3 text-foreground"
+                    onChange={event => {
+                      if (isHomeFeedView(event.target.value)) update('homeFeedView', event.target.value);
+                    }}>
+                    {feedViewOptions.map(view => <option key={view} value={view}>{homeFeedViews[view].label}</option>)}
+                  </select>
+                </div>
+                <FeedRankingDetails />
+                <Link to="/" className="inline-flex text-primary underline underline-offset-4">Open Home feed</Link>
+              </CardContent>
+            </Card>
+
             {/* ── Profile visibility ── */}
             <Card className="bg-card border-border">
               <CardHeader className="pb-2">
@@ -184,6 +209,14 @@ export default function PrivacySanctuaryPage() {
                 <div>
                   <Label className="text-xs text-muted-foreground mb-2 block">{pg.sections.profileVisibility.socialLinksLabel}</Label>
                   <VisibilitySelector id="social-links-visibility" value={settings.socialLinksVisibility} onChange={(v) => update('socialLinksVisibility', v)} />
+                </div>
+                <Separator className="bg-border" />
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Label htmlFor="share-followers">Show my followers</Label>
+                    <p className="mt-1 text-xs text-muted-foreground">Signed-in members who can view your profile can open your follower list.</p>
+                  </div>
+                  <Switch id="share-followers" checked={settings.shareFollowers ?? false} onCheckedChange={value => update('shareFollowers', value)} />
                 </div>
                 <Separator className="bg-border" />
                 <div className="flex items-center justify-between gap-4">

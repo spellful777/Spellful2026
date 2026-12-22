@@ -1,4 +1,3 @@
-import { notifyConversationReply } from '@/server/lib/community-conversation-notification.js';
 import { SPARK_COMMENT_LIMIT, commentGifUrl } from '@/lib/spark-comments';
 import { countSparkCharacters, sparkBodyHtml } from '@/lib/sparks';
 import { renderSharedReading, sharedReadingSchema } from '@/lib/shared-reading';
@@ -7,8 +6,8 @@ import { notifyCommunityMentions } from '@/server/lib/community-mention-notifica
 import { visiblePostForMember } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityReplies, communityPosts } from '@/server/db/schema.js';
-import { and, eq, sql } from 'drizzle-orm';
+import { communityReplies, communityPosts, communityNotifications, communityMutes, user } from '@/server/db/schema.js';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 import { isBlocked } from '@/server/lib/block-check.js';
@@ -73,6 +72,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     depth = Math.min((parent.depth ?? 0) + 1, MAX_DEPTH);
   }
 
+  const recipientIds = new Set([post.userId]);
+  if (parentAuthor) recipientIds.add(parentAuthor);
+  recipientIds.delete(session.user.id);
   const replyId = await db.transaction(async (tx) => {
     const [result] = await tx.insert(communityReplies).values({
       postId,
@@ -85,12 +87,24 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     });
     await tx.update(communityPosts).set({ replyCount: sql`COALESCE(reply_count, 0) + 1` })
       .where(eq(communityPosts.id, postId));
+    if (recipientIds.size) {
+      const recipients = await tx.select({ id: user.id }).from(user)
+        .innerJoin(communityPosts, visiblePostForMember(postId, user.id))
+        .where(and(inArray(user.id, [...recipientIds]), sql`not exists (select 1 from ${communityMutes}
+          where ${communityMutes.userId} = ${user.id} and ${communityMutes.postId} = ${postId})`));
+      if (recipients.length) {
+        await tx.insert(communityNotifications).values(recipients.map(recipient => ({
+          userId: recipient.id,
+          type: 'reply',
+          actorId: session.user.id,
+          postId,
+          replyId: result.insertId,
+          message: recipient.id === parentAuthor ? 'Someone replied to your comment.' : 'Someone replied to your post.',
+        })));
+      }
+    }
     return result.insertId;
   });
-
-  const recipients = await notifyConversationReply({
-    postId, replyId, actor: session.user.id, owner: post.userId, parent: parentAuthor,
-  }).catch(() => [] as string[]);
 
   if (followUp) {
     await notifyCommunityFollowUp(postId, replyId, session.user.id).catch(() => {
@@ -99,7 +113,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     return res.status(201).json({ id: replyId });
   }
 
-  await notifyCommunityMentions({ html: replyBody, actorId: session.user.id, postId, replyId, alreadyNotified: recipients }).catch(() => {
+  await notifyCommunityMentions({ html: replyBody, actorId: session.user.id, postId, replyId, alreadyNotified: [...recipientIds] }).catch(() => {
     console.error('community.mention-notifications.failed');
   });
 

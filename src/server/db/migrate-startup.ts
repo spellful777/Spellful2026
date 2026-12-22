@@ -88,6 +88,8 @@ export async function runStartupMigration(): Promise<void> {
       { col: 'discoverable',          sql: 'ALTER TABLE user ADD COLUMN discoverable BOOLEAN NOT NULL DEFAULT TRUE' },
       { col: 'search_indexed',        sql: 'ALTER TABLE user ADD COLUMN search_indexed BOOLEAN NOT NULL DEFAULT TRUE' },
       { col: 'guestbook_enabled',     sql: 'ALTER TABLE user ADD COLUMN guestbook_enabled BOOLEAN NOT NULL DEFAULT TRUE' },
+      { col: 'home_feed_view', sql: "ALTER TABLE user ADD COLUMN home_feed_view VARCHAR(16) NOT NULL DEFAULT 'following'" },
+      { col: 'share_followers', sql: 'ALTER TABLE user ADD COLUMN share_followers BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'mentions_allowed',      sql: 'ALTER TABLE user ADD COLUMN mentions_allowed BOOLEAN NOT NULL DEFAULT TRUE' },
       { col: 'notif_preview_private', sql: 'ALTER TABLE user ADD COLUMN notif_preview_private BOOLEAN NOT NULL DEFAULT FALSE' },
       { col: 'birthday_visibility',   sql: "ALTER TABLE user ADD COLUMN birthday_visibility VARCHAR(20) NOT NULL DEFAULT 'coven'" },
@@ -361,9 +363,41 @@ export async function runStartupMigration(): Promise<void> {
       console.error(JSON.stringify({ event: 'startup.migration.message_requests.error', msg: msg.slice(0, 120) }));
     }
 
+    try {
+      await conn.execute(`
+        CREATE TABLE IF NOT EXISTS community_post_followers (
+          post_id INT NOT NULL,
+          user_id VARCHAR(36) NOT NULL,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_community_post_follow (post_id, user_id),
+          INDEX idx_community_post_follower (user_id),
+          FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE,
+          FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+        )`);
+    } catch {
+      console.error('startup.migration.community_post_followers.failed');
+    }
+
+    // Retain the forum membership grants used by the existing hosted app.
+    try {
+      await conn.execute('ALTER TABLE community_categories ADD COLUMN members_only BOOLEAN NOT NULL DEFAULT FALSE');
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw error;
+    }
+    await conn.execute(`
+      CREATE TABLE IF NOT EXISTS community_forum_memberships (
+        category_id INT NOT NULL, user_id VARCHAR(36) NOT NULL,
+        UNIQUE KEY uq_forum_member(category_id,user_id),
+        FOREIGN KEY (category_id) REFERENCES community_categories(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+
     // ── community_posts: audience + edited_at columns ────────────────────────
     for (const colDef of [
       `ALTER TABLE community_posts ADD COLUMN audience VARCHAR(20) NOT NULL DEFAULT 'public'`,
+      `ALTER TABLE community_posts ADD COLUMN circle_id INT NULL`,
+      `ALTER TABLE community_posts ADD INDEX idx_community_posts_circle (circle_id, created_at)`,
       `ALTER TABLE community_posts ADD COLUMN edited_at TIMESTAMP NULL DEFAULT NULL`,
     ]) {
       try {
@@ -925,6 +959,16 @@ export async function runStartupMigration(): Promise<void> {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.spellful_circles.error', msg: msg.slice(0, 120) }));
+    }
+
+    for (const column of ['rules TEXT NULL', 'welcome_post_id INT NULL']) {
+      try {
+        await conn.execute(`ALTER TABLE spellful_circles ADD COLUMN ${column}`);
+      } catch (error) {
+        if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 'ER_DUP_FIELDNAME') {
+          console.error('startup.migration.circle_settings.failed');
+        }
+      }
     }
 
     // ── circle_memberships table ──────────────────────────────────────────────

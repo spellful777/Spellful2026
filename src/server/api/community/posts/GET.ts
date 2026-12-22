@@ -1,8 +1,8 @@
+import { activeCircleMember, forumAllows, followsPostAuthor, postAudienceAllows } from '@/server/lib/community-post-access.js';
 import { findTopic } from '@/lib/spark-topics';
 import { communityLikePreviews } from '@/server/lib/community-like-previews.js';
 import { sparkReshares } from '@/server/lib/spark-reshares.js';
 import { loadOriginalSparks } from '@/server/lib/original-sparks.js';
-import { followsPostAuthor, postAudienceAllows } from '@/server/lib/community-post-access.js';
 /**
  * GET /api/community/posts
  * Query params: filter (all|latest|chronological|personalized|popular|trending|unanswered|following|mine), category, kind (spark|discussion), page, limit
@@ -26,15 +26,27 @@ export default async function handler(req: Request, res: Response) {
   const limit = Math.max(1, Math.min(50, parseInt(req.query.limit as string) || 20));
   const offset = (page - 1) * limit;
 
+  const circleId = typeof req.query.circle === 'string' ? Number(req.query.circle) : undefined;
+  if (circleId !== undefined && (!Number.isSafeInteger(circleId) || circleId < 1)) {
+    return res.status(400).json({ error: 'Invalid Circle' });
+  }
+  if (circleId !== undefined) {
+    if (!myId) return res.status(404).json({ error: 'Circle unavailable' });
+    const [circle] = await db.execute(sql`select id from spellful_circles where id = ${circleId}
+      and ${activeCircleMember(circleId, myId)} limit 1`);
+    if (!Array.isArray(circle) || !circle.length) return res.status(404).json({ error: 'Circle unavailable' });
+  }
+
   // Resolve category id
   let categoryId: number | undefined;
   if (categorySlug) {
-    const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(eq(communityCategories.slug, categorySlug)).limit(1);
+    const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(and(eq(communityCategories.slug, categorySlug), forumAllows(myId))).limit(1);
     if (!cat) return res.status(404).json({ error: 'Category not found' });
     categoryId = cat.id;
   }
 
   const conditions = [eq(communityPosts.isHidden, false), postAudienceAllows(myId)];
+  if (circleId !== undefined) conditions.push(eq(communityPosts.circleId, circleId));
   if (topic) conditions.push(eq(communityPosts.sparkTopic, topic), eq(communityPosts.type, 'spark'));
   if (req.query.kind === 'spark') conditions.push(eq(communityPosts.type, 'spark'));
   if (req.query.kind === 'discussion') conditions.push(ne(communityPosts.type, 'spark'));
@@ -47,6 +59,11 @@ export default async function handler(req: Request, res: Response) {
     conditions.push(eq(communityPosts.audience, 'public'), ne(communityPosts.userId, myId), sql`not ${follows}`);
   }
 
+  const engagement = sql`coalesce(${communityPosts.likeCount}, 0) + 2 * coalesce(${communityPosts.replyCount}, 0)`;
+  if (filter === 'trending') {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    conditions.push(gte(communityPosts.createdAt, since), sql`${engagement} > 0`);
+  }
   if (typeof req.query.afterId === 'string') {
     const afterId = Number(req.query.afterId);
     if (!Number.isSafeInteger(afterId) || afterId < 0) {
@@ -73,12 +90,9 @@ export default async function handler(req: Request, res: Response) {
   if (filter === 'personalized') orderBy = [desc(follows), ...recent];
   if (filter === 'popular') orderBy = [desc(communityPosts.likeCount), desc(communityPosts.replyCount), ...recent];
 
-  if (filter === 'trending') {
-    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const engagement = sql`coalesce(${communityPosts.likeCount}, 0) + 2 * coalesce(${communityPosts.replyCount}, 0)`;
-    conditions.push(gte(communityPosts.createdAt, since), sql`${engagement} > 0`);
-    orderBy = [desc(engagement), ...recent];
-  }
+  if (filter === 'active' && circleId !== undefined) orderBy = [desc(communityPosts.updatedAt), ...recent];
+
+  if (filter === 'trending') orderBy = [desc(engagement), ...recent];
 
   const [posts, [{ total, newestId }]] = await Promise.all([
     db.select({
@@ -89,6 +103,8 @@ export default async function handler(req: Request, res: Response) {
       tags: communityPosts.tags,
       audience: communityPosts.audience,
       imageUrl: communityPosts.imageUrl,
+      circleId: communityPosts.circleId,
+      circleName: sql<string | null>`(select name from spellful_circles where id = ${communityPosts.circleId})`,
       sparkMedia: communityPosts.sparkMedia, sparkTopic: communityPosts.sparkTopic, sparkReading: communityPosts.sparkReading,
       originalSparkId: communityPosts.originalSparkId, reshareOf: communityPosts.reshareOf,
       isPinned: communityPosts.isPinned,

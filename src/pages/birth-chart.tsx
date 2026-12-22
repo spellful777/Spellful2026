@@ -1,3 +1,4 @@
+import ReadingShareActions from '@/components/ReadingShareActions';
 import { useNavigate } from 'react-router';
 import { startSparkReadingDraft } from '@/lib/spark-reading-draft';
 import { useState, useRef, useCallback, useEffect } from 'react';
@@ -738,7 +739,7 @@ export default function BirthChartPage() {
                 <div>
                   <label className="block text-xs tracking-widest uppercase mb-2" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}>Birth City *</label>
                   <input name="city" value={form.city} onChange={handleChange} placeholder="e.g. New York, London, Sydney" className="w-full px-4 py-3 rounded-lg text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }} />
-                  <p className="text-xs mt-2" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>Include country for smaller cities, e.g. "Cork, Ireland"</p>
+                  <p className="text-xs mt-2" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>City names are looked up with OpenStreetMap. Include the country for smaller cities.</p>
                   {geocodeError && (
                     <p className="text-xs mt-2" style={{ color: 'hsl(var(--astro-error))', fontFamily: 'var(--font-sans)' }}>{geocodeError}</p>
                   )}
@@ -799,6 +800,17 @@ export default function BirthChartPage() {
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                     Share My Chart
                   </button>
+                  {isAuthenticated && (
+                    <ReadingShareActions reading={{
+                        type: 'astrology',
+                        placements: [
+                          { kind: 'sun', sign: chart.sun.sign },
+                          { kind: 'moon', sign: chart.moon.sign },
+                          { kind: 'rising', sign: chart.ascendant.sign },
+                        ],
+                        includeInterpretations: false,
+                    }} />
+                  )}
                   <button
                     onClick={() => {
                       setActiveTab('connection');

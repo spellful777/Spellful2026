@@ -27,6 +27,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
         location: user.location,
         witchPath: user.witchPath,
         profileVisibility: user.profileVisibility,
+        shareFollowers: user.shareFollowers,
         sunSign: user.sunSign,
         moonSign: user.moonSign,
         risingSign: user.risingSign,
@@ -74,11 +75,12 @@ export default async function handler(req: Request<{ username: string }>, res: R
       return res.json(await profileActivity(profile.id, access, viewerId, tab, Number.isSafeInteger(before) && before > 0 ? before : 0));
     }
     const isOwn = access.owner;
-    const canViewFollowing = isOwn || !!profile.shareFollowing;
+    const canViewFollowing = isOwn || !!viewerId && !access.preview && !!profile.shareFollowing;
+    const canViewFollowers = isOwn || !!viewerId && !access.preview && !!profile.shareFollowers;
     if (req.query.following === '1' || req.query.followers === '1') {
       const followers = req.query.followers === '1';
-      const listViewer = access.preview ? null : viewerId;
-      if (!followers && !canViewFollowing) return res.status(403).json({ error: 'Following list is private' });
+      const listViewer = viewerId;
+      if (followers ? !canViewFollowers : !canViewFollowing) return res.status(403).json({ error: 'This list is private' });
 
       const pageSize = 30;
       const before = Number(req.query.before);
@@ -160,7 +162,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
         eq(communityPosts.type, 'spark'), eq(communityPosts.isHidden, false))).limit(1);
       if (!spark || !access.allows(spark.audience)) featuredAbout = null;
     }
-    const { shareFollowing: _shareFollowing, invitePermission, ...publicProfile } = profile;
+    const { shareFollowing: _shareFollowing, shareFollowers: _shareFollowers, invitePermission, ...publicProfile } = profile;
     res.json({
       profile: {
         ...publicProfile, featuredAbout,
@@ -174,7 +176,7 @@ export default async function handler(req: Request<{ username: string }>, res: R
       },
       connectionStatus, connectionId, isOwn, covenCount, followerCount,
       followingCount: Number(followingRow?.n ?? 0),
-      isFollowing: !!following, canViewFollowing, canRequestCoven: invitePermission !== 'nobody',
+      isFollowing: !!following, canViewFollowing, canViewFollowers, canRequestCoven: invitePermission !== 'nobody',
     });
   } catch (err) {
     console.error(JSON.stringify({ event: 'profile.get.error', msg: String(err).slice(0, 400) }));

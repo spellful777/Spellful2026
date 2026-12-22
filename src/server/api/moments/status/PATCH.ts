@@ -20,7 +20,8 @@ export default async function handler(req: Request, res: Response) {
   if (typeof paused !== 'boolean') return res.status(400).json({ error: 'paused must be boolean' });
 
   await db.execute(
-    sql`UPDATE moments_scheduler_state SET paused = ${paused ? 1 : 0} WHERE id = 1`,
+    sql`INSERT INTO moments_scheduler_state (id, paused) VALUES (1, ${paused})
+        ON DUPLICATE KEY UPDATE paused = ${paused}`,
   );
 
   return res.json({ ok: true, paused });
