@@ -158,7 +158,15 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
         headers: { 'Content-Type': 'application/json' },
         body: submitBody({ type: 'spark', categoryId: selectedForum?.id, body: text, postLocation: postLocation.trim() || undefined, audience, replyPolicy:policy, allowReshares, quotedPostId, quotedReplyId, sparkTopic: topic || undefined, sparkReading: reading ?? undefined, mediaIds: attachments.uploads.map(upload => upload.id) }),
       });
-      const result = await response.json() as { id?: number; error?: string; privateReport?: boolean };
+      const result = await response.json().catch(() => ({})) as { id?: number; error?: string; privateReport?: boolean };
+      if (response.status === 401 && readingId) {
+        saveDraft();
+        submitLock.current = false;
+        setSubmitting(false);
+        if (onSignIn) { onSignIn(); return; }
+        navigate('/login?redirect='+encodeURIComponent(SPARK_COMPOSE + '&reading=' + readingId));
+        return;
+      }
       if (response.ok && result.privateReport) {
         didPublish.current = true;
         markSubmitted();
@@ -166,7 +174,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
         navigate('/community/notifications');
         return;
       }
-      if (!response.ok || !result.id) throw new Error(result.error ?? 'Couldn’t publish your Post.');
+      if (!response.ok || typeof result.id !== 'number' || !Number.isSafeInteger(result.id) || result.id < 1) throw new Error(result.error ?? 'Couldn’t publish your Post.');
       didPublish.current = true;
       markSubmitted();
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }

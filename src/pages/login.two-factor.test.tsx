@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import LoginPage from './login';
@@ -27,7 +27,12 @@ beforeEach(() => {
   verifyBackupCode.mockResolvedValue({ data: { user: { id: 'fixture' }, token: 'fixture-session' }, error: null });
   refetch.mockResolvedValue(undefined);
 });
-afterEach(cleanup);
+afterEach(async () => {
+  // The OTP field schedules focus and selection updates up to 50 ms after input.
+  // Let them settle inside the test DOM before Vitest tears it down.
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)); });
+  cleanup();
+});
 
 async function challenge() {
   render(<MemoryRouter><LoginPage /></MemoryRouter>);

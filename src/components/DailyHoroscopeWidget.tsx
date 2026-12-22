@@ -8,32 +8,41 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
+import { formatHoroscopeDate } from '@/lib/horoscope-date';
+import { useLocalHoroscopeRequest } from '@/lib/use-local-horoscope-request';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
 
 export default function DailyHoroscopeWidget() {
+  const request = useLocalHoroscopeRequest();
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
   const [loading, setLoading] = useState(true);
   const [noBirthDate, setNoBirthDate] = useState(false);
 
-  const fetch_ = useCallback(async () => {
+  const fetch_ = useCallback(async (signal: AbortSignal) => {
     try {
-      const res = await fetch('/api/horoscope/today');
+      const res = await fetch(request.url, { signal, cache: 'no-store' });
+      if (signal.aborted) return;
       if (res.status === 400) {
         const data = await res.json() as { error: string };
-        if (data.error === 'no_birth_date') { setNoBirthDate(true); return; }
+        if (signal.aborted) return;
+        if (data.error === 'no_birth_date') { setNoBirthDate(true); setHoroscope(null); return; }
       }
       if (!res.ok) return;
       const data = await res.json() as DailyHoroscope;
-      setHoroscope(data);
-    } finally {
-      setLoading(false);
+      if (!signal.aborted) { setNoBirthDate(false); setHoroscope(data); }
+    } catch { /* a temporary failure leaves the previous reading dated accurately */ }
+    finally {
+      if (!signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [request]);
 
-  useEffect(() => { void fetch_(); }, [fetch_]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch_(controller.signal);
+    return () => controller.abort();
+  }, [fetch_]);
 
-  const today = new Date();
-  const dateLabel = today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const dateLabel = formatHoroscopeDate(horoscope?.date ?? request.date);
 
   if (loading) {
     return (

@@ -57,7 +57,11 @@ if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
     const sessionRead = method === 'GET' &&
       /^\/api\/(conversations|messages|groups|presence|profile|keys|message-requests)(?:\/|$)/.test(url.pathname);
     const tourWrite = method === 'PUT' && url.pathname === '/api/account/member-tour';
-    if ((authPath || sessionRead || tourWrite) && (local || url.origin === apiOrigin)) {
+    // JSON-only feed reads and writes use the same native session transport as
+    // sign-in. Media uploads and binary chart endpoints retain their existing paths.
+    const feedJson = (method === 'GET' && (/^\/api\/community\/posts(?:\/\d+)?$/.test(url.pathname) || url.pathname === '/api/horoscope/today'))
+      || (method === 'POST' && url.pathname === '/api/community/posts');
+    if ((authPath || sessionRead || tourWrite || feedJson) && (local || url.origin === apiOrigin)) {
       const target = apiOrigin + url.pathname + url.search;
       const request = input instanceof Request ? new Request(input, init) : new Request(target, init);
       return fetchNativeJson(target, request);

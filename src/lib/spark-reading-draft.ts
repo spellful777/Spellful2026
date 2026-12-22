@@ -20,11 +20,15 @@ export function startSparkReadingDraft(reading: SparkReading) {
 export function loadSparkReadingDraft(id: string | null) {
   if (!id || !/^[a-f0-9-]{36}$/.test(id) || typeof window === 'undefined') return null;
   const cached = memory.get(id);
-  if (cached && Date.now() - cached.created < ttl) return parseSparkReading(cached.reading);
+  if (cached && Number.isFinite(cached.created) && cached.created <= Date.now() && Date.now() - cached.created < ttl) return parseSparkReading(cached.reading);
   memory.delete(id);
   try {
     const record = JSON.parse(sessionStorage.getItem(prefix + id) ?? 'null');
-    return record && Date.now() - record.created < ttl ? parseSparkReading(record.reading) : null;
+    if (!record || !Number.isFinite(record.created) || record.created > Date.now() || Date.now() - record.created >= ttl) {
+      clearSparkReadingDraft(id);
+      return null;
+    }
+    return parseSparkReading(record.reading);
   } catch { return null; }
 }
 

@@ -26,6 +26,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
+import { formatHoroscopeDate } from '@/lib/horoscope-date';
 
 // ── Sign data ─────────────────────────────────────────────────────────────────
 
@@ -176,8 +177,9 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 // ── Main story generator ──────────────────────────────────────────────────────
 
 async function generateStoryCanvas(horoscope: DailyHoroscope): Promise<Blob> {
-  const start = new Date(new Date().getFullYear(), 0, 0).getTime();
-  const dayOfYear = Math.floor((Date.now() - start) / 86400000);
+  const readingDay = new Date(horoscope.date + 'T00:00:00Z');
+  const start = Date.UTC(readingDay.getUTCFullYear(), 0, 0);
+  const dayOfYear = Math.floor((readingDay.getTime() - start) / 86400000);
   const iconUrl = zodiacIconUrl(horoscope.sign);
   const [template, signImage] = await Promise.all([
     loadImage(STORY_TEMPLATES[dayOfYear % STORY_TEMPLATES.length]),
@@ -276,9 +278,7 @@ function renderStory(horoscope: DailyHoroscope, bgImg: HTMLImageElement | null, 
   ctx.fillText(horoscope.sign, CX, contentStartY + 180);
 
   // Date label in gold
-  const dateLabel = new Date().toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric',
-  });
+  const dateLabel = formatHoroscopeDate(horoscope.date);
   ctx.font = '400 38px "Raleway", sans-serif';
   ctx.fillStyle = goldHex;
   ctx.textAlign = 'center';
