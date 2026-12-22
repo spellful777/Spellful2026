@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Eye, EyeOff, Sparkles, Mail, CheckCircle, Check, X, Loader2 } from 'lucide-react';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { validateUsernameFormat, usernameErrorMessage } from '@/lib/username-rules';
+import { initialSignupConsent, SIGNUP_EMAIL_OPTIONS } from '@/lib/signup-email-consent';
 
 const STAR_DATA = Array.from({ length: 40 }, (_, i) => {
   const a = (i * 1664525 + 1013904223) & 0xffffffff;
@@ -72,9 +73,7 @@ export default function SignupPage() {
   const [resending, setResending] = useState(false);
 
   // Marketing consent (unchecked by default — voluntary opt-in)
-  const [consentBirthday, setConsentBirthday] = useState(false);
-  const [consentMoon, setConsentMoon] = useState(false);
-  const [consentCommunity, setConsentCommunity] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(initialSignupConsent);
 
   // Avatar picker
   const [selectedAvatar, setSelectedAvatar] = useState<string>(STARTER_AVATAR.key);
@@ -117,7 +116,7 @@ export default function SignupPage() {
     if (usernameAvailable === null || usernameChecking) { setError('Please wait while we check your username.'); return; }
     setLoading(true);
     try {
-      const registration = { name, email, password, marketingConsent: { birthday: consentBirthday, moon_seasonal: consentMoon, community: consentCommunity } };
+      const registration = { name, email, password, marketingConsent };
       const result = await authClient.signUp.email(registration);
       if (!result) {
         setError('Something went wrong. Please try again.');
@@ -400,37 +399,22 @@ export default function SignupPage() {
                   )}
 
                   {/* Marketing consent — voluntary, unchecked by default */}
-                  <div className="space-y-2 pt-1">
-                    <label className="flex items-start gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={consentBirthday}
-                        onChange={e => setConsentBirthday(e.target.checked)}
-                        className="mt-0.5 accent-primary"
-                      />
-                      <span className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                        Send me a birthday greeting each year (optional)
-                      </span>
-                    </label>
-                    <label className="flex items-start gap-3 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={consentMoon}
-                        onChange={e => setConsentMoon(e.target.checked)}
-                        className="mt-0.5 accent-primary"
-                      />
-                      <span className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                        Send me moon phase and seasonal emails (optional)
-                      </span>
-                    </label>
-                    <label className="flex items-start gap-3 cursor-pointer">
-                      <input type="checkbox" checked={consentCommunity}
-                        onChange={e => setConsentCommunity(e.target.checked)} className="mt-0.5 accent-primary" />
-                      <span className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                        Send me an occasional Coven conversation starter (up to four a year). Some include a horoscope note if I save my birthday.
-                      </span>
-                    </label>
-                  </div>
+                  <fieldset className="min-w-0 space-y-2 pt-1">
+                    <legend className="text-sm font-medium">Emails from The High Coven (optional)</legend>
+                    {SIGNUP_EMAIL_OPTIONS.map(({ id, label, desc }) => (
+                      <label key={id} className="flex items-start gap-3 cursor-pointer">
+                        <input type="checkbox" checked={marketingConsent[id]} className="mt-0.5 accent-primary"
+                          onChange={e => {
+                            const checked = e.currentTarget.checked;
+                            setMarketingConsent(prev => ({ ...prev, [id]: checked }));
+                          }} />
+                        <span className="text-xs leading-relaxed text-muted-foreground">
+                          <strong className="block font-medium text-foreground">{label}</strong>
+                          {desc}
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
 
                   <Button type="submit" disabled={loading}
                     className="w-full font-medium bg-primary text-primary-foreground hover:bg-primary/90">

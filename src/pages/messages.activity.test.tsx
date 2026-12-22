@@ -211,7 +211,8 @@ describe('Member inbox controls', () => {
       if (input === '/api/conversations/12/messages') return Response.json({ messages: [] });
       return base(input, options);
     });
-    fireEvent(window, new Event('online'));
+    await act(async () => { window.dispatchEvent(new Event('online')); });
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/api/conversations/12/messages').length).toBeGreaterThan(1);
     await waitFor(() => expect(screen.queryByText('Newest message')).not.toBeInTheDocument());
   });
 

@@ -315,7 +315,7 @@ function DirectThread({
               </motion.p>
             ) : activeOtherUser?.username ? (
               <motion.p key="username" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                className="truncate text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
                 @{activeOtherUser.username}
               </motion.p>
             ) : null}
@@ -621,33 +621,30 @@ function DirectThread({
                               onClick={(e) => { e.stopPropagation(); setReactionPickerMsgId(reactionPickerMsgId === msg.id ? null : msg.id); }}
                               className="w-7 h-7 rounded-full flex items-center justify-center text-sm hover:scale-110 transition-transform"
                               style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
-                              aria-label="React">
+                              aria-haspopup="dialog" aria-expanded={reactionPickerMsgId === msg.id} aria-label="React">
                               😊
                             </button>
-                            <AnimatePresence>
-                              {reactionPickerMsgId === msg.id && (
-                                <motion.div
-                                  initial={{ opacity: 0, scale: 0.85, y: 4 }}
-                                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                                  exit={{ opacity: 0, scale: 0.85, y: 4 }}
-                                  transition={{ duration: 0.15 }}
-                                  className="absolute bottom-9 left-0 flex gap-1 px-2 py-1.5 rounded-2xl shadow-xl z-30"
-                                  style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                                  onClick={e => e.stopPropagation()}>
+                            {reactionPickerMsgId === msg.id && (
+                              <Dialog open onOpenChange={open => { if (!open) setReactionPickerMsgId(null); }}>
+                                <DialogContent className="z-[81] max-h-[85dvh] w-[90vw] max-w-xs overflow-y-auto rounded-2xl" overlayClassName="z-[80]" onClick={e => e.stopPropagation()}>
+                                  <DialogTitle className="font-serif">React to message</DialogTitle>
+                                  <DialogDescription className="sr-only">Choose an emoji or select your reaction again to remove it.</DialogDescription>
+                                  <div className="grid grid-cols-4 place-items-center gap-1">
                                   {['👍', '❤️', '✨', '🌙', '🔮', '🕯️', '🌿', '⚡'].map(emoji => {
                                     const myReaction = msg.reactions?.find(r => r.emoji === emoji && r.userIds.includes(myId));
                                     return (
                                       <button key={emoji} onClick={() => void toggleReaction(msg.id, emoji)}
-                                        className="text-lg hover:scale-125 transition-transform rounded-full w-8 h-8 flex items-center justify-center"
+                                        className="text-xl hover:scale-110 transition-transform rounded-full w-11 h-11 flex items-center justify-center"
                                         style={{ background: myReaction ? 'hsl(var(--primary) / 0.2)' : 'transparent' }}
-                                        aria-label={emoji}>
+                                        aria-label={emoji} aria-pressed={!!myReaction}>
                                         {emoji}
                                       </button>
                                     );
                                   })}
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
+                                  </div>
+                                </DialogContent>
+                              </Dialog>
+                            )}
                           </div>
                           {/* Reply */}
                           <button
@@ -2320,7 +2317,7 @@ function MemberInbox() {
 
   // Reconcile missed changes on reconnect, foreground and slow sweeps.
   const wasVisible = useRef(visible);
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     const resumed = visible && !wasVisible.current;
     wasVisible.current = visible;
     if (!visible || !myId || (!activeConvId && !activeGroupId)) return;
