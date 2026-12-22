@@ -65,8 +65,8 @@ type PreviewSource = {
   body: string;
   type: string;
   imageUrl: string | null;
-  sparkReading: unknown;
-  sparkMedia: SparkMedia[] | null;
+  sparkReading?: unknown;
+  sparkMedia?: SparkMedia[] | null;
   authorName: string | null;
   authorUsername: string | null;
 };
