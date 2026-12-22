@@ -316,6 +316,7 @@ export const messages = mysqlTable('messages', {
   ciphertext: text('ciphertext').notNull(),   // base64 AES-GCM encrypted
   iv: varchar('iv', { length: 64 }).notNull(), // base64 IV
   status: varchar('status', { length: 16 }).notNull().default('sent'), // sent | draft | trashed
+  idempotencyKey: varchar('idempotency_key', { length: 128 }),
   systemMessage: text('system_message'),       // plaintext for system-originated messages (no E2E)
   replyToId: int('reply_to_id'),
   editedAt: timestamp('edited_at'),
@@ -346,7 +347,7 @@ export const messageRequests = mysqlTable('message_requests', {
   status: varchar('status', { length: 20 }).notNull().default('pending'), // pending | accepted | declined
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, t => [uniqueIndex('uq_msg_req').on(t.conversationId)]);
 
 // Per-user conversation state: archive, pin, mute, star, hidden (delete-for-me)
 // One row per (userId, conversationId) pair — created on first state change.
@@ -412,7 +413,7 @@ export const groupMessages = mysqlTable('group_messages', {
   deletedAt: timestamp('deleted_at'),
   idempotencyKey: varchar('idempotency_key', { length: 128 }),
   createdAt: timestamp('created_at').defaultNow(),
-});
+}, t => [uniqueIndex('uq_grpmsg_idem').on(t.groupId, t.idempotencyKey)]);
 
 export const groupInvitations = mysqlTable('group_invitations', {
   id: int('id').primaryKey().autoincrement(),
@@ -433,7 +434,7 @@ export const groupUserState = mysqlTable('group_user_state', {
   isPinned: boolean('is_pinned').default(false),
   isMuted: boolean('is_muted').default(false),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, t => [uniqueIndex('uq_gus_user_group').on(t.userId, t.groupId)]);
 
 // Per-conversation draft storage (one draft per user per conversation)
 export const conversationDrafts = mysqlTable('conversation_drafts', {
@@ -443,7 +444,10 @@ export const conversationDrafts = mysqlTable('conversation_drafts', {
   groupId: int('group_id').references(() => groupConversations.id, { onDelete: 'cascade' }),
   content: text('content').notNull(),
   updatedAt: timestamp('updated_at').defaultNow().onUpdateNow(),
-});
+}, t => [
+  uniqueIndex('uq_draft_user_conv').on(t.userId, t.conversationId),
+  uniqueIndex('uq_draft_user_group').on(t.userId, t.groupId),
+]);
 
 // Per-user messaging privacy settings (extends user.messagePermission with granular controls)
 export const messagingPrivacySettings = mysqlTable('messaging_privacy_settings', {

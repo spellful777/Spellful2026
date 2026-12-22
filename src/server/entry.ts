@@ -353,6 +353,7 @@ import users__id__get from "./api/users/[id]/GET";
 import welcome_email__post from "./api/welcome-email/POST";
 import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
+import { inboxReadiness } from "./lib/inbox-readiness";
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
 import { isUtilityRequest, publicSitemapRoutes } from "./public-sitemap";
@@ -595,7 +596,7 @@ function normalizeCommerceApiBaseUrlEnv() {
 normalizeCommerceApiBaseUrlEnv();
 
 const app = express();
-let databaseReady: Promise<void> = Promise.resolve();
+let databaseReady: Promise<boolean> = Promise.resolve(true);
 
 // Honour x-forwarded-* from the load balancer so req.protocol/req.hostname
 // reflect the public-facing values. Express-maintained parsing respects the
@@ -707,9 +708,7 @@ const apiLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api', apiLimiter);
-app.use('/api', (_req, _res, next) => {
-  databaseReady.then(() => next(), next);
-});
+app.use('/api', inboxReadiness(() => databaseReady));
 
 // ── Body size limits ──────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));
@@ -1454,20 +1453,28 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 
 	// Run startup migrations to ensure DB schema matches code (safe to re-run).
 	// Static pages can start immediately. API requests wait for the same migration.
-	databaseReady = runStartupMigration().catch((e: unknown) => {
-		console.error(JSON.stringify({ event: 'startup.migration.uncaught', msg: e instanceof Error ? e.message : String(e) }));
+	databaseReady = runStartupMigration().catch(() => {
+		console.error('startup.migration.uncaught');
+		return false;
 	});
 
-	void databaseReady.then(startSparkMediaCleanup).catch(() => console.error('spark.media.cleanup.failed'));
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		startSparkMediaCleanup();
+	}).catch(() => console.error('spark.media.cleanup.failed'));
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		startMomentsScheduler();
+	}).catch(() => console.error('moments.scheduler.start_failed'));
 
-	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
-
-	// ── Account deletion purge job ────────────────────────────────────────────
-	// Run 60s after boot, then every 6 hours
-	setTimeout(() => {
-		void runDeletionPurge();
-		setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
-	}, 60_000);
+	// Never purge accounts against a partially upgraded inbox.
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		setTimeout(() => {
+			void runDeletionPurge();
+			setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
+		}, 60_000);
+	});
 
 	const server = app.listen(port, host, () => {
 		console.log(`Server listening on http://${host}:${port}`);

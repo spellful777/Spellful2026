@@ -19,9 +19,11 @@ import { QA_EMAIL_PATTERN, QA_NAME_PATTERN, QA_USERNAME_PATTERN } from '../lib/q
 
 interface ColumnRow {
   Field: string;
+  Collation: string | null;
 }
 
-export async function runStartupMigration(): Promise<void> {
+export async function runStartupMigration(): Promise<boolean> {
+  let inboxReady = false;
   const cfg = getDatabaseCredentials();
   let conn: mysql.Connection | null = null;
   let step = 'connect';
@@ -45,8 +47,15 @@ export async function runStartupMigration(): Promise<void> {
 
     // ── user table ────────────────────────────────────────────────────────────
     step = 'read-user-schema';
-    const [cols] = await (conn.execute('SHOW COLUMNS FROM user') as unknown as Promise<[ColumnRow[], unknown]>);
+    const [cols] = await (conn.execute('SHOW FULL COLUMNS FROM user') as unknown as Promise<[ColumnRow[], unknown]>);
     const existing = new Set(cols.map((c) => c.Field));
+    // MySQL requires matching collations on both sides of a text foreign key.
+    // Only new tables inherit this definition. Never convert existing user IDs.
+    const idCollation = cols.find(col => col.Field === 'id')?.Collation;
+    if (!idCollation || !/^[a-zA-Z0-9]+_[a-zA-Z0-9_]+$/.test(idCollation)) {
+      throw new Error('Missing account ID collation');
+    }
+    const accountIdType = `VARCHAR(36) CHARACTER SET ${idCollation.split('_')[0]} COLLATE ${idCollation}`;
     // Rename the existing official account before later schema work can fail.
     // Its stable ID preserves all previous posts, replies and conversations.
     step = 'update-team-identity';
@@ -181,7 +190,7 @@ export async function runStartupMigration(): Promise<void> {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS push_subscriptions (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           endpoint TEXT NOT NULL,
           p256dh TEXT NOT NULL,
           auth VARCHAR(255) NOT NULL,
@@ -248,7 +257,7 @@ export async function runStartupMigration(): Promise<void> {
     try {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS typing_indicators (
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           conversation_id INT NOT NULL,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           PRIMARY KEY (user_id, conversation_id),
@@ -284,7 +293,7 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS message_reactions (
           id INT NOT NULL AUTO_INCREMENT,
           message_id INT NOT NULL,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           emoji VARCHAR(16) NOT NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           PRIMARY KEY (id),
@@ -379,8 +388,8 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS message_requests (
           id INT AUTO_INCREMENT PRIMARY KEY,
           conversation_id INT NOT NULL,
-          requester_id VARCHAR(36) NOT NULL,
-          recipient_id VARCHAR(36) NOT NULL,
+          requester_id ${accountIdType} NOT NULL,
+          recipient_id ${accountIdType} NOT NULL,
           status VARCHAR(20) NOT NULL DEFAULT 'pending',
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -672,8 +681,8 @@ export async function runStartupMigration(): Promise<void> {
           id INT AUTO_INCREMENT PRIMARY KEY,
           message_id INT NOT NULL,
           conversation_id INT NOT NULL,
-          reporter_id VARCHAR(36) NOT NULL,
-          reported_user_id VARCHAR(36) NOT NULL,
+          reporter_id ${accountIdType} NOT NULL,
+          reported_user_id ${accountIdType} NOT NULL,
           reason VARCHAR(50) NOT NULL,
           details VARCHAR(500) NULL,
           status VARCHAR(20) NOT NULL DEFAULT 'pending',
@@ -1500,7 +1509,7 @@ export async function runStartupMigration(): Promise<void> {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS conversation_user_state (
           id            INT AUTO_INCREMENT PRIMARY KEY,
-          user_id       VARCHAR(36) NOT NULL,
+          user_id       ${accountIdType} NOT NULL,
           conversation_id INT NOT NULL,
           is_archived   TINYINT(1) NOT NULL DEFAULT 0,
           is_pinned     TINYINT(1) NOT NULL DEFAULT 0,
@@ -1532,7 +1541,7 @@ export async function runStartupMigration(): Promise<void> {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS community_notifications (
           id          INT AUTO_INCREMENT PRIMARY KEY,
-          user_id     VARCHAR(36) NOT NULL,
+          user_id     ${accountIdType} NOT NULL,
           type        VARCHAR(40) NOT NULL,
           actor_id    VARCHAR(36) NULL,
           post_id     INT NULL,
@@ -1655,7 +1664,7 @@ export async function runStartupMigration(): Promise<void> {
           name VARCHAR(120) NOT NULL,
           description VARCHAR(300) NOT NULL DEFAULT '',
           avatar_url TEXT NULL,
-          created_by VARCHAR(36) NOT NULL,
+          created_by ${accountIdType} NOT NULL,
           coven_connection_id INT NULL,
           history_policy VARCHAR(20) NOT NULL DEFAULT 'from_join',
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -1675,7 +1684,7 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS group_members (
           id INT AUTO_INCREMENT PRIMARY KEY,
           group_id INT NOT NULL,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           role VARCHAR(20) NOT NULL DEFAULT 'member',
           joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           history_visible_from TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -1698,7 +1707,7 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS group_messages (
           id INT AUTO_INCREMENT PRIMARY KEY,
           group_id INT NOT NULL,
-          sender_id VARCHAR(36) NOT NULL,
+          sender_id ${accountIdType} NOT NULL,
           content TEXT NOT NULL,
           system_message TEXT NULL,
           reply_to_id INT NULL,
@@ -1724,8 +1733,8 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS group_invitations (
           id INT AUTO_INCREMENT PRIMARY KEY,
           group_id INT NOT NULL,
-          inviter_id VARCHAR(36) NOT NULL,
-          invitee_id VARCHAR(36) NOT NULL,
+          inviter_id ${accountIdType} NOT NULL,
+          invitee_id ${accountIdType} NOT NULL,
           status VARCHAR(20) NOT NULL DEFAULT 'pending',
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -1747,7 +1756,7 @@ export async function runStartupMigration(): Promise<void> {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS group_user_state (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           group_id INT NOT NULL,
           is_archived TINYINT(1) NOT NULL DEFAULT 0,
           is_pinned TINYINT(1) NOT NULL DEFAULT 0,
@@ -1768,7 +1777,7 @@ export async function runStartupMigration(): Promise<void> {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS conversation_drafts (
           id INT AUTO_INCREMENT PRIMARY KEY,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           conversation_id INT NULL,
           group_id INT NULL,
           content TEXT NOT NULL,
@@ -1790,7 +1799,7 @@ export async function runStartupMigration(): Promise<void> {
     try {
       await conn.execute(`
         CREATE TABLE IF NOT EXISTS messaging_privacy_settings (
-          user_id VARCHAR(36) PRIMARY KEY,
+          user_id ${accountIdType} PRIMARY KEY,
           who_can_message VARCHAR(20) NOT NULL DEFAULT 'everyone',
           presence_visibility VARCHAR(20) NOT NULL DEFAULT 'everyone',
           show_typing_indicators TINYINT(1) NOT NULL DEFAULT 1,
@@ -1813,7 +1822,7 @@ export async function runStartupMigration(): Promise<void> {
         CREATE TABLE IF NOT EXISTS group_message_reactions (
           id INT AUTO_INCREMENT PRIMARY KEY,
           message_id INT NOT NULL,
-          user_id VARCHAR(36) NOT NULL,
+          user_id ${accountIdType} NOT NULL,
           emoji VARCHAR(16) NOT NULL,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           UNIQUE KEY uq_gmr (message_id, user_id, emoji),
@@ -1842,7 +1851,6 @@ export async function runStartupMigration(): Promise<void> {
     }
 
     step = 'inbox-safety';
-    await ensureInboxSchema(conn);
 
     // ── platform_settings table ──────────────────────────────────────────────
     // Key-value store for platform-level configuration (messaging config, etc.)
@@ -1858,6 +1866,15 @@ export async function runStartupMigration(): Promise<void> {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(JSON.stringify({ event: 'startup.migration.platform_settings.error', msg: msg.slice(0, 120) }));
     }
+    await ensureInboxSchema(conn);
+    // Some older table creation steps are best effort. Check the actual
+    // columns required by the permission and moderation paths before opening.
+    await conn.query(`SELECT p.who_can_message, p.group_invite_permission, p.notification_preview,
+      p.show_read_receipts, p.show_typing_indicators, p.presence_visibility,
+      r.reported_user_id, r.status, s.key_name, s.value
+      FROM messaging_privacy_settings p, message_reports r, platform_settings s LIMIT 0`);
+    inboxReady = true;
+    step = 'community-schema';
     for (const statement of [
       'ALTER TABLE community_categories ADD COLUMN members_only BOOLEAN NOT NULL DEFAULT FALSE',
       'ALTER TABLE community_posts ADD COLUMN reply_policy VARCHAR(12) NULL',
@@ -2039,7 +2056,7 @@ export async function runStartupMigration(): Promise<void> {
 
 
   } catch (e) {
-    // Non-fatal — log and continue; the server still starts
+    // Never log raw SQL values. Only a completed inbox upgrade may serve messages.
     const code = e instanceof Error && 'code' in e && typeof e.code === 'string'
       && /^[A-Z0-9_]{1,64}$/.test(e.code) ? e.code : 'UNKNOWN';
     // The hosting dashboard displays the event name and omits structured fields.
@@ -2055,4 +2072,5 @@ export async function runStartupMigration(): Promise<void> {
   } finally {
     if (conn) await conn.end().catch(() => undefined);
   }
+  return inboxReady;
 }

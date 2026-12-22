@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { DatabaseSync } from 'node:sqlite';
-import { MySqlDialect } from 'drizzle-orm/mysql-core';
+import { getTableConfig, MySqlDialect } from 'drizzle-orm/mysql-core';
 import { sql, type SQL } from 'drizzle-orm';
 import { describe,it,expect,vi,beforeEach,afterEach } from 'vitest';
 import type {Request,Response} from 'express';
@@ -18,6 +18,10 @@ import groupList from '@/server/api/groups/GET';
 import moderate from '@/server/api/admin/messaging/reports/[id]/PATCH';
 import register, {publicPoint} from '@/server/api/keys/POST';
 import {ensureInboxSchema} from '@/server/db/inbox-migration';
+import {
+  messageRequests, groupMembers, groupInvitations, groupMessages, groupUserState,
+  conversationDrafts, pushSubscriptions,
+} from '@/server/db/schema';
 
 const dialect = new MySqlDialect();
 let database:DatabaseSync;
@@ -170,18 +174,111 @@ it('rejects private material, a stale login and a second key without overwriting
   expect(dialect.sqlToQuery(mocks.execute.mock.calls[0][0]).sql).not.toMatch(/update\s+public_key/i);
 });
 
-it('runs additive migration once and leaves old subscriptions unbound',async()=>{
-  const cols=['user','session'].map(tbl=>({tbl,col:'id',cs:'utf8mb4',coll:'utf8mb4_unicode_ci'}));
-  const conn={query:vi.fn(async (query:string)=>query.includes('GET_LOCK') ? [[{acquired:1}]]:[cols]),
-    execute:vi.fn(async (query:string)=>{
-      const match=query.match(/ALTER TABLE (\w+)\s+ADD COLUMN (\w+)/);
-      if (match) cols.push({tbl:match[1],col:match[2],cs:'',coll:''});
-    })};
-  const migrate=()=>ensureInboxSchema(conn as unknown as Parameters<typeof ensureInboxSchema>[0]);
-  await migrate();
-  expect(cols).toHaveLength(8);
-  expect(conn.execute.mock.calls.some(([q])=>/UPDATE push_subscriptions/.test(q))).toBe(false);
-  conn.execute.mockClear();
-  await migrate();
-  expect(conn.execute.mock.calls.every(([q])=>q.includes('CREATE TABLE IF NOT EXISTS'))).toBe(true);
+function migrationFixture() {
+  const columns = [
+    {tbl:'user', col:'id', cs:'utf8mb4', coll:'utf8mb4_unicode_ci'},
+    {tbl:'session', col:'id', cs:'utf8mb4', coll:'utf8mb4_0900_ai_ci'},
+  ];
+  const indexes: {tbl:string; cols:string}[] = [];
+  const state = {seeded:false, duplicate:false, interrupt:false};
+  const query = vi.fn(async (q:string) => {
+    if (q.includes('GET_LOCK')) return [[{acquired:1}]];
+    if (q.includes('RELEASE_LOCK')) return [[]];
+    if (q.includes('information_schema.COLUMNS')) return [columns];
+    if (q.includes('information_schema.STATISTICS')) return [indexes];
+    if (q.includes('SELECT name FROM spellful_data_migrations')) return [state.seeded ? [{}] : []];
+    throw new Error('Unexpected metadata query');
+  });
+  const execute = vi.fn(async (q:string) => {
+    const table = q.match(/ALTER TABLE (\w+)/)?.[1];
+    if (table) {
+      for (const [, col] of q.matchAll(/ADD COLUMN (\w+)/g)) columns.push({tbl:table,col,cs:'',coll:''});
+      const key = q.match(/ADD UNIQUE KEY (\w+) \(([^)]+)\)/);
+      if (key) {
+        if (state.duplicate && table === 'group_members') {
+          throw Object.assign(new Error('Duplicate entry: private-value'), {code:'ER_DUP_ENTRY'});
+        }
+        indexes.push({tbl:table,cols:key[2].split(', ').sort().join(',')});
+      }
+    } else if (q.startsWith('UPDATE group_members')) {
+      database.exec(q.replace('UPDATE group_members gm SET gm.', 'UPDATE group_members AS gm SET '));
+    } else if (q.startsWith('INSERT INTO spellful_data_migrations')) {
+      if (state.interrupt) throw new Error('Lost connection');
+      state.seeded = true;
+    } else if (!q.startsWith('CREATE TABLE IF NOT EXISTS')) throw new Error('Unexpected migration write');
+  });
+  const migrate = () => ensureInboxSchema({query,execute} as unknown as Parameters<typeof ensureInboxSchema>[0]);
+  return {columns,indexes,state,query,execute,migrate};
+}
+
+describe('upgrading the inbox schema', () => {
+  it('repairs old installations once, leaves push sessions unbound and matches fresh indexes', async () => {
+    const {migrate,execute} = migrationFixture();
+    await migrate();
+    const statements = execute.mock.calls.map(([q]) => q).join('\n');
+    expect(statements).toContain("ADD COLUMN status VARCHAR(16) NOT NULL DEFAULT 'sent'");
+    for (const col of ['read_at','delivered_at','receipt_at','idempotency_key']) {
+      expect(statements).toContain('ADD COLUMN ' + col);
+    }
+    expect(statements).toContain('session_id VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL');
+    expect(statements).toContain('user_id VARCHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    expect(statements).not.toMatch(/UPDATE push_subscriptions|UPDATE messages|DELETE FROM|DROP TABLE/i);
+    const tables = [messageRequests,groupMembers,groupInvitations,groupMessages,groupUserState,conversationDrafts,pushSubscriptions];
+    for (const table of tables) {
+      const {name,indexes} = getTableConfig(table);
+      for (const {config} of indexes) {
+        if (!config.unique || config.name === 'uq_draft_user_conv') continue;
+        const names = config.columns.map(column => 'name' in column ? column.name : '');
+        expect(statements).toContain('ALTER TABLE ' + name + ' ADD UNIQUE KEY ' + config.name + ' (' + names.join(', ') + ')');
+      }
+    }
+    execute.mockClear();
+    await migrate();
+    expect(execute.mock.calls.every(([q]) => q.startsWith('CREATE TABLE IF NOT EXISTS'))).toBe(true);
+  });
+
+  it('preserves existing statuses and accepts equivalent keys without rebuilding them', async () => {
+    const {columns,indexes,migrate,execute} = migrationFixture();
+    columns.push({tbl:'messages',col:'status',cs:'',coll:''});
+    indexes.push({tbl:'group_members',cols:'group_id,user_id'});
+    await migrate();
+    const statements = execute.mock.calls.map(([q]) => q).join('\n');
+    expect(statements).not.toMatch(/ADD COLUMN status|UPDATE messages|ADD UNIQUE KEY uq_gm_group_user/);
+    expect(statements).toContain('ADD UNIQUE KEY uq_gi_group_invitee');
+  });
+
+  it('resumes an interrupted history backfill without lowering an existing boundary', async () => {
+    const {state,migrate,query} = migrationFixture();
+    database.exec(`
+      UPDATE group_members SET history_visible_from='2026-12-01';
+      INSERT INTO group_members(group_id,user_id,history_visible_from,history_after_id)
+        VALUES (1,'recipient','2026-12-01',10);
+      INSERT INTO group_messages(id,group_id,created_at) VALUES
+        (5,1,'2026-11-01'),(6,1,'2026-12-01'),(7,2,'2026-11-01');
+    `);
+    state.interrupt = true;
+    await expect(migrate()).rejects.toThrow('Lost connection');
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining('RELEASE_LOCK'));
+    expect(state.seeded).toBe(false);
+    database.exec("UPDATE group_members SET history_after_id=0 WHERE user_id='sender'");
+    state.interrupt = false;
+    await migrate();
+    expect(state.seeded).toBe(true);
+    expect(database.prepare('SELECT history_after_id FROM group_members ORDER BY user_id').all())
+      .toEqual([{history_after_id:10},{history_after_id:5}]);
+  });
+
+  it('stops on ambiguous rows, preserves them and releases the migration lock', async () => {
+    const {state,migrate,query,execute} = migrationFixture();
+    state.duplicate = true;
+    await expect(migrate()).rejects.toMatchObject({
+      code:'INBOX_DUPLICATES_UQ_GM_GROUP_USER', message:expect.not.stringContaining('private-value'),
+    });
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining('RELEASE_LOCK'));
+    expect(execute.mock.calls.some(([q]) => /DELETE FROM|TRUNCATE|UPDATE group_members/i.test(q))).toBe(false);
+    expect(state.seeded).toBe(false);
+    state.duplicate = false;
+    await migrate();
+    expect(state.seeded).toBe(true);
+  });
 });

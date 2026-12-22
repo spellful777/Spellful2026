@@ -79,7 +79,6 @@ beforeEach(() => {
     fixture.database.exec(`CREATE TABLE \`${getTableName(table)}\` (${definitions.join(',').replace('id` INTEGER', 'id` INTEGER PRIMARY KEY AUTOINCREMENT')})`);
   }
   fixture.database.exec(`
-    ALTER TABLE messages ADD COLUMN idempotency_key TEXT;
     CREATE TABLE user (id TEXT, message_permission TEXT, deletion_requested_at TEXT, name TEXT, username TEXT, image TEXT);
     INSERT INTO user(id,message_permission) VALUES ('sender','open'), ('recipient','requests'), ('someone-else','coven');
     CREATE TABLE user_public_keys(user_id TEXT, public_key TEXT);
@@ -194,7 +193,10 @@ describe('member-specific inbox lifecycle', () => {
     expect((await request({}, id, mutate, { status: 'sent' })).body).toMatchObject({ id: sent.body.id, duplicate: true });
     expect((await request({ status: 'draft' })).body.messages).toHaveLength(0);
     fixture.viewer = 'sender';
-    expect((await request({ afterId: '300' }, '1', since)).body).toHaveLength(1);
+    const catchUp = (await request({ afterId: '300' }, '1', since)).body;
+    expect(catchUp).toHaveLength(1);
+    expect(catchUp[0]).not.toHaveProperty('idempotencyKey');
+    expect((await request()).body.messages.at(-1)).not.toHaveProperty('idempotencyKey');
   });
 
   it('hides messages across history, previews and catch-up without affecting the other member', async () => {

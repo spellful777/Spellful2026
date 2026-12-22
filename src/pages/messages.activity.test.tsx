@@ -5,8 +5,6 @@ import MessagesPage from './messages';
 
 vi.mock('@/lib/auth/auth-client', () => ({ useSession: () => ({ session: { user: { id: 'recipient' } }, isPending: false }) }));
 vi.mock('@dr.pogodin/react-helmet', () => ({ Helmet: () => null }));
-vi.mock('@/hooks/usePwa', () => ({ usePwa: () => {} }));
-vi.mock('@/hooks/usePWAInstall', () => ({ usePWAInstall: () => ({ isInstalled: true }) }));
 vi.mock('@/hooks/useMessengerSSE', () => ({ useMessengerSSE: () => {} }));
 const readiness = vi.hoisted(() => ({ wait: undefined as Promise<{ publicKeyJwk: object }> | undefined }));
 vi.mock('@/lib/dm-crypto', () => ({ ensureMessagingKeys: async () => readiness.wait ?? ({ publicKeyJwk: {} }), encryptMessage: vi.fn(), decryptMessage: async () => 'Decrypted fixture' }));
@@ -65,6 +63,38 @@ function show(search = '?conversation=12&message=70') {
     </Routes>
   </MemoryRouter>);
 }
+
+describe('Browser notification opt-in', () => {
+  it('prepares silently, asks on click and lets a member retry a failed registration', async () => {
+    const requestPermission = vi.fn(async () => {
+      vi.stubGlobal('Notification', { permission: 'granted', requestPermission });
+      return 'granted';
+    });
+    const reg = { pushManager: { getSubscription: async () => ({ toJSON: () => ({ endpoint: 'https://example.invalid/push' }) }) } };
+    vi.stubGlobal('Notification', { permission: 'default', requestPermission });
+    vi.stubGlobal('PushManager', function PushManager() {});
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { register: async () => reg } });
+    const normalFetch = fetchMock.getMockImplementation()!;
+    let subscriptions = 0;
+    fetchMock.mockImplementation(async (input, options) => {
+      if (input === '/api/push/vapid-key') return new Response(JSON.stringify({ publicKey: 'test' }));
+      if (input === '/api/push/subscribe') return new Response('{}', { status: ++subscriptions === 1 ? 503 : 200 });
+      if (input === '/api/push/test') return new Response('{}', { status: 409 });
+      return normalFetch(input, options);
+    });
+    show('');
+    const button = await screen.findByRole('button', { name: 'Enable push notifications' });
+    expect(requestPermission).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(requestPermission).toHaveBeenCalledOnce();
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry push registration' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Test push notification/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry push registration' }));
+    await screen.findByRole('button', { name: /Test push notification/ });
+    expect(requestPermission).toHaveBeenCalledOnce();
+    expect(subscriptions).toBe(3);
+  });
+});
 
 describe('Activity message links', () => {
   it('ignores a delayed response for an older target in the same conversation', async () => {

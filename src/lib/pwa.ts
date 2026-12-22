@@ -3,8 +3,6 @@
  * Called once after the user is confirmed signed-in.
  */
 
-const VAPID_PUBLIC_KEY = ''; // populated server-side via /api/push/vapid-key
-
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null;
   try {
@@ -16,33 +14,36 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   }
 }
 
-export async function requestPushPermission(reg: ServiceWorkerRegistration, viewer?: string, signal?: AbortSignal): Promise<boolean> {
-  if (!('Notification' in window) || !('PushManager' in window)) return false;
-
-  // Do not prompt for permission when the server cannot accept subscriptions.
-  let publicKey: string;
-  try {
-    const keyRes = await fetch('/api/push/vapid-key', { credentials: 'include', cache: 'no-store', signal });
-    if (!keyRes.ok) return false;
-    const data = await keyRes.json() as { publicKey?: string };
-    if (!data.publicKey) return false;
-    publicKey = data.publicKey;
-  } catch { return false; }
-
-  // Already granted — subscribe straight away
-  if (Notification.permission === 'granted') {
-    return subscribeToPush(reg, publicKey, viewer, signal);
-  }
-
-  if (Notification.permission === 'denied') return false;
-
-  try {
-    if (await Notification.requestPermission() === 'granted') return subscribeToPush(reg, publicKey, viewer, signal);
-  } catch { /* Some browsers require a user gesture for permission requests. */ }
-  return false;
+export interface PushSetup {
+  reg: ServiceWorkerRegistration;
+  publicKey: string;
 }
 
-async function subscribeToPush(reg: ServiceWorkerRegistration, publicKey: string, viewer?: string, signal?: AbortSignal): Promise<boolean> {
+/** Prepare before rendering the opt-in button. No permission prompt here. */
+export async function preparePush(signal: AbortSignal): Promise<PushSetup | null> {
+  if (signal.aborted || !('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return null;
+  try {
+    const response = await fetch('/api/push/vapid-key', { credentials: 'include', cache: 'no-store', signal });
+    if (!response.ok) return null;
+    const { publicKey } = await response.json() as { publicKey?: string };
+    if (signal.aborted || typeof publicKey !== 'string' || !publicKey.trim()) return null;
+    const reg = await registerServiceWorker();
+    return reg?.pushManager && !signal.aborted ? { reg, publicKey } : null;
+  } catch { return null; }
+}
+
+/** Only called by the opt-in button. Keep the permission call in the tap itself. */
+export async function requestPushPermission(setup: PushSetup, viewer: string, signal: AbortSignal): Promise<boolean> {
+  if (!viewer || signal.aborted || !setup.publicKey || Notification.permission === 'denied') return false;
+  try {
+    if (Notification.permission === 'default' && await Notification.requestPermission() !== 'granted') return false;
+    return subscribeToPush(setup, viewer, signal);
+  } catch { return false; }
+}
+
+/** Re-bind previously granted subscriptions without ever prompting on login. */
+export async function subscribeToPush({ reg, publicKey }: PushSetup, viewer: string, signal: AbortSignal): Promise<boolean> {
+  if (!viewer || signal.aborted || Notification.permission !== 'granted') return false;
   try {
     const existing = await reg.pushManager.getSubscription();
     if (signal?.aborted) return false;
@@ -63,7 +64,8 @@ async function subscribeToPush(reg: ServiceWorkerRegistration, publicKey: string
   }
 }
 
-async function sendSubscriptionToServer(sub: PushSubscription, viewer?: string, signal?: AbortSignal): Promise<boolean> {
+async function sendSubscriptionToServer(sub: PushSubscription, viewer: string, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return false;
   const response = await fetch('/api/push/subscribe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -79,8 +81,6 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const rawData = atob(base64);
   return Uint8Array.from([...rawData].map(c => c.charCodeAt(0)));
 }
-
-export { VAPID_PUBLIC_KEY };
 
 /** Remove displayed alerts and invalidate both sides of a browser registration.
  * A logout must finish even when browser permissions or the network have changed. */

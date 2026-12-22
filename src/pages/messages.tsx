@@ -23,7 +23,6 @@ import KeyRecovery from '@/components/KeyRecovery';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { messages as pageContent } from 'virtual:content';
 import { usePwa } from '@/hooks/usePwa';
-import { usePWAInstall } from '@/hooks/usePWAInstall';
 import { InstallBanner } from '@/components/InstallSpellful';
 import MessengerWallpaperPicker, { MESSENGER_THEMES, type WallpaperPrefs } from '@/components/MessengerWallpaperPicker';
 import MessengerSearchPanel from '@/components/MessengerSearchPanel';
@@ -1132,9 +1131,7 @@ function MemberInbox() {
 
   const myId = (session?.user as { id?: string } | undefined)?.id ?? '';
 
-  // Register SW + request push permission once signed in
-  usePwa(myId);
-  const { isInstalled } = usePWAInstall();
+  const push = usePwa(isPending ? '' : myId);
 
   // horoscope fetch removed — strip removed from inbox per redesign spec
 
@@ -1610,7 +1607,8 @@ function MemberInbox() {
     setTestNotifStatus('sending');
     try {
       const res = await fetch('/api/push/test', { method: 'POST', credentials: 'include' });
-      setTestNotifStatus(res.ok ? 'sent' : res.status === 503 ? 'unavailable' : res.status === 409 ? 'unregistered' : 'error');
+      if (res.status === 409) { setTestNotifStatus('unregistered'); return; }
+      setTestNotifStatus(res.ok ? 'sent' : res.status === 503 ? 'unavailable' : 'error');
     } catch {
       setTestNotifStatus('error');
     }
@@ -3361,8 +3359,19 @@ function MemberInbox() {
             <InstallBanner />
           </div>
 
-          {/* Test notification button — shown when notifications are granted */}
-          {isInstalled && typeof Notification !== 'undefined' && Notification.permission === 'granted' && (
+          {push.status && (push.status !== 'granted' || testNotifStatus === 'unregistered') && (
+            <div className="px-4 pb-2">
+              <button
+                onClick={() => { setTestNotifStatus('idle'); void push.enable(); }}
+                disabled={push.status === 'saving'}
+                className="w-full min-h-11 rounded-2xl border border-border px-3 text-sm font-medium text-primary disabled:opacity-50">
+                {push.status === 'saving' ? 'Enabling notifications…'
+                  : push.status === 'retry' || testNotifStatus === 'unregistered'
+                    ? 'Retry push registration' : 'Enable push notifications'}
+              </button>
+            </div>
+          )}
+          {push.status === 'granted' && testNotifStatus !== 'unregistered' && (
             <div className="px-4 pb-2">
               <button
                 onClick={() => void sendTestNotification()}
@@ -3372,7 +3381,6 @@ function MemberInbox() {
                 {testNotifStatus === 'sending' && '⏳ Sending…'}
                 {testNotifStatus === 'sent' && 'Test alert accepted. Check your notifications.'}
                 {testNotifStatus === 'unavailable' && 'Browser push is currently unavailable.'}
-                {testNotifStatus === 'unregistered' && 'No browser subscription is registered yet.'}
                 {testNotifStatus === 'error' && 'Could not send a test alert. Try again later.'}
                 {testNotifStatus === 'idle' && '🔔 Test push notification'}
               </button>

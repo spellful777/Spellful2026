@@ -87,7 +87,7 @@ export function validMessage(me: string, conversationId: number, cutoff: number,
 
 /** Private read markers stay on the server. Never expose a suppressed receipt later. */
 export function presentMessage(row: typeof messages.$inferSelect, me: string, ctx: DmThread) {
-  const { receiptAt, ...m } = row;
+  const { receiptAt, idempotencyKey: _internalRetryKey, ...m } = row;
   const share = m.senderId === me && !ctx.pending && ctx.peerReceipts && !!receiptAt;
   return { ...m, readAt: share ? receiptAt : null, deliveredAt: share ? m.deliveredAt : null };
 }

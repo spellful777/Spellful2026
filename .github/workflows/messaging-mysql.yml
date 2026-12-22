@@ -1,0 +1,42 @@
+name: Messaging MySQL upgrade
+on:
+  pull_request:
+    paths:
+      - 'src/server/db/**'
+      - 'qa/messaging/**'
+      - '.github/workflows/messaging-mysql.yml'
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_DATABASE: spellful_qa
+          MYSQL_USER: spellful_qa
+          MYSQL_PASSWORD: ephemeral-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exercise the inbox upgrade twice on a disposable database
+        env:
+          SPELLFUL_TEST_MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+          SPELLFUL_TEST_MYSQL_PASSWORD: ephemeral-${{ github.run_id }}-${{ github.run_attempt }}
+        run: node --experimental-strip-types qa/messaging/mysql-upgrade.ts
