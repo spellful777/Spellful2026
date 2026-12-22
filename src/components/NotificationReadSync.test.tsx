@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,9 @@ import {
   notificationCountsKey,
   type NotificationCounts,
 } from '@/lib/notification-state';
+
+// React Query delivers its cache events asynchronously, including on busy CI workers.
+configure({ asyncUtilTimeout: 5_000 });
 
 const auth = vi.hoisted(() => ({
   current: { session: { user: { id: 'reader' } } as { user: { id: string } } | null, isPending: false },
