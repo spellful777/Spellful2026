@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify-and-package:
-    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/unified-post-thread-20261222' && github.event.pull_request.base.sha == '012b22650dfcae4e6dc1e06ad76a7a4e84f3a8fa'
+    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/unified-post-thread-20261222' && github.event.pull_request.base.sha == '0a07cf1beb0769c71cf6b2ff068dbadce48a2525'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     permissions:
