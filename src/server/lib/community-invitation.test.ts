@@ -8,6 +8,8 @@ describe('Coven invitations', () => {
     const year = [1, 2, 3, 4].map(q => communityPrompt(2027, q));
     expect(new Set(year.map(p => p.question)).size).toBe(4);
     expect(year.filter(p => p.includeHoroscope)).toHaveLength(2);
+    expect(year.filter(p => p.owlNote)).toHaveLength(2);
+    expect(new Set(year.flatMap(p => p.owlNote ? [p.owlNote] : [])).size).toBe(2);
   });
 
   it('uses the same daily reading as the app for a valid full or partial birthday', () => {
@@ -33,6 +35,20 @@ describe('Coven invitations', () => {
     expect(respectsInvitationSpacing('discovery', '2027-05-09', prior)).toBe(true);
     expect(respectsInvitationSpacing('birthday', '2027-05-04', prior)).toBe(true);
     expect(respectsInvitationSpacing('community_check_in', '2027-05-04', [{ ...prior[0]!, occasion: 'sabbat' }])).toBe(false);
+  });
+
+  it('adds Hexley to alternate existing check-ins in both formats without promotions', () => {
+    for (const quarter of [1, 2, 3, 4]) {
+      const prompt = communityPrompt(2027, quarter);
+      const mail = buildCommunityInvitation({ ...prompt, forum: null, horoscope: null, token: 'test' });
+      expect(mail.subject.startsWith('Owl Mail: ')).toBe(Boolean(prompt.owlNote));
+      expect(mail.html.includes('Owl Mail · Hexley')).toBe(Boolean(prompt.owlNote));
+      expect(mail.text.includes('Owl Mail · Hexley')).toBe(Boolean(prompt.owlNote));
+      if (prompt.owlNote) expect(mail.text).toContain(prompt.owlNote);
+      expect(mail.text).toContain('The High Coven');
+      expect(mail.html).not.toContain('/plus');
+      expect(mail.text).toContain('/unsubscribe?token=test');
+    }
   });
 
   it('keeps the prompt usable without a birthday or public forum and links to preferences', () => {

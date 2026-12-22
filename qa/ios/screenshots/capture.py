@@ -47,11 +47,11 @@ def main() -> int:
         raise ValueError("No available iOS 26.2+ runtime supported by this Xcode SDK")
     runtime = max(runtimes, key=lambda item: version(item["version"]))
     types = json.loads(read(["xcrun", "simctl", "list", "devicetypes", "--json"]))["devicetypes"]
-    phone = next((item for item in types if item["name"] == "iPhone 17"), None)
+    phone = next((item for item in types if item["name"] == "iPhone 17 Pro Max"), None)
     pads = [item for item in types if item["name"].startswith("iPad Pro 13-inch")]
     pad = next((item for item in pads if "M5" in item["name"]), None) or next((item for item in pads if "M4" in item["name"]), None)
     if phone is None or pad is None:
-        raise ValueError("iPhone 17 and iPad Pro 13-inch (M4/M5) simulator types are required")
+        raise ValueError("iPhone 17 Pro Max and iPad Pro 13-inch (M4/M5) simulator types are required")
     manifest = {
         "schemaVersion": 1, "sourceSha": source, "release": release,
         "binaryKind": "Release iOS simulator candidate; not the signed TestFlight binary",
@@ -67,7 +67,9 @@ def main() -> int:
     manifest_file = OUTPUT / "capture-manifest.json"
     manifest_file.write_text(json.dumps(manifest, indent=2) + "\n")
     failed = False
-    for key, device_type, size in (("iphone", phone, (1206, 2622)), ("ipad", pad, (2064, 2752))):
+    for key, device_type, size in (("iphone", phone, (1320, 2868)), ("ipad", pad, (2064, 2752))):
+        if key != os.environ.get("CAPTURE_DEVICE", key):
+            continue
         device = None
         record = {"key": key, "name": device_type["name"], "deviceType": device_type["identifier"],
                   "expectedWidth": size[0], "expectedHeight": size[1], "screenshots": [], "passed": False}

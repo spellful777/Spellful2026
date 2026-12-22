@@ -1,10 +1,10 @@
 {
   "slug": "how-to-create-a-grimoire",
-  "title": "How to Create Your First Grimoire | Spellful",
-  "description": "Create a personal grimoire with useful sections for notes, correspondences, rituals, and reflections — without expensive supplies.",
-  "h1": "How to Create Your First Grimoire",
+  "title": "How to Create a Digital Grimoire or Book of Shadows | Spellful",
+  "description": "Start a digital grimoire or Book of Shadows with pages for tarot readings, moon rituals, and notes. Try a sample entry and learn what to keep private.",
+  "h1": "How to create a digital grimoire or Book of Shadows",
   "publishedDate": "2026-11-20",
-  "intro": "A grimoire is a collection of magical or spiritual knowledge, instructions, symbols, and reflections. Historical grimoires vary widely, and modern practitioners often use the word for a personal reference book. Your first grimoire can be a notebook, binder, or digital document. It does not need ornate pages or a perfect aesthetic to be useful.",
+  "intro": "A grimoire is a collection of instructions, symbols, and notes about your craft. You might keep a Book of Shadows for a more personal account of your practice. The names and what belongs in each book vary by practitioner. A digital grimoire makes it easy to find an earlier reading by date or subject. A notebook or binder works just as well if you prefer to write by hand.",
   "sections": [
     {
       "id": "s1",
@@ -18,8 +18,8 @@
     },
     {
       "id": "s3",
-      "heading": "Separate facts, traditions, and experiences",
-      "body": "One of the most useful habits is labeling information clearly. An astronomical moon-phase date is a calculation. A plant's toxicity is a safety fact to verify with a reputable source. A crystal's symbolic correspondence is a traditional or contemporary belief. Your experience of a ritual is personal reflection. Keeping these categories distinct helps prevent confusion."
+      "heading": "Write your first Book of Shadows entry",
+      "body": "Try this after a one-card reading. Give the entry a date and write the question you asked. If you drew The Star, you might record “I noticed the water first.” Add the meaning you found in your deck’s guidebook on a separate line, then leave space for your own interpretation. When you return to the entry, you can see which details came from the card, the guidebook, and your experience."
     },
     {
       "id": "s4",

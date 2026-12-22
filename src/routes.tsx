@@ -7,8 +7,10 @@ import { Navigate, RouteObject } from 'react-router';
 // on 404 routes and aborts to client rendering.
 import ProdNotFoundPage from './pages/_404';
 
+const WitchTokPage = lazy(() => import('./pages/witchtok'));
 const HomePage = lazy(() => import('./pages/index'));
 const ResourcesPage = lazy(() => import('./pages/resources'));
+const FolklorePage = lazy(() => import('./pages/folklore'));
 const MoonCalendarPage = lazy(() => import('./pages/moon-calendar'));
 const BirthChartPage = lazy(() => import('./pages/birth-chart'));
 const AboutPage = lazy(() => import('./pages/about'));
@@ -130,6 +132,12 @@ function Lazy({ children }: { children: React.ReactNode }) {
 }
 
 export const routes: RouteObject[] = [
+  { path: '/folklore', element: <Lazy><FolklorePage /></Lazy> },
+  { path: '/folklore/:slug', loader: async ({ params }) => {
+    const { folkloreEntries } = await import('./lib/folklore-data');
+    if (!folkloreEntries.some(entry => entry.slug === params.slug)) throw new Response('Unknown folklore entry', { status: 404 });
+    return null;
+  }, element: <Lazy><FolklorePage /></Lazy>, errorElement: <ProdNotFoundPage /> },
   { path: '/explore/people', element: <Lazy><CommunityDiscoverPage /></Lazy> },
   { path: '/explore/topics/:topic', element: <Lazy><ExploreTopic /></Lazy> },
   {
@@ -393,6 +401,7 @@ export const routes: RouteObject[] = [
   { path: '/app-store-screenshots', element: <Lazy><AppStoreScreenshotsPage /></Lazy> },
   { path: '/app-launch-kit', element: <Lazy><AppLaunchKitPage /></Lazy> },
   { path: '/horoscope', element: <Lazy><HoroscopePage /></Lazy> },
+  { path: '/witchtok', element: <Lazy><WitchTokPage /></Lazy> },
   { path: '/learn', element: <Lazy><LearnPage /></Lazy> },
   { path: '/learn/tarot/first-reading', element: <Lazy><FirstReading /></Lazy> },
   { path: '/learn/:topicSlug', element: <Lazy><AcademyTopicPage /></Lazy> },

@@ -12,6 +12,7 @@ import {
   seo_guide_three_card,
   seo_guide_witchcraft
 } from 'virtual:content';
+import { witchTokGuide } from './witchtok';
 import { ACADEMY_TOPICS } from './academy-data';
 
 export const samplePath = '/learn/tarot/first-reading';
@@ -39,6 +40,7 @@ function words(value: string) {
 }
 
 const entries = [
+  { title: witchTokGuide.heading, kind: 'Public guide', path: witchTokGuide.path, description: witchTokGuide.description, terms: 'witch tok tiktok witchcraft community' },
   { title: sampleTitle, kind: 'Free sample', path: samplePath, description: 'Draw one card and reflect on its artwork.', terms: 'one card single card tarot beginner' },
   ...ACADEMY_TOPICS.flatMap(topic => [
     { title: topic.title, kind: 'Syllabus', path: '/learn/' + topic.slug, description: topic.subtitle, terms: topic.description },

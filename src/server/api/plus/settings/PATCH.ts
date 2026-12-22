@@ -21,6 +21,11 @@ export default async function handler(req: Request, res: Response): Promise<void
     practiceWidgetOrder?: string[];
   };
 
+  if (showSupporterBadge !== undefined && typeof showSupporterBadge !== 'boolean') {
+    res.status(400).json({ error: 'Badge visibility must be true or false.' });
+    return;
+  }
+
   try {
     await upsertPlusSettings(session.user.id, {
       ...(showSupporterBadge !== undefined && { showSupporterBadge }),

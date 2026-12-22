@@ -131,7 +131,8 @@ it.each([
     Object.defineProperty(file, 'size', { value: AVATAR_MAX_BYTES + 1 });
     return file;
   }, '5 MB or smaller'],
-  ['unsupported', () => new File(['photo'], 'phone.heic', { type: 'image/heic' }), 'JPG, PNG, WebP or GIF'],
+  ['animated GIF', () => new File(['GIF89a'], 'reaction.gif', { type: 'image/gif' }), 'JPG, PNG or WebP'],
+  ['unsupported', () => new File(['photo'], 'phone.heic', { type: 'image/heic' }), 'JPG, PNG or WebP'],
 ] as const)('rejects an %s file without sending it', async (_label, file, message) => {
   const fetcher = vi.fn();
   vi.stubGlobal('fetch', fetcher);

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export function releaseIdentity(env) {
-  const origins = { production: 'https://spellful.com', staging: 'https://avh0nx8j7l.c39.airoapp.ai' };
+  const origins = { production: 'https://spellful.com', staging: 'https://staging.spellful.com' };
   const target = env.IOS_RELEASE_TARGET;
   if (!(target in origins) || env.VITE_IOS_API_ORIGIN !== origins[target]) {
     throw new Error('The iOS release target and API origin must match explicitly.');

@@ -1,7 +1,6 @@
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { CommunityPostBody } from './CommunityPostBody';
-import { ReplyGif } from './ReplyGif';
-import { commentGifUrl, sparkReplyPath } from '@/lib/spark-comments';
+import { isGifAttachment, sparkReplyPath } from '@/lib/spark-comments';
 import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -38,7 +37,7 @@ export function OriginalSparkCard({ spark }: { spark?: OriginalSpark | null }) {
   if (spark.replyId) return <div className="mt-2 rounded-lg border border-border p-2">
     <strong>{spark.authorUsername ? <Link to={'/u/' + encodeURIComponent(spark.authorUsername)}>{spark.authorName || '@' + spark.authorUsername}<span className="ml-1 font-normal text-muted-foreground">@{spark.authorUsername}</span></Link> : spark.authorName || 'Member'}<OfficialAccountBadge official={spark.authorOfficial} /></strong>
     <small className="block">Replying to {spark.recipient ? '@' + spark.recipient : 'the original post'}</small>
-    <CommunityPostBody html={spark.replyBody || ''}/>{spark.gifUrl && <ReplyGif url={spark.gifUrl} />}
+    <CommunityPostBody html={spark.replyBody || ''}/>{spark.gifUrl && !spark.replyBody && <small>Attachment removed</small>}
     <SparkMediaGallery media={spark.sparkMedia} reply />
     <Link className="inline-flex min-h-11 items-center text-sm underline" to={sparkReplyPath(spark.id, spark.replyId)}>View original reply</Link>
   </div>;
@@ -51,7 +50,6 @@ export function OriginalSparkCard({ spark }: { spark?: OriginalSpark | null }) {
     <SparkMediaGallery media={spark.sparkMedia} />
     {spark.sparkReading && <SparkReadingAttachment reading={spark.sparkReading} postId={spark.id} />}
     {spark.imageUrl && !spark.sparkMedia?.length && /^https:\/\//i.test(spark.imageUrl) &&
-      (commentGifUrl(spark.imageUrl) ? <ReplyGif url={spark.imageUrl} className="post-gif" />
-        : <img src={spark.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="mt-2 aspect-video w-full rounded-lg object-cover" />)}
+      (!isGifAttachment(spark.imageUrl) && <img src={spark.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="mt-2 aspect-video w-full rounded-lg object-cover" />)}
   </div>;
 }

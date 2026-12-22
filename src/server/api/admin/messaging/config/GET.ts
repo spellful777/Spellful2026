@@ -14,7 +14,7 @@ import { hasRole } from '@/server/lib/require-role.js';
 const DEFAULT_CONFIG = {
   maxMessageLength:          2000,
   maxAttachmentSizeMb:       10,
-  allowedAttachmentTypes:    ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
+  allowedAttachmentTypes:    ['image/jpeg', 'image/png', 'image/webp'],
   maxGroupSize:              50,
   maxGroupsPerUser:          20,
   dmEnabled:                 true,
@@ -48,7 +48,7 @@ export default async function handler(req: Request, res: Response) {
 
   try {
     const parsed = JSON.parse(settingsRow.value) as typeof DEFAULT_CONFIG;
-    return res.json({ ...DEFAULT_CONFIG, ...parsed, updatedAt: settingsRow.updated_at });
+    return res.json({ ...DEFAULT_CONFIG, ...parsed, allowedAttachmentTypes: (parsed.allowedAttachmentTypes ?? DEFAULT_CONFIG.allowedAttachmentTypes).filter(type => type !== 'image/gif'), updatedAt: settingsRow.updated_at });
   } catch {
     return res.json(DEFAULT_CONFIG);
   }

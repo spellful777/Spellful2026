@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { AreaSelect, PeopleSettings } from './PeopleDiscovery';
+import { AreaSelect, PeopleSettings, readPeople } from './PeopleDiscovery';
 import { defaults } from '@/lib/people-discovery';
 
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
@@ -28,4 +28,21 @@ it('requires a separate confirmation to list a member in their chosen area',asyn
   fireEvent.click(screen.getByRole('button',{name:'Confirm listing'}));
   await waitFor(()=>expect(saved).toHaveBeenCalledTimes(1));
   expect(JSON.parse(network.mock.calls[0][1].body)).toEqual({action:'area',area:'phoenix-metro'});
+});
+
+it('does not present a malformed success response as an empty member directory',async()=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,json:async()=>({})}));
+  await expect(readPeople(new URLSearchParams(),new AbortController().signal)).rejects.toThrow('incomplete response');
+});
+
+it('accepts a genuine empty directory with complete discovery settings',async()=>{
+  const result={people:[],hasMore:false,settings:defaults};
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,json:async()=>result}));
+  await expect(readPeople(new URLSearchParams(),new AbortController().signal)).resolves.toEqual(result);
+});
+
+it('retains the server indication that all eligible suggestions are already followed',async()=>{
+  const result={people:[{id:'member',following:true}],hasMore:false,settings:defaults,showingExisting:true};
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,json:async()=>result}));
+  await expect(readPeople(new URLSearchParams(),new AbortController().signal)).resolves.toEqual(result);
 });

@@ -42,9 +42,8 @@ The website and app use local storage and cookies for functions such as authenti
 
 **Hosting and email delivery.** Spellful uses its hosting and email infrastructure to store account data, serve the app and deliver requested account or service messages. The providers operating that infrastructure process the information necessary for those services.
 
-**GIPHY.** Opening the GIF picker or searching for a GIF makes requests to GIPHY. GIPHY receives your search text and the network information associated with those requests. Loading a GIF can also contact the service hosting that media.
 
-**Birthplace lookup.** Searching for a birth city uses OpenStreetMap's Nominatim service. The city text and network request information are sent to that service to find location coordinates.
+**Birthplace lookup.** The chart calculator can resolve some cities on your device. When it looks up a city through OpenStreetMap’s Nominatim service, that service receives the search text and network request information.
 
 **Fonts and linked media.** Displaying the interface can load fonts from Google's font services. Images, videos, profile links or other content hosted on an external service can cause your device to contact that service when loaded or opened.
 
@@ -101,7 +100,6 @@ For privacy requests, contact legal@spellful.com. For product support, use https
 - One-to-one encryption and metadata: `src/lib/dm-crypto.ts`; `src/server/api/conversations/[id]/messages/POST.ts`.
 - Group/system exceptions: `src/server/api/groups/[id]/messages/POST.ts`; `messages.systemMessage` in `src/server/db/schema.ts`.
 - Dream encryption scope: `src/lib/dream-crypto.ts`; ordinary Grimoire fields in `src/server/db/schema.ts`.
-- GIPHY: `src/components/CommentGifPicker.tsx`.
 - Birth-city lookup: `src/pages/birth-chart.tsx`; compatibility records in `synastryPartners`.
 - External fonts: `src/styles/globals.css`.
 - Email and consent: `src/server/email.ts`; `src/server/api/account/email-consent/POST.ts`.

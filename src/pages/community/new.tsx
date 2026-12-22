@@ -1,3 +1,4 @@
+import { folkloreEntries, folklorePath } from '@/lib/folklore-data';
 import { useState, useRef } from 'react';
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -263,6 +264,7 @@ function DiscussionComposer() {
   const { categories, loading: catsLoading } = useCommunityCategories();
 
   const location = useLocation();
+  const folklore = folkloreEntries.find(entry => entry.slug === params.get('folklore'));
   const initialReading = sharedReadingSchema.safeParse(location.state?.reading);
   const [reading, setReading] = useState(() => initialReading.success ? initialReading.data : null);
   const [selectedCards, setSelectedCards] = useState<number[]>(() => reading?.cards.map(card => card.displayOrder) ?? []);
@@ -272,9 +274,9 @@ function DiscussionComposer() {
   // Form state
   const [postType, setPostType] = useState<PostType>('discussion');
   const [categoryId, setCategoryId] = useState<number | ''>(() => Number(params.get('category')) || '');
-  const [title, setTitle] = useState(reading ? 'My tarot reading' : '');
-  const [body, setBody] = useState(() => typeof location.state?.discussionBody === 'string' ? location.state.discussionBody : '');
-  const [tags, setTags] = useState('');
+  const [title, setTitle] = useState(reading ? 'My tarot reading' : folklore ? folklore.title : '');
+  const [body, setBody] = useState(() => typeof location.state?.discussionBody === 'string' ? location.state.discussionBody : folklore ? 'I found this story in the Spellful Folklore Library: https://spellful.com' + folklorePath(folklore.slug) : '');
+  const [tags, setTags] = useState(folklore ? 'folklore, mythology' : '');
   const [imageUrl, setImageUrl] = useState(() => typeof location.state?.discussionImage === 'string' ? location.state.discussionImage : '');
   const [audience, setAudience] = useState<'public' | 'coven'>(location.state?.discussionAudience === 'coven' ? 'coven' : 'public');
   function returnToDraft(event: React.MouseEvent) { if (location.state?.handoff && window.history.state?.idx > 0) { event.preventDefault(); navigate(-1); } }
@@ -286,7 +288,7 @@ function DiscussionComposer() {
   const formRef = useRef<HTMLFormElement>(null);
 
   if (!isPending && !session) {
-    navigate(`/login?redirect=${encodeURIComponent(quotedPostId ? `/community/new?quote=${quotedPostId}` : '/community/new')}`);
+    navigate(`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`);
     return null;
   }
 

@@ -134,9 +134,11 @@ async function deliverThreadReply(tx: OwlTransaction, input: Conversation, body:
 }
 
 /** Bot-generated messages use the existing explicitly unencrypted system-message format. */
-async function deliverOwlMail(tx: OwlTransaction, member: string, body: string): Promise<{ conversationId: number; messageId: number } | null> {
+export async function deliverOwlMail(tx: OwlTransaction, member: string, body: string): Promise<{ conversationId: number; messageId: number } | null> {
   const [recipient] = await tx.select({id:user.id, permission:user.messagePermission}).from(user)
-    .where(eq(user.id,member)).for('update');
+    .where(and(eq(user.id,member), sql`not exists (select 1 from ${communityBlocks} where
+      (${communityBlocks.blockerId}=${member} and ${communityBlocks.blockedId}=${OWL_ID}) or
+      (${communityBlocks.blockerId}=${OWL_ID} and ${communityBlocks.blockedId}=${member}))`)).for('update');
   if (!recipient || recipient.permission === 'nobody') return null;
   const [privacyResult] = await tx.execute(sql`SELECT who_can_message FROM messaging_privacy_settings WHERE user_id = ${member} LIMIT 1`);
   const privacy = (privacyResult as unknown as {who_can_message:string}[])[0]?.who_can_message ?? 'everyone';

@@ -7,6 +7,7 @@ import TwinkleStars from '@/components/TwinkleStars';
 import natalChartWordmark from '@/assets/natal-chart-wordmark.png';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { birth_chart } from 'virtual:content';
+import { lookupChartCoordinates } from '@/lib/birth-place';
 import { calculateChart } from '@/lib/astro-calculator';
 import { calculateSynastry } from '@/lib/synastry';
 import type { SynastryResult } from '@/lib/synastry';
@@ -413,15 +414,14 @@ export default function BirthChartPage() {
     let lat: number;
     let lon: number;
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(form.city)}&format=json&limit=1`);
-      const data = await res.json() as { lat: string; lon: string }[];
-      if (!data || data.length === 0) {
+      const place = await lookupChartCoordinates(form.city);
+      if (!place) {
         setGeocodeError(`Could not find "${form.city}". Try adding the country, e.g. "Paris, France".`);
         setGeocoding(false);
         return;
       }
-      lat = parseFloat(data[0].lat);
-      lon = parseFloat(data[0].lon);
+      lat = place.latitude;
+      lon = place.longitude;
       setForm(f => ({ ...f, lat: String(lat.toFixed(4)), lon: String(lon.toFixed(4)) }));
     } catch {
       setGeocodeError('Location lookup failed. Please check your connection and try again.');
@@ -1263,15 +1263,13 @@ export default function BirthChartPage() {
                           }
                           setPartnerGeocoding(true);
                           try {
-                            const res = await fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(partnerForm.city) + '&format=json&limit=1');
-                            const data = await res.json() as { lat: string; lon: string }[];
-                            if (!data || data.length === 0) {
+                            const place = await lookupChartCoordinates(partnerForm.city);
+                            if (!place) {
                               setPartnerGeocodeError('Could not find "' + partnerForm.city + '". Try adding the country.');
                               setPartnerGeocoding(false);
                               return;
                             }
-                            const lat = parseFloat(data[0].lat);
-                            const lon = parseFloat(data[0].lon);
+                            const { latitude: lat, longitude: lon } = place;
                             setPartnerForm(f => ({ ...f, lat: String(lat.toFixed(4)), lon: String(lon.toFixed(4)) }));
                             const result = calculateChart(year, month, day, hour, minute, lat, lon, Number(partnerForm.utcOffset));
                             setPartnerChart(result);

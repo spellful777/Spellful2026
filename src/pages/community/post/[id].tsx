@@ -1,7 +1,7 @@
 import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { EditConversation } from '@/components/ConversationSettings';
 import { replyPolicyLabel } from '@/lib/conversation-settings';
-import { commentGifUrl, sparkReplyPath } from '@/lib/spark-comments';
+import { isGifAttachment, sparkReplyPath } from '@/lib/spark-comments';
 import { ReplyComposer, CommentHandle, handleName, type ReplyTarget } from '@/components/CommunityReplyComposer';
 import { hasNativeShare, publicShareUrl, shareContent } from '@/lib/share-studio';
 import { uploadedMediaUrl } from '@/lib/native-api';
@@ -12,7 +12,6 @@ import { SparkThreadAuthor } from '@/components/SparkThreadAuthor';
 import { DeletePostDialog } from '@/components/DeletePostDialog';
 import { SparkActions } from '@/components/SparkActions';
 import { CommentLinkPreview } from '@/components/CommentLinkPreview';
-import { ReplyGif } from '@/components/ReplyGif';
 import { OriginalSparkCard, SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { parseFragment } from 'parse5';
 import { SparkCommentActions } from '@/components/SparkCommentActions';
@@ -172,7 +171,7 @@ function ReplyCard({
   const isMyReply = currentUserId === reply.userId;
 
   const saveEdit = async () => {
-    if ((!editBody.trim() && !reply.gifUrl && !reply.sparkMedia?.length) || editSaving || (sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)) return;
+    if ((!editBody.trim() && !reply.sparkMedia?.length) || editSaving || (sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)) return;
     setEditSaving(true);
     const response = await fetch(`/api/community/replies/${reply.id}`, {
       method: 'PUT',
@@ -373,7 +372,7 @@ function ReplyCard({
               </button>
               <button
                 onClick={saveEdit}
-                disabled={editSaving || (!editBody.trim() && !reply.gifUrl && !reply.sparkMedia?.length) || Boolean(sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)}
+                disabled={editSaving || (!editBody.trim() && !reply.sparkMedia?.length) || Boolean(sparkContext && countSparkCharacters(editBody) > SPARK_COMMENT_LIMIT)}
                 className="text-xs px-3 py-1.5 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
                 {editSaving ? 'Saving…' : 'Save'}
@@ -384,7 +383,7 @@ function ReplyCard({
           <>
             <CommunityPostBody html={reply.body} autoLink={!!sparkContext} />
             <SparkMediaGallery media={reply.sparkMedia} reply />
-            {reply.gifUrl && <ReplyGif url={reply.gifUrl} className="spark-thread-gif" />}
+            {reply.gifUrl && !reply.body && <small>Attachment removed</small>}
             {sparkContext && !reply.suppressLinkPreview && <CommentLinkPreview text={parseFragment(reply.body).childNodes.map(node => "value" in node ? node.value : "").join("") || reply.body} />}
           </>
         )}
@@ -818,7 +817,7 @@ export default function PostThreadPage() {
               {spark && <SparkMediaGallery media={post.sparkMedia} />}
               {spark && post.originalSparkId && <OriginalSparkCard spark={post.originalSpark} />}
               {!post.sparkMedia?.length && post.imageUrl && (
-                commentGifUrl(post.imageUrl) ? <ReplyGif url={post.imageUrl} className="post-gif" /> : <img
+                !isGifAttachment(post.imageUrl) && <img
                   src={uploadedMediaUrl(post.imageUrl)}
                   alt=""
                   className="w-full rounded-lg object-cover max-h-72 mb-4"
@@ -1025,7 +1024,7 @@ export default function PostThreadPage() {
                   </button>
                   <button
                     onClick={savePostEdit}
-                    disabled={postEditSaving || (!postEditTitle.trim() && !post.sparkMedia?.length && !post.sparkReading && !post.originalSparkId && !commentGifUrl(post.imageUrl)) || (post.type === 'spark' && countSparkCharacters(postEditTitle) > SPARK_LIMIT)}
+                    disabled={postEditSaving || (!postEditTitle.trim() && !post.sparkMedia?.length && !post.sparkReading && !post.originalSparkId) || (post.type === 'spark' && countSparkCharacters(postEditTitle) > SPARK_LIMIT)}
                     className="text-xs px-3 py-1.5 rounded bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
                   >
                     {postEditSaving ? 'Saving…' : 'Save changes'}

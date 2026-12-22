@@ -1,14 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/auth/auth-client', () => ({
   useSession: () => ({ session: { user: { id: 'member', name: 'Luna' } }, isPending: false }),
-}));
-vi.mock('./CommentGifPicker', () => ({
-  CommentGifPicker: ({ onPick }: { onPick: (url: string) => void }) => <button type="button"
-    onClick={() => onPick('https://media.giphy.com/media/moon/giphy.gif')}>Select moon GIF</button>,
 }));
 
 import { ReplyComposer } from './CommunityReplyComposer';
@@ -22,13 +18,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function mount(sparkAuthor: string | undefined = '@seven', gifsEnabled = true) {
+function mount(sparkAuthor: string | undefined = '@seven') {
   const createReply = vi.fn(async (_request: RequestInit) => Response.json({ id: 8 }));
   const onSubmitted = vi.fn();
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, request?: RequestInit) => {
     const url = new URL(String(input), window.location.href).pathname;
     if (url === '/api/community/posts/7/replies' && request?.method === 'POST') return createReply(request);
-    if (url === '/api/account/privacy-settings') return Response.json({ settings: { commentGifsEnabled: gifsEnabled } });
     if (url === '/api/community/spark-media/config') return Response.json({ enabled: true, photos: 4, photoBytes: 10485760, videoBytes: 52428800, videoSeconds: 30 });
     throw new Error('Unexpected reply request: ' + url);
   }));
@@ -38,34 +33,16 @@ function mount(sparkAuthor: string | undefined = '@seven', gifsEnabled = true) {
   return { createReply, onSubmitted };
 }
 
-it('selects a GIF without sending, preserves the existing message, and sends the edited message with the GIF', async () => {
-  const { createReply, onSubmitted } = mount();
-  const field = screen.getByRole('textbox', { name: 'Write a reply' });
-  fireEvent.change(field, { target: { value: 'Before choosing.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
-  expect(createReply).not.toHaveBeenCalled();
-  expect(field).toHaveValue('Before choosing.');
-  expect(field).toHaveFocus();
-  expect(field).not.toHaveAttribute('readonly');
-  fireEvent.change(field, { target: { value: 'My GIF reply.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send reply' }));
-  await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith(8, undefined));
-  expect(JSON.parse(createReply.mock.calls[0][0].body as string)).toMatchObject({ body: 'My GIF reply.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif', mediaIds: [] });
-});
-
-it('retains a GIF and message when reopening a reply and only removes the GIF on request', async () => {
-  mount();
-  fireEvent.change(screen.getByRole('textbox', { name: 'Write a reply' }), { target: { value: 'Keep this reply.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
-  expect(JSON.parse(sessionStorage.getItem(draftKey)!)).toMatchObject({ body: 'Keep this reply.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' });
-  cleanup();
-  mount();
-  expect(screen.getByRole('textbox', { name: 'Write a reply' })).toHaveValue('Keep this reply.');
-  fireEvent.click(screen.getByRole('button', { name: 'Remove GIF' }));
-  expect(screen.getByRole('textbox', { name: 'Write a reply' })).toHaveValue('Keep this reply.');
-  expect(screen.queryByRole('img', { name: 'Member-selected animated GIF' })).not.toBeInTheDocument();
+it.each(['@seven', ''])('restores only the caption of an old reply draft in %s', async author => {
+  sessionStorage.setItem(draftKey, JSON.stringify({ body: 'Keep my reply.', gifUrl: 'https://example.test/moon.gif' }));
+  const { createReply } = mount(author);
+  expect(screen.getByRole('textbox', { name: 'Write a reply' })).toHaveValue('Keep my reply.');
+  expect(screen.queryByRole('button', { name: /GIF/i })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: author ? 'Send reply' : 'Post Reply' }));
+  await waitFor(() => expect(createReply).toHaveBeenCalledOnce());
+  const payload = JSON.parse(createReply.mock.calls[0][0].body as string);
+  expect(payload.body).toBe('Keep my reply.');
+  expect(payload).not.toHaveProperty('gifUrl');
 });
 
 it.each(['photo', 'video'])('restores an attached %s, keeps the message editable and submits both together', async kind => {
@@ -73,23 +50,10 @@ it.each(['photo', 'video'])('restores an attached %s, keeps the message editable
   const { createReply } = mount();
   const field = screen.getByRole('textbox', { name: 'Write a reply' });
   expect(field).toHaveValue('Saved message.');
-  expect(screen.getByRole('button', { name: 'Choose a GIF' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: /GIF/i })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Video' })).toBeInTheDocument();
   fireEvent.change(field, { target: { value: 'Message with my ' + kind + '.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send reply' }));
   await waitFor(() => expect(createReply).toHaveBeenCalledOnce());
   expect(JSON.parse(createReply.mock.calls[0][0].body as string)).toMatchObject({ body: 'Message with my ' + kind + '.', mediaIds: [mediaId] });
-});
-
-it('shows the GIF option for forum replies and respects a disabled member preference', async () => {
-  mount('');
-  expect(screen.getByRole('button', { name: 'Choose a GIF' })).toBeEnabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Choose a GIF' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Select moon GIF' }));
-  expect(screen.getByRole('textbox', { name: 'Write a reply' })).not.toHaveAttribute('readonly');
-  cleanup();
-  sessionStorage.clear();
-  mount('@seven', false);
-  await act(async () => {});
-  expect(screen.queryByRole('button', { name: 'Choose a GIF' })).not.toBeInTheDocument();
 });

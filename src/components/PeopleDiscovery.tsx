@@ -14,7 +14,11 @@ import { areas, interests, isArea, peoplePath, type Area, type DiscoverySettings
 export async function readPeople(params: URLSearchParams, signal: AbortSignal): Promise<PeopleResult> {
   const r = await fetch('/api/community/people?' + params,{credentials:'include',cache:'no-store',signal});
   if (!r.ok) throw Error('People could not be loaded.');
-  return r.json();
+  const data = await r.json();
+  if (!data || !Array.isArray(data.people) || typeof data.hasMore !== 'boolean' || !data.settings || !Array.isArray(data.settings.topics)) {
+    throw Error('People discovery returned an incomplete response.');
+  }
+  return data;
 }
 export async function changePeople(change: object) {
   const r = await fetch('/api/community/people',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(change)});

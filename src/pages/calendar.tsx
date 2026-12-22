@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import AstroEventDetail from '@/components/AstroEventDetail';
 import { calendar } from 'virtual:content';
 import { useState, useMemo } from 'react';
@@ -325,6 +326,7 @@ export default function CalendarPage() {
           <p className="text-muted-foreground max-w-lg mx-auto">
             {calendar.hero.subtitle}
           </p>
+          <ResourceFeedShare path="/calendar" title="Cosmic Calendar" />
         </motion.div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

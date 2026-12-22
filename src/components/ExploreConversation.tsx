@@ -1,3 +1,4 @@
+import { isGifAttachment } from '@/lib/spark-comments';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ChevronRight, Heart, MessageCircle, Layers } from 'lucide-react';
@@ -58,7 +59,7 @@ export default function ExploreConversation({post, viewer, onThread}: { post: Co
       <span><strong>{readingTitle(reading)}</strong><small>Shared {reading.type === 'planet' || reading.type === 'natal' ? 'astrology' : reading.type} reading</small></span><ChevronRight size={16}/></summary>
       <SparkReadingAttachment reading={reading} postId={post.id}/></details>}
     {!!post.sparkMedia?.length && <div className="explore-media"><SparkMediaGallery media={post.sparkMedia}/></div>}
-    {!post.sparkMedia?.length && post.imageUrl?.startsWith('https://') && <Link to={path}><img className="explore-photo" src={post.imageUrl} alt="Photo shared with this post" loading="lazy" referrerPolicy="no-referrer"/></Link>}
+    {!post.sparkMedia?.length && post.imageUrl?.startsWith('https://') && !isGifAttachment(post.imageUrl) && <Link to={path}><img className="explore-photo" src={post.imageUrl} alt="Photo shared with this post" loading="lazy" referrerPolicy="no-referrer"/></Link>}
     {post.originalSparkId && <details className="explore-reading"><summary>View shared post <ChevronRight size={16}/></summary><OriginalSparkCard spark={post.originalSpark}/></details>}
     <div className="explore-actions">
       <button aria-expanded={thread} aria-controls="explore-replies" onClick={() => { setThread(!thread); onThread(!thread); }}><MessageCircle size={18}/>{count ? count + (count === 1 ? ' reply' : ' replies') : 'Reply'}</button>

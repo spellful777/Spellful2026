@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { restoreHostedBuild } from './hosted-build.mjs';
 import { prepareMediaRuntime } from './media-runtime.mjs';
@@ -48,16 +49,18 @@ if (needsClient || needsServer || needsMarker || process.env.NOMAD_TASK_DIR) {
       rmSync(cache, { recursive: true, force: true });
     }
   }
-  const { build } = await import('vite');
   if (needsClient) {
     console.info('Building missing Spellful client files');
-    await build();
+    // Release the client module graph before bundling the server on the Linux host.
+    const viteCli = fileURLToPath(new URL('./bin/vite.js', import.meta.resolve('vite/package.json')));
+    execFileSync(process.execPath, [viteCli, 'build'], { stdio: 'inherit' });
   }
   if (needsServer) {
     console.info('Building missing Spellful server bundle');
     // GoDaddy already installs these packages. Bundling their source at startup
     // exceeds the preview container's memory limit.
     const { dependencies } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    const { build } = await import('vite');
     await build({
       ssr: fullBuild && !process.env.NOMAD_TASK_DIR ? {} : { external: Object.keys(dependencies) },
       build: { ssr: 'src/server/entry.ts' },

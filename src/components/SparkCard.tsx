@@ -1,7 +1,6 @@
 import { MapPin } from 'lucide-react';
 import FeedReplies from './FeedReplies';
 import { SparkThreadAuthor } from './SparkThreadAuthor';
-import { ReplyGif } from './ReplyGif';
 import { useSession } from '@/lib/auth/auth-client';
 import FollowMember from './FollowMember';
 import { useEffect, useRef, useState } from 'react';
@@ -14,7 +13,7 @@ import { SparkByline } from '@/components/SparkByline';
 import { SparkCommentActions } from './SparkCommentActions';
 import { Link, useNavigate } from 'react-router';
 import { SparkActions, SparkPostMenu } from '@/components/SparkActions';
-import { commentGifUrl, sparkReplyPath } from '@/lib/spark-comments';
+import { isGifAttachment, sparkReplyPath } from '@/lib/spark-comments';
 import type { CommunityPost, FeedReply } from '@/hooks/useCommunity';
 
 export default function SparkCard({ post, compact = false, canInteract = true, onFavorite, onSave, onDeleted }: { post: CommunityPost; compact?: boolean; canInteract?: boolean; onFavorite?: (value: { liked: boolean; likeCount: number }) => void; onSave?: (value: boolean) => void; onDeleted?: (id: number) => void }) {
@@ -79,8 +78,7 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
       {post.postLocation && <p className="flex items-center gap-1 break-words text-xs text-muted-foreground"><MapPin size={13} className="shrink-0" aria-label="Post location" />{post.postLocation}</p>}
       {!photoFirst && caption}
       {!post.sparkMedia?.length && post.imageUrl && /^https:\/\//i.test(post.imageUrl) && (
-          commentGifUrl(post.imageUrl) ? <ReplyGif url={post.imageUrl} className="post-gif" />
-            : <Link to={destination} aria-label="Open photo Post"><img src={post.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="mt-2 aspect-video w-full rounded-lg object-cover" /></Link>
+          !isGifAttachment(post.imageUrl) && <Link to={destination} aria-label="Open photo Post"><img src={post.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="mt-2 aspect-video w-full rounded-lg object-cover" /></Link>
       )}
       {!post.forumPost && post.sparkTopic && <Link className="inline-flex min-h-8 items-center text-xs text-primary" to={topicPath(post.sparkTopic)}>{post.sparkTopic}</Link>}
       <SparkMediaGallery media={post.sparkMedia} />
@@ -107,7 +105,7 @@ export default function SparkCard({ post, compact = false, canInteract = true, o
           authorImage:preview.image, authorFrame:preview.authorFrame, authorPreset:preview.authorPreset, createdAt:preview.createdAt}}/>
         <div className="feed-reply-body"><CommunityPostBody html={preview.body} autoLink/>
           <SparkMediaGallery media={preview.sparkMedia} reply />
-          {preview.gifUrl && <ReplyGif url={preview.gifUrl} className="reply-preview-gif"/>}
+          {preview.gifUrl && !preview.body && <small>Attachment removed</small>}
           {canInteract && !post.isLocked && post.canReply !== false && <button onClick={() => openReplies({id:preview.id, authorName:preview.name, authorUsername:preview.username}, true)}>Reply</button>}
         </div>
       </div>}

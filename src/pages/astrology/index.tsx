@@ -1,3 +1,5 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import FolkloreLink from '@/components/FolkloreLink';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState } from 'react';
 import GlossaryTerm from '@/components/GlossaryTerm';
@@ -87,6 +89,7 @@ export default function AstrologyIndexPage() {
             >
               {astrology_index.hero.title}
             </motion.h1>
+            <div className="mb-4 flex justify-center"><ResourceFeedShare path="/astrology" title="Astrology guide" /></div>
             <motion.p
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -228,6 +231,7 @@ export default function AstrologyIndexPage() {
             </div>
           </div>
         </section>
+      <FolkloreLink query="zodiac" description="Discover the historical stories and symbols behind the zodiac." />
       </main>
     </>
   );

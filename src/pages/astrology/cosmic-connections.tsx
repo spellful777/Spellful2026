@@ -1,3 +1,4 @@
+import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 /**
  * Cosmic Connections — Astrology 2.0
  * Two-person synastry: aspect list with filtering, compatibility scores,
@@ -19,6 +20,7 @@ import ShareBar from '@/components/ShareBar';
 
 const siteUrl = 'https://spellful.com';
 const pageUrl = `${siteUrl}/astrology/cosmic-connections`;
+const shareLongitudes = (chart: ReturnType<typeof calculateChart>) => (['sun','moon','mercury','venus','mars','jupiter','saturn','uranus','neptune','pluto','ascendant'] as const).map(key => ((chart[key].longitude % 360) + 360) % 360);
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -459,6 +461,7 @@ export default function CosmicConnectionsPage() {
               {/* Share */}
               <section className="pb-6 px-6 md:px-10">
                 <div className="max-w-5xl mx-auto">
+                  <div className="mb-3 flex justify-center"><ReadingFeedShare reading={{ type:'synastry',mode:'romantic',inner:shareLongitudes(chartA),outer:shareLongitudes(chartB) }} /></div>
                   <ShareBar
                     url={pageUrl}
                     text={`✨ I just explored my cosmic connection on Spellful — ${synastry.archetype}! Discover yours:`}

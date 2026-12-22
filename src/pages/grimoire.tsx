@@ -1,3 +1,4 @@
+import FolkloreLink from '@/components/FolkloreLink';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -217,6 +218,7 @@ function Library() {
           New entry
         </Button>
       </header>
+      <FolkloreLink description="Find sourced stories and save them to your private Grimoire as journal entries." />
       <div className="grim-toolbar">
         <label className="grim-search">
           <Search size={18} />

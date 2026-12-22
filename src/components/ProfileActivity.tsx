@@ -2,14 +2,13 @@ import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { useEffect, useState } from 'react';
 import { RelatedPeople } from './PeopleDiscovery';
-import { ReplyGif } from './ReplyGif';
 import { SparkCommentActions } from './SparkCommentActions';
 import { Link, useNavigate } from 'react-router';
 import { Play } from 'lucide-react';
 import { SparkByline, type SparkAuthor } from '@/components/SparkByline';
 import SparkCard from '@/components/SparkCard';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
-import { sparkReplyPath } from '@/lib/spark-comments';
+import { isGifAttachment, sparkReplyPath } from '@/lib/spark-comments';
 import { sparkMediaPath } from '@/lib/spark-media';
 import type { CommunityPost } from '@/hooks/useCommunity';
 
@@ -50,11 +49,9 @@ export function ProfileActivity({ endpoint, tab, preview, canInteract, author, d
 
   const media = (page?.media ?? []).flatMap(item => {
     const to = item.replyId ? sparkReplyPath(item.postId,item.replyId) : '/community/post/' + item.postId;
-    const gif = item.gifUrl;
     const files = item.sparkMedia?.map(file => ({src:sparkMediaPath(file.id,file.kind==='video'), label:file.kind})) ?? [];
-    if (gif) files.push({src:gif, label:'photo'});
-    else if (!files.length && item.imageUrl && /^https:\/\//i.test(item.imageUrl)) files.push({src:item.imageUrl,label:'photo'});
-    return files.map((file,i) => ({...file, key:item.key+'-'+i, label:gif && gif === file.src ? 'GIF reply' : file.label, to}));
+    if (!files.length && item.imageUrl && !isGifAttachment(item.imageUrl) && /^https:\/\//i.test(item.imageUrl)) files.push({src:item.imageUrl,label:'photo'});
+    return files.map((file,i) => ({...file, key:item.key+'-'+i, to}));
   });
   const empty = tab === 'media' ? !media.length : tab === 'replies' ? !page?.replies?.length : !page?.posts?.length;
 
@@ -73,7 +70,7 @@ export function ProfileActivity({ endpoint, tab, preview, canInteract, author, d
         </Link>
         <CommunityPostBody html={reply.body} />
         <SparkMediaGallery media={reply.sparkMedia} reply />
-        {reply.gifUrl && <ReplyGif url={reply.gifUrl} />}
+        {reply.gifUrl && !reply.body && <small>Attachment removed</small>}
         <Link to={`/community/post/${reply.postId}`} className="profile-reply-original">
           <strong>{reply.originalName || reply.originalAuthor || 'Member'}<OfficialAccountBadge official={reply.originalAuthorOfficial} /></strong>
           {reply.originalAuthor && <small> @{reply.originalAuthor}</small>}

@@ -137,7 +137,7 @@ function createAuth() {
               heading: 'Your sign-in code',
               paragraphs: [
                 `Use the code below to sign in to your Spellful account.`,
-                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#111111;margin:8px 0 4px;">${otp}</strong>`,
+                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#F4D37D;background:#2B2140;border:1px solid #6D5893;border-radius:8px;padding:16px 8px;margin:8px 0 4px;">${otp}</strong>`,
                 `This code expires in 10 minutes.`,
               ],
               footerNote: "If you didn't request this, you can safely ignore this email.",
@@ -147,7 +147,7 @@ function createAuth() {
               heading: 'Confirm your email address',
               paragraphs: [
                 `Welcome to Spellful. Enter the code below to verify your email address and activate your account.`,
-                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#111111;margin:8px 0 4px;">${otp}</strong>`,
+                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#F4D37D;background:#2B2140;border:1px solid #6D5893;border-radius:8px;padding:16px 8px;margin:8px 0 4px;">${otp}</strong>`,
                 `This code expires in 10 minutes.`,
               ],
               footerNote: "If you didn't create a Spellful account, you can safely ignore this email.",
@@ -157,7 +157,7 @@ function createAuth() {
               heading: 'Reset your password',
               paragraphs: [
                 `We received a request to reset the password for your Spellful account.`,
-                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#111111;margin:8px 0 4px;">${otp}</strong>`,
+                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#F4D37D;background:#2B2140;border:1px solid #6D5893;border-radius:8px;padding:16px 8px;margin:8px 0 4px;">${otp}</strong>`,
                 `This code expires in 10 minutes.`,
               ],
               footerNote: "If you didn't request a password reset, you can safely ignore this email.",

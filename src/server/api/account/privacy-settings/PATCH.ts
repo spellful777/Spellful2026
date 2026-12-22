@@ -17,7 +17,6 @@ interface PrivacyUpdate {
   discoverable?: boolean;
   searchIndexed?: boolean;
   hideOnlineStatus?: boolean;
-  commentGifsEnabled?: boolean;
   shareLikesWithCoven?: boolean;
   shareFollowing?: boolean;
   messagePermission?: MessagePermission;
@@ -51,10 +50,6 @@ export default async function handler(req: Request, res: Response): Promise<void
   if (body.discoverable !== undefined) update.discoverable = Boolean(body.discoverable);
   if (body.searchIndexed !== undefined) update.searchIndexed = Boolean(body.searchIndexed);
   if (body.hideOnlineStatus !== undefined) update.hideOnlineStatus = Boolean(body.hideOnlineStatus);
-  if (body.commentGifsEnabled !== undefined) {
-    if (typeof body.commentGifsEnabled !== 'boolean') { res.status(400).json({ error: 'Invalid GIF setting' }); return; }
-    update.commentGifsEnabled = body.commentGifsEnabled;
-  }
   if (body.shareLikesWithCoven !== undefined) {
     if (typeof body.shareLikesWithCoven !== 'boolean') { res.status(400).json({ error: 'Invalid like sharing setting' }); return; }
     update.shareLikesWithCoven = body.shareLikesWithCoven;

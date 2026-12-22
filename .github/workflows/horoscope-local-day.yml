@@ -1,0 +1,42 @@
+name: Local horoscope day checks
+on:
+  push:
+    branches: [fix/horoscope-local-day-20261201]
+  pull_request:
+    paths:
+      - 'src/lib/horoscope-date*'
+      - 'src/lib/use-local-horoscope-request*'
+      - 'src/server/api/horoscope/today/**'
+      - 'src/pages/horoscope.tsx'
+      - 'src/components/DailyHoroscopeWidget.tsx'
+      - 'src/components/CommandCenter.tsx'
+      - 'src/components/HoroscopeShareMenu.tsx'
+      - '.github/workflows/horoscope-local-day.yml'
+permissions:
+  contents: read
+concurrency:
+  group: horoscope-local-day-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run type-check
+      - name: Verify local date, rollover, authenticated API and feed date
+        env:
+          TZ: America/Phoenix
+        run: >-
+          npx vitest run --maxWorkers=2
+          src/lib/horoscope-date.test.ts
+          src/lib/use-local-horoscope-request.test.tsx
+          src/server/api/horoscope/today/GET.test.ts
+          src/lib/spark-reading.test.ts
+          src/components/SparkComposer.test.tsx
+      - run: npm run build

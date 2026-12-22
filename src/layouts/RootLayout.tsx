@@ -1,3 +1,5 @@
+import { canonicalSiteOrigin } from '@/lib/og-meta';
+import { useJsonLdSiteUrl } from '@/lib/json-ld-site-url-context';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useEffect, type ReactElement } from 'react';
 import { ScrollRestoration, useLocation } from 'react-router';
@@ -35,6 +37,10 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   // On mobile, the header hides itself when logged in (hidden md:block).
   // Only apply top padding when the header is actually visible.
   const { pathname, search } = useLocation();
+  const origin = canonicalSiteOrigin(useJsonLdSiteUrl());
+  const path = pathname.replace(/\/+$/, '') || '/';
+  // Public post previews only become canonical when their visibility check succeeds.
+  const defaultCanonical = !path.startsWith('/community/post/') && /^https?:/.test(origin);
   const viewerId = session?.user.id;
   const socialPresence = pathname === '/community' || pathname === '/messages';
   useEffect(() => {
@@ -65,6 +71,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       <Helmet>
         <title>Spellful — Witchcraft, Tarot &amp; Intuitive Resources</title>
         <meta name="description" content="Spellful is your sacred space for witchcraft wisdom, tarot readings, moon rituals, birth charts, spells, and the Spellful Academy — free guided lessons in astrology, tarot, numerology, and more." />
+        {defaultCanonical && <link rel="canonical" href={origin + path} />}
         {/* Site-wide social defaults — individual pages override with their own <Helmet> */}
         <meta property="og:site_name" content="Spellful" />
         <meta property="og:image" content="https://spellful.com/airo-assets/images/pages/og-image" />
