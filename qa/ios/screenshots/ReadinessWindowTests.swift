@@ -31,6 +31,30 @@ enum ReadinessWindowTests {
         for time in [0.0, 10.0, 20.0, 44.0, 45.0] {
             expect(!neverReady.observe(false, at: time), "Loading or hidden pages must never pass")
         }
-        print("Passed five readiness timing scenarios")
+        let viewport = CGRect(x: 0, y: 50, width: 400, height: 800)
+        let visibleFrame = CGRect(x: 20, y: 100, width: 200, height: 30)
+        let loaded = ScreenshotReadinessContent(texts: [
+            ScreenshotText(label: "Discover Your Moon", frame: visibleFrame),
+            ScreenshotText(label: "Loading older content", frame: CGRect(x: 0, y: 1000, width: 200, height: 30)),
+            ScreenshotText(label: "Failed to load", frame: .zero)
+        ], viewport: viewport)
+        expect(loaded.visibleError == nil && !loaded.hasVisibleLoading,
+               "Offscreen and zero-sized text must not describe the visible page")
+
+        let loadingContent = ScreenshotReadinessContent(texts: [
+            ScreenshotText(label: "Loading the page…", frame: visibleFrame)
+        ], viewport: viewport)
+        expect(loadingContent.hasVisibleLoading, "Visible loading must block capture")
+
+        let errorContent = ScreenshotReadinessContent(texts: [
+            ScreenshotText(label: "FAILED TO LOAD the moon calendar", frame: visibleFrame)
+        ], viewport: viewport)
+        expect(errorContent.visibleError != nil, "Visible errors remain case-insensitive failures")
+
+        let partialContent = ScreenshotReadinessContent(texts: [
+            ScreenshotText(label: "Something went wrong", frame: CGRect(x: 0, y: 840, width: 200, height: 30))
+        ], viewport: viewport)
+        expect(partialContent.visibleError != nil, "Partly visible errors must also fail")
+        print("Passed five readiness timing and four content-state scenarios")
     }
 }

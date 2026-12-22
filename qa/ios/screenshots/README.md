@@ -10,22 +10,30 @@ Moon Calendar and Spell Library through the app's visible navigation controls.
 Each device is a newly created, signed-out simulator. There is no account
 provisioning, test content injection or modification of shipped product code.
 
-These are captures of a **simulator candidate**, currently numbered 13. They
-are not extracted from the signed TestFlight build 13. The capture manifest's
+These are captures of a **simulator candidate**, currently numbered 14. They
+are not extracted from a signed TestFlight binary. The capture manifest's
 source SHA is authoritative for the screenshot candidate, even when its UI
 source is equivalent to an earlier uploaded build. Check that source evidence
 and the visible UI when associating the images with a submission.
 
-The Intel macOS runner captures iPhone 17 (1206 × 2622) and iPad Pro 13-inch
+The macOS 26 runner captures iPhone 17 (1206 × 2622) and iPad Pro 13-inch
 (2064 × 2752) in portrait. It selects an installed iOS 26.2+ runtime supported by
 the selected Xcode SDK; these screenshot tests do not use StoreKit's runtime
 workaround or purchase fixtures.
 
-Readiness preserves a 45-second deadline, checks all visible error messages in
-one accessibility query, and requires two successful heading/loading observations
+Each device runs one public-navigation journey in one app process. The workflow
+does not terminate and relaunch the app between screenshots: the previous native
+run captured Home on both devices but stalled or failed during that unnecessary
+termination. The fresh simulator is shut down after its complete test run.
+
+Readiness preserves a 45-second deadline, inspects error and loading text from
+one immutable accessibility snapshot, and requires two successful heading/loading observations
 at least two seconds apart. A hidden heading or visible loading state resets
 that stable period; any visible error still fails the test immediately. This
-avoids treating slow accessibility queries as evidence that a loaded page failed.
+reduces repeated accessibility IPC while retaining the heading's actual hit-point
+check. Every route receives its own complete readiness check immediately before
+capture. Visible errors still fail; no timeout or failed test is relabeled as a
+passing screenshot.
 
 Fresh simulator boot is limited to ten minutes. Each device's build/test command
 is limited to 35 minutes, followed by at most two minutes after SIGINT to let
