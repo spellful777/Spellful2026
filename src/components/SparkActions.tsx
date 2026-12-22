@@ -14,7 +14,7 @@ import { useSparkFavorite } from '@/components/SparkFavoriteButton';
 import { ReshareMenu } from './ReshareMenu';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { publicShareUrl, shareContent } from '@/lib/share-studio';
+import { isShareCancellation, publicShareUrl, shareContent } from '@/lib/share-studio';
 
 type SparkActionData = {
   userId?: string;
@@ -181,7 +181,7 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
             setCopyStatus('');
             try { setCopyStatus(await sharePostImage(post.id)); }
             catch (error) {
-              if (!(error instanceof Error && (error.name === 'AbortError' || /cancel/i.test(error.message)))) {
+              if (!isShareCancellation(error)) {
                 setCopyStatus('Could not create a public image for this post.');
               }
             } finally { setSharingImage(false); }

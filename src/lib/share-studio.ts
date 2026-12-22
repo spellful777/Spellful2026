@@ -29,6 +29,13 @@ export type ShareResult =
   | { method: 'clipboard'; copied: string }
   | { method: 'manual' };
 
+export function isShareCancellation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (
+    ('name' in error && error.name === 'AbortError') ||
+    ('message' in error && typeof error.message === 'string' && /cancel|abort/i.test(error.message))
+  );
+}
+
 /**
  * Returns true when running inside a Capacitor native container.
  * Safe to call during SSR — `window` is guarded.
@@ -52,7 +59,7 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
       await Share.share({ title, text, url, files: payload.files, dialogTitle: title });
       return { method: 'native' };
     } catch (error) {
-      if (error instanceof Error && (error.name === 'AbortError' || /cancel|abort/i.test(error.message))) return { method: 'cancelled' };
+      if (isShareCancellation(error)) return { method: 'cancelled' };
       if (payload.files?.length) throw error;
     }
   }
@@ -63,7 +70,7 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
       await navigator.share({ title, text, url });
       return { method: 'web-share-api' };
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') return { method: 'cancelled' };
+      if (isShareCancellation(error)) return { method: 'cancelled' };
     }
   }
 
