@@ -1,5 +1,5 @@
 import { startSparkReadingDraft, loadSparkReadingDraft, clearSparkReadingDraft } from '@/lib/spark-reading-draft';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -32,18 +32,19 @@ afterEach(() => {
 
 function PostDestination() {
   const location = useLocation();
-  return <h1>Published post: {location.pathname}</h1>;
+  return <h1>Published {location.state?.publishedPost} to {location.pathname + location.search}</h1>;
 }
 
 function mount(
   createPost = vi.fn(async (_request: RequestInit) => Response.json({ id: 42 })),
   props: ComponentProps<typeof SparkComposer> = {},
   uploadsEnabled = false,
+  path = '/community/new?kind=spark',
 ) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, request?: RequestInit) => {
     const url = new URL(String(input), window.location.href).pathname;
     if (url === '/api/community/posts' && request?.method === 'POST') return createPost(request);
-    if (url === '/api/community/categories') return Response.json([]);
+    if (url === '/api/community/categories') return Response.json([{ id: 9, slug: 'moon', name: 'Moon', membersOnly: true }]);
     if (url === '/api/account/privacy-settings') return Response.json({ settings: { commentGifsEnabled: true } });
     if (url === '/api/community/spark-media/config') {
       return Response.json({ enabled: uploadsEnabled, photos: 4, photoBytes: 10485760, videoBytes: 52428800, videoSeconds: 30 });
@@ -51,9 +52,11 @@ function mount(
     if (url.includes('/api/community/spark-media/') && request?.method === 'DELETE') return Response.json({});
     throw new Error('Unexpected composer request: ' + url);
   }));
-  render(<MemoryRouter initialEntries={['/community?compose=1']}>
+  render(<MemoryRouter initialEntries={[path]}>
     <Routes>
-      <Route path="/community/post/:id" element={<PostDestination />} />
+      <Route path="/" element={<PostDestination />} />
+      <Route path="/community" element={<PostDestination />} />
+      <Route path="/community/moon" element={<PostDestination />} />
       <Route path="*" element={<SparkComposer inline {...props} />} />
     </Routes>
   </MemoryRouter>);
@@ -141,27 +144,81 @@ it('does not confirm success when an HTTP success response has no created post I
   expect(sessionStorage.getItem(draftKey)).not.toBeNull();
 });
 
-it('preserves standalone navigation to the confirmed post', async () => {
+it('sends a standalone post straight to Home without a forum destination', async () => {
   const createPost = mount(undefined, { inline: false });
   fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'A standalone post.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
-  expect(await screen.findByRole('heading', { name: 'Published post: /community/post/42' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Published 42 to /' })).toBeInTheDocument();
   expect(createPost).toHaveBeenCalledTimes(1);
+  const payload = JSON.parse(createPost.mock.calls[0][0].body as string);
+  expect(payload).toMatchObject({ type: 'spark', audience: 'public' });
+  expect(payload).not.toHaveProperty('categoryId');
 });
 
-it.each([true, false])('omits the GIPHY picker and keeps saved captions editable (inline %s)', async inline => {
-  sessionStorage.setItem(draftKey, JSON.stringify({ text: 'Saved caption.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' }));
-  const createPost = mount(undefined, { inline, onPublished: vi.fn() });
-  const caption = screen.getByRole('textbox', { name: 'Your Post' });
-  expect(caption).toHaveValue('Saved caption.');
-  expect(screen.queryByRole('button', { name: /choose a gif|change gif/i })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Remove GIF' }));
-  expect(caption).toHaveValue('Saved caption.');
+it('keeps a saved forum draft separate and posts it only inside the selected forum', async () => {
+  sessionStorage.setItem(draftKey, JSON.stringify({ destination: 'moon', text: 'Members only' }));
+  mount(undefined, { inline: false });
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('');
+  expect(screen.getByText('Public feed')).toBeVisible();
+  expect(screen.queryByLabelText('Add a community')).toBeNull();
+  cleanup();
+  const post = mount(undefined, { inline: false }, false, '/community/new?kind=spark&forum=moon');
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Members only');
+  fireEvent.click(await screen.findByRole('button', { name: 'Post to Moon' }));
+  await screen.findByRole('heading', { name: 'Published to /community/moon' });
+  expect(JSON.parse(post.mock.calls[0][0].body as string)).toMatchObject({ categoryId: 9, body: 'Members only' });
+});
+
+it.each(['restricted', 'coven'])('keeps a %s post off the public timeline', async audience => {
+  mount(vi.fn(async () => Response.json({ id: 42, publiclyVisible: false })), { inline: false });
+  if (audience === 'coven') fireEvent.change(screen.getByLabelText(/Audience/), { target: { value: 'coven' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'Private post' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
-  await waitFor(() => expect(createPost).toHaveBeenCalledOnce());
+  await screen.findByRole('heading', { name: 'Published 42 to /community?view=following' });
+});
+
+it('removes GIF selection and publishes text without a GIF attachment', async () => {
+  const createPost = mount(undefined, { onPublished: vi.fn() });
+  expect(screen.queryByRole('button', { name: 'Choose a GIF' })).toBeNull();
+  expect(screen.queryByText(/GIPHY/i)).toBeNull();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'A little moon magic.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
   const payload = JSON.parse(createPost.mock.calls[0][0].body as string);
-  expect(payload.body).toBe('Saved caption.');
-  expect(payload.gifUrl).toBeUndefined();
+  expect(payload).toMatchObject({ body: 'A little moon magic.', audience: 'public', mediaIds: [] });
+  expect(payload).not.toHaveProperty('gifUrl');
+});
+
+it('recovers message text from a legacy GIF draft without submitting the GIF', async () => {
+  sessionStorage.setItem(draftKey, JSON.stringify({ text: 'Keep my message.', gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' }));
+  const onClose = vi.fn();
+  mount(undefined, { onClose, onPublished: vi.fn() });
+  expect(screen.getByRole('textbox', { name: 'Your Post' })).toHaveValue('Keep my message.');
+  expect(screen.queryByRole('img', { name: 'Member-selected animated GIF' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Close composer' }));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(JSON.parse(sessionStorage.getItem(draftKey)!)).toMatchObject({ text: 'Keep my message.' });
+  expect(JSON.parse(sessionStorage.getItem(draftKey)!)).not.toHaveProperty('gifUrl');
+});
+
+it('cannot publish a legacy GIF-only draft', () => {
+  sessionStorage.setItem(draftKey, JSON.stringify({ gifUrl: 'https://media.giphy.com/media/moon/giphy.gif' }));
+  const createPost = mount(undefined, { onPublished: vi.fn() });
+  expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
+  expect(createPost).not.toHaveBeenCalled();
+});
+
+it('shows the posting destination and preserves a deliberately selected Coven audience', async () => {
+  const createPost = mount(undefined, { onPublished: vi.fn() });
+  fireEvent.click(screen.getByRole('button', { name: 'Post options, Public feed' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Post options' });
+  fireEvent.click(within(dialog).getByRole('button', { name: /My Coven/ }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+  expect(screen.getByRole('button', { name: 'Post options, Coven only' })).toBeInTheDocument();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'For my Coven.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+  await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(createPost.mock.calls[0][0].body as string)).toMatchObject({ audience: 'coven' });
 });
 
 class UploadedRequest {
@@ -191,7 +248,7 @@ it.each([
   await waitFor(() => expect(screen.getByRole('button', { name: 'Remove ' + name })).toBeEnabled());
   expect(createPost).not.toHaveBeenCalled();
   expect(field).toHaveValue('Words before attaching.');
-  expect(screen.queryByRole('button', { name: 'Choose a GIF' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Choose a GIF' })).toBeNull();
   fireEvent.change(field, { target: { value: 'Words with my ' + kind + '.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
   await waitFor(() => expect(createPost).toHaveBeenCalledTimes(1));

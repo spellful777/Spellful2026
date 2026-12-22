@@ -61,7 +61,7 @@ export default function UnsubscribePage() {
                 {unsubscribe.subtitle}
               </p>
               <div className="flex flex-col gap-3 pt-2">
-                <Link to="/email-preferences" className="text-sm underline"
+                <Link to={`/email-preferences?token=${encodeURIComponent(token)}`} className="text-sm underline"
                       style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
                   {unsubscribe.manageLink}
                 </Link>

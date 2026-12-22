@@ -1,6 +1,6 @@
 # High Coven lifecycle email strategy
 
-Updated December 1, 2026. Evidence informs the starting policy; it does not establish an optimal send time or guarantee performance for Spellful.
+Updated December 22, 2026. The primary goal is a growing community of returning contributors. Measure weekly participation and the share of new members who make a connection during their first week. The timing below is a starting point for evaluation.
 
 ## Evidence
 - Sahni, Wheeler & Chintagunta (2018), Marketing Science: randomized field experiments found a recipient's name in a subject increased opens from 9.05% to 10.80%, leads from 0.39% to 0.51% and reduced unsubscribe from 1.2% to 1.0% in the main experiment. https://pubsonline.informs.org/doi/10.1287/mksc.2017.1066
@@ -8,25 +8,29 @@ Updated December 1, 2026. Evidence informs the starting policy; it does not esta
 - MailerLite 2025 benchmark, 3.6 million campaigns: median click rate 2.09%, median unsubscribe rate 0.22%; software/web apps click rate 1.15%. Cross-industry benchmarks are context, not minimum quotas. https://www.mailerlite.com/blog/compare-your-email-performance-metrics-industry-benchmarks
 - Apple Mail Privacy Protection hides open activity. Do not use opens to infer interest or inactivity. https://support.apple.com/guide/icloud/use-mail-privacy-protection-mm90f7d05c96/icloud
 
-## Starting policy in this branch
-- Relevant, specific subject/preheader combinations; first-name personalization when a member name exists, friendly fallback otherwise. No email-local-part personalization.
-- Useful free-tool action, responsive high-contrast layouts, plain-text parity for lifecycle campaigns, and clearly visible preference/unsubscribe links.
-- Preserve date-specific birthday, lunar, seasonal and anniversary greetings and all category-level consent checks. No sales pitch in personal/seasonal or re-engagement mail. Optional Plus copy is confined to feature discovery for consenting free members.
-- Defer optional discovery and re-engagement if any lifecycle email was queued or sent on the preceding six calendar days or today. Birthday and other date-specific occasions are not suppressed by this rule. Discovery is for recently active members after day 35; re-engagement requires known login inactivity exceeding 30 days and an account older than 30 days. Missing login history is not proof of inactivity.
-- Keep authentication delivery separate. Do not change domain sender addresses, transaction schedules or opt-outs.
+## Member experience
 
-## Measurement and next experiment
-Current send logs and consent records provide gateway acceptance, failures, volume, variant breakdowns and opt-in status. Gateway acceptance is not verified inbox delivery. Existing deterministic creative variants are not a causal experiment; do not call one a winner from send counts alone.
-After launch, compare aggregate, consent-respecting return-to-app and meaningful actions (e.g. opening a free tool or contributing to community), 7/30-day retention, voluntary opt-outs and verified delivery/complaint data when available. Do not inspect private journal, message, or spiritual content, add tracking pixels, or send data to ad platforms. Design randomized holdout tests and subject-line tests in advance with an adequate sample, a defined measurement window and opt-out guardrails. Avoid selecting winners on small samples. Frequency cap is a conservative design hypothesis, not an empirically proven optimum. Local send-time optimization requires explicit time-zone data and testing; it is not implemented.
-Actual click, conversion, retention, and provider complaint attribution are not instrumented in this change. Live client previews, banner availability and delivered inbox checks are required before deployment.
+- The one-time verified-account welcome explains how to read community posts. It has one action and no promotions. Verification and password messages remain separate.
+- Email signup offers four independent, unchecked choices. Feature Tips enables an introductory tarot practice. Choosing Coven Conversations too adds a first invitation to browse posts and ask a question. Existing choices stay as saved. No consent is inferred from social sign-in or registration.
+- From two full days after signup until day 30, send the connection invitation first when both choices are enabled. Allow at least seven calendar days before the practice email. With Feature Tips alone, start with the practice. Keep the original per-account keys so members who already received a stage never repeat it. Missed windows expire.
+- After day 35, Coven Conversations offers up to four quarterly questions a year. The join date spreads invitations over the opening weeks of the quarter. Allow at least 90 days between these invitations, including legacy re-engagement sends. The preferred destination is an active public forum. Some prompts include a sun-sign note when a birthday is saved. Invitations depend on consent and timing, with no inference about how recently someone logged in.
+- New and full moons each rotate through three prompts using the most recent recorded variant for that phase in the available send history. Seasonal and lunar messages offer a specific action. Quarterly Feature Tips rotate through free tools after day 35. Only this last series can contain a Plus offer, with additional Plus consent and a confirmed free membership.
+- A member may separately enable the Weekly Coven Digest in email preferences. On local Sundays after the first week, it lists up to three public forums ranked by original public posts in the preceding seven days. Skip an empty week. No post text, member names, restricted forums, replies, quotes, reshares or personal recommendations are included. Query aggregate counts once per scheduler run on demand.
+- Community messages include a public link people can copy to friends. Members keep the original email private because it has personal preference links. Spellful collects no contacts and sends no invitations on their behalf.
 
-## Expanded campaign journey (December 1)
-- Welcome remains the existing one-time verified-account message. Marketing consent is not inferred from registration.
-- Day 8–20: first-practice tarot message, once per account, discovery opt-in required. Day 22–35: find-your-Coven invitation, once per account, both discovery and community opt-ins required. Both are free-tool first and contain no upsell. Windows are deliberately broad so a seven-day quiet period can defer them; missed windows expire instead of sending a backlog.
-- After day 35: quarterly feature discovery for known recently active members, rotating Grimoire, Moon Calendar, Academy and Birth Chart. Optional Plus mention requires both discovery and Plus consent and verified free entitlement. A missing entitlement suppresses the promotion.
-- Re-engagement after day 35 requires a known login more than 30 days ago, community opt-in, a seven-day quiet window and no re-engagement accepted/queued in the preceding 89 calendar days (90-day spacing). No sales pitch. Session history is imperfect; unknown history is not a reason to chase members.
-- The owner dashboard now separates campaign and creative-variant accepted/failed counts and excludes skipped sends from acceptance rate. These figures are operational, not open, click, conversion or retention outcomes. Historical variant labels can span different copy revisions; do not infer a causal creative winner.
-- The stage windows, quiet period and rotation are starting hypotheses. No new tracking pixels, member-level attribution, ad integrations or data migrations were added. Real client rendering, staging scheduler/consent/dedup behavior and provider acceptance remain deployment gates.
+## Sending rules
+
+The scheduler checks local time (09:00 through 19:59, UTC fallback), the pause switch, verified email, account eligibility, saved consent, quiet periods and existing send records. It checks address and permission again when claiming a send. Do not automatically replay an uncertain handoff. Unsubscribe disables every category in one write.
+
+At most one lifecycle email per local day. Birthdays and anniversaries take priority. Up to two regular nonpersonal moments per calendar month, prioritizing onboarding and eligible Coven questions before lunar and seasonal emails and quarterly discovery. Only the explicit Weekly Coven Digest subscription adds a separate weekly allowance. Skip a digest if any lifecycle email is less than seven calendar days old. Leave two calendar days after a digest before a date-specific lunar or seasonal email. Regular introductions, quarterly invitations and discovery require a quiet week. The separate account welcome is outside these counts.
+
+## Measurement
+
+The full Email Marketing tab shows unique participating members over seven days alongside the preceding week. Qualifying activity is a visible post or reply or a new follow still in place. Internal QA, staff, banned, deleted and official accounts are excluded. A member counts once. The metric uses action timestamps and moderation state, never private message or journal text.
+
+For signup and each campaign, use the selected 7, 30 or 90 days ending seven days ago. Count a member once per campaign using their most recent eligible provider acceptance. Show the share participating within seven days, suppressing groups below five. A member may appear in multiple groups. These results show association. They cannot establish that an email caused an action or reached the inbox. No tracking pixels or individual referral codes are used.
+
+Check category opt-outs, failed and unconfirmed attempts, and week-over-week activity before adjusting cadence. Compare later cohorts against the pre-release baseline. Old variant names may span different versions of the copy.
 
 ## Research verification
 - https://www.gsb.stanford.edu/faculty-research/publications/personalization-email-marketing-role-non-informative-advertising — randomized personalization experiments; relative lead lift and opt-out reduction are context, not a Spellful guarantee.

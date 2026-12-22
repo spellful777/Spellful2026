@@ -1,6 +1,6 @@
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useState } from 'react';
-import { Check, Copy, ExternalLink, Smartphone, Tablet, Tag, FileText, Globe, Star, BookOpen, Moon, Users, Sparkles, AlertTriangle, XCircle, Clock } from 'lucide-react';
+import { Check, Copy, ExternalLink, Smartphone, Tablet, Tag, FileText, Globe, Star, BookOpen, Moon, Users, Sparkles, AlertTriangle } from 'lucide-react';
 import { app_store_submission } from 'virtual:content';
 
 function CopyButton({ text }: { text: string }) {
@@ -106,11 +106,11 @@ export default function AppStoreSubmissionPage() {
     <>
       <Helmet>
         <title>App Store Submission — Spellful</title>
-        <meta name="description" content="Complete App Store submission metadata for Spellful." />
+        <meta name="description" content="Draft App Store listing and release checklist for Spellful." />
         <meta name="robots" content="noindex" />
       </Helmet>
 
-      <main className="min-h-screen py-12 px-4" style={{ background: 'hsl(var(--background))' }}>
+      <main className="min-h-screen py-12 px-4 [overflow-wrap:anywhere]" style={{ background: 'hsl(var(--background))' }}>
         <div className="max-w-3xl mx-auto">
 
           {/* Header */}
@@ -140,9 +140,9 @@ export default function AppStoreSubmissionPage() {
           </div>
 
           {/* App Identity */}
-          <Section icon={<Star className="w-4 h-4" />} title="App Identity" subtitle="Core listing fields — used on both stores">
+          <Section icon={<Star className="w-4 h-4" />} title="App Identity" subtitle="Draft fields for validation against the selected release">
             <InlineMetaField label="App Name" limit={30}>{app_store_submission.identity.appName}</InlineMetaField>
-            <InlineMetaField label="Subtitle (iOS) / Short Description (Google Play)" limit={30} note="Appears below the app name in search results">{app_store_submission.identity.subtitle}</InlineMetaField>
+            <InlineMetaField label="Subtitle (iOS)" limit={30} note="Appears below the app name in search results">{app_store_submission.identity.subtitle}</InlineMetaField>
             <InlineMetaField label="Bundle ID / Package Name">{app_store_submission.identity.bundleId}</InlineMetaField>
           </Section>
 
@@ -152,28 +152,28 @@ export default function AppStoreSubmissionPage() {
               <InlineMetaField label="Primary Category (iOS)">{app_store_submission.categories.iosPrimary}</InlineMetaField>
               <InlineMetaField label="Secondary Category (iOS)">{app_store_submission.categories.iosSecondary}</InlineMetaField>
               <InlineMetaField label="Primary Category (Google Play)">{app_store_submission.categories.googlePrimary}</InlineMetaField>
-              <InlineMetaField label="Content Rating" note="No objectionable content">{app_store_submission.categories.contentRating}</InlineMetaField>
+              <InlineMetaField label="Content Rating" note="Check user-generated content and direct messaging">{app_store_submission.categories.contentRating}</InlineMetaField>
             </div>
           </Section>
 
           {/* Descriptions */}
-          <Section icon={<FileText className="w-4 h-4" />} title="Descriptions" subtitle="Copy-ready for both stores">
+          <Section icon={<FileText className="w-4 h-4" />} title="Descriptions" subtitle="Verify each feature against the selected build">
             <InlineMetaField label="Promotional Text (iOS only — 170 chars)" limit={170}>
               {app_store_submission.descriptions.promotional}
             </InlineMetaField>
             <InlineMetaField label="Short Description (Google Play — 80 chars)" limit={80} note="Appears in search results on Google Play">
               {app_store_submission.descriptions.short}
             </InlineMetaField>
-            <InlineMetaField label="Full Description (both stores — 4000 chars max)" limit={4000} multiline note="Apple App Store & Google Play — paste as-is">
+            <InlineMetaField label="Full Description (iOS draft, 4000 chars max)" limit={4000} multiline note="Check subscription availability and legal links before use">
               {app_store_submission.descriptions.full}
             </InlineMetaField>
-            <InlineMetaField label="What's New / Release Notes" multiline note="For version 1.0 initial release">
+            <InlineMetaField label="What's New / Release Notes" multiline note="For an update when applicable">
               {app_store_submission.descriptions.whatsNew}
             </InlineMetaField>
           </Section>
 
           {/* Keywords */}
-          <Section icon={<BookOpen className="w-4 h-4" />} title="Keywords & Discoverability" subtitle="Optimized for search ranking on both stores">
+          <Section icon={<BookOpen className="w-4 h-4" />} title="Keywords & Discoverability" subtitle="Suggested discovery terms">
             <InlineMetaField label="iOS Keywords (100 bytes max — comma separated, no spaces)" limit={100} note="Apple App Store Connect keyword field">
               {app_store_submission.keywords.ios}
             </InlineMetaField>
@@ -201,7 +201,7 @@ export default function AppStoreSubmissionPage() {
             {[
               { label: 'Marketing URL', value: app_store_submission.urls.marketing, note: 'Your main website' },
               { label: 'Support URL', value: app_store_submission.urls.support, note: 'Required by Apple — must be a working URL' },
-              { label: 'Privacy Policy URL', value: app_store_submission.urls.privacy, note: 'Required by both stores — GDPR & CCPA compliant' },
+              { label: 'Privacy Policy URL', value: app_store_submission.urls.privacy, note: 'Check accessibility, current data practices and contact details' },
             ].map((u) => (
               <div key={u.label} className="rounded-xl p-4 md:p-5" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
                 <div className="flex items-start justify-between gap-3 mb-1">
@@ -224,9 +224,9 @@ export default function AppStoreSubmissionPage() {
           </Section>
 
           {/* Screenshot Requirements */}
-          <Section icon={<Smartphone className="w-4 h-4" />} title="Screenshot Requirements" subtitle="Sizes required for App Store Connect & Google Play">
+          <Section icon={<Smartphone className="w-4 h-4" />} title="Screenshot planning" subtitle="Example dimensions. Check each supported device in the store before capture.">
             <div className="rounded-xl p-4 md:p-5" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              <p className="text-sm font-semibold mb-4" style={{ color: 'hsl(var(--foreground))' }}>Apple App Store — Required Sizes</p>
+              <p className="text-sm font-semibold mb-4" style={{ color: 'hsl(var(--foreground))' }}>Apple App Store — Examples</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {app_store_submission.SCREENSHOT_SIZES_APPLE.map((s) => (
                   <div key={s.device} className="p-3 rounded-lg" style={{ background: 'hsl(var(--muted))' }}>
@@ -238,7 +238,7 @@ export default function AppStoreSubmissionPage() {
               </div>
             </div>
             <div className="rounded-xl p-4 md:p-5" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              <p className="text-sm font-semibold mb-4" style={{ color: 'hsl(var(--foreground))' }}>Google Play — Required Sizes</p>
+              <p className="text-sm font-semibold mb-4" style={{ color: 'hsl(var(--foreground))' }}>Google Play — Examples</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {app_store_submission.SCREENSHOT_SIZES_GOOGLE.map((s) => (
                   <div key={s.device} className="p-3 rounded-lg" style={{ background: 'hsl(var(--muted))' }}>
@@ -252,7 +252,7 @@ export default function AppStoreSubmissionPage() {
           </Section>
 
           {/* Recommended Screenshot Screens */}
-          <Section icon={<Moon className="w-4 h-4" />} title="Recommended Screenshot Screens" subtitle="6 screens that showcase Spellful's core value">
+          <Section icon={<Moon className="w-4 h-4" />} title="Capture plan" subtitle="Capture these six views from the release build with demo content.">
             <div className="rounded-xl p-4 md:p-5" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
               <div className="flex flex-col gap-3">
                 {app_store_submission.SCREENSHOT_SCREENS.map((s, idx) => (
@@ -269,24 +269,22 @@ export default function AppStoreSubmissionPage() {
           </Section>
 
           {/* Age Rating */}
-          <Section icon={<Users className="w-4 h-4" />} title="Age Rating & Content" subtitle="For App Store Connect questionnaire">
+          <Section icon={<Users className="w-4 h-4" />} title="Age Rating & Content" subtitle="Topics to verify in the current age-rating questionnaire">
             <div className="rounded-xl p-4 md:p-5" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {app_store_submission.AGE_RATING.map((item) => (
                   <div key={item.id} className="flex items-center justify-between gap-2 p-2.5 rounded-lg" style={{ background: 'hsl(var(--muted))' }}>
                     <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{item.question}</p>
                     <span className="text-xs font-semibold shrink-0"
-                      style={{ color: item.answer === 'None' ? 'hsl(var(--success))' : 'hsl(var(--warning))' }}>
+                      style={{ color: 'hsl(var(--foreground))' }}>
                       {item.answer}
                     </span>
                   </div>
                 ))}
               </div>
-              <div className="mt-4 p-3 rounded-lg flex items-center gap-2" style={{ background: 'hsl(var(--success) / 0.1)', border: '1px solid hsl(var(--success) / 0.2)' }}>
-                <Check className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--success))' }} />
-                <p className="text-xs font-medium" style={{ color: 'hsl(var(--success))' }}>
-                  {app_store_submission.categories.contentRating}
-                </p>
+              <div className="mt-4 p-3 rounded-lg flex items-center gap-2" style={{ background: 'hsl(var(--muted))' }}>
+                <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <p className="text-xs font-medium">{app_store_submission.categories.contentRating}</p>
               </div>
             </div>
           </Section>
@@ -306,116 +304,6 @@ export default function AppStoreSubmissionPage() {
                   </div>
                 ))}
               </div>
-            </div>
-          </Section>
-
-          {/* ── Security & Privacy Preflight — Section 10 Status ── */}
-          <Section icon={<AlertTriangle className="w-4 h-4" />} title="Security & Privacy Preflight (Section 10)" subtitle="Current status against the Spellful Final Security Preflight Master Prompt">
-            <div className="rounded-xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
-              {[
-                {
-                  section: 'A. Build / Distribution',
-                  status: 'NEEDS VERIFICATION' as const,
-                  evidence: 'Codemagic app-store-connect env group not yet populated. Signed IPA not yet produced. TestFlight install on physical device not verified.',
-                  ownerAction: true,
-                },
-                {
-                  section: 'B. Native Feature Integrity',
-                  status: 'NEEDS VERIFICATION' as const,
-                  evidence: 'Core features (auth, messaging, push, grimoire, tarot, community) implemented and tested in preview. Physical-device TestFlight verification required.',
-                  ownerAction: true,
-                },
-                {
-                  section: 'C. Purchases / Plus',
-                  status: 'NEEDS VERIFICATION' as const,
-                  evidence: 'APPLE_CLIENT_ID / APPLE_CLIENT_SECRET / APPLE_ROOT_CA_G3_FINGERPRINT not yet in Secrets. com.spellful.plus.monthly IAP product not yet created in App Store Connect. Sandbox purchase flow not yet tested.',
-                  ownerAction: true,
-                },
-                {
-                  section: 'D. Account Deletion / Trust',
-                  status: 'PASS' as const,
-                  evidence: 'Account deletion discoverable in Account Settings → Security. 30-day grace period implemented. Hard deletion purge job runs every 6h. Sessions, push tokens, marketing consent, and moments sends are purged. Audit event written on request and cancellation.',
-                  ownerAction: false,
-                },
-                {
-                  section: 'E. Data Privacy / Policies',
-                  status: 'NEEDS VERIFICATION' as const,
-                  evidence: 'Privacy policy at spellful.com/privacy exists. App Store Connect privacy nutrition label not yet completed. Policy requires legal review before submission — do not claim "no data collected".',
-                  ownerAction: true,
-                },
-                {
-                  section: 'F. Store Submission / Reviewer',
-                  status: 'NEEDS VERIFICATION' as const,
-                  evidence: 'App name, subtitle, category, keywords, URLs, and age rating are prepared in this page. Real-device screenshots not yet captured. Reviewer test credentials not yet documented.',
-                  ownerAction: true,
-                },
-                {
-                  section: 'G. Final Release Gate',
-                  status: 'NOT READY' as const,
-                  evidence: 'Sections A, B, C, E, F remain unverified. Owner must review all evidence and explicitly authorize submission. Builder will not auto-submit.',
-                  ownerAction: true,
-                },
-                {
-                  section: 'P0 Security — Owner-seed endpoint',
-                  status: 'PASS' as const,
-                  evidence: 'POST /api/admin/owner-seed returns 410 Gone unconditionally. Verified via httpCheck.',
-                  ownerAction: false,
-                },
-                {
-                  section: 'P0 Security — Block-check fail-closed',
-                  status: 'PASS' as const,
-                  evidence: 'isBlocked() and getBlockedUserIds() throw BlockCheckError on DB failure. All 10 callers return 503. Verified in code.',
-                  ownerAction: false,
-                },
-                {
-                  section: 'P0 Privacy — My Privacy Sanctuary',
-                  status: 'PASS' as const,
-                  evidence: '/account/privacy page built with 8 control sections. GET/PATCH /api/account/privacy-settings endpoints live. Linked from Account Settings.',
-                  ownerAction: false,
-                },
-                {
-                  section: 'P0 Privacy — IDOR audit',
-                  status: 'PASS' as const,
-                  evidence: 'Grimoire (GET/PUT/DELETE), tarot history, astrology data, and messages all verified to use session.user.id ownership checks. No cross-user access paths found.',
-                  ownerAction: false,
-                },
-                {
-                  section: 'P0 Email — Marketing suppression on deletion',
-                  status: 'PASS' as const,
-                  evidence: 'moments-scheduler.ts already filters WHERE deletion_requested_at IS NULL. Verified in source.',
-                  ownerAction: false,
-                },
-              ].map((item) => {
-                const statusColor =
-                  item.status === 'PASS' ? 'hsl(var(--success))' :
-                  item.status === 'NOT READY' ? 'hsl(var(--destructive))' :
-                  'hsl(var(--warning))';
-                const StatusIcon =
-                  item.status === 'PASS' ? Check :
-                  item.status === 'NOT READY' ? XCircle :
-                  Clock;
-                return (
-                  <div key={item.section} className="p-4 border-b last:border-b-0" style={{ borderColor: 'hsl(var(--border))' }}>
-                    <div className="flex items-start gap-3">
-                      <StatusIcon className="w-4 h-4 mt-0.5 shrink-0" style={{ color: statusColor }} />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>{item.section}</p>
-                          <span className="text-xs font-bold px-2 py-0.5 rounded" style={{ background: `${statusColor}20`, color: statusColor }}>
-                            {item.status}
-                          </span>
-                          {item.ownerAction && (
-                            <span className="text-xs font-medium px-2 py-0.5 rounded" style={{ background: 'hsl(var(--warning)/0.15)', color: 'hsl(var(--warning))' }}>
-                              Owner action required
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))' }}>{item.evidence}</p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           </Section>
 

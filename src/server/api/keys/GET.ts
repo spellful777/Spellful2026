@@ -12,7 +12,8 @@ export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
 
-  const targetId = req.query.userId as string;
+  res.setHeader('Cache-Control','private, no-store');
+  const targetId = typeof req.query.userId === 'string' ? req.query.userId : '';
   if (!targetId) return res.status(400).json({ error: 'userId required' });
 
   const rows = await db.select().from(userPublicKeys).where(eq(userPublicKeys.userId, targetId)).limit(1);

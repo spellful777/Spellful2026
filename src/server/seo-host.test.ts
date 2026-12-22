@@ -34,6 +34,13 @@ describe("isSystemHost", () => {
 		expect(isSystemHost({ hostname: "127.0.0.1" })).toBe(true);
 	});
 
+	it("protects the Spellful staging custom domain", () => {
+		expect(isSystemHost({hostname: "staging.spellful.com"})).toBe(true);
+		expect(isSystemHost({hostname: "www.staging.spellful.com"})).toBe(true);
+		expect(isSystemHost({hostname: "spellful.com"})).toBe(false);
+		expect(isSystemHost({hostname: "www.spellful.com"})).toBe(false);
+	});
+
 	it("does NOT flag customer-attached domains as system hosts", () => {
 		expect(isSystemHost({ hostname: "acme.com" })).toBe(false);
 		expect(isSystemHost({ hostname: "shop.acme.co.uk" })).toBe(false);

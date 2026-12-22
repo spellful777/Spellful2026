@@ -1,5 +1,6 @@
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { STARTER_AVATAR } from '@/lib/default-avatars';
+import { signupEmailChoices } from '@/lib/signup-email-consent';
 /**
  * BetterAuth Server Configuration
  *
@@ -16,7 +17,8 @@ import { emailOTP } from 'better-auth/plugins';
 import { twoFactor } from 'better-auth/plugins';
 
 import { db } from '@/server/db/client';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import { isAutomatedQaEmail, isLegacyQaIdentity, qaPrivacy } from '@/server/lib/qa-privacy.js';
 import { welcomeSpellbotMember } from '@/server/lib/spellbot-signup.js';
 import { user, session, account, verification, twoFactorTable } from '@/server/db/schema';
 import { getSecret } from '#airo/secrets';
@@ -51,6 +53,10 @@ function createAuth() {
     user: {
       additionalFields: {
         spellbotSignupPending: { type: 'boolean', input: false, returned: false, required: false },
+        isInternalQa: { type: 'boolean', input: false, returned: false, required: false },
+        profileVisibility: { type: 'string', input: false, returned: false, required: false },
+        discoverable: { type: 'boolean', input: false, returned: false, required: false },
+        searchIndexed: { type: 'boolean', input: false, returned: false, required: false },
         isAdmin: {
           type: 'boolean',
           defaultValue: false,
@@ -120,6 +126,7 @@ function createAuth() {
     emailVerification: {
       afterEmailVerification: async verified => {
         const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
+        await import('@/server/lib/peer-metrics.js').then(m=>m.verifiedAt(verified.id)).catch(()=>{});
         await sendWelcomeEmail(verified.id);
       },
     },
@@ -214,14 +221,18 @@ function createAuth() {
       session: { create: { after: async session => { await welcomeSpellbotMember(session.userId); } } },
       user: {
         create: {
-          before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src, spellbotSignupPending: true } }),
+          before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src, spellbotSignupPending: true,
+            ...(isAutomatedQaEmail(createdUser.email) || isLegacyQaIdentity(createdUser.name, null) ? { isInternalQa: true, ...qaPrivacy } : {}) } }),
           after: async (createdUser, ctx) => {
+            // Also enforce the fixture privacy state before any welcome delivery.
+            if (isAutomatedQaEmail(createdUser.email) || isLegacyQaIdentity(createdUser.name, null)) {
+              await db.update(user).set({ isInternalQa: true, ...qaPrivacy }).where(eq(user.id, createdUser.id));
+            }
             await welcomeSpellbotMember(createdUser.id);
-            const consent = ctx?.path === '/sign-up/email' && ctx.body?.marketingConsent;
-            if (consent && typeof consent === 'object') {
-              const choices = ['birthday', 'moon_seasonal', 'community'].filter(key => typeof consent[key] === 'boolean');
+            if (ctx?.path === '/sign-up/email') {
+              const choices = signupEmailChoices(ctx.body?.marketingConsent);
               if (choices.length) {
-                const rows = choices.map(key => sql`(${createdUser.id}, ${key}, ${consent[key]}, 'signup', '1.0')`);
+                const rows = choices.map(({ id, consented }) => sql`(${createdUser.id}, ${id}, ${consented}, 'signup', '1.1')`);
                 await db.execute(sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
                   VALUES ${sql.join(rows, sql`, `)}`);
               }
@@ -230,6 +241,7 @@ function createAuth() {
             // Queue the welcome email server-side without depending on the browser.
             if (createdUser.emailVerified) {
               const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
+              if(createdUser.emailVerified) await import('@/server/lib/peer-metrics.js').then(m=>m.verifiedAt(createdUser.id)).catch(()=>{});
               await sendWelcomeEmail(createdUser.id);
             }
           },

@@ -11,6 +11,8 @@ import { CovenConversation } from '@/components/CovenConversation';
 
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { guidePath, relatedGuideGroup } from '@/lib/public-guides';
 
 // ── Deterministic star positions ──────────────────────────────────────────────
 
@@ -327,6 +329,7 @@ const guideConversations: Record<string, string> = {
 };
 
 export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellProps) {
+  const related = relatedGuideGroup(slug);
   return (
     <>
       <Helmet>
@@ -376,6 +379,14 @@ export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellPro
             </p>
           )}
           {guideConversations[slug] && <div className="mx-auto max-w-3xl px-4"><CovenConversation source={guideConversations[slug]} label="Guide discussion" /></div>}
+          {related && <section className="mx-auto mb-7 max-w-3xl px-5" aria-label="Related spiritual guides">
+            <h2 className="mb-3 font-heading text-2xl">Continue exploring</h2>
+            <ul className="space-y-2">
+              {related.guides.filter(guide => guide.slug !== slug).map(guide => <li key={guide.slug}><Link className="inline-flex min-h-11 items-center text-primary underline underline-offset-4" to={guidePath(guide.slug)}>{guide.title}</Link></li>)}
+              <li><Link className="inline-flex min-h-11 items-center text-primary underline underline-offset-4" to={related.tool}>{related.toolLabel}</Link></li>
+              <li><Link className="inline-flex min-h-11 items-center text-primary underline underline-offset-4" to="/seo-guides">All free spiritual guides</Link></li>
+            </ul>
+          </section>}
           <SeoGuideClosingPanel slug={slug} />
         </main>
 

@@ -5,38 +5,38 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Button } from '@/components/ui/button';
 import SolarReturnModal from '@/components/SolarReturnModal';
 import { MEMBER_TABS, type MobileDestination } from '@/lib/mobile-navigation';
-import { COMMUNITY_FEED } from '@/lib/community-navigation';
+import { COMMUNITY_CONNECTIONS } from '@/lib/community-navigation';
 
 const GUIDE: Record<MobileDestination, { title: string; text: string; tip: string }> = {
   Home: {
-    title: 'Welcome to Spellful',
-    text: `I’m ${OWL_NAME}, your resident owl. Let me show you around before I get distracted by something shiny.`,
-    tip: 'Start on Home for the moon phase, daily guidance and recent Coven activity. Open the moon to see what’s happening in the sky.',
+    title: 'Find your people',
+    text: `I’m ${OWL_NAME}, your resident owl. Browse Sparks, follow members and reply to a conversation on Home.`,
+    tip: 'Open Friends to catch up with your Coven. A gold dot marks new posts since you last opened Friends on this device.',
   },
-  Explore: {
-    title: 'Find your next curiosity',
-    text: 'Look up a tarot spread, cast a birth chart or meet people who share your interests. Spellful Academy has guided lessons, and Resources has references you can return to mid-reading.',
-    tip: 'Try searching for “moon” to find the Moon Calendar and rituals for each phase.',
+  Discover: {
+    title: 'Meet other practitioners',
+    text: 'Choose interests for private suggestions. Visit a member’s profile to follow them, or ask to become Coven friends.',
+    tip: 'Try a topic like Moon Magic or Herbalism. You can edit these choices whenever you like.',
+  },
+  Post: {
+    title: 'Share your first Spark',
+    text: 'Post a thought or a photo. Public posts from public profiles appear on Home. Choose Coven only to share with friends.',
+    tip: 'Try “What was the first tradition you learned from a friend?” Save posts you love in your Grimoire.',
   },
   Coven: {
-    title: 'Join the conversation',
-    text: 'For You helps you discover posts. Following brings together accounts you follow and your Coven friends. Friends shows your Coven, and Forums is where you can settle into a topic.',
-    tip: `Tag me as ${OWL_TAG} or @spellful in a post or reply. Try “${OWL_TAG} where can I learn tarot?” If I can reply in the thread, you’ll see me there. Otherwise, look in your Coven notifications.`,
+    title: 'Practice together',
+    text: 'See friend requests, open Messages or join a Coven Circle. Try the community ritual and share a reflection when you’re ready.',
+    tip: `Tag me as ${OWL_TAG} or @spellful in a post or reply. Try “${OWL_TAG} where can I learn tarot?”`,
   },
-  Grimoire: {
-    title: 'Keep what speaks to you',
-    text: 'Bookmark a post in Coven and you’ll find it here with your saved readings and personal entries. Your saved collection is private.',
-    tip: 'Use Dream Journal to record a dream, or Shadow Work for a guided reflection. On desktop, find your Grimoire, dashboard and reminders under My Sanctuary.',
-  },
-  You: {
+  Profile: {
     title: 'Make yourself at home',
-    text: 'Open You to edit your profile, set your privacy and notification preferences, or adjust accessibility. On desktop, choose Profile and then My Account.',
-    tip: `You can always find me in Coven by tagging ${OWL_TAG}. To see these five stops again, choose “Take the Spellful tour” in your account.`,
+    text: 'Edit your profile and privacy settings, revisit saved posts in your Grimoire or open My Altar for your daily guidance.',
+    tip: 'To take this tour again, choose “Take the Spellful tour” in your account.',
   },
 };
 
 interface TourDialogProps {
-  onExit: (toCoven: boolean) => Promise<void>;
+  onExit: (destination?: string) => Promise<void>;
   onCloseForNow: () => void;
 }
 
@@ -56,13 +56,13 @@ function TourDialog({ onExit, onCloseForNow }: TourDialogProps) {
     content.current?.scrollTo?.(0, 0);
   }, [step]);
 
-  async function leave(toCoven = false) {
+  async function leave(destination?: string) {
     if (inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
     setFailed(false);
     try {
-      await onExit(toCoven);
+      await onExit(destination);
     } catch {
       setFailed(true);
     } finally {
@@ -107,7 +107,9 @@ function TourDialog({ onExit, onCloseForNow }: TourDialogProps) {
         </div>}
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
           {step > 0 && <Button variant="ghost" disabled={saving} className="mr-auto min-h-11" onClick={() => setStep(step - 1)}>Back</Button>}
-          {last && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave(true)}>Visit Coven</Button>}
+          {label === 'Discover' && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave('/community/discover?settings=interests')}>Choose interests</Button>}
+          {label === 'Post' && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave('/community/new?kind=spark')}>Start a Spark</Button>}
+          {last && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave(COMMUNITY_CONNECTIONS)}>Visit Coven</Button>}
           <Button disabled={saving} className="min-h-11" onClick={() => last ? void leave() : setStep(step + 1)}>{saving ? 'Saving…' : last ? 'Finish tour' : 'Next'}</Button>
         </div>
       </Dialog.Content>
@@ -127,10 +129,10 @@ export default function MemberWalkthrough({ memberId, pending }: { memberId: str
     return () => { mounted.current = false; };
   }, []);
 
-  function close(toCoven: boolean) {
+  function close(destination?: string) {
     if (!mounted.current) return;
     setDismissed(true);
-    if (toCoven) navigate(COMMUNITY_FEED, { replace: replay });
+    if (destination) navigate(destination, { replace: replay });
     else if (replay) {
       const next = new URLSearchParams(params);
       next.delete('tour');
@@ -138,7 +140,7 @@ export default function MemberWalkthrough({ memberId, pending }: { memberId: str
     }
   }
 
-  async function finish(toCoven: boolean) {
+  async function finish(destination?: string) {
     if (pending && !dismissed) {
       const response = await fetch('/api/account/member-tour', {
         method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
@@ -146,8 +148,8 @@ export default function MemberWalkthrough({ memberId, pending }: { memberId: str
       });
       if (!response.ok) throw new Error('Tour preference unavailable');
     }
-    close(toCoven);
+    close(destination);
   }
 
-  return replay || (pending && !dismissed) ? <TourDialog onExit={finish} onCloseForNow={() => close(false)} /> : <SolarReturnModal />;
+  return replay || (pending && !dismissed) ? <TourDialog onExit={finish} onCloseForNow={() => close()} /> : <SolarReturnModal />;
 }

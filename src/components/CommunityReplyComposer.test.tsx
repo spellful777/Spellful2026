@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function mount(sparkAuthor: string | undefined = '@seven', gifsEnabled = true) {
+function mount(sparkAuthor: string | undefined = '@seven', gifsEnabled = true, permalink = false) {
   const createReply = vi.fn(async (_request: RequestInit) => Response.json({ id: 8 }));
   const onSubmitted = vi.fn();
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, request?: RequestInit) => {
@@ -28,7 +28,7 @@ function mount(sparkAuthor: string | undefined = '@seven', gifsEnabled = true) {
     if (url === '/api/community/spark-media/config') return Response.json({ enabled: true, photos: 4, photoBytes: 10485760, videoBytes: 52428800, videoSeconds: 30 });
     throw new Error('Unexpected reply request: ' + url);
   }));
-  render(<MemoryRouter><ReplyComposer postId={7} replyTo={null} sparkAuthor={sparkAuthor}
+  render(<MemoryRouter><ReplyComposer permalink={permalink} postId={7} replyTo={null} sparkAuthor={sparkAuthor}
     fieldRef={createRef<HTMLTextAreaElement>()} onClear={vi.fn()} onSubmitted={onSubmitted}
     isLocked={false} canFollowUp={false} /></MemoryRouter>);
   return { createReply, onSubmitted };
@@ -83,4 +83,22 @@ it.each(['@seven', ''])('omits the GIF picker for both thread and forum replies 
   await act(async () => {});
   expect(screen.queryByRole('button', { name: /choose a gif|change gif/i })).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'Write a reply' })).not.toHaveAttribute('readonly');
+});
+
+it.each(['@seven', ''])('expands the inline permalink field and sends replies for an author of %s', async sparkAuthor => {
+  const { createReply, onSubmitted } = mount(sparkAuthor, true, true);
+  const field = screen.getByPlaceholderText('Post your reply...');
+  expect(field).toHaveAttribute('rows', '1');
+  expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Choose a GIF' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Reply options' }));
+  expect(screen.queryByRole('button', { name: 'Choose a GIF' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Photos' })).toBeVisible();
+  Object.defineProperty(field, 'scrollHeight', { configurable: true, value: 88 });
+  const body = 'Two lines\nunder the moon.';
+  fireEvent.change(field, { target: { value: body } });
+  expect(field.style.height).toBe('88px');
+  fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith(8, undefined));
+  expect(JSON.parse(String(createReply.mock.calls[0][0].body))).toMatchObject({ body, parentId: null });
 });

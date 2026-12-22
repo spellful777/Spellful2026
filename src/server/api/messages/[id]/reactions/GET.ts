@@ -6,8 +6,7 @@
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
-import { messages, conversations } from '@/server/db/schema.js';
-import { eq } from 'drizzle-orm';
+import { messageAccess } from '@/server/lib/dm-access.js';
 import { sql } from 'drizzle-orm';
 
 export default async function handler(req: Request<{ id: string }>, res: Response) {
@@ -15,24 +14,12 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
   const myId = session.user.id;
 
-  const msgId = parseInt(req.params.id);
-  if (isNaN(msgId)) return res.status(400).json({ error: 'Invalid id' });
+  const msgId = Number(req.params.id);
+  if (!Number.isSafeInteger(msgId) || msgId <= 0) return res.status(400).json({ error: 'Invalid id' });
 
-  // Verify participant
-  const [msg] = await db
-    .select({ id: messages.id, conversationId: messages.conversationId })
-    .from(messages)
-    .where(eq(messages.id, msgId))
-    .limit(1);
-  if (!msg) return res.status(404).json({ error: 'Message not found' });
-
-  const [conv] = await db
-    .select({ p1: conversations.participant1Id, p2: conversations.participant2Id })
-    .from(conversations)
-    .where(eq(conversations.id, msg.conversationId))
-    .limit(1);
-  if (!conv) return res.status(404).json({ error: 'Conversation not found' });
-  if (conv.p1 !== myId && conv.p2 !== myId) return res.status(403).json({ error: 'Forbidden' });
+  const access = await messageAccess(myId, msgId);
+  if ('error' in access) return res.status(access.status).json({ error: access.error });
+  res.set('Cache-Control', 'private, no-store');
 
   const rawResult = await db.execute(sql`
     SELECT emoji, user_id

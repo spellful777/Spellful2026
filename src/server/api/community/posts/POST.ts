@@ -1,3 +1,5 @@
+import { mediaDescriptions } from '@/lib/media-description';
+import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { communityQuestionText } from '@/lib/community-mentions';
 import { claimFirstPost, owlConversation } from '@/server/lib/community-owl.js';
 import { isOwlReport } from '@/lib/spellful-owl';
@@ -19,7 +21,7 @@ import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityReplies, communityCategories, communityPolls, sparkMediaUploads, spells } from '@/server/db/schema.js';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { visiblePostForMember, forumAllows, readableReplies } from '@/server/lib/community-post-access.js';
+import { postAudienceAllows, visiblePostForMember, forumAllows, readableReplies } from '@/server/lib/community-post-access.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 import { validReplyPolicy } from '@/lib/conversation-settings';
@@ -61,6 +63,7 @@ export default async function handler(req: Request, res: Response) {
     return receiveOwlReport(res,{member:session.user.id,postId:quotedPostId ?? (link ? Number(link[1]) : undefined),
       replyId:quotedReplyId ?? (link?.[2] ? Number(link[2]) : undefined),details:reportText,token:req.body.draftToken});
   }
+  if (blockedText(title, body, tags, postLocation, poll?.question, ...(Array.isArray(poll?.choices) ? poll.choices.slice(0,6) : []))) return res.status(422).json({ error: filterMessage });
   if (type === 'spark') {
     const gifUrl = commentGifUrl(rawGif);
     if (rawGif != null && !gifUrl) return res.status(400).json({ error: 'Invalid GIF link' });
@@ -68,7 +71,7 @@ export default async function handler(req: Request, res: Response) {
     // Existing image storage and feed projections also carry animated GIFs.
     // Keep the member's message separate so choosing a GIF never replaces it.
     const postImageUrl = gifUrl ?? imageUrl;
-    if (postLocation != null && (typeof postLocation !== 'string' || postLocation.length > 80 || /[\u0000-\u001f\u007f]/u.test(postLocation))) {
+    if (postLocation != null && (typeof postLocation !== 'string' || postLocation.length > 80 || /\p{Cc}/u.test(postLocation))) {
       return res.status(400).json({ error: 'Enter a city or place of up to 80 characters.' });
     }
     const location = typeof postLocation === 'string' ? postLocation.trim() || null : null;
@@ -143,6 +146,9 @@ export default async function handler(req: Request, res: Response) {
       .limit(1);
     if (!category) return res.status(503).json({ error: 'Sparks are temporarily unavailable' });
 
+    const descriptions = mediaDescriptions(req.body.mediaDescriptions, mediaIds.length);
+    if (!descriptions) return res.status(400).json({ error: 'Check the attachment descriptions.' });
+    if (blockedText(...descriptions)) return res.status(422).json({ error: filterMessage });
     const text = body;
     if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
     const {item:spark, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['post', req.body], async tx => {
@@ -167,7 +173,7 @@ export default async function handler(req: Request, res: Response) {
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, forumPost: categoryId !== undefined, type, title: text, body: sparkBodyHtml(text),
         replyPolicy, allowReshares, audience, imageUrl: postImageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, postLocation: location, sparkTopic: topic, sparkReading: reading,
-        sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
+        sparkMedia: mediaIds.length ? mediaIds.map((id, i) => descriptions[i] ? { ...byId.get(id)!, description: descriptions[i] } : byId.get(id)!) : null,
       }).$returningId();
       if (uploads.length) await tx.update(sparkMediaUploads).set({ postId: created.id })
         .where(inArray(sparkMediaUploads.id, mediaIds));
@@ -177,6 +183,13 @@ export default async function handler(req: Request, res: Response) {
     if (conflict) return res.status(409).json({error:'This submission belongs to a different draft.'});
     if (!spark && originalSparkId !== null) return res.status(404).json({error:'Original post unavailable.'});
     if (!spark) return res.status(400).json({ error: 'An attachment expired or exceeds the limits. Remove it and try again.' });
+    if (audience === 'public' && categoryId === undefined) {
+      // A private profile or restricted quote can make a nominally public post
+      // readable only by its author or friends. Use the same rules as visitors.
+      const [visible] = await db.select({ id: communityPosts.id }).from(communityPosts)
+        .where(and(eq(communityPosts.id, spark.id), eq(communityPosts.isHidden, false), postAudienceAllows())).limit(1);
+      return res.status(201).json({ id: spark.id, publiclyVisible: Boolean(visible) });
+    }
     return res.status(201).json({ id: spark.id });
   }
 

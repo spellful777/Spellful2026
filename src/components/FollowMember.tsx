@@ -8,7 +8,11 @@ import { useSession } from '@/lib/auth/auth-client';
 type Status = { following: boolean; followersCount?: number; available?: boolean };
 const intentKey = 'spellful:follow-intent';
 const pending = new Map<string, Promise<Status>>();
-type Intent = { token: string; author: string; path: string; y: number; pages: number; created: number };
+export type FollowPosition = {
+  id?: number; y: number; top?: number; focus?: boolean; newest?: number;
+  starts?: ({id:number; createdAt:string; feedRank?:number} | null)[];
+};
+type Intent = FollowPosition & { token: string; author: string; path: string; pages: number; created: number };
 
 export function returningFollow(): Intent | undefined {
   try {
@@ -20,7 +24,8 @@ export function returningFollow(): Intent | undefined {
   } catch { /* An unavailable draft never starts a follow. */ }
 }
 
-export default function FollowMember({ author, name, initial, onChanged }: {
+export default function FollowMember({ author, name, initial, onChanged, feedPosition }: {
+  feedPosition?: () => FollowPosition;
   author: string; name: string; initial?: boolean; onChanged?: (state: Status) => void;
 }) {
   const { session, isPending } = useSession();
@@ -80,7 +85,7 @@ export default function FollowMember({ author, name, initial, onChanged }: {
   dest.searchParams.set('followIntent',token);
   function remember() {
     const pages = Number(document.querySelector('[data-feed-pages]')?.getAttribute('data-feed-pages')) || 1;
-    try { sessionStorage.setItem(intentKey,JSON.stringify({token,author,path,y:window.scrollY,pages,created:Date.now()})); }
+    try { sessionStorage.setItem(intentKey,JSON.stringify({token,author,path,y:window.scrollY,...feedPosition?.(),pages,created:Date.now()})); }
     catch { /* The sign-in route still returns to this item. */ }
   }
   return <div className="follow-control">

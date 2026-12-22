@@ -2,9 +2,9 @@
  * /account/security — Password, sessions, account deletion
  */
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { useSession } from '@/lib/auth/auth-client';
+import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,7 +26,9 @@ interface SessionRow {
 interface PasswordForm { current: string; next: string; confirm: string; }
 
 export default function SecurityPage() {
-  const { data: session } = useSession();
+  const { data: session, isPending, sessionCheckFailed } = useSession();
+  const location = useLocation();
+  const dedicated = new URLSearchParams(location.search).get('manage') === 'deletion';
   const navigate = useNavigate();
 
   // Password
@@ -41,20 +43,23 @@ export default function SecurityPage() {
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [revoking, setRevoking] = useState<string | null>(null);
 
-  // Account deletion
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteStatus, setDeleteStatus] = useState<'idle' | 'pending' | 'requested' | 'error'>('idle');
-  const [deleteError, setDeleteError] = useState('');
-  const [scheduledDeletion, setScheduledDeletion] = useState<string | null>(null);
-
+  const [sessionError, setSessionError] = useState('');
   useEffect(() => {
-    fetch('/api/account/sessions', { credentials: 'include' })
-      .then((r) => r.json())
-      .then((d: { sessions?: SessionRow[] }) => { setSessions(d.sessions ?? []); })
-      .catch(() => {})
-      .finally(() => setSessionsLoading(false));
-  }, []);
+    if (dedicated || !session?.user) return;
+    const controller = new AbortController();
+    setSessionsLoading(true);
+    setSessionError('');
+    fetch('/api/account/sessions', { credentials: 'include', signal: controller.signal })
+      .then(async r => {
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        if (!Array.isArray(data.sessions)) throw Error();
+        if (!controller.signal.aborted) setSessions(data.sessions);
+      })
+      .catch(() => { if (!controller.signal.aborted) setSessionError('Couldn’t load sessions. Reload to try again.'); })
+      .finally(() => { if (!controller.signal.aborted) setSessionsLoading(false); });
+    return () => controller.abort();
+  }, [dedicated, session?.user.id]);
 
   async function handlePasswordChange(e: React.FormEvent) {
     e.preventDefault();
@@ -84,48 +89,18 @@ export default function SecurityPage() {
   }
 
   async function revokeSession(id: string) {
+    setSessionError('');
     setRevoking(id);
     try {
-      await fetch(`/api/account/sessions/${id}`, { method: 'DELETE', credentials: 'include' });
+      const result = await fetch(`/api/account/sessions/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'include' });
+      if (!result.ok || (await result.json()).ok !== true) throw Error();
       setSessions((s) => s.filter((x) => x.id !== id));
-    } catch { /* silently ignore */ }
+    } catch { setSessionError('Couldn’t confirm session removal. Please try again.'); }
     finally { setRevoking(null); }
   }
 
-  async function handleDeleteRequest(e: React.FormEvent) {
-    e.preventDefault();
-    setDeleteError('');
-    setDeleteStatus('pending');
-    try {
-      const res = await fetch('/api/account/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: deletePassword }),
-        credentials: 'include',
-      });
-      const d = await res.json().catch(() => ({})) as { ok?: boolean; scheduledDeletionAt?: string; error?: string };
-      if (res.ok && d.ok) {
-        setDeleteStatus('requested');
-        setScheduledDeletion(d.scheduledDeletionAt ?? null);
-        setDeletePassword('');
-        setShowDeleteConfirm(false);
-      } else {
-        setDeleteError(d.error ?? 'Failed to request deletion. Check your password.');
-        setDeleteStatus('error');
-      }
-    } catch {
-      setDeleteError('Network error. Please try again.');
-      setDeleteStatus('error');
-    }
-  }
-
-  async function handleCancelDeletion() {
-    try {
-      await fetch('/api/account/delete', { method: 'DELETE', credentials: 'include' });
-      setDeleteStatus('idle');
-      setScheduledDeletion(null);
-    } catch { /* silently ignore */ }
-  }
+  if (sessionCheckFailed) return <SessionCheckRetry />;
+  if (!isPending && !session?.user) return <Navigate replace to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)} />;
 
   if (!session?.user) {
     return <main className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading…</p></main>;
@@ -134,7 +109,7 @@ export default function SecurityPage() {
   return (
     <>
       <Helmet>
-        <title>Security — Spellful</title>
+        <title>{dedicated ? 'Delete account — Spellful' : 'Security — Spellful'}</title>
         <meta name="description" content="Manage your Spellful account password, active sessions, and account deletion." />
         <meta name="robots" content="noindex" />
       </Helmet>
@@ -149,7 +124,9 @@ export default function SecurityPage() {
           Account
         </button>
 
-        <h1 className="font-serif text-2xl font-semibold text-foreground mb-6">Security</h1>
+        <h1 className="font-serif text-2xl font-semibold text-foreground mb-6">{dedicated ? 'Delete account' : 'Security'}</h1>
+
+        {!dedicated && <>
 
         {/* ── Password ──────────────────────────────────────────────────────── */}
         <section className="mb-5">
@@ -235,9 +212,10 @@ export default function SecurityPage() {
             className="rounded-2xl border overflow-hidden divide-y"
             style={{ background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}
           >
+            {sessionError && <p role="alert" className="px-4 py-3 text-sm text-destructive">{sessionError}</p>}
             {sessionsLoading ? (
               <p className="px-4 py-3 text-sm text-muted-foreground">Loading sessions…</p>
-            ) : sessions.length === 0 ? (
+            ) : sessionError && !sessions.length ? null : sessions.length === 0 ? (
               <p className="px-4 py-3 text-sm text-muted-foreground">No active sessions found.</p>
             ) : (
               sessions.map((s) => (
@@ -278,100 +256,103 @@ export default function SecurityPage() {
 
         <Separator className="bg-border my-6" />
 
-        {/* ── Account deletion ──────────────────────────────────────────────── */}
-        <section>
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-2">
-            Danger Zone
-          </h2>
-
-          {deleteStatus === 'requested' ? (
-            <div
-              className="rounded-2xl border px-4 py-4 space-y-3"
-              style={{ background: 'hsl(var(--destructive)/0.06)', borderColor: 'hsl(var(--destructive)/0.3)' }}
-            >
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-destructive flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium text-foreground">Deletion scheduled</p>
-                  {scheduledDeletion && (
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Your account will be permanently deleted on{' '}
-                      {new Date(scheduledDeletion).toLocaleDateString()}.
-                    </p>
-                  )}
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => { void handleCancelDeletion(); }}
-                className="border-border"
-              >
-                Cancel deletion
-              </Button>
-            </div>
-          ) : (
-            <div
-              className="rounded-2xl border px-4 py-4"
-              style={{ background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}
-            >
-              <div className="flex items-center gap-3 mb-3">
-                <Trash2 className="w-4 h-4 text-destructive flex-shrink-0" />
-                <div>
-                  <p className="text-sm font-medium text-foreground">Delete Account</p>
-                  <p className="text-xs text-muted-foreground">
-                    Schedules permanent deletion after a 30-day grace period.
-                  </p>
-                </div>
-              </div>
-
-              {!showDeleteConfirm ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="text-destructive border-destructive/40 hover:bg-destructive/10"
-                >
-                  Request account deletion
-                </Button>
-              ) : (
-                <form onSubmit={(e) => { void handleDeleteRequest(e); }} className="space-y-3">
-                  <p className="text-xs text-muted-foreground">
-                    Enter your password to confirm. You have 30 days to cancel.
-                  </p>
-                  <Input
-                    type="password"
-                    placeholder="Your current password"
-                    value={deletePassword}
-                    onChange={(e) => setDeletePassword(e.target.value)}
-                    className="bg-muted border-border"
-                    required
-                  />
-                  {deleteError && <p className="text-xs text-destructive">{deleteError}</p>}
-                  <div className="flex gap-2">
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={deleteStatus === 'pending'}
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    >
-                      {deleteStatus === 'pending' ? 'Requesting…' : 'Confirm deletion'}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => { setShowDeleteConfirm(false); setDeleteError(''); setDeletePassword(''); setDeleteStatus('idle'); }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </form>
-              )}
-            </div>
-          )}
-        </section>
+        <h2 className="mb-3 text-base font-semibold">Delete account</h2>
+        </>}
+        <AccountDeletion key={session.user.id} />
       </main>
     </>
   );
+}
+
+const endpoint = '/api/account/delete';
+function validDate(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value));
+}
+
+export function AccountDeletion() {
+  const [schedule, setSchedule] = useState<string | null>();
+  const [revision, setRevision] = useState(0);
+  const [confirm, setConfirm] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [cancelled, setCancelled] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(endpoint, { credentials: 'include', cache: 'no-store', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw Error();
+        const { scheduledDeletionAt } = await response.json();
+        if (scheduledDeletionAt !== null && !validDate(scheduledDeletionAt)) throw Error();
+        if (!controller.signal.aborted) setSchedule(scheduledDeletionAt);
+      })
+      .catch(() => { if (!controller.signal.aborted) setError('Couldn’t check your deletion status.'); });
+    return () => controller.abort();
+  }, [revision]);
+
+  function reload() {
+    setSchedule(undefined);
+    setError('');
+    setConfirm(false);
+    setPassword('');
+    setCancelled(false);
+    setRevision(value => value + 1);
+  }
+
+  async function changeSchedule(method: 'POST' | 'DELETE') {
+    if (busy || schedule === undefined || (method === 'POST' && (!confirm || !password))) return;
+    setBusy(true);
+    setCancelled(false);
+    setError('');
+    try {
+      const response = await fetch(endpoint, {
+        method, credentials: 'include',
+        ...(method === 'POST' && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) }),
+      });
+      if (method === 'POST' && response.status === 409) { reload(); return; }
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        setError(typeof data?.error === 'string' ? data.error : 'Couldn’t confirm the change. Check your deletion status.');
+        return;
+      }
+      const data = await response.json();
+      if (data?.ok !== true || (method === 'POST' && !validDate(data.scheduledDeletionAt))) throw Error();
+      setSchedule(method === 'POST' ? data.scheduledDeletionAt : null);
+      setCancelled(method === 'DELETE');
+      setConfirm(false);
+      setPassword('');
+    } catch {
+      setError('Couldn’t confirm the change. Check your deletion status before trying again.');
+    } finally { setBusy(false); }
+  }
+
+  return <section aria-label="Account deletion" className="rounded-2xl border bg-card p-4 space-y-3 text-sm">
+    {error && <div>
+      <p className="text-destructive" role="alert">{error}</p>
+      <button className="min-h-11 underline" type="button" onClick={reload}>Check deletion status</button>
+    </div>}
+    {schedule === undefined ? (!error && <p role="status">Checking deletion status…</p>) : schedule ? <>
+      <h3 className="flex items-center gap-2 font-medium"><AlertTriangle size={18} aria-hidden />Deletion scheduled</h3>
+      <p role="status">Your account is scheduled for permanent deletion after <time dateTime={schedule}>{new Date(schedule).toLocaleString()}</time>. You can cancel before then.</p>
+      <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void changeSchedule('DELETE')}>
+        {busy ? 'Cancelling…' : 'Cancel deletion'}
+      </Button>
+    </> : <>
+      {cancelled && <p role="status">Deletion cancelled. Your account will stay active.</p>}
+      <p>After 30 days your account will be permanently deleted. You can cancel here during that time.</p>
+      {confirm ? <form className="space-y-3" onSubmit={event => { event.preventDefault(); void changeSchedule('POST'); }}>
+        <Label htmlFor="delete-password">Current Spellful password</Label>
+        <Input id="delete-password" type="password" autoComplete="current-password" required disabled={busy}
+          value={password} onChange={event => setPassword(event.target.value)} />
+        <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-primary underline">Set or reset your password by email</Link>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" className="min-h-11" variant="destructive" disabled={!password || busy}>{busy ? 'Requesting…' : 'Confirm deletion'}</Button>
+          <Button type="button" className="min-h-11" variant="ghost" disabled={busy}
+            onClick={() => { setConfirm(false); setPassword(''); setError(''); }}>Cancel</Button>
+        </div>
+      </form> : <Button type="button" variant="outline" className="min-h-11 text-destructive"
+        onClick={() => { setConfirm(true); setCancelled(false); }}><Trash2 size={16} aria-hidden />Request account deletion</Button>}
+    </>}
+  </section>;
 }

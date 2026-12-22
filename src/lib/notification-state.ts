@@ -3,6 +3,9 @@ import type { QueryClient } from '@tanstack/react-query';
 export interface NotificationCounts {
   messages: number;
   requests: number;
+  groups?: number;
+  alertMessages?: number;
+  alertRequests?: number;
   community: number;
   newPosts: number;
   total: number;
@@ -21,9 +24,13 @@ interface ReadNotificationsInput {
   throughId?: number;
 }
 
+export function inboxTotal(counts: NotificationCounts): number {
+  return counts.messages + counts.requests + (counts.groups ?? 0);
+}
+
 /** New feed posts have their own feed banner; they are not unread alerts. */
 export function unreadNotificationTotal(counts: NotificationCounts): number {
-  return counts.messages + counts.requests + counts.community;
+  return inboxTotal(counts) + counts.community;
 }
 
 /** Update every notification surface only after the server confirms the save.

@@ -3,7 +3,8 @@ import { reactionByUrl } from '@/lib/reaction-gifs';
 import { CANDLELIGHT_GIF, commentGifUrl } from '@/lib/spark-comments';
 
 export function ReplyGif({ url, className = 'spark-comment-gif' }: { url: string; className?: string }) {
-  const [playing, setPlaying] = useState(() => typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Start paused for both SSR and hydration. Read the viewer's motion preference on mount.
+  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     const pref = window.matchMedia('(prefers-reduced-motion: reduce)');
     const changed = () => setPlaying(!pref.matches);

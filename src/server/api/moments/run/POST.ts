@@ -18,7 +18,7 @@ export default async function handler(req: Request, res: Response) {
     const { runMomentsScheduler } = await import('../../../lib/moments-scheduler.js');
     const result = await runMomentsScheduler();
     return res.status(result.errors ? 503 : 200).json({ ok: !result.errors, ...result });
-  } catch (err) {
+  } catch {
     return res.status(500).json({ error: 'Scheduler run failed', detail: 'Check scheduler status and server logs.' });
   }
 }

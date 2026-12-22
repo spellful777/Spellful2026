@@ -224,6 +224,7 @@ export default function Footer() {
         <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
           {[
             { label: 'Explore', href: '/spells' },
+            { label: 'Free guides', href: '/seo-guides' },
             { label: 'Community', href: COMMUNITY_FEED },
             { label: 'My Grimoire', href: grimDest },
           ].map((l) => (

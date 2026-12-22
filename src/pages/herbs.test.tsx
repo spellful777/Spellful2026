@@ -1,6 +1,7 @@
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router';
 import HerbsPage from './herbs';
 
 const herb = { id: 1, name: 'Rosemary', category: 'Herb', spellTypes: 'protection' };
@@ -17,7 +18,7 @@ function openGuide() {
     return Response.json({ results, total: results.length, categories: ['Herb'] });
   });
   vi.stubGlobal('fetch', request);
-  render(<HelmetProvider><HerbsPage /></HelmetProvider>);
+  render(<HelmetProvider><MemoryRouter><HerbsPage /></MemoryRouter></HelmetProvider>);
   return request;
 }
 

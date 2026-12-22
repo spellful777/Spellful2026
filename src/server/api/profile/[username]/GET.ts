@@ -1,3 +1,5 @@
+import { readDmSettings } from '@/server/lib/dm-settings.js';
+import { accountPermission } from '@/server/lib/dm-permissions.js';
 import { authorOfficial } from '@/server/lib/official-author.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { STARTER_AVATAR } from '@/lib/default-avatars';
@@ -202,7 +204,8 @@ export default async function handler(req: Request<{ username: string }>, res: R
         eq(communityPosts.type, 'spark'), eq(communityPosts.isHidden, false), visibleActivity)).limit(1);
       if (!spark || !access.allows(spark.audience)) featuredAbout = null;
     }
-    const { shareFollowing: _shareFollowing, platformRole: _platformRole, deletionRequestedAt: _deletionRequestedAt, invitePermission, messagePermission, ...publicProfile } = profile;
+    const dmSettings = isOwn ? await readDmSettings(profile.id) : null;
+    const { shareFollowing: _shareFollowing, platformRole: _platformRole, deletionRequestedAt: _deletionRequestedAt, invitePermission, messagePermission: _messagePermission, ...publicProfile } = profile;
     const latestPosts = await db.select({
       id: communityPosts.id, title: communityPosts.title, createdAt: communityPosts.createdAt,
     }).from(communityPosts).where(and(
@@ -213,7 +216,8 @@ export default async function handler(req: Request<{ username: string }>, res: R
       latestPosts,
       profile: {
         ...publicProfile, featuredAbout,
-        ...(isOwn ? { invitePermission, messagePermission } : {}),
+        ...(isOwn && dmSettings ? { invitePermission, messagePermission: accountPermission(dmSettings.whoCanMessage),
+          hideOnlineStatus: dmSettings.presenceVisibility === 'nobody' } : {}),
         interestTags: !isOwn && profile.profileSections?.some(section => section.id === 'interests' && !section.enabled) ? null : profile.interestTags,
         bio: access.allows(profile.bioVisibility) ? profile.bio : null,
         location: access.allows(profile.locationVisibility) ? profile.location : null,

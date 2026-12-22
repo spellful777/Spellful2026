@@ -80,7 +80,7 @@ export default function MoonEventPage() {
   const pageUrl = `${siteUrl}/moon/${type}/${year}/${monthStr}`;
   const description = isFullMoon && enrichedMoon
     ? `The ${enrichedMoon.name} — ${monthLabel} ${year} Full Moon in ${enrichedMoon.sign}. ${enrichedMoon.theme}`
-    : `${monthLabel} ${year} ${typeLabel} date, time, and spiritual significance. Accurate astronomical data verified against NASA.`;
+    : `${monthLabel} ${year} ${typeLabel} date, time, and spiritual significance. Explore Spellful’s astronomical calculations and lunar phase guidance.`;
 
   const moonPhaseAtEvent = eventData && 'date' in eventData
     ? getMoonPhase(eventData.date)
@@ -99,8 +99,7 @@ export default function MoonEventPage() {
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
         { '@type': 'ListItem', position: 2, name: 'Moon Calendar', item: `${siteUrl}/moon-calendar` },
-        { '@type': 'ListItem', position: 3, name: `${year} ${typeLabel}s`, item: `${siteUrl}/moon/${type}/${year}` },
-        { '@type': 'ListItem', position: 4, name: `${monthLabel} ${year}`, item: pageUrl },
+        { '@type': 'ListItem', position: 3, name: `${monthLabel} ${year} ${typeLabel}`, item: pageUrl },
       ],
     },
   };
