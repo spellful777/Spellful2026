@@ -5,6 +5,7 @@ import { selectRows } from '@/server/db/select-rows';
  *
  * Query params:
  *   days=7|30|90  (default 30)
+ *   growth=1 includes aggregate community participation on the full dashboard
  *
  * Returns real data from:
  *   moments_email_sends   — send log
@@ -16,6 +17,82 @@ import { db } from '@/server/db/client.js';
 import { sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { hasRole } from '@/server/lib/require-role.js';
+import { SPELLFUL_TEAM_ID } from '@/lib/team-identity';
+import { OWL_ID } from '@/lib/owl-identity';
+import { MARKETING_CATEGORIES } from '@/server/api/email-preferences/GET.js';
+
+interface GrowthRow {
+  metric: 'weekly' | 'signup' | 'campaign';
+  occasion: string;
+  engaged: number;
+  eligible: number | null;
+  prior_week: number | null;
+}
+
+// Only the full tab requests this query. No opens, link identifiers, message
+// content or per-member results. Follow counts reflect relationships still held.
+async function communityGrowth(days: number) {
+  const cohortDays = Math.min(days, 90);
+  const lookback = cohortDays + 7;
+  const activityDays = Math.max(14, lookback);
+  const [rows] = await db.execute(sql`
+    WITH real_members AS (
+      SELECT id, created_at FROM \`user\`
+      WHERE deletion_requested_at IS NULL AND is_internal_qa = FALSE
+        AND COALESCE(platform_role, 'member') = 'member'
+        AND COALESCE(account_type, '') <> 'official'
+        AND id NOT IN (${SPELLFUL_TEAM_ID}, ${OWL_ID})
+    ), activity AS (
+      SELECT p.user_id, p.created_at FROM community_posts p
+      WHERE p.created_at >= NOW() - INTERVAL ${activityDays} DAY
+        AND p.is_hidden = FALSE
+      UNION ALL
+      SELECT r.user_id, r.created_at FROM community_replies r
+      JOIN community_posts p ON p.id = r.post_id AND p.is_hidden = FALSE
+      WHERE r.created_at >= NOW() - INTERVAL ${activityDays} DAY
+        AND r.is_hidden = FALSE
+      UNION ALL
+      SELECT f.follower_id, f.created_at FROM user_follows f
+      WHERE f.created_at >= NOW() - INTERVAL ${activityDays} DAY
+        AND f.following_id NOT IN (f.follower_id, ${SPELLFUL_TEAM_ID}, ${OWL_ID})
+    ), cohorts AS (
+      SELECT 'signup' AS metric, '' AS occasion, id AS member_id, created_at AS started_at
+      FROM real_members
+      WHERE created_at >= NOW() - INTERVAL ${lookback} DAY AND created_at < NOW() - INTERVAL 7 DAY
+      UNION ALL
+      SELECT 'campaign', s.occasion, s.user_id, MAX(s.sent_at)
+      FROM moments_email_sends s JOIN real_members m ON m.id = s.user_id
+      WHERE s.status = 'sent' AND s.sent_at >= NOW() - INTERVAL ${lookback} DAY
+        AND s.sent_at < NOW() - INTERVAL 7 DAY
+      GROUP BY s.occasion, s.user_id
+    )
+    SELECT 'weekly' AS metric, '' AS occasion, NULL AS eligible,
+      COUNT(DISTINCT CASE WHEN a.created_at >= NOW() - INTERVAL 7 DAY THEN a.user_id END) AS engaged,
+      COUNT(DISTINCT CASE WHEN a.created_at < NOW() - INTERVAL 7 DAY THEN a.user_id END) AS prior_week
+    FROM activity a JOIN real_members m ON m.id = a.user_id
+    WHERE a.created_at >= NOW() - INTERVAL 14 DAY AND a.created_at < NOW()
+    UNION ALL
+    SELECT c.metric, c.occasion, COUNT(DISTINCT c.member_id), COUNT(DISTINCT a.user_id), NULL
+    FROM cohorts c LEFT JOIN activity a
+      ON a.user_id = c.member_id AND a.created_at >= c.started_at AND a.created_at < c.started_at + INTERVAL 7 DAY
+    GROUP BY c.metric, c.occasion
+    HAVING COUNT(DISTINCT c.member_id) >= 5
+    ORDER BY metric DESC, occasion
+  `);
+  const results = selectRows<GrowthRow>(rows);
+  const weekly = results.find(row => row.metric === 'weekly');
+  if (!weekly) return null;
+  return {
+    cohortDays,
+    weeklyEngaged: Number(weekly.engaged),
+    previousWeek: Number(weekly.prior_week),
+    cohorts: results.filter(row => row.metric !== 'weekly').map(row => ({
+      occasion: row.metric === 'signup' ? null : row.occasion,
+      eligible: Number(row.eligible),
+      engaged: Number(row.engaged),
+    })),
+  };
+}
 
 interface SchedulerRow {
   paused: number;
@@ -85,6 +162,7 @@ export default async function handler(req: Request, res: Response) {
   }
 
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
+  res.setHeader('Cache-Control', 'private, no-store');
 
   const days = Math.min(Math.max(parseInt((req.query.days as string) ?? '30', 10) || 30, 1), 365);
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
@@ -99,6 +177,7 @@ export default async function handler(req: Request, res: Response) {
       consentRows,
       consentTotalRows,
       variantRows,
+      growth,
     ] = await Promise.all([
       // Scheduler state
       db.execute(sql`
@@ -119,7 +198,7 @@ export default async function handler(req: Request, res: Response) {
           SUM(status = 'sent')                            AS sent,
           SUM(status = 'failed')                          AS failed,
           SUM(status = 'skipped')                         AS skipped,
-          COUNT(DISTINCT user_id)                         AS unique_recipients
+          COUNT(DISTINCT CASE WHEN status = 'sent' THEN user_id END) AS unique_recipients
         FROM moments_email_sends
         WHERE scheduled_for >= ${sinceIso}
       `),
@@ -132,7 +211,7 @@ export default async function handler(req: Request, res: Response) {
           SUM(status = 'sent')        AS sent,
           SUM(status = 'failed')      AS failed,
           SUM(status = 'skipped')     AS skipped,
-          COUNT(DISTINCT user_id)     AS unique_recipients,
+          COUNT(DISTINCT CASE WHEN status = 'sent' THEN user_id END) AS unique_recipients,
           SUM(included_plus_cta = 1)  AS plus_cta_count
         FROM moments_email_sends
         WHERE scheduled_for >= ${sinceIso}
@@ -168,11 +247,11 @@ export default async function handler(req: Request, res: Response) {
       db.execute(sql`
         SELECT
           COUNT(DISTINCT user_id)                                         AS total_with_any_consent,
-          COUNT(DISTINCT CASE WHEN all_in = 5 THEN user_id END)          AS total_all_opted_in
+          COUNT(DISTINCT CASE WHEN all_in = ${MARKETING_CATEGORIES.length} THEN user_id END) AS total_all_opted_in
         FROM (
           SELECT user_id, SUM(consented = 1) AS all_in
           FROM marketing_consent
-          WHERE category IN ('birthday','moon_seasonal','community','discovery','plus_offers')
+          WHERE category IN (${sql.join(MARKETING_CATEGORIES.map(c => sql`${c.id}`), sql`, `)})
           GROUP BY user_id
         ) sub
       `),
@@ -186,6 +265,10 @@ export default async function handler(req: Request, res: Response) {
         GROUP BY occasion, template_variant
         ORDER BY occasion, template_variant
       `),
+      req.query.growth === '1' ? communityGrowth(days).catch(() => {
+        console.error('[email-marketing analytics] community growth unavailable');
+        return null;
+      }) : undefined,
     ]);
 
     const scheduler = (selectRows<SchedulerRow>(schedulerRows[0]))[0] ?? null;
@@ -203,6 +286,7 @@ export default async function handler(req: Request, res: Response) {
     return res.json({
       days,
       since: sinceIso,
+      growth,
       scheduler: scheduler ? {
         paused: Boolean(scheduler.paused),
         lastRunAt: scheduler.last_run_at,
@@ -246,11 +330,10 @@ export default async function handler(req: Request, res: Response) {
         failed: Number(d.failed),
       })),
       consent: {
-        categories: consent.map(c => ({
-          category: c.category,
-          optedIn: Number(c.opted_in),
-          optedOut: Number(c.opted_out),
-        })),
+        categories: MARKETING_CATEGORIES.map(({ id }) => {
+          const c = consent.find(row => row.category === id);
+          return { category: id, optedIn: Number(c?.opted_in ?? 0), optedOut: Number(c?.opted_out ?? 0) };
+        }),
         totalWithAnyConsent: Number(consentTotal.total_with_any_consent),
         totalAllOptedIn: Number(consentTotal.total_all_opted_in),
       },

@@ -164,6 +164,7 @@ function divider(): string {
 function bodyToPlainText(html: string): string {
   const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
   return html
+    .replace(/ &rarr;<\/a>/g, '</a>')
     .replace(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (_, href, label) => label.trim() + ': ' + href)
     .replace(/<\/(?:h1|p|table)>/g, '\n\n')
     .replace(/<hr\b[^>]*>/g, '\n\n')
@@ -250,113 +251,136 @@ export function buildBirthdayEmail(opts: {
   };
 }
 
+// ─── Shared rendering ─────────────────────────────────────────────────────────
+
+function renderMoment(
+  message: { subject: string; preheader: string; bodyHtml: string },
+  token: string,
+  plusCtaHtml = '',
+): MomentsEmailResult {
+  const prefs = preferencesUrl(token);
+  const unsub = unsubscribeUrl(token);
+  const plusText = plusCtaHtml ? '\n\n' + bodyToPlainText(plusCtaHtml) : '';
+  return {
+    subject: message.subject,
+    html: emailShell({ ...message, plusCtaHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
+    text: bodyToPlainText(message.bodyHtml) + `\n\n${SIGNATURE}${plusText}\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
+  };
+}
+
 // ─── New Moon Templates ───────────────────────────────────────────────────────
 
-export function buildNewMoonEmail(opts: {
+interface MoonEmailOptions {
   name: string;
-  moonName: string; // e.g. "New Moon in Scorpio"
-  variant: 'a' | 'b';
+  moonName: string;
+  variant: 'a' | 'b' | 'c';
   token: string;
   isPlus: boolean;
   plusCtaConsented: boolean;
-}): MomentsEmailResult {
+}
+
+
+export function buildNewMoonEmail(opts: MoonEmailOptions): MomentsEmailResult {
   const { name, moonName, variant, token, isPlus, plusCtaConsented } = opts;
   const firstName = memberFirstName(name);
-  const unsub = unsubscribeUrl(token);
-  const prefs = preferencesUrl(token);
-  const showPlusCta = !isPlus && plusCtaConsented;
-
   const variants = {
     a: {
-      subject: `${moonName} — a portal for new beginnings`,
-      preheader: `The new moon opens a window for intention and renewal.`,
+      subject: `${moonName} • What would you like to begin?`,
+      preheader: 'Try a new moon ritual with one intention and a few quiet minutes.',
       bodyHtml: h1(moonName) +
-        p(`The new moon invites reflection, ${firstName} — a sacred pause between cycles. In the darkness before the light returns, there is extraordinary power for planting seeds of intention.`) +
-        p(`This is the moment to write your wishes, set your intentions, and call in what you want to grow over the coming lunar cycle.`) +
-        divider() +
-        p(`Light a black or white candle, find a quiet moment, and let the new moon hold your dreams.`) +
-        goldButton('Explore Moon Rituals', `${BASE_URL}/moon-ritual`),
+        p(`Take a breath, ${firstName}. How would you finish the sentence “This moon, I want to make room for…”?`) +
+        p('Choose New Moon in the ritual planner and pick the intention closest to your answer. Try just the first step if that’s all you have time for.') +
+        goldButton('Open the Moon Ritual Planner', `${BASE_URL}/moon-ritual`),
     },
     b: {
-      subject: `New moon: set your intentions, ${firstName}`,
-      preheader: `A fresh lunar cycle begins. What will you call in?`,
-      bodyHtml: h1(`New Moon Intentions`) +
-        p(`${firstName}, the new moon is here — the most potent time in the lunar cycle for manifestation and new beginnings.`) +
-        p(`Take a few minutes to journal your intentions. What do you want to invite into your life? What are you ready to begin?`) +
-        goldButton('Open Your Grimoire', `${BASE_URL}/grimoire`),
+      subject: 'A new moon note to your future self',
+      preheader: `Write one line under the ${moonName} and revisit it at the full moon.`,
+      bodyHtml: h1(moonName) +
+        p(`${firstName}, what would you love to have tried by the next full moon? Write a note to yourself in your Grimoire.`) +
+        p('It can be as small as “I’ll learn the name of the tree outside my window.” Come back to the note at the full moon and see what you noticed.') +
+        goldButton('Open your Grimoire', `${BASE_URL}/grimoire`),
+    },
+    c: {
+      subject: 'One tarot card for the new moon',
+      preheader: `A question for the ${moonName}. What’s my first step?`,
+      bodyHtml: h1(moonName) +
+        p(`${firstName}, think of something you’d like to begin. Draw one card and ask, “What’s a first step I could take today?”`) +
+        p('Look for movement in the picture. Is someone setting off, reaching out or sitting still? Let that detail suggest one small thing to try.') +
+        goldButton('Open tarot', `${BASE_URL}/tarot`),
     },
   };
-
-  const v = variants[variant];
-  const plusHtml = showPlusCta ? plusCtaBlock(firstName) : '';
-  const plusText = showPlusCta ? `\n\n---\nDiscover Spellful Plus: ${BASE_URL}/plus` : '';
-
-  return {
-    subject: v.subject,
-    html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
-  };
+  return renderMoment(variants[variant], token, !isPlus && plusCtaConsented ? plusCtaBlock(firstName) : '');
 }
 
 // ─── Full Moon Templates ──────────────────────────────────────────────────────
 
-export function buildFullMoonEmail(opts: {
-  name: string;
-  moonName: string;
-  variant: 'a' | 'b';
-  token: string;
-  isPlus: boolean;
-  plusCtaConsented: boolean;
-}): MomentsEmailResult {
+export function buildFullMoonEmail(opts: MoonEmailOptions): MomentsEmailResult {
   const { name, moonName, variant, token, isPlus, plusCtaConsented } = opts;
   const firstName = memberFirstName(name);
-  const unsub = unsubscribeUrl(token);
-  const prefs = preferencesUrl(token);
-  const showPlusCta = !isPlus && plusCtaConsented;
-
   const variants = {
     a: {
-      subject: `${moonName} — release, illuminate, celebrate`,
-      preheader: `The full moon is here. What are you ready to let go of?`,
+      subject: `${moonName} • What can you put down?`,
+      preheader: 'A simple release ritual you can do with empty hands.',
       bodyHtml: h1(moonName) +
-        p(`The full moon invites reflection, ${firstName}. This is the peak of the lunar cycle — a time of culmination, revelation, and release.`) +
-        p(`What has been building since the new moon? What are you ready to release? The full moon holds space for both celebration and letting go.`) +
-        divider() +
-        p(`Try a simple release ritual: write what you wish to release on paper, then safely burn or bury it under the moonlight.`) +
-        goldButton('Explore Full Moon Rituals', `${BASE_URL}/moon-ritual`),
+        p(`${firstName}, hold your hands together and name one thing you’re ready to put down for tonight. A worry, perhaps, or a task that can wait.`) +
+        p('Slowly open your hands as you breathe out. If you’d like a longer ritual, choose Full Moon in the planner.') +
+        goldButton('Open the Moon Ritual Planner', `${BASE_URL}/moon-ritual`),
     },
     b: {
-      subject: `Full moon energy is here, ${firstName}`,
-      preheader: `Charge your crystals, pull a card, and bask in the moonlight.`,
-      bodyHtml: h1(`Full Moon Reflections`) +
-        p(`${firstName}, the full moon is at its peak. This is the most powerful time for divination, charging your tools, and releasing what no longer serves you.`) +
-        p(`Pull a tarot card and ask: what is the full moon illuminating for me right now?`) +
-        goldButton('Open Tarot', `${BASE_URL}/tarot`),
+      subject: 'What’s changed since the new moon?',
+      preheader: `Mark the ${moonName} with a small win worth remembering.`,
+      bodyHtml: h1(moonName) +
+        p(`${firstName}, think back over the last couple of weeks. Was there a moment when something you’ve been practicing came a little more easily?`) +
+        p('Give that moment a line in your Grimoire. Try starting with “I surprised myself when…”') +
+        goldButton('Open your Grimoire', `${BASE_URL}/grimoire`),
+    },
+    c: {
+      subject: 'A full moon tarot reading in one card',
+      preheader: `Look beyond the center of the card for the ${moonName}.`,
+      bodyHtml: h1(moonName) +
+        p(`${firstName}, draw a card and ask yourself, “What have I been overlooking?”`) +
+        p('Let your eyes wander to the edges of the card. Pick a detail you might usually miss. What does it remind you of in your own life?') +
+        goldButton('Open tarot', `${BASE_URL}/tarot`),
     },
   };
-
-  const v = variants[variant];
-  const plusHtml = showPlusCta ? plusCtaBlock(firstName) : '';
-  const plusText = showPlusCta ? `\n\n---\nDiscover Spellful Plus: ${BASE_URL}/plus` : '';
-
-  return {
-    subject: v.subject,
-    html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
-  };
+  return renderMoment(variants[variant], token, !isPlus && plusCtaConsented ? plusCtaBlock(firstName) : '');
 }
 
 // ─── Sabbat / Seasonal Templates ─────────────────────────────────────────────
 
-const SABBAT_COPY: Record<string, { greeting: string; body1: string; body2: string; cta: string; ctaUrl: string }> = {
-  Imbolc:     { greeting: 'Blessed Imbolc', body1: 'The first breath of spring stirs beneath the frozen earth. Imbolc marks the midpoint between winter solstice and spring equinox — a time of purification, hope, and the return of light.', body2: 'Light a white candle tonight and set intentions for what you wish to grow in the coming season.', cta: 'Explore Imbolc Rituals', ctaUrl: `${BASE_URL}/community` },
-  Ostara:     { greeting: 'Blessed Ostara', body1: 'The spring equinox arrives, bringing perfect balance between light and dark. Ostara is a time of renewal, fertility, and fresh beginnings — the world awakens.', body2: 'Plant seeds — literal or metaphorical — for what you wish to cultivate this spring.', cta: 'Explore Spring Rituals', ctaUrl: `${BASE_URL}/community` },
-  Beltane:    { greeting: 'Blessed Beltane', body1: 'The fires of Beltane burn bright. This is the height of spring — a celebration of life, abundance, and the sacred union of earth and sky.', body2: 'Dance around a fire, weave flowers into your hair, and celebrate the wild, joyful magic of being alive.', cta: 'Join the Coven', ctaUrl: `${BASE_URL}/community` },
-  Litha:      { greeting: 'Blessed Litha', body1: 'The summer solstice arrives — the longest day of the year. The sun is at its peak, and the world is bathed in golden light.', body2: 'Gather herbs at dawn, charge your crystals in the sunlight, and celebrate the fullness of the season.', cta: 'Explore Litha Rituals', ctaUrl: `${BASE_URL}/community` },
-  Lughnasadh: { greeting: 'Blessed Lughnasadh', body1: 'The first harvest is here. Lughnasadh calls us to give thanks for the abundance in our lives and to begin the turn toward autumn.', body2: 'Bake bread, share a meal, and reflect on what you have harvested — in your garden, your craft, and your life.', cta: 'Explore Harvest Rituals', ctaUrl: `${BASE_URL}/community` },
-  Mabon:      { greeting: 'Blessed Mabon', body1: 'The autumn equinox brings balance once more. Mabon is the second harvest — a time of gratitude, reflection, and preparation for the dark half of the year.', body2: 'Take stock of what you have gathered this year. What are you grateful for? What are you ready to release?', cta: 'Explore Mabon Rituals', ctaUrl: `${BASE_URL}/community` },
-  Samhain:    { greeting: 'Blessed Samhain', body1: 'The veil between worlds grows thin. Samhain — the witch\'s new year — is the most sacred night on the Wheel of the Year.', body2: 'Honor your ancestors, release what no longer serves you, and step into the new year with intention and power.', cta: 'Explore Samhain Rituals', ctaUrl: `${BASE_URL}/community` },
-  Yule:       { greeting: 'Blessed Yule', body1: 'The winter solstice arrives — the longest night of the year. In the darkness, we celebrate the rebirth of the sun and the return of light.', body2: 'Light candles, gather with loved ones, and honor the quiet magic of the darkest night.', cta: 'Explore Yule Rituals', ctaUrl: `${BASE_URL}/community` },
+const SABBAT_COPY: Record<string, { question: string; prompt: string }> = {
+  Imbolc: {
+    question: 'What’s beginning to stir?',
+    prompt: 'Look for a small sign of change. It might be a green shoot in a pot or an idea you’ve started thinking about again.',
+  },
+  Ostara: {
+    question: 'What needs a little more room?',
+    prompt: 'Think of two things competing for your attention. Name one small way to bring them back into balance.',
+  },
+  Beltane: {
+    question: 'What brings a spark of joy?',
+    prompt: 'Imagine putting together a Beltane playlist. Pick the first song and remember where you were when you first heard it.',
+  },
+  Litha: {
+    question: 'Where does the light fall?',
+    prompt: 'Picture your favorite place at its brightest. What color would you borrow from that moment for your altar?',
+  },
+  Lughnasadh: {
+    question: 'What have you grown?',
+    prompt: 'Think of a skill you’ve been tending, even for a few minutes at a time. What can you do now that once felt out of reach?',
+  },
+  Mabon: {
+    question: 'What can you set aside?',
+    prompt: 'Imagine sorting a basket at harvest. Choose one habit to carry into the next season and one you can leave behind.',
+  },
+  Samhain: {
+    question: 'Whose words do you carry?',
+    prompt: 'Remember a saying, a recipe or a small kindness someone passed on to you. How might you keep it alive?',
+  },
+  Yule: {
+    question: 'What makes a place feel warm?',
+    prompt: 'Think of a familiar light, a favorite mug or a voice you love. Choose one detail to weave into a Yule blessing.',
+  },
 };
 
 export function buildSabbatEmail(opts: {
@@ -370,46 +394,22 @@ export function buildSabbatEmail(opts: {
 }): MomentsEmailResult {
   const { name, sabbatName, variant, token, isPlus, plusCtaConsented } = opts;
   const firstName = memberFirstName(name);
-  const unsub = unsubscribeUrl(token);
-  const prefs = preferencesUrl(token);
-  const showPlusCta = !isPlus && plusCtaConsented;
-  const copy = SABBAT_COPY[sabbatName] ?? {
-    greeting: `Blessed ${sabbatName}`,
-    body1: opts.sabbatDescription,
-    body2: 'May this sacred day bring you magic, connection, and wonder.',
-    cta: 'Join the Coven',
-    ctaUrl: `${BASE_URL}/community`,
+  const { question, prompt } = SABBAT_COPY[sabbatName] ?? {
+    question: 'What will you remember about today?',
+    prompt: opts.sabbatDescription,
   };
-
-  const variants = {
-    a: {
-      subject: `${copy.greeting}, ${firstName} — the Wheel turns`,
-      preheader: opts.sabbatDescription,
-      bodyHtml: h1(copy.greeting) +
-        p(`${firstName}, ${copy.body1}`) +
-        divider() +
-        p(copy.body2) +
-        goldButton(copy.cta, copy.ctaUrl),
-    },
-    b: {
-      subject: `The Wheel turns — ${sabbatName} is here`,
-      preheader: `A sacred moment on the Wheel of the Year.`,
-      bodyHtml: h1(`${sabbatName} Blessings`) +
-        p(`${firstName}, today the Wheel of the Year turns to ${sabbatName}. ${copy.body1}`) +
-        p(copy.body2) +
-        goldButton('Explore the Wheel of the Year', `${BASE_URL}/resources`),
-    },
-  };
-
-  const v = variants[variant];
-  const plusHtml = showPlusCta ? plusCtaBlock(firstName) : '';
-  const plusText = showPlusCta ? `\n\n---\nDiscover Spellful Plus: ${BASE_URL}/plus` : '';
-
-  return {
-    subject: v.subject,
-    html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
-  };
+  const journal = variant === 'a';
+  return renderMoment({
+    subject: journal ? `${sabbatName} • ${question}` : `A one-card reading for ${sabbatName}`,
+    preheader: journal ? `A Grimoire prompt for ${sabbatName} from The High Coven.` : question,
+    bodyHtml: h1(`Blessed ${sabbatName}, ${firstName}`) +
+      p(question) + p(prompt) +
+      (journal
+        ? p('Keep a line or two in your Grimoire to revisit when the Wheel turns back to this day.') +
+          goldButton('Open your Grimoire', `${BASE_URL}/grimoire`)
+        : p('Hold that thought as you draw a single tarot card. What does the picture add to your answer?') +
+          goldButton('Open tarot', `${BASE_URL}/tarot`)),
+  }, token, !isPlus && plusCtaConsented ? plusCtaBlock(firstName) : '');
 }
 
 // ─── Anniversary Templates ────────────────────────────────────────────────────
@@ -459,7 +459,14 @@ export function buildAnniversaryEmail(opts: {
   };
 }
 
-// ─── Early member journey (optional feature tips) ──────────────────────
+// Keep the copyable public address separate from personal links and tracked buttons.
+function shareCommunityHtml(): string {
+  return divider() +
+    p('Know a friend who’d feel at home here? Send them just this public link. Please don’t forward this email. It contains your personal settings links.') +
+    p('https://www.spellful.com/community');
+}
+
+// ─── Early member journey ─────────────────────────────────────────────────────
 
 export function buildOnboardingEmail(opts: {
   name: string;
@@ -467,30 +474,25 @@ export function buildOnboardingEmail(opts: {
   stage: 'first_practice' | 'find_your_people';
 }): MomentsEmailResult {
   const firstName = memberFirstName(opts.name);
-  const unsub = unsubscribeUrl(opts.token);
-  const prefs = preferencesUrl(opts.token);
   const v = opts.stage === 'first_practice'
     ? {
-        subject: `A five-minute tarot ritual, ${firstName}`,
-        preheader: 'Begin with one card and one question. No experience needed.',
-        bodyHtml: h1('Make a little time for yourself') +
-          p(`${firstName}, your practice does not have to be elaborate. Choose a quiet moment, take a breath, and draw one card with the question: what deserves my attention today?`) +
-          p('Notice what comes to mind without judging it. You can explore the card meaning or save a reflection in your Grimoire whenever you wish. Your practice is yours.') +
-          goldButton('Draw a Tarot Card', `${BASE_URL}/tarot`),
+        subject: 'What deserves your attention today?',
+        preheader: 'Try a one-card tarot reading. You can start with the picture.',
+        bodyHtml: h1('One card, one question') +
+          p(`${firstName}, take a breath and ask, “What deserves my attention today?” Choose a one-card reading and draw your card.`) +
+          p('Before you read the meaning, notice where your eye lands. A color, a face, a tiny symbol. What does it bring to mind?') +
+          goldButton('Open tarot', `${BASE_URL}/tarot`),
       }
     : {
-        subject: `Find your place in the Coven, ${firstName}`,
-        preheader: 'Discover fellow practitioners, share ideas, or simply explore.',
-        bodyHtml: h1('Magic is yours to share, or keep') +
-          p(`${firstName}, Spellful is a space for curious beginners and experienced practitioners alike. You can explore the community without feeling pressured to introduce yourself.`) +
-          p('When you are ready, discover conversations, connect with people who inspire you, or share a question about your craft. Your private practices stay yours.') +
-          goldButton('Explore the Coven', `${BASE_URL}/community`),
+        subject: `Find your people on Spellful, ${firstName}`,
+        preheader: 'A first hello can be as simple as a question.',
+        bodyHtml: h1('A little hello goes a long way') +
+          p(`${firstName}, look for a post about something you love. Maybe it’s a new tarot deck or a tiny altar on a windowsill.`) +
+          p('Curious about how someone got started? Try asking, “What drew you to this practice?” You’re just as welcome to read quietly.') +
+          goldButton('Browse community posts', `${BASE_URL}/community`) +
+          shareCommunityHtml(),
       };
-  return {
-    subject: v.subject,
-    html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: '', unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
-  };
+  return renderMoment(v, opts.token);
 }
 
 // ─── Feature Discovery Templates ─────────────────────────────────────────────
@@ -504,54 +506,41 @@ export function buildDiscoveryEmail(opts: {
 }): MomentsEmailResult {
   const { name, variant, token, isPlus, plusCtaConsented } = opts;
   const firstName = memberFirstName(name);
-  const unsub = unsubscribeUrl(token);
-  const prefs = preferencesUrl(token);
-  const showPlusCta = !isPlus && plusCtaConsented;
-
   const variants = {
     a: {
-      subject: `A little magic for your Grimoire, ${firstName}`,
-      preheader: `A feature of Spellful you might love.`,
-      bodyHtml: h1(`Your Grimoire is waiting`) +
-        p(`${firstName}, did you know your Grimoire can hold spells, tarot readings, herbal notes, dream entries, and moon rituals — all in one private space?`) +
-        p(`Try starting with a simple reflection: save a card meaning, a ritual idea, or a note for your future self.`) +
-        goldButton('Open Your Grimoire', `${BASE_URL}/grimoire`),
+      subject: 'A Grimoire entry in three lines',
+      preheader: 'Give a small moment from your day a place to live.',
+      bodyHtml: h1('A page for today') +
+        p(`${firstName}, think of a moment that stayed with you today. Maybe a bird landed nearby or the same word turned up twice.`) +
+        p('In your Grimoire, start three lines with “I noticed…”, “I felt…” and “I wonder…”') +
+        goldButton('Open your Grimoire', `${BASE_URL}/grimoire`),
     },
     b: {
-      subject: `Plan your next moon ritual, ${firstName}`,
-      preheader: `Find your next new or full moon and choose a moment for your craft.`,
-      bodyHtml: h1(`The Moon Calendar`) +
-        p(`${firstName}, each month Spellful tracks new moons, full moons, and the turning of the Wheel of the Year — all in one place.`) +
-        p(`You can use the moon calendar to plan rituals, set intentions, and stay connected to the seasonal rhythms that matter to you.`) +
-        goldButton('Explore the Moon Calendar', `${BASE_URL}/moon-calendar`),
+      subject: 'When’s the next full moon?',
+      preheader: 'Find the date and plan a small ritual that fits your evening.',
+      bodyHtml: h1('Make a date with the moon') +
+        p(`${firstName}, find the next full moon on your Moon Calendar. Picture where you’ll be that evening.`) +
+        p('Choose one thing you can do there, even if the sky is cloudy. A cup of tea by a window counts.') +
+        goldButton('Check the Moon Calendar', `${BASE_URL}/moon-calendar`),
     },
     c: {
-      subject: `Learn something magical today, ${firstName}`,
-      preheader: 'Explore free lessons at your own pace.',
-      bodyHtml: h1('There is always something to discover') +
-        p(`${firstName}, if you have ever wondered where to begin with herbs, astrology, or tarot, Spellful Academy offers a place to explore.`) +
-        p('Pick one topic that interests you. Give yourself permission to learn slowly, ask questions, and make your practice your own.') +
-        goldButton('Explore the Academy', `${BASE_URL}/learn`),
+      subject: 'What have you always wanted to ask about tarot?',
+      preheader: 'Bring one question to a free lesson at Spellful Academy.',
+      bodyHtml: h1('Start with a question') +
+        p(`${firstName}, have you ever wondered what the suits mean or how to read cards together? Pick one question and explore a free tarot lesson at Spellful Academy.`) +
+        p('When you finish, try explaining one idea in your own words, as if you were teaching a friend.') +
+        goldButton('Browse Academy lessons', `${BASE_URL}/learn`),
     },
     d: {
-      subject: `Explore your birth chart, ${firstName}`,
-      preheader: 'Get to know your sun, moon and rising signs.',
-      bodyHtml: h1('Your inner universe') +
-        p(`${firstName}, a birth chart can offer a framework for reflection. Start with your sun, moon and rising signs and consider what each symbolizes for you.`) +
-        p('Explore the free chart at your own pace. There is no right or wrong way to connect with astrology.') +
-        goldButton('Explore Your Birth Chart', `${BASE_URL}/birth-chart`),
+      subject: 'What feels familiar in your birth chart?',
+      preheader: 'Begin with your sun sign and one memory.',
+      bodyHtml: h1('One sign at a time') +
+        p(`${firstName}, open your free birth chart and start with your sun sign. Pick one trait that catches your attention.`) +
+        p('When have you seen that side of yourself? If the description feels off, what words would you use instead?') +
+        goldButton('Explore your birth chart', `${BASE_URL}/birth-chart`),
     },
   };
-
-  const v = variants[variant];
-  const plusHtml = showPlusCta ? plusCtaBlock(firstName) : '';
-  const plusText = showPlusCta ? `\n\n---\nDiscover Spellful Plus: ${BASE_URL}/plus` : '';
-
-  return {
-    subject: v.subject,
-    html: emailShell({ subject: v.subject, preheader: v.preheader, bodyHtml: v.bodyHtml, plusCtaHtml: plusHtml, unsubscribeUrl: unsub, preferencesUrl: prefs }),
-    text: bodyToPlainText(v.bodyHtml) + `\n\n${SIGNATURE}` + plusText + `\n\n---\nEmail preferences: ${prefs}\nUnsubscribe: ${unsub}`,
-  };
+  return renderMoment(variants[variant], token, !isPlus && plusCtaConsented ? plusCtaBlock(firstName) : '');
 }
 
 // ─── Re-engagement Templates ──────────────────────────────────────────────────
@@ -599,6 +588,12 @@ export function buildReEngagementEmail(opts: {
   };
 }
 
+// ─── Community emails ─────────────────────────────────────────────────────────
+
+function forumUrl(slug: string): string {
+  return `${BASE_URL}/community/${encodeURIComponent(slug)}`;
+}
+
 export function buildCommunityInvitation(opts: {
   question: string;
   invitation: string;
@@ -607,23 +602,38 @@ export function buildCommunityInvitation(opts: {
   token: string;
 }): MomentsEmailResult {
   const { question, invitation, forum, horoscope, token } = opts;
-  const url = forum ? BASE_URL + '/community/' + encodeURIComponent(forum.slug) : BASE_URL + '/community?view=forums';
+  const url = forum ? forumUrl(forum.slug) : BASE_URL + '/community?view=forums';
   const label = forum ? 'Visit ' + forum.name : 'Explore the forums';
-  const note = horoscope ? 'From your ' + horoscope.sign + ' horoscope' : '';
-  const readingUrl = BASE_URL + '/horoscope';
-  const prefs = preferencesUrl(token);
-  const unsub = unsubscribeUrl(token);
-  return {
+  const reading = horoscope
+    ? divider() + p(`From your ${horoscope.sign} horoscope`) + p(horoscope.headline) +
+      `<a href="${BASE_URL}/horoscope" style="color:#D9B85C">Read your horoscope</a>`
+    : '';
+  return renderMoment({
     subject: question,
-    html: emailShell({
-      subject: question, preheader: 'A conversation starter for your Coven.',
-      bodyHtml: h1(question) + p(invitation) + goldButton(label, url)
-        + (horoscope ? divider() + p(note) + p(horoscope.headline)
-          + '<a href="' + readingUrl + '" style="color:#D9B85C">Read your horoscope</a>' : ''),
-      plusCtaHtml: '', preferencesUrl: prefs, unsubscribeUrl: unsub,
-    }),
-    text: [question, invitation, label + ' — ' + url,
-      ...(horoscope ? [note + '\n' + horoscope.headline, 'Read your horoscope — ' + readingUrl] : []),
-      SIGNATURE, 'Email preferences — ' + prefs, 'Unsubscribe — ' + unsub].join('\n\n'),
-  };
+    preheader: 'A question to bring to the forums, even if you’re just getting started.',
+    bodyHtml: h1(question) + p(invitation) +
+      p('Start a discussion with your answer, or simply see what others are talking about.') +
+      goldButton(label, url) + reading + shareCommunityHtml(),
+  }, token);
+}
+
+export function buildWeeklyDigestEmail(opts: {
+  topics: { name: string; slug: string; posts: number }[];
+  token: string;
+}): MomentsEmailResult {
+  const topics = opts.topics.filter(topic => topic.posts > 0).slice(0, 3);
+  const links = topics.map(({ name, slug, posts }) =>
+    `<p style="margin:0 0 16px;font:16px/1.65 Arial,sans-serif;color:#c8bfe8;">` +
+    `<a href="${forumUrl(slug)}" style="color:#D9B85C;text-decoration:underline;">${escapeHtml(name)}</a>` +
+    ` · ${posts} public ${posts === 1 ? 'post' : 'posts'}</p>`,
+  ).join('');
+  return renderMoment({
+    subject: 'This week in the Spellful Coven',
+    preheader: topics.map(({ name, posts }) => `${name} (${posts})`).join(' • ') || 'Pick a forum to explore.',
+    bodyHtml: h1('Your weekly Coven digest') +
+      (links
+        ? p('Here’s where members posted in the past seven days. Pick a forum that catches your eye and see where the conversation takes you.') + links
+        : p('Take a quiet moment to explore the forums.') + goldButton('Explore the forums', BASE_URL + '/community?view=forums')) +
+      shareCommunityHtml(),
+  }, opts.token);
 }

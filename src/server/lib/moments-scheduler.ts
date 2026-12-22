@@ -3,12 +3,13 @@ import type { RowDataPacket } from 'mysql2';
 import { db } from '@/server/db/client.js';
 import { communityCategories } from '@/server/db/schema.js';
 import { forumAllows } from './community-post-access.js';
-import { communityPrompt, horoscopeNote, respectsInvitationSpacing } from './community-invitation.js';
+import { communityPrompt, horoscopeNote } from './community-invitation.js';
 import { selectRows } from '@/server/db/select-rows';
 import { sendEmail } from '@/server/email.js';
 import { getEntitlement } from './plus-entitlement.js';
 import { createMomentsToken } from './moments-tokens.js';
-import { chooseOnboardingStage, maySendOnboarding } from './moments-campaign-policy.js';
+import { digestDay, nextMoonVariant, onboardingStages, selectCampaign, type SendRecord } from './moments-campaign-policy.js';
+import { loadDigestTopics } from './weekly-coven-digest.js';
 import { gatewayFailure } from './email-failure.js';
 import { retryWelcomeEmails } from './welcome-email.js';
 import {
@@ -17,7 +18,7 @@ import {
 } from './moments-calendar.js';
 import {
   buildAnniversaryEmail, buildBirthdayEmail, buildDiscoveryEmail, buildFullMoonEmail,
-  buildNewMoonEmail, buildCommunityInvitation, buildSabbatEmail, buildOnboardingEmail, type MomentsEmailResult,
+  buildNewMoonEmail, buildCommunityInvitation, buildSabbatEmail, buildOnboardingEmail, buildWeeklyDigestEmail, type MomentsEmailResult,
 } from './moments-templates.js';
 
 interface Member {
@@ -30,17 +31,15 @@ interface Member {
   timezone: string | null;
 }
 
-type TemplateOptions = { name: string; variant: 'a' | 'b'; token: string; isPlus: boolean; plusCtaConsented: boolean };
+type TemplateOptions = { name: string; variant: 'a' | 'b'; moonVariant: 'a' | 'b' | 'c'; token: string; isPlus: boolean; plusCtaConsented: boolean };
 interface Occasion {
   key: string;
   type: string;
   category: string;
-  variant?: 'a' | 'b' | 'c' | 'd';
-  render: (options: TemplateOptions) => MomentsEmailResult | Promise<MomentsEmailResult>;
+  variant?: string;
+  render: (options: TemplateOptions) => MomentsEmailResult | Promise<MomentsEmailResult | null>;
 }
-interface SendRecord { dedup_key: string; scheduled_for: string; occasion: string; status: string }
 const DAY = 86_400_000;
-const PERSONAL = new Set(['birthday', 'anniversary']);
 
 function localTime(now: Date, zone: string | null) {
   let format: Intl.DateTimeFormat;
@@ -54,7 +53,7 @@ function localTime(now: Date, zone: string | null) {
   return { date: parts.year + '-' + parts.month + '-' + parts.day, hour: Number(parts.hour) };
 }
 
-function occasionsFor(member: Member, date: string, now: Date): Occasion[] {
+function occasionsFor(member: Member, date: string, now: Date, getDigest: typeof loadDigestTopics): Occasion[] {
   const year = Number(date.slice(0, 4));
   const quarter = Math.ceil(Number(date.slice(5, 7)) / 3);
   const result: Occasion[] = [];
@@ -71,38 +70,22 @@ function occasionsFor(member: Member, date: string, now: Date): Occasion[] {
         render: opts => buildAnniversaryEmail({ ...opts, years }) });
     }
   }
-  const { sabbats, moonEvents } = getOccasionsForDate(date, member.timezone);
-  for (const sabbat of sabbats) {
-    result.push({ key: sabbatDedupKey(sabbat.name, year), type: 'sabbat', category: 'moon_seasonal',
-      render: opts => buildSabbatEmail({ ...opts, sabbatName: sabbat.name, sabbatDescription: sabbat.description }) });
-  }
-  for (const moon of moonEvents) {
-    result.push({ key: moonDedupKey(moon.type, moon.date), type: moon.type, category: 'moon_seasonal',
-      render: opts => (moon.type === 'new_moon' ? buildNewMoonEmail : buildFullMoonEmail)({ ...opts, moonName: moon.name }) });
-  }
   const daysSinceJoin = joined ? Math.floor((now.getTime() - joined.getTime()) / DAY) : 0;
-  const onboardingStage = chooseOnboardingStage(daysSinceJoin);
-  if (onboardingStage) {
+  for (const onboardingStage of onboardingStages(daysSinceJoin)) {
     result.push({ key: 'onboarding:' + onboardingStage,
       type: onboardingStage === 'first_practice' ? 'onboarding_practice' : 'onboarding_coven',
       category: 'discovery', variant: 'a',
       render: ({ name, token }) => buildOnboardingEmail({ name, token, stage: onboardingStage }) });
   }
   if (joined && daysSinceJoin > 35) {
-    const topics = ['a', 'b', 'c', 'd'] as const;
-    const start = topics.indexOf(variantFor(member.id, topics));
-    const variant = topics[(start + quarter - 1) % topics.length]!;
-    result.push({ key: discoveryDedupKey(year, quarter), type: 'discovery', category: 'discovery', variant,
-      render: opts => buildDiscoveryEmail({ ...opts, variant }) });
-  }
-  if (joined && daysSinceJoin > 35) {
     // Spread the quarterly invitations across the first four weeks using the original join date.
     const start = Date.UTC(year, (quarter - 1) * 3, 1);
     const offset = (joined.getUTCDate() - 1) % 28;
     if (Date.parse(date) >= start + offset * DAY) {
+      const prompt = communityPrompt(year, quarter);
       result.push({ key: reEngagementDedupKey(year, quarter), type: 'community_check_in', category: 'community',
+        variant: prompt.variant,
         render: async ({ token }) => {
-          const prompt = communityPrompt(year, quarter);
           const [forum] = await db.select({ name: communityCategories.name, slug: communityCategories.slug })
             .from(communityCategories).where(and(eq(communityCategories.slug, prompt.slug), forumAllows())).limit(1);
           const horoscope = prompt.includeHoroscope
@@ -111,6 +94,30 @@ function occasionsFor(member: Member, date: string, now: Date): Occasion[] {
         },
       });
     }
+  }
+  const { sabbats, moonEvents } = getOccasionsForDate(date, member.timezone);
+  for (const sabbat of sabbats) {
+    result.push({ key: sabbatDedupKey(sabbat.name, year), type: 'sabbat', category: 'moon_seasonal',
+      render: opts => buildSabbatEmail({ ...opts, sabbatName: sabbat.name, sabbatDescription: sabbat.description }) });
+  }
+  for (const moon of moonEvents) {
+    result.push({ key: moonDedupKey(moon.type, moon.date), type: moon.type, category: 'moon_seasonal',
+      render: opts => (moon.type === 'new_moon' ? buildNewMoonEmail : buildFullMoonEmail)({ ...opts, variant: opts.moonVariant, moonName: moon.name }) });
+  }
+  if (joined && daysSinceJoin > 35) {
+    const topics = ['a', 'b', 'c', 'd'] as const;
+    const start = topics.indexOf(variantFor(member.id, topics));
+    const variant = topics[(start + quarter - 1) % topics.length]!;
+    result.push({ key: discoveryDedupKey(year, quarter), type: 'discovery', category: 'discovery', variant,
+      render: opts => buildDiscoveryEmail({ ...opts, variant }) });
+  }
+  if (joined && digestDay(date, daysSinceJoin)) {
+    result.push({ key: 'weekly_digest:' + date, type: 'weekly_digest', category: 'weekly_digest', variant: 'a',
+      render: async ({ token }) => {
+        const topics = await getDigest(now);
+        return topics.length ? buildWeeklyDigestEmail({ topics, token }) : null;
+      },
+    });
   }
   return result;
 }
@@ -121,37 +128,24 @@ function variantFor<T extends string>(id: string, variants: readonly T[]): T {
   return variants[hash % variants.length]!;
 }
 
-async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
+async function sendDueMoment(member: Member, now: Date, getDigest: typeof loadDigestTopics): Promise<boolean> {
   const { date, hour } = localTime(now, member.timezone);
   if (hour < 9 || hour >= 20) return false;
-  const occasions = occasionsFor(member, date, now);
+  const occasions = occasionsFor(member, date, now, getDigest);
   if (!occasions.length) return false;
   const cutoff = new Date(Math.min(Date.parse(date) - 90 * DAY, Date.parse(date.slice(0, 4) + '-01-01')))
     .toISOString().slice(0, 10);
-  const [log] = await db.execute(sql`SELECT dedup_key, scheduled_for, occasion, status FROM moments_email_sends
+  const [log] = await db.execute(sql`SELECT dedup_key, scheduled_for, occasion, status, template_variant FROM moments_email_sends
     WHERE user_id = ${member.id} AND scheduled_for >= ${cutoff}
       AND (status IN ('sent','queued','sending','unconfirmed') OR
         (status = 'failed' AND (attempts >= 3 OR last_attempt_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE))))`);
   const history = selectRows<SendRecord>(log);
-  if (history.some(row => row.scheduled_for === date && row.status !== 'failed')) return false;
-  const month = date.slice(0, 7);
-  const promotions = history.filter(row => row.status !== 'failed' && row.scheduled_for.startsWith(month) && !PERSONAL.has(row.occasion)).length;
-
   // Read the member's current choices at dispatch, including withdrawals since this run began.
   const [prefs] = await db.execute(sql`SELECT mc.category FROM marketing_consent mc JOIN \`user\` u ON u.id = mc.user_id
     WHERE u.id = ${member.id} AND u.email = ${member.email} AND u.email_verified = 1
       AND u.deletion_requested_at IS NULL AND mc.consented = 1`);
   const consent = new Set(selectRows<{ category: string }>(prefs).map(row => row.category));
-  const recentlyMailed = history.some(row => row.status !== 'failed' &&
-    Date.parse(date) - Date.parse(row.scheduled_for) >= 0 &&
-    Date.parse(date) - Date.parse(row.scheduled_for) < 7 * DAY);
-  const occasion = occasions.find(item => consent.has(item.category) &&
-    (PERSONAL.has(item.type) || promotions < 2) && respectsInvitationSpacing(item.type, date, history) &&
-    (item.type !== 'discovery' || !recentlyMailed) &&
-    (!item.type.startsWith('onboarding_') || maySendOnboarding({
-      stage: item.type === 'onboarding_practice' ? 'first_practice' : 'find_your_people',
-      recentlyMailed, discoveryConsent: consent.has('discovery'), communityConsent: consent.has('community'),
-    })) && !history.some(row => row.dedup_key === item.key));
+  const occasion = selectCampaign(occasions, date, history, consent);
   if (!occasion) return false;
 
   const token = await createMomentsToken(member.id, 'unsubscribe');
@@ -163,10 +157,14 @@ async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
     catch { console.error(JSON.stringify({ event: 'moments.plus_lookup_failed' })); }
   }
   const variant = variantFor(member.id, ['a', 'b'] as const);
-  const templateVariant = occasion.variant ?? (occasion.type === 'birthday' ? variantFor(member.id, ['a', 'b', 'c'] as const) : variant);
+  const initial = variantFor(member.id, ['a', 'b', 'c'] as const);
+  const lunar = occasion.type === 'full_moon' || occasion.type === 'new_moon';
+  const moonVariant = lunar ? nextMoonVariant(occasion.type, history, initial) : initial;
+  const templateVariant = occasion.variant ?? (lunar || occasion.type === 'birthday' ? moonVariant : variant);
   const name = member.name?.replace(/[\r\n\t]+/g, ' ').trim() || 'friend';
-  const template = await occasion.render({ name, variant, token,
+  const template = await occasion.render({ name, variant, moonVariant, token,
     isPlus: !includeOffer, plusCtaConsented: includeOffer });
+  if (!template) return false;
 
   // Make the intent durable first. Only the worker that changes pending/failed to sending may dispatch.
   await db.execute(sql`INSERT INTO moments_email_sends
@@ -174,9 +172,14 @@ async function sendDueMoment(member: Member, now: Date): Promise<boolean> {
     VALUES (${member.id}, ${occasion.type}, ${occasion.key}, ${templateVariant}, ${date}, 'pending')
     ON DUPLICATE KEY UPDATE dedup_key = VALUES(dedup_key)`);
   const [claim] = await db.execute(sql`UPDATE moments_email_sends SET status = 'sending', error_message = NULL,
-    scheduled_for = ${date}, included_plus_cta = ${includeOffer}, attempts = attempts + 1, last_attempt_at = NOW()
+    scheduled_for = ${date}, template_variant = ${templateVariant}, included_plus_cta = ${includeOffer}, attempts = attempts + 1, last_attempt_at = NOW()
     WHERE user_id = ${member.id} AND dedup_key = ${occasion.key} AND status IN ('pending','failed') AND attempts < 3
       AND (last_attempt_at IS NULL OR last_attempt_at <= DATE_SUB(NOW(), INTERVAL 10 MINUTE))
+      AND EXISTS (SELECT 1 FROM \`user\` WHERE id = ${member.id} AND email = ${member.email}
+        AND email_verified = 1 AND deletion_requested_at IS NULL AND is_internal_qa = 0
+        AND COALESCE(platform_role, 'member') <> 'banned')
+      AND (${!includeOffer} OR EXISTS (SELECT 1 FROM marketing_consent
+        WHERE user_id = ${member.id} AND category = 'plus_offers' AND consented = 1))
       AND EXISTS (SELECT 1 FROM marketing_consent WHERE user_id = ${member.id}
         AND category = ${occasion.category} AND consented = 1)
       AND (${occasion.type !== 'onboarding_coven'} OR EXISTS (SELECT 1 FROM marketing_consent
@@ -225,10 +228,14 @@ export async function runMomentsScheduler(now = new Date()) {
         u.created_at AS joinedAt, u.sun_sign AS sunSign, p.timezone
         FROM \`user\` u LEFT JOIN dashboard_preferences p ON p.user_id = u.id
         WHERE u.email_verified = 1 AND u.deletion_requested_at IS NULL
+          AND u.is_internal_qa = 0 AND COALESCE(u.platform_role, 'member') <> 'banned'
           AND EXISTS (SELECT 1 FROM marketing_consent c WHERE c.user_id = u.id AND c.consented = 1)`);
+      // Fetch public forum totals at most once per tick and only for an eligible recipient.
+      let digest: ReturnType<typeof loadDigestTopics> | undefined;
+      const getDigest = (asOf: Date) => digest ??= loadDigestTopics(asOf);
       for (const member of selectRows<Member>(rows)) {
         try {
-          if (await sendDueMoment(member, now)) outcome.sent++;
+          if (await sendDueMoment(member, now, getDigest)) outcome.sent++;
           else outcome.skipped++;
         } catch (err) {
           outcome.errors++;
