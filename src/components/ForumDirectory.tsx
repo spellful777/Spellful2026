@@ -40,15 +40,19 @@ export function ForumDirectory({viewer}: {viewer?: string}) {
     <Link to={'/community/' + f.slug}><strong>{f.name}</strong><p>{f.description}</p><small>{f.postCount} posts</small></Link>
     <JoinForum forum={f} viewer={viewer} changed={joined => setForums(old => old.map(item => item.id === f.id ? {...item, joined} : item))} />
   </article>;
-  const joined = forums.filter(f => f.joined);
-  const matches = forums.filter(f => !f.joined && (f.name + ' ' + f.description).toLowerCase().includes(search.trim().toLowerCase()));
+  const query = search.trim().toLowerCase();
+  const visible = forums.filter(f => (f.name + ' ' + f.description).toLowerCase().includes(query));
+  const joined = visible.filter(f => f.joined);
+  const matches = visible.filter(f => !f.joined);
   return <section className="forum-directory">
-    {joined.length > 0 && <><h2>Joined forums</h2>{joined.map(row)}</>}
     <label><Search size={16}/><input type="search" aria-label="Search forums" placeholder="Search forums" value={search} onChange={e => setSearch(e.target.value)} /></label>
     <Link className="inline-flex min-h-11 items-center text-sm text-primary" to={'/community/search?' + new URLSearchParams({scope:'forums',q:search.trim()})}>Search forum threads</Link>
-    <h2>Discover forums</h2>{matches.map(row)}
+    {joined.length > 0 && <><h2>Joined forums</h2>{joined.map(row)}</>}
+    {matches.length > 0 && <><h2>Discover forums</h2>{matches.map(row)}</>}
     {state === 'loading' && <p>Loading forums…</p>}
     {state === 'error' && <button onClick={() => setRetry(n => n + 1)}>Couldn’t load forums. Retry</button>}
-    {state === 'ready' && !matches.length && <p>No matching forums.</p>}
+    {state === 'ready' && !visible.length && <p role="status">{query ? 'No matching forums.' : 'No forums available yet.'}</p>}
+    {state === 'ready' && !query && joined.length > 0 && !matches.length && <p role="status">You’ve joined every available forum.</p>}
+    {query && <button type="button" className="min-h-11 text-primary underline" onClick={() => setSearch('')}>Clear search</button>}
   </section>;
 }

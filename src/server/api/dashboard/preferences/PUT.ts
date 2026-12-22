@@ -1,12 +1,22 @@
 import type { Request, Response } from 'express';
 import { db } from '../../../db/client.js';
 import { dashboardPreferences } from '../../../db/schema.js';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { getAuthSession } from '../../../lib/auth-session.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   if (!session) return res.status(401).json({ error: 'Unauthorized' });
+
+  // Mark day seven only after a confirmed profile save. Preserve other tab progress.
+  if (req.body?.profileSaved === true) {
+    const progress = dashboardPreferences.firstWeekProgress;
+    await db.update(dashboardPreferences)
+      .set({ firstWeekProgress: sql`JSON_ARRAY_APPEND(${progress}, '$.completedDays', 7)` })
+      .where(and(eq(dashboardPreferences.userId, session.user.id),
+        sql`JSON_CONTAINS(${progress}, '7', '$.completedDays') = 0`));
+    return res.json({ ok: true });
+  }
 
   const { onboardingComplete, interests, theme, density, dashboardTitle, timezone, firstWeekProgress } =
     req.body as {

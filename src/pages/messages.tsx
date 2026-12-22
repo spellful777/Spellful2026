@@ -1,3 +1,5 @@
+import { PeerSafety } from '@/components/PeerSafety';
+import { notifyPeerSafety, type PeerAction } from '@/lib/peer-safety';
 import { feel } from '@/lib/sensory';
 import { inboxFlag } from '@/lib/inbox-flag';
 import { parseInboxGroups, type GroupSummary } from '@/lib/inbox-groups';
@@ -18,10 +20,11 @@ import {
   CornerUpLeft, Pencil, Palette, UserCheck, Settings,
   type LucideIcon,
 } from 'lucide-react';
-import { getOrCreateKeyPair, encryptMessage, decryptMessage } from '@/lib/dm-crypto';
+import { ensureMessagingKeys, encryptMessage, decryptMessage } from '@/lib/dm-crypto';
+import KeyRecovery from '@/components/KeyRecovery';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { messages as pageContent } from 'virtual:content';
 import { usePwa } from '@/hooks/usePwa';
-import { usePWAInstall } from '@/hooks/usePWAInstall';
 import { InstallBanner } from '@/components/InstallSpellful';
 import MessengerWallpaperPicker, { MESSENGER_THEMES, type WallpaperPrefs } from '@/components/MessengerWallpaperPicker';
 import MessengerSearchPanel from '@/components/MessengerSearchPanel';
@@ -34,10 +37,11 @@ import { useMessengerSSE } from '@/hooks/useMessengerSSE';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 type MessageStatus = 'sent' | 'draft' | 'trashed' | 'deleted';
-type Folder = 'inbox' | 'requests' | 'drafts' | 'trash';
+type Folder = 'inbox' | 'drafts' | 'trash';
 type CovenStatus = 'accepted' | 'pending_sent' | 'pending_received' | 'declined' | null;
 
 interface OtherUser {
+  publicKey?: string | null;
   id: string;
   name: string | null;
   image: string | null;
@@ -116,7 +120,26 @@ interface Message {
   reactions?: Reaction[];
 }
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+function inboxChanged() {
+  window.dispatchEvent(new Event('spellful:inbox-changed'));
+}
+
+function folderQuery(folder: Folder, before?: number, target?: number | null) {
+  const query = new URLSearchParams();
+  if (folder !== 'inbox') query.set('status', folder === 'drafts' ? 'draft' : 'trashed');
+  if (before) query.set('before', String(before));
+  if (target) query.set('target', String(target));
+  return query.size ? '?' + query.toString() : '';
+}
+
+function mergeMessages<T extends { id: number }>(current: T[], incoming: T[]) {
+  const merged = new Map(current.map(row => [row.id, row]));
+  for (const row of incoming) merged.set(row.id, row);
+  return [...merged.values()].sort((a, b) => a.id - b.id);
+}
+
+const groupDisclosure = 'Spellful can read group messages. Group chats don’t use end-to-end encryption.';
+
 
 function positiveMessageId(value: string | null): number | null {
   if (!value || !/^[1-9]\d*$/.test(value)) return null;
@@ -180,9 +203,9 @@ function formatDateLabel(iso: string): string {
   return d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
-// ── Desktop thread sub-component ──────────────────────────────────────────────
+// ── Responsive direct message thread ──────────────────────────────────────────────
 
-interface DesktopThreadProps {
+interface DirectThreadProps {
   refreshOtherUserKey: () => Promise<void>;
   deleteConversation: () => Promise<void>;
   activeOtherUser: OtherUser | null;
@@ -198,7 +221,12 @@ interface DesktopThreadProps {
   otherUserPublicKey: string | null;
   openMenuId: number | null;
   setOpenMenuId: (id: number | null) => void;
-  updateMessageStatus: (id: number, status: MessageStatus) => Promise<void>;
+  updateMessageStatus: (id: number, status: 'sent' | 'trashed' | 'restore') => Promise<void>;
+  onBack: () => void;
+  loadError: boolean;
+  onRetry: () => void;
+  listRef: React.RefObject<HTMLDivElement | null>;
+  onScroll: () => void;
   bottomRef: React.RefObject<HTMLDivElement | null>;
   inputRef: React.RefObject<HTMLInputElement | null>;
   otherIsTyping: boolean;
@@ -233,10 +261,11 @@ interface DesktopThreadProps {
   onBlockUser: (userId: string) => void;
 }
 
-function DesktopThread({
+function DirectThread({
   activeOtherUser, messages, loadingMsgs, folder, switchFolder, myId,
   draft, setDraft, sending, handleSend, otherUserPublicKey,
   openMenuId, setOpenMenuId, updateMessageStatus, bottomRef, inputRef,
+  onBack, loadError, onRetry, listRef, onScroll,
   otherIsTyping, lastReadMsgId,
   replyTo, setReplyTo, editingMsg, setEditingMsg,
   reactionPickerMsgId, setReactionPickerMsgId, toggleReaction,
@@ -246,13 +275,17 @@ function DesktopThread({
   refreshOtherUserKey, deleteConversation,
   hasMoreMessages, loadingOlder, onLoadOlder, deleteForSelf,
   showSharedMedia, onToggleSharedMedia, onReportMessage, onBlockUser,
-}: DesktopThreadProps) {
+}: DirectThreadProps) {
   const navigate = useNavigate();
   const [showWallpaperInline, setShowWallpaperInline] = React.useState(false);
+  const lastOwnId = [...messages].reverse().find(msg => msg.senderId === myId && msg.status === 'sent' && !msg.systemMessage && !msg.deletedAt)?.id;
   return (
     <>
       {/* Thread header */}
-      <div className="flex items-center gap-3 p-4" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+      <div className="flex shrink-0 items-center gap-2 px-3 py-3 md:gap-3 md:p-4"
+        style={{ paddingTop: 'max(12px, env(safe-area-inset-top, 0px))', borderBottom: '1px solid hsl(var(--border))' }}>
+        <button type="button" className="flex h-10 w-9 shrink-0 items-center justify-center text-primary md:hidden"
+          onClick={onBack} aria-label="Back"><ArrowLeft className="h-5 w-5" /></button>
         <button
           type="button"
           onClick={() => { if (activeOtherUser) navigate(`/u/${encodeURIComponent(activeOtherUser.username || '~' + activeOtherUser.id)}`); }}
@@ -283,7 +316,7 @@ function DesktopThread({
               </motion.p>
             ) : activeOtherUser?.username ? (
               <motion.p key="username" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                className="truncate text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
                 @{activeOtherUser.username}
               </motion.p>
             ) : null}
@@ -323,7 +356,7 @@ function DesktopThread({
             </button>
           )}
           <Lock className="w-3 h-3" style={{ color: 'hsl(var(--success))' }} />
-          <span>{pageContent.encryptedShort}</span>
+          <span className="hidden lg:inline">{pageContent.encryptedShort}</span>
         </div>
       </div>
 
@@ -408,14 +441,14 @@ function DesktopThread({
       </AnimatePresence>
 
       {/* Folder tabs */}
-      <div className="flex items-center gap-1 px-4 pt-3 pb-0" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto px-2 pt-2 md:px-4" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
         {([
           { id: 'inbox', label: 'Inbox', icon: Inbox },
-          { id: 'requests', label: 'Requests', icon: UserCheck },
+
           { id: 'drafts', label: 'Drafts', icon: FileText },
           { id: 'trash', label: 'Trash', icon: Trash2 },
         ] as { id: Folder; label: string; icon: LucideIcon }[]).map(tab => (
-          <button key={tab.id} onClick={() => void switchFolder(tab.id)}
+          <button key={tab.id} disabled={loadingMsgs} aria-pressed={folder === tab.id} onClick={() => void switchFolder(tab.id)}
             className="flex items-center gap-1.5 px-3 py-2 text-xs rounded-t-lg transition-colors"
             style={{
               color: folder === tab.id ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
@@ -428,7 +461,7 @@ function DesktopThread({
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 relative" onClick={() => setOpenMenuId(null)}>
+      <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto p-3 space-y-3 relative md:p-4" onClick={() => setOpenMenuId(null)}>
         {/* Wallpaper background */}
         {(() => {
           const theme = MESSENGER_THEMES.find(t => t.id === wallpaper.themeId);
@@ -481,7 +514,12 @@ function DesktopThread({
           )}
         </div>
 
-        {loadingMsgs ? (
+        {loadError ? (
+          <div role="alert" className="py-8 text-center text-sm">
+            <p className="mb-3">Couldn’t load this conversation.</p>
+            <Button variant="outline" onClick={onRetry}>Try again</Button>
+          </div>
+        ) : loadingMsgs ? (
           <div className="flex flex-col gap-3 pt-4">
             {[1, 2, 3, 4].map(i => (
               <div key={i} className={`flex ${i % 2 === 0 ? 'justify-start' : 'justify-end'} animate-pulse`}>
@@ -501,7 +539,7 @@ function DesktopThread({
               const isRich = isRichCard(msg.systemMessage);
               const prevMsg: Message | undefined = idx > 0 ? messages[idx - 1] : undefined;
               const showDateSep = !prevMsg || new Date(msg.createdAt).toDateString() !== new Date(prevMsg.createdAt).toDateString();
-              const isLastMine = isMine && !isSystem && messages.slice(idx + 1).every(m => m.senderId !== myId || !!m.systemMessage);
+              const isLastMine = isMine && msg.status === 'sent' && !isSystem && !msg.deletedAt && msg.id === lastOwnId;
               return (
                 <React.Fragment key={msg.id}>
                   {showDateSep && (
@@ -575,42 +613,39 @@ function DesktopThread({
                         </div>
                       </div>
                       )}
-                      {/* Hover action bar — reaction + reply + menu */}
-                      {!isSystem && !msg.deletedAt && (
-                        <div className={'absolute top-0 flex items-center gap-1 opacity-80 focus:opacity-100 transition-opacity ' + (isMine ? '-left-24' : '-right-24')}>
+                      {!msg.deletedAt && (!isSystem || isRich) && (
+                        <div className={'flex flex-wrap items-center gap-1 mt-1 ' + (isMine ? 'justify-end' : 'justify-start')}>
+                          {msg.status === 'sent' && <>
                           {/* Reaction picker trigger */}
                           <div className="relative">
                             <button
                               onClick={(e) => { e.stopPropagation(); setReactionPickerMsgId(reactionPickerMsgId === msg.id ? null : msg.id); }}
                               className="w-7 h-7 rounded-full flex items-center justify-center text-sm hover:scale-110 transition-transform"
                               style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
-                              aria-label="React">
+                              aria-haspopup="dialog" aria-expanded={reactionPickerMsgId === msg.id} aria-label="React">
                               😊
                             </button>
-                            <AnimatePresence>
-                              {reactionPickerMsgId === msg.id && (
-                                <motion.div
-                                  initial={{ opacity: 0, scale: 0.85, y: 4 }}
-                                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                                  exit={{ opacity: 0, scale: 0.85, y: 4 }}
-                                  transition={{ duration: 0.15 }}
-                                  className="absolute bottom-9 left-0 flex gap-1 px-2 py-1.5 rounded-2xl shadow-xl z-30"
-                                  style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                                  onClick={e => e.stopPropagation()}>
+                            {reactionPickerMsgId === msg.id && (
+                              <Dialog open onOpenChange={open => { if (!open) setReactionPickerMsgId(null); }}>
+                                <DialogContent className="z-[81] max-h-[85dvh] w-[90vw] max-w-xs overflow-y-auto rounded-2xl" overlayClassName="z-[80]" onClick={e => e.stopPropagation()}>
+                                  <DialogTitle className="font-serif">React to message</DialogTitle>
+                                  <DialogDescription className="sr-only">Choose an emoji or select your reaction again to remove it.</DialogDescription>
+                                  <div className="grid grid-cols-4 place-items-center gap-1">
                                   {['👍', '❤️', '✨', '🌙', '🔮', '🕯️', '🌿', '⚡'].map(emoji => {
                                     const myReaction = msg.reactions?.find(r => r.emoji === emoji && r.userIds.includes(myId));
                                     return (
                                       <button key={emoji} onClick={() => void toggleReaction(msg.id, emoji)}
-                                        className="text-lg hover:scale-125 transition-transform rounded-full w-8 h-8 flex items-center justify-center"
+                                        className="text-xl hover:scale-110 transition-transform rounded-full w-11 h-11 flex items-center justify-center"
                                         style={{ background: myReaction ? 'hsl(var(--primary) / 0.2)' : 'transparent' }}
-                                        aria-label={emoji}>
+                                        aria-label={emoji} aria-pressed={!!myReaction}>
                                         {emoji}
                                       </button>
                                     );
                                   })}
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
+                                  </div>
+                                </DialogContent>
+                              </Dialog>
+                            )}
                           </div>
                           {/* Reply */}
                           <button
@@ -620,42 +655,43 @@ function DesktopThread({
                             aria-label="Reply">
                             <CornerUpLeft className="w-3.5 h-3.5" />
                           </button>
-                          {/* Menu (own messages only) */}
-                          {isMine && (
-                            <div className="relative">
+                          </>}
+                          <div className="relative">
                               <button
                                 onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === msg.id ? null : msg.id); }}
+                                aria-expanded={openMenuId === msg.id}
                                 className="w-7 h-7 rounded-full flex items-center justify-center hover:scale-110 transition-transform"
                                 style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}
-                                aria-label="Message options">
+                                aria-haspopup="dialog" aria-label="Message options">
                                 <MoreVertical className="w-3.5 h-3.5" />
                               </button>
                               {openMenuId === msg.id && (
-                                <div className="absolute bottom-9 left-0 z-20 rounded-xl shadow-xl py-1 min-w-[150px]"
-                                  style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                                  onClick={e => e.stopPropagation()}>
-                                  {msg.status === 'sent' && (
-                                    <button onClick={() => { setEditingMsg(msg); setDraft(msg.plaintext ?? ''); setOpenMenuId(null); }}
+                                <Dialog open onOpenChange={open => { if (!open) setOpenMenuId(null); }}>
+                                <DialogContent className="z-[81] max-h-[85dvh] w-[92vw] max-w-xs gap-1 overflow-y-auto rounded-2xl p-4 [&_button]:min-h-10" overlayClassName="z-[80]" onClick={e => e.stopPropagation()}>
+                                  <DialogTitle className="font-serif">Message options</DialogTitle>
+                                  <DialogDescription className="sr-only">{isMine ? 'Your message' : 'Received message'}</DialogDescription>
+                                  {isMine && !isSystem && msg.status === 'sent' && (
+                                    <button onClick={() => { setDraft(msg.plaintext ?? ''); setEditingMsg(msg); setOpenMenuId(null); }}
                                       className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80"
                                       style={{ color: 'hsl(var(--foreground))' }}>
                                       <Pencil className="w-3.5 h-3.5" />Edit
                                     </button>
                                   )}
-                                  {msg.status === 'draft' && (
+                                  {isMine && msg.status === 'draft' && (
                                     <button onClick={() => void updateMessageStatus(msg.id, 'sent')}
                                       className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80"
                                       style={{ color: 'hsl(var(--success))' }}>
                                       <Send className="w-3.5 h-3.5" />Send now
                                     </button>
                                   )}
-                                  {msg.status === 'trashed' && (
-                                    <button onClick={() => void updateMessageStatus(msg.id, 'sent')}
+                                  {isMine && msg.status === 'trashed' && (
+                                    <button onClick={() => void updateMessageStatus(msg.id, 'restore')}
                                       className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80"
                                       style={{ color: 'hsl(var(--foreground))' }}>
-                                      <RotateCcw className="w-3.5 h-3.5" />Restore
+                                      <RotateCcw className="w-3.5 h-3.5" />Restore to drafts
                                     </button>
                                   )}
-                                  {msg.status !== 'trashed' && (
+                                  {isMine && !isSystem && msg.status !== 'trashed' && (
                                     <button onClick={() => void updateMessageStatus(msg.id, 'trashed')}
                                       className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80"
                                       style={{ color: 'hsl(var(--warning))' }}>
@@ -667,11 +703,11 @@ function DesktopThread({
                                     style={{ color: 'hsl(var(--muted-foreground))' }}>
                                     <Trash2 className="w-3.5 h-3.5" />Delete for me
                                   </button>
-                                  <button onClick={() => void softDeleteMessage(msg.id)}
+                                  {isMine && !isSystem && msg.status === 'sent' && <button onClick={() => void softDeleteMessage(msg.id)}
                                     className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80"
                                     style={{ color: 'hsl(var(--destructive))' }}>
                                     <Trash2 className="w-3.5 h-3.5" />Delete for everyone
-                                  </button>
+                                  </button>}
                                   {!isMine && (
                                     <>
                                       <div style={{ borderTop: '1px solid hsl(var(--border))' }} className="my-1" />
@@ -689,10 +725,10 @@ function DesktopThread({
                                       )}
                                     </>
                                   )}
-                                </div>
+                                </DialogContent>
+                                </Dialog>
                               )}
                             </div>
-                          )}
                         </div>
                       )}
                     </div>
@@ -720,7 +756,7 @@ function DesktopThread({
                       {msg.editedAt && !msg.deletedAt && <span className="italic">· edited</span>}
                       {isMine && isLastMine && (
                         <span className="flex items-center gap-0.5">
-                          {(lastReadMsgId !== null && msg.id <= lastReadMsgId) || msg.readAt
+                          {(lastReadMsgId !== null && msg.id === lastReadMsgId) || msg.readAt
                             ? <><CheckCheck className="w-3 h-3" style={{ color: 'hsl(var(--success))' }} /><span style={{ color: 'hsl(var(--success))' }}>Read</span></>
                             : <><Check className="w-3 h-3" /><span>Sent</span></>
                           }
@@ -754,7 +790,7 @@ function DesktopThread({
           </AnimatePresence>
         )}
         {/* Coven accepted notification */}
-        {covenStatus === 'accepted' && messages.length === 0 && (
+        {folder === 'inbox' && !loadingMsgs && !loadError && covenStatus === 'accepted' && messages.length === 0 && (
           <motion.div
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -775,7 +811,7 @@ function DesktopThread({
           {covenStatus === null && (
             <>
               <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                You're not Coven friends yet. Send a request to unlock full messaging.
+                You can also invite this member to your Coven.
               </p>
               <button
                 onClick={() => void onCovenAction('send')}
@@ -821,7 +857,7 @@ function DesktopThread({
 
       {/* Send bar — always shown in inbox regardless of Coven status */}
       {folder === 'inbox' && (
-        <div className="p-4" style={{ borderTop: '1px solid hsl(var(--border))' }}>
+        <div className="shrink-0 p-3 md:p-4" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom, 0px))', borderTop: '1px solid hsl(var(--border))' }}>
           <>
               {/* Reply-to context bar */}
               <AnimatePresence>
@@ -866,24 +902,26 @@ function DesktopThread({
                 <Input
                   ref={inputRef}
                   value={draft}
+                  aria-label={editingMsg ? 'Edit message' : 'Write a message'}
                   onChange={e => setDraft(e.target.value)}
-                  onFocus={() => void refreshOtherUserKey()}
-                  placeholder={editingMsg ? 'Edit your message…' : 'Write a message…'}
+                  disabled={!otherUserPublicKey || loadingMsgs || !!loadError}
+                  placeholder={!otherUserPublicKey ? 'Waiting for private messaging setup…' : editingMsg ? 'Edit your message…' : 'Write a message…'}
                   className="flex-1 rounded-full bg-muted border-border"
                   maxLength={2000}
                   autoComplete="off"
                 />
-                <Button type="submit" size="icon" disabled={!draft.trim() || sending}
+                <Button type="submit" aria-label={editingMsg ? 'Save edit' : 'Send message'} size="icon" disabled={!otherUserPublicKey || !draft.trim() || sending || loadingMsgs || loadError}
                   className="rounded-full bg-primary text-primary-foreground flex-shrink-0">
                   {editingMsg ? <Check className="w-4 h-4" /> : <Send className="w-4 h-4" />}
                 </Button>
               </form>
               {sendError && (
-                <p className="text-xs text-center px-2" style={{ color: 'hsl(var(--destructive))' }}>{sendError}</p>
+                <p role="alert" className="text-xs text-center px-2" style={{ color: 'hsl(var(--destructive))' }}>{sendError}</p>
               )}
               {!otherUserPublicKey && !sendError && (
                 <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                  You can send a private message once they open Messages.
+                  Private messaging is unavailable until this member signs in.{' '}
+                  <button type="button" className="underline" onClick={() => void refreshOtherUserKey()}>Check again</button>
                 </p>
               )}
               <div className="flex items-center justify-center gap-2 mt-1.5">
@@ -911,13 +949,21 @@ function DesktopThread({
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function MessagesPage() {
+  const { session } = useSession();
+  // Never reuse a different member’s decrypted state or asynchronous work.
+  return <MemberInbox key={session?.user.id ?? 'guest'} />;
+}
+
+function MemberInbox() {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const directConversationId = positiveMessageId(searchParams.get('conversation'));
   const directMessageId = positiveMessageId(searchParams.get('message'));
-  const invalidMessageLink = (searchParams.has('conversation') && !directConversationId)
+  const directGroupId = positiveMessageId(searchParams.get('group'));
+  const invalidMessageLink = (searchParams.has('group') && (!directGroupId || !!directConversationId))
+    || (searchParams.has('conversation') && !directConversationId)
     || (searchParams.has('message') && (!directMessageId || !directConversationId));
   const fromActivity = (location.state as { fromActivity?: boolean } | null)?.fromActivity === true;
   function returnToActivity() {
@@ -931,6 +977,7 @@ export default function MessagesPage() {
   const focusedTarget = useRef<number | null>(null);
   const threadOpenGeneration = useRef(0);
   const folderLoadGeneration = useRef(0);
+  const backgroundGeneration = useRef(0);
   const sharePost = searchParams.get('sharePost');
   const sharingPost = !!sharePost && /^[1-9]\d{0,9}$/.test(sharePost);
   function clearShare() {
@@ -947,13 +994,49 @@ export default function MessagesPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [loadingConvs, setLoadingConvs] = useState(true);
   const [convLoadError, setConvLoadError] = useState(false);
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
+  const [isOffline, setIsOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
   const [threadLoadError, setThreadLoadError] = useState(false);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [keyReady, setKeyReady] = useState(false);
+  const [keyError, setKeyError] = useState<unknown>(null);
+  const [keyRefresh, setKeyRefresh] = useState(0);
+  const [actionError, setActionError] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [connected, setConnected] = useState(false);
+  const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState === 'visible');
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+  const [atBottom, setAtBottom] = useState(true);
+  const readThrough = useRef(new Map<string, number>());
+  const latestDraft = useRef(new Map<number, number>());
+  const draftWrites = useRef(Promise.resolve());
+  const pendingDraft = useRef<(() => void) | null>(null);
+  const draftChanged = useRef(false);
+  const sendRetry = useRef<{ conversationId: number; text: string; replyToId?: number; key: string } | null>(null);
+  const groupRetry = useRef<{ groupId: number; text: string; key: string } | null>(null);
+  const [groupActionError, setGroupActionError] = useState('');
+  const [groupHasMore, setGroupHasMore] = useState(false);
+  const [groupLoadingOlder, setGroupLoadingOlder] = useState(false);
+  const [invitePending, setInvitePending] = useState<number | null>(null);
+  const [pickedMembers, setPickedMembers] = useState<OtherUser[]>([]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    const media = window.matchMedia('(max-width: 767px)');
+    const resize = () => setMobile(media.matches);
+    const visibility = () => setVisible(document.visibilityState === 'visible');
+    media.addEventListener?.('change', resize);
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      mounted.current = false;
+      ++threadOpenGeneration.current;
+      ++folderLoadGeneration.current;
+      media.removeEventListener?.('change', resize);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, []);
   const [mobileView, setMobileView] = useState<'list' | 'thread'>('list');
   const [folder, setFolder] = useState<Folder>('inbox');
-  type MsgRequest = { id: number; conversationId: number; requesterId: string; status: string; createdAt: string | null; requesterName: string | null; requesterUsername: string | null; requesterImage: string | null; latest?: { ciphertext: string; iv: string; createdAt: string } | null };
+  type MsgRequest = { id: number; conversationId: number; requesterId: string; requesterPublicKey?: string | null; status: string; createdAt: string | null; requesterName: string | null; requesterUsername: string | null; requesterImage: string | null; latest?: { ciphertext: string; iv: string; createdAt: string } | null };
   const [msgRequests, setMsgRequests] = useState<MsgRequest[]>([]);
   const [msgRequestsLoaded, setMsgRequestsLoaded] = useState(false);
   const [requestActionId, setRequestActionId] = useState<number | null>(null);
@@ -975,8 +1058,7 @@ export default function MessagesPage() {
   // ── Realtime: typing + receipts ───────────────────────────────────────────
   const [otherIsTyping, setOtherIsTyping] = useState(false);
   const [lastReadMsgId, setLastReadMsgId] = useState<number | null>(null);
-  const typingDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastMsgTimestampRef = useRef<string | null>(null);
+  const lastTyping = useRef({ id: 0, time: 0 });
 
   // ── Phase 3: reply-to, edit, reactions ───────────────────────────────────
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -993,7 +1075,7 @@ export default function MessagesPage() {
 
   // ── Phase 5: message search ───────────────────────────────────────────────
   const [showSearch, setShowSearch] = useState(false);
-  const [showWallpaperMobile, setShowWallpaperMobile] = useState(false);
+
 
   // ── Pagination ────────────────────────────────────────────────────────────
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
@@ -1041,6 +1123,9 @@ export default function MessagesPage() {
   const [newGroupMemberIds, setNewGroupMemberIds] = useState<string[]>([]);
   const [newGroupMemberSearch, setNewGroupMemberSearch] = useState('');
   const [newGroupMemberResults, setNewGroupMemberResults] = useState<OtherUser[]>([]);
+  const [groupSearchStatus, setGroupSearchStatus] = useState<'idle' | 'loading' | 'empty' | 'error'>('idle');
+  const [safetyVersion, setSafetyVersion] = useState(0);
+  const safetyGeneration = useRef(0);
   const [creatingGroup, setCreatingGroup] = useState(false);
 
   // horoscope state removed — strip removed from inbox per redesign spec
@@ -1051,29 +1136,34 @@ export default function MessagesPage() {
 
   const myId = (session?.user as { id?: string } | undefined)?.id ?? '';
 
-  // Register SW + request push permission once signed in
-  usePwa(!!session);
-  const { isInstalled } = usePWAInstall();
+  const push = usePwa(isPending ? '' : myId);
 
   // horoscope fetch removed — strip removed from inbox per redesign spec
 
+  const groupLoadGeneration = useRef(0);
   const loadGroups = useCallback(async () => {
+    const generation = ++groupLoadGeneration.current;
     setLoadingGroups(true);
     setGroupsLoadError(false);
     try {
       const response = await fetch('/api/groups', { credentials: 'include' });
       if (!response.ok) throw new Error('Could not load groups');
-      setGroups(parseInboxGroups(await response.json()));
+      const rows = parseInboxGroups(await response.json());
+      if (generation === groupLoadGeneration.current) setGroups(rows);
     } catch {
-      setGroupsLoadError(true);
+      if (generation === groupLoadGeneration.current) setGroupsLoadError(true);
     } finally {
-      setLoadingGroups(false);
+      if (generation === groupLoadGeneration.current) setLoadingGroups(false);
     }
   }, []);
 
   useEffect(() => {
-    if (myId && inboxFilter !== 'requests') void loadGroups();
-  }, [myId, inboxFilter, loadGroups]);
+    if (!myId || !visible) return;
+    void loadGroups();
+    void loadGroupInvitations();
+    const timer = setInterval(() => { void loadGroups(); void loadGroupInvitations(); }, connected ? 120000 : 30000);
+    return () => clearInterval(timer);
+  }, [myId, visible, connected, loadGroups]);
 
   useEffect(() => {
     setFriends([]);
@@ -1108,81 +1198,116 @@ export default function MessagesPage() {
     return () => controller.abort();
   }, [myId]);
 
-  // ── Group thread: load messages + members ────────────────────────────────
-  async function loadGroupThread(groupId: number) {
-    setLoadingGroupMsgs(true);
+  function closeThread() {
+    draftChanged.current = false;
+    ++threadOpenGeneration.current;
+    ++folderLoadGeneration.current;
+    activeConvIdRef.current = null;
+    activeGroupIdRef.current = null;
+    setActiveConvId(null);
+    setLoadingMsgs(false);
+    setLoadingGroupMsgs(false);
+    setThreadLoadError(false);
+    setActiveOtherUser(null);
+    setOtherUserPublicKey(null);
+    setMessages([]);
+    setDraft('');
+    setReplyTo(null);
+    setEditingMsg(null);
+    setSending(false);
+    setSendError(null);
+    setActiveGroupId(null);
     setGroupMessages([]);
     setGroupMembers([]);
+    setGroupDraft('');
+    setSendingGroup(false);
+    setGroupSendError(null);
+    setGroupHasMore(false);
+    setGroupLoadingOlder(false);
+    setOpenMenuId(null);
+    setReactionPickerMsgId(null);
+    setMobileView('list');
+    setFolder('inbox');
+    setViewingMessageId(null);
+    messageTargetRef.current = null;
+    setAtBottom(true);
+    setShowSearch(false);
+    setShowSharedMedia(false);
+    setMessageLinkError(null);
+  }
+
+  async function loadGroupThread(groupId: number, mode: 'open' | 'older' | 'refresh' = 'open') {
+    const generation = threadOpenGeneration.current;
+    const safety = safetyGeneration.current;
+    const current = () => generation === threadOpenGeneration.current && safety === safetyGeneration.current && activeGroupIdRef.current === groupId;
+    if (mode === 'open') setLoadingGroupMsgs(true);
+    if (mode === 'older') setGroupLoadingOlder(true);
     try {
+      const before = mode === 'older' && groupMessages[0] ? '?before=' + groupMessages[0].id : '';
       const [msgsRes, membersRes] = await Promise.all([
-        fetch(`/api/groups/${groupId}/messages`, { credentials: 'include' }),
-        fetch(`/api/groups/${groupId}/members`, { credentials: 'include' }),
+        fetch(`/api/groups/${groupId}/messages${before}`, { credentials: 'include' }),
+        mode === 'open' ? fetch(`/api/groups/${groupId}/members`, { credentials: 'include' }) : null,
       ]);
-      if (msgsRes.ok) {
-        const data = await msgsRes.json() as { messages: GroupMessage[] };
-        setGroupMessages(data.messages ?? []);
+      if (!msgsRes.ok) {
+        if (current() && [403, 404].includes(msgsRes.status)) closeThread();
+        throw new Error();
       }
-      if (membersRes.ok) {
-        const data = await membersRes.json() as { members: GroupMember[] };
-        setGroupMembers(data.members ?? []);
+      const data = await msgsRes.json() as { messages: GroupMessage[]; hasMore?: boolean };
+      if (!current()) return;
+      setGroupMessages(prev => mergeMessages(prev, data.messages));
+      if (mode !== 'refresh') setGroupHasMore(!!data.hasMore);
+      if (membersRes?.ok) {
+        const details = await membersRes.json() as { members: GroupMember[] };
+        if (current()) setGroupMembers(details.members ?? []);
       }
-    } catch { /* non-fatal */ }
-    setLoadingGroupMsgs(false);
+    } catch {
+      if (current()) setGroupSendError('Couldn’t refresh this group. Reopen it to try again.');
+    } finally {
+      if (current()) { setLoadingGroupMsgs(false); setGroupLoadingOlder(false); }
+    }
   }
 
   async function openGroupThread(groupId: number) {
+    pendingDraft.current?.();
+    closeThread();
+    activeGroupIdRef.current = groupId;
     setActiveGroupId(groupId);
-    setActiveConvId(null);
     setMobileView('thread');
     await loadGroupThread(groupId);
   }
 
   async function sendGroupMessage() {
     if (!groupDraft.trim() || !activeGroupId || sendingGroup) return;
+    const generation = threadOpenGeneration.current;
+    const current = () => generation === threadOpenGeneration.current && activeGroupIdRef.current === activeGroupId;
     setSendingGroup(true);
     setGroupSendError(null);
     const content = groupDraft.trim();
-    setGroupDraft('');
+    if (groupRetry.current?.groupId !== activeGroupId || groupRetry.current.text !== content) {
+      groupRetry.current = { groupId: activeGroupId, text: content, key: crypto.randomUUID() };
+    }
     try {
       const res = await fetch(`/api/groups/${activeGroupId}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ content }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ content, idempotencyKey: groupRetry.current.key }),
       });
-      if (res.ok) {
-        const data = await res.json() as { messageId?: number };
-        if (data.messageId && Number.isSafeInteger(data.messageId) && data.messageId > 0) feel('message');
-        const optimistic: GroupMessage = {
-          id: data.messageId ?? Date.now(),
-          groupId: activeGroupId,
-          senderId: myId,
-          senderName: null,
-          senderUsername: null,
-          senderImage: null,
-          content,
-          systemMessage: null,
-          createdAt: new Date().toISOString(),
-          editedAt: null,
-          deletedAt: null,
-        };
-        setGroupMessages(prev => prev.some(message => message.id === optimistic.id) ? prev : [...prev, optimistic]);
-        setGroups(prev => prev.map(g => g.id === activeGroupId
-          ? { ...g, lastMessage: { content, senderId: myId, createdAt: new Date().toISOString() }, updatedAt: new Date().toISOString() }
-          : g));
-      } else {
-        setGroupSendError('Failed to send message');
-        setGroupDraft(content);
-      }
+      if (!res.ok || !Number.isSafeInteger((await res.json()).messageId)) throw new Error();
+      if (!current()) return;
+      groupRetry.current = null;
+      feel('message');
+      setGroupDraft(latest => latest === groupDraft ? '' : latest);
+      await loadGroupThread(activeGroupId, 'refresh');
+      void loadGroups();
     } catch {
-      setGroupSendError('Network error');
-      setGroupDraft(content);
+      if (current()) setGroupSendError('Couldn’t confirm delivery. Try sending again.');
+    } finally {
+      if (current()) setSendingGroup(false);
     }
-    setSendingGroup(false);
   }
 
   async function createGroup() {
     if (!newGroupName.trim() || newGroupMemberIds.length === 0 || creatingGroup) return;
+    setGroupActionError('');
     setCreatingGroup(true);
     try {
       const res = await fetch('/api/groups', {
@@ -1191,44 +1316,61 @@ export default function MessagesPage() {
         credentials: 'include',
         body: JSON.stringify({ name: newGroupName.trim(), description: newGroupDescription.trim(), memberIds: newGroupMemberIds }),
       });
-      if (res.ok) {
+      if (!res.ok) {
+        const result = await res.json().catch(() => null);
+        setGroupActionError(result?.error ?? 'Could not create your group.');
+        return;
+      } else {
         const data = await res.json() as { groupId: number; name: string };
         setShowCreateGroup(false);
         setNewGroupName('');
         setNewGroupDescription('');
         setNewGroupMemberIds([]);
+        setPickedMembers([]);
         setNewGroupMemberSearch('');
         setNewGroupMemberResults([]);
         setInboxFilter('groups');
         await loadGroups();
         await openGroupThread(data.groupId);
       }
-    } catch { /* non-fatal */ }
+    } catch { setGroupActionError('Could not create your group. Try again.'); }
     setCreatingGroup(false);
   }
 
+  const invitationsGeneration = useRef(0);
   async function loadGroupInvitations() {
+    const generation = ++invitationsGeneration.current;
     setLoadingGroupInvitations(true);
     try {
       const res = await fetch('/api/groups/invitations', { credentials: 'include' });
-      if (res.ok) {
-        const data = await res.json() as { invitations: GroupInvitation[] };
-        setGroupInvitations(data.invitations ?? []);
-      }
-    } catch { /* non-fatal */ }
-    setLoadingGroupInvitations(false);
+      if (!res.ok) throw new Error();
+      const data = await res.json() as { invitations: GroupInvitation[] };
+      if (generation === invitationsGeneration.current) setGroupInvitations(data.invitations ?? []);
+    } catch {
+      if (generation === invitationsGeneration.current) setGroupActionError('Could not load invitations.');
+    } finally {
+      if (generation === invitationsGeneration.current) setLoadingGroupInvitations(false);
+    }
   }
 
   async function respondToGroupInvitation(invitationId: number, accept: boolean) {
-    const endpoint = accept ? 'accept' : 'decline';
-    const res = await fetch(`/api/groups/invitations/${invitationId}/${endpoint}`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    if (res.ok) {
+    if (invitePending) return;
+    setInvitePending(invitationId);
+    setGroupActionError('');
+    try {
+      const endpoint = accept ? 'accept' : 'decline';
+      const res = await fetch(`/api/groups/invitations/${invitationId}/${endpoint}`, {
+        method: 'POST', credentials: 'include',
+      });
+      if (!res.ok) throw new Error();
+      ++invitationsGeneration.current;
+      setLoadingGroupInvitations(false);
       setGroupInvitations(prev => prev.filter(inv => inv.id !== invitationId));
+      inboxChanged();
       if (accept) await loadGroups();
-    }
+    } catch {
+      setGroupActionError('Could not update the invitation. Please try again.');
+    } finally { setInvitePending(null); }
   }
 
   const [requestPreviews, setRequestPreviews] = useState<Record<number, string>>({});
@@ -1253,44 +1395,35 @@ export default function MessagesPage() {
   }, []);
 
   useEffect(() => {
-    if (!myId) return;
+    if (!myId || !visible) return;
     void loadMessageRequests();
-    const interval = setInterval(() => void loadMessageRequests(), 15000);
+    const interval = setInterval(() => void loadMessageRequests(), connected ? 120000 : 30000);
     return () => {
       clearInterval(interval);
       ++requestRefresh.current;
     };
-  }, [myId, loadMessageRequests]);
+  }, [myId, visible, connected, loadMessageRequests]);
 
   const [inboxPreviews, setInboxPreviews] = useState<Record<number, string>>({});
 
+  // Keys arrive with each inbox page. Never issue a key request per row.
   useEffect(() => {
     if (!keyReady) return;
     let current = true;
-    const keys = new Map<string, Promise<string | undefined>>();
-    async function readPreview(userId: string, encrypted: { ciphertext: string; iv: string }) {
-      let key = keys.get(userId);
-      if (!key) {
-        key = fetch(`/api/keys?userId=${encodeURIComponent(userId)}`, { credentials: 'include' })
-          .then(async response => response.ok ? (await response.json()).publicKey as string | undefined : undefined);
-        keys.set(userId, key);
+    async function preview(key: string | null | undefined, encrypted?: { ciphertext: string; iv: string } | null) {
+      if (key && encrypted?.ciphertext) {
+        try { return (await decryptMessage(encrypted.ciphertext, encrypted.iv, key, myId)) || 'Encrypted message'; }
+        catch { /* Keep the placeholder if the message is unavailable on this device. */ }
       }
-      try {
-        const publicKey = await key;
-        return publicKey ? await decryptMessage(encrypted.ciphertext, encrypted.iv, publicKey) : null;
-      } catch {
-        return null;
-      }
+      return 'Encrypted message';
     }
-    void Promise.all(msgRequests.map(async request => [
-      request.id, (request.latest && await readPreview(request.requesterId, request.latest)) || 'Encrypted message',
-    ] as const)).then(entries => { if (current) setRequestPreviews(Object.fromEntries(entries)); });
-    void Promise.all(conversations.map(async conversation => [
-      conversation.id, (conversation.lastMessage && !conversation.lastMessage.systemMessage && conversation.otherUser
-        && await readPreview(conversation.otherUser.id, conversation.lastMessage)) || 'Encrypted message',
+    void Promise.all(msgRequests.map(async r => [r.id, await preview(r.requesterPublicKey, r.latest)] as const))
+      .then(entries => { if (current) setRequestPreviews(Object.fromEntries(entries)); });
+    void Promise.all(conversations.map(async c => [
+      c.id, await preview(c.otherUser?.publicKey, c.lastMessage?.systemMessage ? null : c.lastMessage),
     ] as const)).then(entries => { if (current) setInboxPreviews(Object.fromEntries(entries)); });
     return () => { current = false; };
-  }, [conversations, msgRequests, keyReady]);
+  }, [conversations, msgRequests, keyReady, myId]);
 
   useEffect(() => {
     setRequestMessages(null);
@@ -1319,6 +1452,9 @@ export default function MessagesPage() {
 
   // ── Accept / decline a message request (mobile + desktop shared handler) ──
   async function handleMsgRequest(reqId: number, action: 'accept' | 'decline') {
+    if (requestActionId) return;
+    setRequestActionId(reqId);
+    setActionError('');
     try {
       const r = await fetch(`/api/message-requests/${reqId}/${action}`, {
         method: 'POST',
@@ -1328,6 +1464,7 @@ export default function MessagesPage() {
         ++requestRefresh.current;
         setMsgRequests(prev => prev.filter(x => x.id !== reqId));
         setOpenedRequest(null);
+        inboxChanged();
         if (action === 'accept') {
           setInboxFilter('all');
           setFolder('inbox');
@@ -1335,106 +1472,110 @@ export default function MessagesPage() {
           await loadConversations(false);
         }
       } else {
+        setActionError('Could not update the request. Please try again.');
         await loadMessageRequests();
       }
-    } catch { setRequestError(true); }
+    } catch { setActionError('Could not update the request. Please try again.'); }
+    finally { setRequestActionId(null); }
   }
 
   async function blockUserFromConversation(userId: string) {
+    if (!window.confirm('Block this member? This will remove your Coven connection and prevent direct contact.')) return;
+    setActionError('');
     try {
-      await fetch('/api/community/blocks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ blockedId: userId }),
+      const res = await fetch('/api/community/blocks', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ userId }),
       });
-      // Remove conversations with this user from the list
-      setConversations(prev => prev.filter(c => c.otherUser?.id !== userId));
-      if (activeOtherUser?.id === userId) {
-        setActiveConvId(null);
-        setMobileView('list');
-      }
-    } catch { /* silent */ }
+      if (!res.ok || (await res.json()).blocked !== true) throw new Error();
+      notifyPeerSafety({ userId, action: 'block' });
+    } catch {
+      setActionError('Block could not be confirmed. Please try again.');
+    }
+  }
+
+  function openReport(id: number) {
+    setReportReason('');
+    setReportDetails('');
+    setReportError('');
+    setReportDone(false);
+    setReportingMsgId(id);
   }
 
   async function submitMessageReport() {
-    if (!reportingMsgId || !reportReason) return;
+    if (!reportingMsgId || !reportReason || reportSubmitting) return;
     setReportSubmitting(true);
+    setReportError('');
     try {
-      await fetch(`/api/messages/${reportingMsgId}/report`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+      const result = await fetch(`/api/messages/${reportingMsgId}/report`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
         body: JSON.stringify({ reason: reportReason, details: reportDetails }),
       });
+      if (!result.ok || (await result.json()).ok !== true) throw new Error();
       setReportDone(true);
-      setTimeout(() => {
-        setReportingMsgId(null);
-        setReportReason('');
-        setReportDetails('');
-        setReportDone(false);
-      }, 2000);
-    } finally {
-      setReportSubmitting(false);
-    }
+    } catch {
+      setReportError('Could not submit the report. Your notes are here so you can try again.');
+    } finally { setReportSubmitting(false); }
   }
 
   async function leaveGroup(groupId: number) {
     if (!window.confirm('Leave this group? You will no longer receive messages.')) return;
-    const res = await fetch(`/api/groups/${groupId}/leave`, { method: 'POST', credentials: 'include' });
-    if (res.ok) {
-      setGroups(prev => prev.filter(g => g.id !== groupId));
-      if (activeGroupId === groupId) {
-        setActiveGroupId(null);
-        setGroupMessages([]);
-        setGroupMembers([]);
-        setMobileView('list');
-      }
-    }
+    const res = await fetch(`/api/groups/${groupId}/leave`, { method: 'POST', credentials: 'include' }).catch(() => null);
+    if (!res?.ok) { setActionError('Could not leave this group. Please try again.'); return; }
+    setGroups(prev => prev.filter(g => g.id !== groupId));
+    if (activeGroupIdRef.current === groupId) closeThread();
+    inboxChanged();
   }
 
   // ── New group member search ────────────────────────────────────────────────
   useEffect(() => {
-    if (!showCreateGroup) return;
-    if (newGroupMemberSearch.length < 2) { setNewGroupMemberResults([]); return; }
+    setNewGroupMemberResults([]);
+    setGroupSearchStatus('idle');
+    if (!showCreateGroup || newGroupMemberSearch.trim().replace(/^@/, '').length < 2) return;
+    setGroupSearchStatus('loading');
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/users/search?q=${encodeURIComponent(newGroupMemberSearch)}`, { credentials: 'include' });
-        if (res.ok) {
-          const data = await res.json() as { users: OtherUser[] };
-          setNewGroupMemberResults(data.users.filter(u => !newGroupMemberIds.includes(u.id)));
-        }
-      } catch { /* non-fatal */ }
+        const res = await fetch(`/api/users/search?q=${encodeURIComponent(newGroupMemberSearch)}&purpose=group`, {
+          credentials: 'include', signal: controller.signal,
+        });
+        if (!res.ok) throw new Error();
+        const data = await res.json() as { users: OtherUser[] };
+        if (controller.signal.aborted) return;
+        const matches = data.users.filter(u => !newGroupMemberIds.includes(u.id));
+        setNewGroupMemberResults(matches);
+        setGroupSearchStatus(matches.length ? 'idle' : 'empty');
+      } catch {
+        if (!controller.signal.aborted) setGroupSearchStatus('error');
+      }
     }, 300);
-    return () => clearTimeout(timer);
-  }, [newGroupMemberSearch, showCreateGroup, newGroupMemberIds]);
-
-  // ── Load group invitations when Groups tab opens ──────────────────────────
-  useEffect(() => {
-    if (inboxFilter === 'groups' && session) void loadGroupInvitations();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inboxFilter, session]);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [newGroupMemberSearch, showCreateGroup, newGroupMemberIds, safetyVersion]);
 
   // ── Compose: search users ─────────────────────────────────────────────────
   useEffect(() => {
-    if (!showCompose) return;
-    if (composeQuery.length < 2) { setComposeResults([]); return; }
+    setComposeResults([]);
+    if (!showCompose || composeQuery.trim().replace(/^@/, '').length < 2) { setComposeSearching(false); return; }
+    const controller = new AbortController();
+    setComposeSearching(true);
     const timer = setTimeout(async () => {
-      setComposeSearching(true);
       try {
-        const res = await fetch(`/api/users/search?q=${encodeURIComponent(composeQuery)}`, { credentials: 'include' });
-        if (res.ok) {
-          const data = await res.json() as { users: OtherUser[] };
-          setComposeResults(data.users);
-        }
+        const res = await fetch(`/api/users/search?q=${encodeURIComponent(composeQuery)}`, { credentials: 'include', signal: controller.signal });
+        if (!res.ok) throw new Error();
+        const data = await res.json() as { users: OtherUser[] };
+        if (!controller.signal.aborted) setComposeResults(data.users);
+      } catch {
+        if (!controller.signal.aborted) setComposeError('Could not search members. Please try again.');
       } finally {
-        setComposeSearching(false);
+        if (!controller.signal.aborted) setComposeSearching(false);
       }
     }, 300);
-    return () => clearTimeout(timer);
-  }, [composeQuery, showCompose]);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [composeQuery, showCompose, safetyVersion]);
 
   async function startConversationWith(recipient: OtherUser) {
+    if (composeStarting) return;
+    const generation = threadOpenGeneration.current;
     setComposeError('');
     setComposeStarting(recipient.id);
     try {
@@ -1450,6 +1591,7 @@ export default function MessagesPage() {
         return;
       }
       const { id } = await res.json() as { id: number };
+      if (threadOpenGeneration.current !== generation) return;
       setInboxFilter('all');
       void loadConversations();
       void openConversation(id, recipient, sharingPost ? new URL('/community/post/' + sharePost, window.location.origin).href : '');
@@ -1470,7 +1612,8 @@ export default function MessagesPage() {
     setTestNotifStatus('sending');
     try {
       const res = await fetch('/api/push/test', { method: 'POST', credentials: 'include' });
-      setTestNotifStatus(res.ok ? 'sent' : res.status === 503 ? 'unavailable' : res.status === 409 ? 'unregistered' : 'error');
+      if (res.status === 409) { setTestNotifStatus('unregistered'); return; }
+      setTestNotifStatus(res.ok ? 'sent' : res.status === 503 ? 'unavailable' : 'error');
     } catch {
       setTestNotifStatus('error');
     }
@@ -1480,37 +1623,41 @@ export default function MessagesPage() {
 
   // ── Key setup ─────────────────────────────────────────────────────────────
 
-  const registerMessagingKey = useCallback(async () => {
-    const { publicKeyJwk } = await getOrCreateKeyPair();
-    const result = await fetch('/api/keys', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ publicKey: publicKeyJwk }),
-    });
-    return result.ok;
-  }, []);
-
   useEffect(() => {
-    setKeyReady(false);
     if (!myId) return;
     let current = true;
-    void registerMessagingKey().then(
-      ready => { if (current) setKeyReady(ready); },
-      () => { if (current) setKeyReady(false); },
-    );
+    setKeyReady(false);
+    void ensureMessagingKeys(myId).then(() => {
+      if (!current) return;
+      setKeyReady(true);
+      setKeyError(null);
+    }).catch(error => { if (current) setKeyError(error); });
     return () => { current = false; };
-  }, [myId, registerMessagingKey]);
+  }, [myId, keyRefresh]);
+
+  // Recover an already open thread as soon as this device gains its key.
+  useEffect(() => {
+    if (!keyReady || !activeConvId || loadingMsgs) return;
+    if (keyRefresh > 0 || messages.some(row => row.plaintext === '🔒 Encrypted')) {
+      void loadFolder(folder, activeConvId, otherUserPublicKey, messageTargetRef.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyReady, keyRefresh]);
 
   // ── Load conversations ────────────────────────────────────────────────────
 
   const inboxLoadGeneration = useRef(0);
-  const loadConversations = useCallback(async (isInitialLoad = false) => {
+  const [hasMoreChats, setHasMoreChats] = useState(false);
+  const loadedChatCount = useRef(50);
+  const loadConversations = useCallback(async (isInitialLoad = false, more = false) => {
     const generation = ++inboxLoadGeneration.current;
     try {
       const convList: ConversationSummary[] = [];
-      const limit = 100;
+      const limit = 50;
+      const wanted = loadedChatCount.current + (more ? limit : 0);
+      let hasMore = false;
       for (let offset = 0; ; offset += limit) {
+        if (!mounted.current || generation !== inboxLoadGeneration.current) return;
         const res = await fetch(`/api/conversations?tab=chats&limit=${limit}&offset=${offset}`, { credentials: 'include' });
         if (!res.ok) throw new Error('Could not load conversations');
         const data = await res.json() as { conversations: ConversationSummary[]; hasMore?: boolean } | ConversationSummary[];
@@ -1529,9 +1676,19 @@ export default function MessagesPage() {
             isHidden: inboxFlag(conversation.isHidden),
           });
         }
-        if (Array.isArray(data) || !data.hasMore) break;
+        hasMore = !Array.isArray(data) && !!data.hasMore;
+        if (!hasMore || offset + limit >= wanted) break;
+      }
+      if (directConversationId && hasMore && !convList.some(c => c.id === directConversationId)) {
+        const targeted = await fetch('/api/conversations?conversation=' + directConversationId, { credentials: 'include' });
+        if (targeted.ok) {
+          const match = (await targeted.json()).conversations?.find((c: ConversationSummary) => c.id === directConversationId);
+          if (match) convList.push(match);
+        }
       }
       if (generation !== inboxLoadGeneration.current) return;
+      loadedChatCount.current = wanted;
+      setHasMoreChats(hasMore);
       setIsOffline(false);
       setConversations([...new Map(convList.map(conversation => [conversation.id, conversation])).values()]);
       setConvLoadError(false);
@@ -1540,7 +1697,7 @@ export default function MessagesPage() {
       const otherIds = convList
         .map(c => c.otherUser?.id)
         .filter((id): id is string => !!id);
-      const uniqueIds = [...new Set(otherIds)];
+      const uniqueIds = [...new Set(otherIds)].slice(0, 100);
       if (uniqueIds.length > 0) {
         try {
           const presRes = await fetch('/api/presence/batch', {
@@ -1551,19 +1708,22 @@ export default function MessagesPage() {
           });
           if (presRes.ok) {
             const presData = await presRes.json() as { presence: Record<string, { online: boolean; lastSeen: string | null }> };
-            setBatchPresence(presData.presence ?? {});
+            if (generation === inboxLoadGeneration.current) setBatchPresence(presData.presence ?? {});
           }
         } catch { /* non-fatal — OnlineDot falls back to individual polling */ }
       }
     } catch {
-      if (isInitialLoad && generation === inboxLoadGeneration.current) setConvLoadError(true);
+      if (generation === inboxLoadGeneration.current) {
+        if (isInitialLoad) setConvLoadError(true);
+        else setActionError('Could not refresh your inbox. Please try again.');
+      }
     } finally {
       if (generation === inboxLoadGeneration.current) setLoadingConvs(false);
     }
-  }, []);
+  }, [directConversationId]);
 
   useEffect(() => {
-    if (!myId) return;
+    if (!myId || !visible) return;
     void loadConversations(true);
     const handleOnline = () => {
       setIsOffline(false);
@@ -1572,49 +1732,98 @@ export default function MessagesPage() {
     const handleOffline = () => setIsOffline(true);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
-    const interval = setInterval(() => { void loadConversations(false); }, 10_000);
+    const interval = setInterval(() => { void loadConversations(false); }, connected ? 120000 : 30000);
     return () => {
       clearInterval(interval);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [myId, loadConversations]);
+  }, [myId, visible, connected, loadConversations]);
+
+  // Invalidate in-flight lists before they can put a hidden peer back on screen.
+  // A one-way hide never closes or erases a private conversation.
+  useEffect(() => {
+    if (!myId) return;
+    function onSafety(event: Event) {
+      const { userId, action } = (event as CustomEvent<PeerAction>).detail;
+      ++safetyGeneration.current;
+      setSafetyVersion(version => version + 1);
+      if (action === 'block' || action === 'hide') {
+        setGroupMessages(prev => prev.filter(message => message.senderId !== userId));
+        setGroupMembers(prev => prev.filter(member => member.userId !== userId));
+        setGroups(prev => prev.map(group => group.lastMessage?.senderId === userId || !group.lastMessage?.senderId
+          ? { ...group, lastMessage: null } : group));
+        setComposeResults(prev => prev.filter(member => member.id !== userId));
+        setNewGroupMemberResults(prev => prev.filter(member => member.id !== userId));
+        setNewGroupMemberIds(prev => prev.filter(id => id !== userId));
+        setPickedMembers(prev => prev.filter(member => member.id !== userId));
+      }
+      if (action === 'block') {
+        setConversations(prev => prev.filter(c => c.otherUser?.id !== userId));
+        setMsgRequests(prev => prev.filter(r => r.requesterId !== userId));
+        setFriends(prev => prev.filter(u => u.id !== userId));
+        setGroupInvitations(prev => prev.filter(invite => invite.inviterId !== userId));
+        if (activeOtherUser?.id === userId && activeConvIdRef.current === activeConvId) closeThread();
+      }
+      if (activeGroupIdRef.current) void loadGroupThread(activeGroupIdRef.current, 'open');
+      void loadGroups();
+      void loadGroupInvitations();
+      void loadConversations();
+      void loadMessageRequests();
+      inboxChanged();
+    }
+    window.addEventListener('spellful:peer-safety', onSafety);
+    return () => window.removeEventListener('spellful:peer-safety', onSafety);
+  }, [myId, activeOtherUser, activeConvId, loadGroups, loadConversations, loadMessageRequests]);
 
   // ── Handle ?with=username deep-link ──────────────────────────────────────
 
   useEffect(() => {
-    const withUsername = searchParams.get('with');
-    if (!withUsername || directConversationId || !myId || !keyReady) return;
+    if (!myId || invalidMessageLink || directConversationId) return;
+    if (directGroupId) {
+      setInboxFilter('groups');
+      void openGroupThread(directGroupId);
+    } else if (searchParams.get('folder') === 'requests') {
+      closeThread();
+      setInboxFilter('requests');
+      setOpenedRequest(null);
+    }
+    // The URL selects the initial view only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myId, searchParams, directConversationId, directGroupId, invalidMessageLink]);
 
-    async function openOrCreate() {
-      const profileRes = await fetch(`/api/profile/${withUsername}`, { credentials: 'include' });
-      if (!profileRes.ok) return;
-      const profile = await profileRes.json() as { id?: string };
-      if (!profile.id) return;
-
+  useEffect(() => {
+    const withUsername = searchParams.get('with')?.trim();
+    if (!withUsername || invalidMessageLink || directConversationId || directGroupId || !myId || !keyReady) return;
+    const controller = new AbortController();
+    const generation = threadOpenGeneration.current;
+    const current = () => !controller.signal.aborted && generation === threadOpenGeneration.current;
+    void (async () => {
+      const profileRes = await fetch('/api/profile/' + encodeURIComponent(withUsername), { credentials: 'include', signal: controller.signal });
+      if (!profileRes.ok) throw new Error();
+      const result = await profileRes.json() as OtherUser & { profile?: OtherUser };
+      const profile = result.profile ?? result;
+      if (!profile.id) throw new Error();
+      if (!current()) return;
       const convRes = await fetch('/api/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', signal: controller.signal,
         body: JSON.stringify({ recipientId: profile.id }),
       });
-      if (!convRes.ok) return;
+      if (!convRes.ok) throw new Error();
       const { id } = await convRes.json() as { id: number };
-      await loadConversations();
-      void openConversation(id, { id: profile.id, name: withUsername, image: null, username: withUsername });
-    }
-
-    void openOrCreate();
+      if (!current()) return;
+      void loadConversations();
+      void openConversation(id, profile);
+    })().catch(() => { if (current()) setActionError('Could not start a conversation with this member.'); });
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams, myId, keyReady]);
+  }, [searchParams, myId, keyReady, invalidMessageLink, directConversationId, directGroupId]);
 
   // Activity opens an existing conversation, never creates a different one.
   useEffect(() => {
     if (!myId) return;
     if (invalidMessageLink) {
-      activeConvIdRef.current = null;
-      setActiveConvId(null);
-      setMessages([]);
+      closeThread();
       setMessageLinkError('This message link is invalid.');
       return;
     }
@@ -1630,10 +1839,7 @@ export default function MessagesPage() {
     setActiveGroupId(null);
     focusedTarget.current = null;
     if (request) {
-      activeConvIdRef.current = null;
-      setActiveConvId(null);
-      setMessages([]);
-      setFolder('requests');
+      closeThread();
       setInboxFilter('requests');
       setMobileView('list');
       setOpenedRequest(request.id);
@@ -1643,11 +1849,7 @@ export default function MessagesPage() {
       setInboxFilter('all');
       void openConversation(conversation.id, conversation.otherUser, '', directMessageId);
     } else {
-      activeConvIdRef.current = null;
-      setActiveConvId(null);
-      setActiveOtherUser(null);
-      setMessages([]);
-      setMobileView('list');
+      closeThread();
       setMessageLinkError('This conversation is no longer available.');
     }
     // Opening is keyed to the URL; polling must not reset the reading position.
@@ -1679,7 +1881,7 @@ export default function MessagesPage() {
         }
       }
       if (!theirKey) return { ...m, plaintext: '🔒 Encrypted' };
-      const pt = await decryptMessage(m.ciphertext, m.iv, theirKey);
+      const pt = await decryptMessage(m.ciphertext, m.iv, theirKey, myId);
       return { ...m, plaintext: pt ?? '🔒 Encrypted' };
     }));
   }
@@ -1687,6 +1889,12 @@ export default function MessagesPage() {
   // ── Open a conversation ───────────────────────────────────────────────────
 
   async function openConversation(convId: number, other: OtherUser, initialDraft = '', targetId: number | null = null) {
+    if (!keyReady && keyError) {
+      setActionError('Link this device before opening private conversations.');
+      return;
+    }
+    pendingDraft.current?.();
+    closeThread();
     const generation = ++threadOpenGeneration.current;
     ++folderLoadGeneration.current;
     activeConvIdRef.current = convId;
@@ -1694,6 +1902,8 @@ export default function MessagesPage() {
     setViewingMessageId(targetId);
     focusedTarget.current = null;
     setMessageLinkError(null);
+    setActionError('');
+    setLoadingOlder(false);
     setOtherUserPublicKey(null);
     setActiveConvId(convId);
     setActiveOtherUser(other);
@@ -1704,7 +1914,7 @@ export default function MessagesPage() {
       fetch(`/api/users/${other.id}`, { credentials: 'include' })
         .then(r => r.ok ? r.json() as Promise<{ username: string | null; name: string | null; image: string | null }> : null)
         .then(data => {
-          if (data?.username) {
+          if (data?.username && generation === threadOpenGeneration.current) {
             setActiveOtherUser(prev => prev ? { ...prev, username: data.username } : prev);
           }
         })
@@ -1716,7 +1926,7 @@ export default function MessagesPage() {
     setFolder('inbox');
     setOtherIsTyping(false);
     setLastReadMsgId(null);
-    lastMsgTimestampRef.current = null;
+    setHasMoreMessages(false);
     // Reset Phase 3 state
     setReplyTo(null);
     setEditingMsg(null);
@@ -1725,7 +1935,7 @@ export default function MessagesPage() {
     setShowSearch(false);
 
     const [keyRes, wallpaperRes, covenRes] = await Promise.all([
-      fetch(`/api/keys?userId=${other.id}`, { credentials: 'include' }).catch(() => null),
+      fetch(`/api/keys?userId=${encodeURIComponent(other.id)}`, { credentials: 'include' }).catch(() => null),
       fetch(`/api/conversations/${convId}/wallpaper`, { credentials: 'include' }).catch(() => null),
       fetch(`/api/coven/status/${other.id}`, { credentials: 'include' }).catch(() => null),
     ]);
@@ -1735,12 +1945,14 @@ export default function MessagesPage() {
     setOtherUserPublicKey(theirKey);
     if (wallpaperRes?.ok) {
       const wp = await wallpaperRes.json() as WallpaperPrefs;
+      if (generation !== threadOpenGeneration.current) return;
       setWallpaper(wp);
     } else {
       setWallpaper(defaultWallpaper);
     }
     if (covenRes?.ok) {
       const cs = await covenRes.json() as { status: CovenStatus; connectionId: number | null };
+      if (generation !== threadOpenGeneration.current) return;
       setCovenStatus(cs.status);
       setCovenConnectionId(cs.connectionId);
       setIsCoven(cs.status === 'accepted');
@@ -1752,16 +1964,15 @@ export default function MessagesPage() {
 
     if (activeConvIdRef.current !== convId || generation !== threadOpenGeneration.current) return;
     await loadFolder('inbox', convId, theirKey, targetId);
-    setConversations(prev => prev.map(c => c.id === convId ? { ...c, unreadCount: 0 } : c));
+
 
   }
 
-  // ── Re-fetch the other user's public key (called on input focus so the UI
-  //    unlocks as soon as the recipient opens Messages for the first time) ────
+  // Check again after the recipient has signed in and registered a key.
   async function refreshOtherUserKey() {
     if (otherUserPublicKey || !activeOtherUser) return; // already have it
     try {
-      const res = await fetch(`/api/keys?userId=${activeOtherUser.id}`, { credentials: 'include' });
+      const res = await fetch(`/api/keys?userId=${encodeURIComponent(activeOtherUser.id)}`, { credentials: 'include' });
       if (res.ok) {
         const data = await res.json() as { publicKey?: string };
         const key = data.publicKey;
@@ -1820,7 +2031,7 @@ export default function MessagesPage() {
     setShowSearch(false);
     // Give the panel time to close, then scroll the element into view
     setTimeout(() => {
-      // Mobile and desktop threads coexist; choose the visible element.
+      // A request preview can also contain the target message.
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(`[data-message-id="${messageId}"]`));
       const el = candidates.find(node => node.getClientRects().length > 0) ?? candidates[0];
       if (el) {
@@ -1834,22 +2045,24 @@ export default function MessagesPage() {
 
   // ── Load folder messages ──────────────────────────────────────────────────
 
-  async function loadFolder(f: Folder, convId: number, theirKey: string | null, targetId: number | null = null) {
-    const generation = ++folderLoadGeneration.current;
+  async function loadFolder(f: Folder, convId: number, theirKey: string | null, targetId: number | null = null, background = false) {
+    if (background && (loadingMsgs || loadingOlder || threadLoadError)) return;
+    const generation = background ? folderLoadGeneration.current : ++folderLoadGeneration.current;
+    const refresh = ++backgroundGeneration.current;
     const isCurrent = () => activeConvIdRef.current === convId
-      && generation === folderLoadGeneration.current && messageTargetRef.current === targetId;
-    setMessageLinkError(null);
-    setLoadingMsgs(true);
-    setThreadLoadError(false);
+      && generation === folderLoadGeneration.current && messageTargetRef.current === targetId
+      && (!background || refresh === backgroundGeneration.current);
+    if (!background) {
+      setMessageLinkError(null);
+      setLoadingMsgs(true);
+      setThreadLoadError(false);
+    }
     try {
-      const statusParam = f === 'drafts' ? 'draft' : f === 'trash' ? 'trashed' : '';
-      const query = new URLSearchParams();
-      if (statusParam) query.set('status', statusParam);
-      if (targetId) query.set('target', String(targetId));
-      const url = `/api/conversations/${convId}/messages${query.size ? `?${query}` : ''}`;
+      const url = `/api/conversations/${convId}/messages` + folderQuery(f, undefined, targetId);
       const res = await fetch(url, { credentials: 'include' });
       if (!res.ok) {
         if (isCurrent() && [403, 404].includes(res.status)) {
+          setThreadLoadError(true);
           setMessages([]);
           setMessageLinkError(targetId ? 'This message is no longer available.' : 'This conversation is no longer available.');
         }
@@ -1857,9 +2070,22 @@ export default function MessagesPage() {
       }
       const responseData = await res.json() as { messages?: Message[]; hasMore?: boolean; oldestId?: number | null } | Message[];
       // Handle both old array format and new { messages, hasMore, oldestId } format
-      const raw = Array.isArray(responseData) ? responseData : (responseData.messages ?? []);
-      const hasMore = !Array.isArray(responseData) ? (responseData.hasMore ?? false) : false;
-      const oldestId = !Array.isArray(responseData) ? (responseData.oldestId ?? null) : null;
+      let raw = Array.isArray(responseData) ? responseData : (responseData.messages ?? []);
+      let hasMore = !Array.isArray(responseData) ? (responseData.hasMore ?? false) : false;
+      // Reconcile previously loaded pages as well as new arrivals. A since-ID
+      // query alone cannot reflect edits, removals or changes to reactions.
+      const previousOldest = messages[0]?.id;
+      const pages = Math.ceil(messages.length / 50);
+      for (let page = 1; background && isCurrent() && hasMore && page < pages
+        && previousOldest && raw[0]?.id > previousOldest; page++) {
+        const earlier = await fetch(`/api/conversations/${convId}/messages` + folderQuery(f, raw[0].id), { credentials: 'include' });
+        if (!earlier.ok) throw new Error('Unable to refresh older messages');
+        const data = await earlier.json() as { messages: Message[]; hasMore?: boolean };
+        if (!data.messages.length || data.messages[0].id >= raw[0].id) break;
+        raw = data.messages.concat(raw);
+        hasMore = !!data.hasMore;
+      }
+      if (!isCurrent()) return;
       if (targetId && !raw.some(message => message.id === targetId && !message.deletedAt)) {
         if (isCurrent()) {
           setMessages([]);
@@ -1869,18 +2095,22 @@ export default function MessagesPage() {
       }
       const decrypted = await decryptAll(raw, theirKey);
       if (!isCurrent()) return;
-      setMessages(decrypted);
+      setMessages(current => background && current !== messages ? current : decrypted);
       setHasMoreMessages(hasMore);
-      setOldestMsgId(oldestId ?? (decrypted[0]?.id ?? null));
-      // Seed the since-pointer so polling only fetches new messages
-      if (decrypted.length && f === 'inbox') {
-        const latest = decrypted[decrypted.length - 1];
-        lastMsgTimestampRef.current = latest.createdAt;
-      }
+      setOldestMsgId(decrypted[0]?.id ?? null);
+      if (!background) setAtBottom(!targetId);
     } catch {
-      if (isCurrent()) setThreadLoadError(true);
+      if (isCurrent() && !background) setThreadLoadError(true);
     } finally {
-      if (isCurrent()) setLoadingMsgs(false);
+      if (isCurrent() && !background) setLoadingMsgs(false);
+    }
+  }
+
+  function refreshThread() {
+    if (activeGroupId) void loadGroupThread(activeGroupId, 'refresh');
+    else if (activeConvId) {
+      void loadFolder(folder, activeConvId, otherUserPublicKey, messageTargetRef.current, true);
+      void refreshIndicator('receipts');
     }
   }
 
@@ -1888,31 +2118,48 @@ export default function MessagesPage() {
   // ── Load older messages (pagination) ─────────────────────────────────────
   async function loadOlderMessages() {
     if (!activeConvId || !hasMoreMessages || loadingOlder || !oldestMsgId) return;
+    const generation = folderLoadGeneration.current;
+    ++backgroundGeneration.current;
     setLoadingOlder(true);
     try {
-      const url = `/api/conversations/${activeConvId}/messages?before=${oldestMsgId}`;
+      const url = `/api/conversations/${activeConvId}/messages` + folderQuery(folder, oldestMsgId);
       const res = await fetch(url, { credentials: 'include' });
-      if (!res.ok) { setLoadingOlder(false); return; }
+      if (!res.ok) throw new Error();
       const responseData = await res.json() as { messages?: Message[]; hasMore?: boolean; oldestId?: number | null } | Message[];
       const raw = Array.isArray(responseData) ? responseData : (responseData.messages ?? []);
       const hasMore = !Array.isArray(responseData) ? (responseData.hasMore ?? false) : false;
       const decrypted = await decryptAll(raw, otherUserPublicKey);
-      if (activeConvIdRef.current !== activeConvId) return;
-      setMessages(prev => [...decrypted.filter(message => !prev.some(existing => existing.id === message.id)), ...prev]);
+      if (generation !== folderLoadGeneration.current || activeConvIdRef.current !== activeConvId) return;
+      const list = mobileMessageList.current;
+      const height = list?.scrollHeight ?? 0;
+      setMessages(prev => mergeMessages(decrypted, prev));
       setHasMoreMessages(hasMore);
       if (decrypted.length) setOldestMsgId(decrypted[0].id);
-    } catch { /* non-fatal */ }
-    setLoadingOlder(false);
+      requestAnimationFrame(() => {
+        if (list && generation === folderLoadGeneration.current) list.scrollTop += list.scrollHeight - height;
+      });
+    } catch {
+      if (generation === folderLoadGeneration.current) setActionError('Could not load older messages. Try again.');
+    } finally {
+      if (generation === folderLoadGeneration.current) setLoadingOlder(false);
+    }
   }
 
   // ── Switch folder ─────────────────────────────────────────────────────────
 
   async function switchFolder(f: Folder) {
+    pendingDraft.current?.();
+    setLoadingOlder(false);
+    setOpenMenuId(null);
+    setReactionPickerMsgId(null);
+    setReplyTo(null);
+    if (editingMsg) { setEditingMsg(null); setDraft(''); }
     messageTargetRef.current = null;
     setViewingMessageId(null);
     setFolder(f);
     if (activeConvId !== null) {
-      await loadFolder(f, activeConvId, otherUserPublicKey);
+      await draftWrites.current;
+      if (activeConvIdRef.current === activeConvId) await loadFolder(f, activeConvId, otherUserPublicKey);
     }
   }
 
@@ -1933,356 +2180,365 @@ export default function MessagesPage() {
         credentials: 'include',
         body: JSON.stringify(patch),
       });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error();
+      ++inboxLoadGeneration.current;
+      inboxChanged();
       // Optimistically update local state
       setConversations(prev => prev
         .map(c => c.id === convId ? { ...c, ...patch } : c)
         .filter(c => !c.isHidden) // remove delete-for-me immediately
       );
-    } catch { /* non-fatal */ }
+    } catch { setActionError('Could not change this conversation. Please try again.'); }
   }
-
-  // ── SSE real-time stream ─────────────────────────────────────────────────
-  // Replaces the 3 s message poll, 2 s typing poll, and 5 s read-receipt poll.
-  // Falls back to the 15 s inbox poll (below) if SSE is unavailable.
 
   const activeConvIdRef = useRef(activeConvId);
   activeConvIdRef.current = activeConvId;
-  const otherUserPublicKeyRef = useRef(otherUserPublicKey);
-  otherUserPublicKeyRef.current = otherUserPublicKey;
   const activeGroupIdRef = useRef(activeGroupId);
   activeGroupIdRef.current = activeGroupId;
+  const typingReset = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const summaryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftText = useRef(draft);
+  draftText.current = draft;
+  const newestId = messages.at(-1)?.id;
+  const newestGroupId = groupMessages.at(-1)?.id;
+
+  function onScroll() {
+    const list = mobileMessageList.current;
+    if (list) setAtBottom(list.scrollHeight - list.scrollTop - list.clientHeight < 36);
+  }
+
+  // Read only after the latest page is displayed. Loading old context, drafts,
+  // request previews or a hidden tab must never send receipts.
+  useEffect(() => {
+    if (!visible || mobileView !== 'thread' || !atBottom || viewingMessageId || folder !== 'inbox'
+      || loadingMsgs || threadLoadError || loadingGroupMsgs || showPrivacySettings || showBlockedMembers
+      || reportingMsgId !== null || showSearch || showCompose || showCreateGroup || showGroupInvitations) return;
+    const throughId = activeGroupId ? newestGroupId : newestId;
+    if (!throughId || (!activeGroupId && !activeConvId)) return;
+    if (!activeGroupId && messages.some(m => m.senderId !== myId && !m.deletedAt && m.plaintext === '🔒 Encrypted')) return;
+    const path = activeGroupId ? '/api/groups/' + activeGroupId : '/api/conversations/' + activeConvId;
+    if ((readThrough.current.get(path) ?? 0) >= throughId) return;
+    const generation = threadOpenGeneration.current;
+    const timer = setTimeout(async () => {
+      if (generation !== threadOpenGeneration.current || document.visibilityState !== 'visible') return;
+      try {
+        const response = await fetch(path + '/read', {
+          method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ throughId }),
+        });
+        if (!response.ok || (await response.json()).ok !== true || !mounted.current) return;
+        readThrough.current.set(path, Math.max(readThrough.current.get(path) ?? 0, throughId));
+        inboxChanged();
+        if (activeGroupId) void loadGroups();
+        else void loadConversations();
+      } catch { /* Keep the unread badge if the read could not be confirmed. */ }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [visible, mobileView, atBottom, viewingMessageId, folder, loadingMsgs, threadLoadError, loadingGroupMsgs,
+    activeGroupId, activeConvId, newestGroupId, newestId, messages, myId, loadGroups, loadConversations,
+    showPrivacySettings, showBlockedMembers, reportingMsgId, showSearch, showCompose, showCreateGroup, showGroupInvitations]);
+
+  useEffect(() => {
+    if (viewingMessageId || !atBottom || !newestId) return;
+    const list = mobileMessageList.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [newestId, atBottom, viewingMessageId, mobile]);
+
+  useEffect(() => () => {
+    if (typingReset.current) clearTimeout(typingReset.current);
+    if (summaryTimer.current) clearTimeout(summaryTimer.current);
+  }, []);
+
+  function queueRefresh() {
+    if (!visible || summaryTimer.current) return;
+    summaryTimer.current = setTimeout(() => {
+      summaryTimer.current = null;
+      void loadConversations();
+      void loadMessageRequests();
+    }, 300);
+  }
+
+  // All incremental reads share one cursor and reject late responses from a
+  // previous conversation, folder or device session.
+  async function catchUp() {
+    if (!visible || !activeConvId || folder !== 'inbox' || viewingMessageId || loadingMsgs || threadLoadError) return;
+    const generation = folderLoadGeneration.current;
+    const current = () => generation === folderLoadGeneration.current && activeConvIdRef.current === activeConvId;
+    let after = newestId ?? 0;
+    try {
+      while (current()) {
+        const res = await fetch(`/api/conversations/${activeConvId}/messages/since?afterId=${after}`, { credentials: 'include' });
+        if (!res.ok) {
+          if (current() && [403, 404].includes(res.status)) closeThread();
+          return;
+        }
+        const rows = await res.json() as Message[];
+        if (!current() || !rows.length) return;
+        const incoming = await decryptAll(rows, otherUserPublicKey);
+        if (!current()) return;
+        setMessages(prev => mergeMessages(prev, incoming));
+        const next = rows.at(-1)?.id;
+        if (!next || next <= after || rows.length < 100) return;
+        after = next;
+      }
+    } catch { /* The visibility and reconnect handlers retry failed reads. */ }
+  }
+
+  async function refreshIndicator(kind: 'typing' | 'receipts') {
+    if (!activeConvId || folder !== 'inbox' || !visible || viewingMessageId) return;
+    const generation = folderLoadGeneration.current;
+    try {
+      const res = await fetch(`/api/conversations/${activeConvId}/${kind}`, { credentials: 'include' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (generation !== folderLoadGeneration.current || activeConvIdRef.current !== activeConvId) return;
+      if (kind === 'typing') setOtherIsTyping(data.typing === true);
+      else setLastReadMsgId(data.lastReadMessageId ?? null);
+    } catch { /* Nonessential indicator. */ }
+  }
 
   useMessengerSSE({
-    enabled: !!myId,
+    enabled: !!myId, userId: myId,
     onConnect: () => {
+      setConnected(true);
       setIsOffline(false);
-      // Reconnected — refresh inbox and active thread to catch up on missed events
-      void loadConversations(false);
-      if (activeConvIdRef.current && folder === 'inbox' && !messageTargetRef.current) {
-        void (async () => {
-          const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
-          const res = await fetch(
-            `/api/conversations/${activeConvIdRef.current}/messages/since?after=${encodeURIComponent(after)}`,
-            { credentials: 'include' },
-          );
-          if (!res.ok) return;
-          const raw = await res.json() as Message[];
-          if (!raw.length) return;
-          const decrypted = await decryptAll(raw, otherUserPublicKeyRef.current);
-          setMessages(prev => {
-            const existingIds = new Set(prev.map(m => m.id));
-            const newOnes = decrypted.filter(m => !existingIds.has(m.id));
-            if (!newOnes.length) return prev;
-            const merged = [...prev, ...newOnes].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-            const latest = merged[merged.length - 1];
-            if (latest) lastMsgTimestampRef.current = latest.createdAt;
-            return merged;
-          });
-        })();
-      }
+      if (visible) refreshThread();
     },
-    onDisconnect: () => { void loadConversations(false); },
-    onEvent: (event) => {
-      setIsOffline(false);
+    onDisconnect: () => setConnected(false),
+    onEvent: event => {
+      if (!visible) return;
+      const p = event.payload;
+      const current = !!activeConvId && p?.conversationId === activeConvId;
       switch (event.type) {
-        case 'new_message': {
-          const p = event.payload;
-          if (!p) break;
-          // Refresh inbox list so unread counts + last-message preview update
-          void loadConversations(false);
-          // If the event is for the active DM thread, fetch new messages
-          if (p.conversationId === activeConvIdRef.current && folder === 'inbox' && !messageTargetRef.current) {
-            void (async () => {
-              const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
-              const res = await fetch(
-                `/api/conversations/${p.conversationId}/messages/since?after=${encodeURIComponent(after)}`,
-                { credentials: 'include' },
-              );
-              if (!res.ok) return;
-              const raw = await res.json() as Message[];
-              if (!raw.length) return;
-              const decrypted = await decryptAll(raw, otherUserPublicKeyRef.current);
-              setMessages(prev => {
-                const existingIds = new Set(prev.map(m => m.id));
-                const newOnes = decrypted.filter(m => !existingIds.has(m.id));
-                if (!newOnes.length) return prev;
-                const merged = [...prev, ...newOnes].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-                const latest = merged[merged.length - 1];
-                if (latest) lastMsgTimestampRef.current = latest.createdAt;
-                return merged;
-              });
-              setConversations(prev => prev.map(c => c.id === p.conversationId ? { ...c, unreadCount: 0 } : c));
-            })();
+        case 'new_message':
+          queueRefresh();
+          if (current) void catchUp();
+          break;
+        case 'message_update':
+          queueRefresh();
+          if (!current || !activeConvId) return;
+          if (p?.action === 'clear' || p?.action === 'block') closeThread();
+          else if (p?.action === 'hide' || p?.action === 'trash') {
+            setMessages(prev => prev.filter(m => m.id !== p.messageId));
+          } else if (p?.action === 'delete') {
+            setMessages(prev => prev.map(m => m.id === p.messageId
+              ? { ...m, deletedAt: new Date().toISOString(), ciphertext: '', iv: '', plaintext: undefined, systemMessage: null } : m));
+          } else if (p?.messageId && messages.some(m => m.id === p.messageId)) {
+            refreshThread();
           }
           break;
-        }
-        case 'group_message': {
-          const p = event.payload;
-          if (!p?.groupId) break;
-          // Refresh group messages if this group is active
-          if (p.groupId === activeGroupIdRef.current) {
-            void (async () => {
-              const res = await fetch(`/api/groups/${p.groupId}/messages`, { credentials: 'include' });
-              if (!res.ok) return;
-              const data = await res.json() as { messages: GroupMessage[] };
-              setGroupMessages(data.messages ?? []);
-            })();
-          }
+        case 'group_message':
+          if (p?.groupId && p.groupId === activeGroupId) void loadGroupThread(p.groupId, 'refresh');
+          void loadGroups();
           break;
-        }
-        case 'typing': {
-          const p = event.payload;
-          if (p?.conversationId === activeConvIdRef.current) {
+        case 'typing':
+          if (current && folder === 'inbox') {
             setOtherIsTyping(true);
-            // Auto-clear after 4 s (matches server TTL)
-            setTimeout(() => setOtherIsTyping(false), 4_000);
+            if (typingReset.current) clearTimeout(typingReset.current);
+            typingReset.current = setTimeout(() => setOtherIsTyping(false), 4000);
           }
           break;
-        }
-        case 'read_receipt': {
-          const p = event.payload;
-          if (p?.conversationId === activeConvIdRef.current) {
-            // Refresh read receipt state
-            void (async () => {
-              const res = await fetch(`/api/conversations/${p.conversationId}/receipts`, { credentials: 'include' });
-              if (!res.ok) return;
-              const data = await res.json() as { lastReadMessageId: number | null };
-              setLastReadMsgId(data.lastReadMessageId);
-            })();
+        case 'read_receipt':
+          if (current) void refreshIndicator('receipts');
+          break;
+        case 'presence_update':
+          if (p?.userId) {
+            const id = p.userId;
+            setBatchPresence(prev => ({ ...prev, [id]: { online: !!p.online, lastSeen: null } }));
           }
           break;
-        }
-        case 'presence_update': {
-          // Presence is managed by OnlineDot and batchPresence polling.
-          // The SSE event just triggers a refresh of the batch presence map.
-          void (async () => {
-            const convIds = conversations.map(c => c.otherUser?.id).filter(Boolean);
-            if (!convIds.length) return;
-            const res = await fetch('/api/presence/batch', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              credentials: 'include',
-              body: JSON.stringify({ userIds: convIds }),
-            });
-            if (!res.ok) return;
-            const data = await res.json() as { presence: typeof batchPresence };
-            setBatchPresence(data.presence);
-          })();
-          break;
-        }
         case 'request_update':
-          void loadConversations(false);
-          break;
-        default:
+          queueRefresh();
           break;
       }
     },
   });
 
-  // ── Fallback: poll for new messages every 15 s (SSE gap coverage) ─────────
-  // Kept as a safety net; SSE handles the fast path above.
+  // Reconcile missed changes on reconnect, foreground and slow sweeps.
+  const wasVisible = useRef(visible);
+  React.useLayoutEffect(() => {
+    const resumed = visible && !wasVisible.current;
+    wasVisible.current = visible;
+    if (!visible || !myId || (!activeConvId && !activeGroupId)) return;
+    if (resumed) refreshThread();
+    const interval = setInterval(refreshThread, connected ? 90000 : 15000);
+    const typing = !connected && activeConvId && folder === 'inbox' && !viewingMessageId
+      ? setInterval(() => void refreshIndicator('typing'), 5000) : null;
+    window.addEventListener('online', refreshThread);
+    return () => {
+      clearInterval(interval);
+      if (typing) clearInterval(typing);
+      window.removeEventListener('online', refreshThread);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, myId, activeConvId, activeGroupId, connected, folder, messages, viewingMessageId,
+    loadingMsgs, loadingOlder, threadLoadError, otherUserPublicKey]);
 
   useEffect(() => {
-    if (!activeConvId || folder !== 'inbox') return;
-    const poll = async () => {
-      if (messageTargetRef.current) return;
-      const after = lastMsgTimestampRef.current ?? new Date(0).toISOString();
-      const res = await fetch(`/api/conversations/${activeConvId}/messages/since?after=${encodeURIComponent(after)}`, { credentials: 'include' });
-      if (!res.ok) return;
-      const raw = await res.json() as Message[];
-      if (!raw.length) return;
-      const decrypted = await decryptAll(raw, otherUserPublicKey);
-      setMessages(prev => {
-        const existingIds = new Set(prev.map(m => m.id));
-        const newOnes = decrypted.filter(m => !existingIds.has(m.id));
-        if (!newOnes.length) return prev;
-        const merged = [...prev, ...newOnes].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-        const latest = merged[merged.length - 1];
-        if (latest) lastMsgTimestampRef.current = latest.createdAt;
-        return merged;
+    if (!visible || !draft.trim() || !activeConvId || folder !== 'inbox' || editingMsg || !keyReady) return;
+    const now = Date.now();
+    if (lastTyping.current.id === activeConvId && now - lastTyping.current.time < 3000) return;
+    lastTyping.current = { id: activeConvId, time: now };
+    void fetch(`/api/conversations/${activeConvId}/typing`, { method: 'POST', credentials: 'include' }).catch(() => {});
+  }, [draft, activeConvId, folder, editingMsg, visible, keyReady]);
+
+  // Serialise autosaves and wait for them before sending so a slow response
+  // cannot revive a sent draft or erase a newer draft.
+  useEffect(() => {
+    if (!activeConvId || !otherUserPublicKey || !keyReady || editingMsg || sending || folder !== 'inbox') return;
+    // An empty composer on reopening a thread is not an instruction to
+    // erase a previously saved draft. Only explicit edits may clear one.
+    if (!draftChanged.current) return;
+    const save = () => {
+      if (pendingDraft.current !== save) return;
+      pendingDraft.current = null;
+      clearTimeout(timer);
+      draftChanged.current = false;
+      const generation = threadOpenGeneration.current;
+      draftWrites.current = draftWrites.current.then(async () => {
+        if (!mounted.current) return;
+        const draftId = latestDraft.current.get(activeConvId);
+        if (!draft.trim() && !draftId) return;
+        const content = draft.trim()
+          ? await encryptMessage(draft.trim(), otherUserPublicKey, myId)
+          : { clearDraft: true, draftId };
+        if (!mounted.current) return;
+        const result = await fetch(`/api/conversations/${activeConvId}/messages`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+          body: JSON.stringify({ ...content, status: 'draft' }),
+        });
+        if (!result.ok) throw new Error();
+        const body = await result.json();
+        if (draft.trim() && Number.isSafeInteger(body.id) && body.id > 0) latestDraft.current.set(activeConvId, body.id);
+        else if (!draft.trim() && body.cleared === true) latestDraft.current.delete(activeConvId);
+        else throw new Error('Draft change was not confirmed');
+      }).catch(() => {
+        if (generation === threadOpenGeneration.current) setActionError('Could not save this draft.');
       });
-      setConversations(prev => prev.map(c => c.id === activeConvId ? { ...c, unreadCount: 0 } : c));
     };
-    const interval = setInterval(() => { void poll(); }, 15_000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeConvId, otherUserPublicKey, folder]);
-
-  // ── Fallback: poll typing indicator every 4 s (SSE gap coverage) ──────────
-
-  useEffect(() => {
-    if (!activeConvId || folder !== 'inbox') return;
-    const poll = async () => {
-      const res = await fetch(`/api/conversations/${activeConvId}/typing`, { credentials: 'include' });
-      if (!res.ok) return;
-      const data = await res.json() as { typing: boolean };
-      setOtherIsTyping(data.typing);
+    const timer = setTimeout(save, 2000);
+    pendingDraft.current = save;
+    draftTimerRef.current = timer;
+    return () => {
+      clearTimeout(timer);
+      if (pendingDraft.current === save) pendingDraft.current = null;
     };
-    const interval = setInterval(() => { void poll(); }, 4_000);
-    return () => clearInterval(interval);
-  }, [activeConvId, folder]);
+  }, [draft, activeConvId, otherUserPublicKey, keyReady, editingMsg, sending, folder, myId]);
 
-  // ── Fallback: poll read receipts every 10 s (SSE gap coverage) ───────────
-
-  useEffect(() => {
-    if (!activeConvId || folder !== 'inbox') return;
-    const poll = async () => {
-      const res = await fetch(`/api/conversations/${activeConvId}/receipts`, { credentials: 'include' });
-      if (!res.ok) return;
-      const data = await res.json() as { lastReadMessageId: number | null };
-      setLastReadMsgId(data.lastReadMessageId);
-    };
-    void poll(); // immediate on open
-    const interval = setInterval(() => { void poll(); }, 10_000);
-    return () => clearInterval(interval);
-  }, [activeConvId, folder]);
-
-  // ── Scroll to bottom on new messages ─────────────────────────────────────
-
-  useEffect(() => {
-    if (messageTargetRef.current) return;
-    const list = mobileMessageList.current;
-    if (list) {
-      list.scrollTop = list.scrollHeight;
-    } else {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-    }
-  }, [messages.length]);
-
-  // ── Auto-save draft after 2s of inactivity ───────────────────────────────
-
-  useEffect(() => {
-    if (!draft.trim() || !activeConvId || !otherUserPublicKey) return;
-    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
-    draftTimerRef.current = setTimeout(() => { void saveDraft(); }, 2000);
-    return () => { if (draftTimerRef.current) clearTimeout(draftTimerRef.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft]);
-
-  // ── Typing signal: debounced POST when draft changes ─────────────────────
-
-  useEffect(() => {
-    if (!draft.trim() || !activeConvId || folder !== 'inbox') return;
-    // Fire immediately, then debounce further signals
-    void fetch(`/api/conversations/${activeConvId}/typing`, { method: 'POST', credentials: 'include' });
-    if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current);
-    typingDebounceRef.current = setTimeout(() => {
-      // No further action needed — server TTL handles expiry
-    }, 3000);
-    return () => { if (typingDebounceRef.current) clearTimeout(typingDebounceRef.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft]);
-
-  // ── Save draft ────────────────────────────────────────────────────────────
-
-  async function saveDraft() {
-    if (!draft.trim() || !activeConvId || !otherUserPublicKey) return;
-    const { ciphertext, iv } = await encryptMessage(draft.trim(), otherUserPublicKey);
-    await fetch(`/api/conversations/${activeConvId}/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ ciphertext, iv, status: 'draft' }),
-    });
-  }
 
   // ── Send message ──────────────────────────────────────────────────────────
 
   async function handleSend() {
-    // If in edit mode, submit the edit instead
     if (editingMsg) { await submitEdit(); return; }
-    if (!draft.trim() || !activeConvId || sending) return;
+    if (!draft.trim() || !activeConvId || sending || folder !== 'inbox' || loadingMsgs || threadLoadError) return;
     if (!otherUserPublicKey || !keyReady) {
-      setSendError('Encryption is still connecting. Try again when both people have opened Messages.');
+      setSendError('Private messaging is unavailable. Both members need to set up Messages.');
       void refreshOtherUserKey();
-      if (!keyReady) void registerMessagingKey().then(setKeyReady).catch(() => undefined);
+      if (!keyReady) setKeyRefresh(n => n + 1);
       return;
     }
+    const generation = threadOpenGeneration.current;
+    const current = () => generation === threadOpenGeneration.current && activeConvIdRef.current === activeConvId;
+    const text = draft.trim();
+    const replyToId = replyTo?.id;
+    const pending = sendRetry.current;
+    const key = pending?.conversationId === activeConvId && pending.text === text && pending.replyToId === replyToId
+      ? pending.key : crypto.randomUUID();
+    sendRetry.current = { conversationId: activeConvId, text, replyToId, key };
     setSending(true);
     setSendError(null);
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
-    const replyToId = replyTo?.id ?? undefined;
-    // Generate a per-send idempotency key to prevent duplicate messages on retry
-    const idempotencyKey = `${myId}-${activeConvId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    pendingDraft.current = null;
     try {
-      const { ciphertext, iv } = await encryptMessage(draft.trim(), otherUserPublicKey);
+      await draftWrites.current;
+      const { ciphertext, iv } = await encryptMessage(text, otherUserPublicKey, myId);
+      if (!current()) return;
+      const draftId = latestDraft.current.get(activeConvId);
       const res = await fetch(`/api/conversations/${activeConvId}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ ciphertext, iv, idempotencyKey, ...(replyToId ? { replyToId } : {}) }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ ciphertext, iv, idempotencyKey: key, replyToId, draftId }),
       });
-      if (res.ok) {
-        const { id } = await res.json() as { id: number };
-        if (!Number.isSafeInteger(id) || id <= 0) {
-          setSendError('Message was not delivered.');
-          return;
-        }
-        feel('message');
-        const text = draft.trim();
-        setDraft('');
-        setReplyTo(null);
-        setSendError(null);
-        setMessages(prev => [...prev, {
-          id,
-          conversationId: activeConvId,
-          senderId: myId,
-          ciphertext,
-          iv,
-          status: 'sent',
-          readAt: null,
-          createdAt: new Date().toISOString(),
-          plaintext: text,
-          replyToId: replyToId ?? null,
-          reactions: [],
-        }]);
-        void loadConversations();
-      } else {
-        const errData = await res.json().catch(() => ({})) as { error?: string };
-        setSendError(errData.error ?? 'Message could not be sent. Please try again.');
+      const data = await res.json().catch(() => ({}));
+      if (!current()) return;
+      if (!res.ok || !Number.isSafeInteger(data.id) || data.id <= 0) {
+        setSendError(data.error ?? 'Delivery could not be confirmed. Please try again.');
+        return;
       }
+      feel('message');
+      sendRetry.current = null;
+      if (draftId === latestDraft.current.get(activeConvId)) latestDraft.current.delete(activeConvId);
+      if (draftText.current === draft) {
+        draftChanged.current = false;
+        setDraft('');
+      }
+      setReplyTo(null);
+      if (messageTargetRef.current) {
+        await switchFolder('inbox');
+      } else if (folderAtRender.current === 'inbox') {
+        setAtBottom(true);
+        setMessages(prev => mergeMessages(prev, [{
+          id: data.id, conversationId: activeConvId, senderId: myId, ciphertext, iv, status: 'sent',
+          readAt: null, createdAt: data.createdAt ?? new Date().toISOString(), plaintext: text,
+          replyToId: replyToId ?? null, reactions: [],
+        }]));
+      }
+      void loadConversations();
     } catch {
-      setSendError('Message could not be sent. Please try again.');
+      if (current()) setSendError('Could not confirm delivery. Try sending again.');
     } finally {
-      setSending(false);
+      if (current()) setSending(false);
     }
   }
 
-  // ── Message actions ───────────────────────────────────────────────────────
+  const folderAtRender = useRef(folder);
+  folderAtRender.current = folder;
 
-  async function updateMessageStatus(msgId: number, status: MessageStatus) {
+  async function changeMessage(msgId: number, patch: Record<string, unknown>) {
+    const generation = folderLoadGeneration.current;
     setOpenMenuId(null);
-    const res = await fetch(`/api/messages/${msgId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
+    setActionError('');
+    try {
+      const response = await fetch('/api/messages/' + msgId, {
+        method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (result.ok !== true && !(Number.isSafeInteger(result.id) && result.id > 0)) throw new Error();
+      if (generation !== folderLoadGeneration.current) return false;
+      inboxChanged();
+      void loadConversations();
+      return true;
+    } catch {
+      if (generation === folderLoadGeneration.current) setActionError('Could not update the message. Please try again.');
+      return false;
+    }
+  }
+
+  async function updateMessageStatus(msgId: number, status: 'sent' | 'trashed' | 'restore') {
+    if (status === 'sent' && !window.confirm('Send this saved draft to this member?')) return;
+    const patch = status === 'restore' ? { restore: true } : { status };
+    if (await changeMessage(msgId, patch)) {
       setMessages(prev => prev.filter(m => m.id !== msgId));
+      if (activeConvId && latestDraft.current.get(activeConvId) === msgId) {
+        latestDraft.current.delete(activeConvId);
+        setDraft('');
+      }
     }
   }
 
   async function softDeleteMessage(msgId: number) {
-    setOpenMenuId(null);
-    const res = await fetch(`/api/messages/${msgId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ softDelete: true }),
-    });
-    if (res.ok) {
+    if (!window.confirm('Delete this message for everyone?')) return;
+    if (await changeMessage(msgId, { softDelete: true })) {
       setMessages(prev => prev.map(m => m.id === msgId
-        ? { ...m, deletedAt: new Date().toISOString(), plaintext: undefined, ciphertext: '', iv: '' }
-        : m));
+        ? { ...m, deletedAt: new Date().toISOString(), plaintext: undefined, ciphertext: '', iv: '' } : m));
     }
   }
 
-  // Delete for self — removes from local view only (no server call; message stays for recipient)
-  function deleteForSelf(msgId: number) {
-    setMessages(prev => prev.filter(m => m.id !== msgId));
-    setOpenMenuId(null);
+  async function deleteForSelf(msgId: number) {
+    if (await changeMessage(msgId, { deleteForMe: true })) {
+      setMessages(prev => prev.filter(m => m.id !== msgId));
+    }
   }
 
   async function deleteConversation(convId = activeConvId) {
@@ -2297,12 +2553,8 @@ export default function MessagesPage() {
       if (!res.ok) throw new Error('Could not delete conversation');
       ++inboxLoadGeneration.current;
       setConversations(prev => prev.filter(c => c.id !== convId));
-      if (activeConvIdRef.current === convId) {
-        activeConvIdRef.current = null;
-        setActiveConvId(null);
-        setMessages([]);
-        setMobileView('list');
-      }
+      if (activeConvIdRef.current === convId) closeThread();
+      inboxChanged();
       void loadConversations();
     } catch {
       window.alert('Could not delete this conversation for you. Please try again.');
@@ -2310,21 +2562,20 @@ export default function MessagesPage() {
   }
 
   async function submitEdit() {
-    if (!editingMsg || !draft.trim() || !otherUserPublicKey) return;
-    const { ciphertext, iv } = await encryptMessage(draft.trim(), otherUserPublicKey);
-    const res = await fetch(`/api/messages/${editingMsg.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ ciphertext, iv }),
-    });
-    if (res.ok) {
-      setMessages(prev => prev.map(m => m.id === editingMsg.id
-        ? { ...m, plaintext: draft.trim(), editedAt: new Date().toISOString() }
-        : m));
-      setEditingMsg(null);
-      setDraft('');
-    }
+    if (!editingMsg || !draft.trim() || !otherUserPublicKey || sending || !keyReady) return;
+    const generation = threadOpenGeneration.current;
+    setSending(true);
+    try {
+      const encrypted = await encryptMessage(draft.trim(), otherUserPublicKey, myId);
+      if (generation !== threadOpenGeneration.current) return;
+      if (await changeMessage(editingMsg.id, encrypted)) {
+        setMessages(prev => prev.map(m => m.id === editingMsg.id
+          ? { ...m, ...encrypted, plaintext: draft.trim(), editedAt: new Date().toISOString() } : m));
+        setEditingMsg(null);
+        if (draftText.current === draft) setDraft('');
+      }
+    } catch { if (generation === threadOpenGeneration.current) setSendError('Could not save this edit.'); }
+    finally { if (generation === threadOpenGeneration.current) setSending(false); }
   }
 
   async function toggleReaction(msgId: number, emoji: string) {
@@ -2334,26 +2585,11 @@ export default function MessagesPage() {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ emoji }),
-    });
-    if (!res.ok) return;
-    const data = await res.json() as { action: 'added' | 'removed'; emoji: string };
-    setMessages(prev => prev.map(m => {
-      if (m.id !== msgId) return m;
-      const existing = m.reactions ?? [];
-      if (data.action === 'added') {
-        const idx = existing.findIndex(r => r.emoji === emoji);
-        if (idx >= 0) {
-          const updated = [...existing];
-          updated[idx] = { ...updated[idx], count: updated[idx].count + 1, userIds: [...updated[idx].userIds, myId] };
-          return { ...m, reactions: updated };
-        }
-        return { ...m, reactions: [...existing, { emoji, count: 1, userIds: [myId] }] };
-      } else {
-        return { ...m, reactions: existing.map(r => r.emoji === emoji
-          ? { ...r, count: r.count - 1, userIds: r.userIds.filter(id => id !== myId) }
-          : r).filter(r => r.count > 0) };
-      }
-    }));
+    }).catch(() => null);
+    if (!res?.ok) { setActionError('Could not update this reaction.'); return; }
+    if (activeConvId && activeConvId === activeConvIdRef.current && !connected) {
+      void loadFolder(folder, activeConvId, otherUserPublicKey, messageTargetRef.current);
+    }
   }
 
   // ── Auth guard ────────────────────────────────────────────────────────────
@@ -2372,7 +2608,8 @@ export default function MessagesPage() {
     );
   }
 
-  const totalUnread = (Array.isArray(conversations) ? conversations : []).reduce((n, c) => n + c.unreadCount, 0);
+  const totalUnread = conversations.filter(c => !c.isArchived).reduce((n, c) => n + c.unreadCount, 0)
+    + groups.filter(g => !g.isArchived).reduce((n, g) => n + g.unreadCount, 0);
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -2415,14 +2652,17 @@ export default function MessagesPage() {
   const inboxRows = [
     ...filteredConversations.map(conv => ({ conv, group: null, time: conv.lastMessage?.createdAt ?? conv.updatedAt })),
     ...matchingGroups.map(group => ({ conv: null, group, time: group.lastMessage?.createdAt ?? group.updatedAt })),
-  ].sort((a, b) => (Date.parse(b.time) || 0) - (Date.parse(a.time) || 0));
+  ].sort((a, b) =>
+    Number(!!(b.conv ?? b.group).isPinned) - Number(!!(a.conv ?? a.group).isPinned)
+      || (Date.parse(b.time) || 0) - (Date.parse(a.time) || 0));
 
   const renderGroupRow = (group: GroupSummary, idx: number) => (
 <motion.button
                     key={`group-${group.id}`}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.04 }}
+                    transition={{ delay: Math.min(idx, 6) * 0.04 }}
+                    data-group-id={group.id}
                     onClick={() => void openGroupThread(group.id)}
                     className="w-full flex items-center gap-3.5 px-4 py-2.5 text-left active:opacity-60 transition-opacity"
                     style={{ borderBottom: '1px solid hsl(var(--border) / 0.5)', background: activeGroupId === group.id ? 'hsl(var(--muted) / 0.5)' : 'transparent' }}>
@@ -2474,6 +2714,110 @@ export default function MessagesPage() {
         </div>
       ) : null;
 
+
+  const threadPanel = (
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {activeGroupId ? (
+              <GroupThreadView key={activeGroupId}
+                group={groups.find(g => g.id === activeGroupId) ?? null}
+                messages={groupMessages}
+                members={groupMembers}
+                loading={loadingGroupMsgs}
+                myId={myId}
+                draft={groupDraft}
+                setDraft={setGroupDraft}
+                sending={sendingGroup}
+                sendError={groupSendError}
+                onSend={() => void sendGroupMessage()}
+                onLeave={() => void leaveGroup(activeGroupId)}
+                mobile={mobile}
+                hasMore={groupHasMore}
+                loadingOlder={groupLoadingOlder}
+                onLoadOlder={() => void loadGroupThread(activeGroupId, 'older')}
+                onAtBottom={setAtBottom}
+                onClose={closeThread}
+              />
+            ) : !activeConvId ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
+                <div className="w-16 h-16 rounded-full flex items-center justify-center"
+                  style={{ background: 'hsl(var(--muted))' }}>
+                  <Lock className="w-7 h-7" style={{ color: 'hsl(var(--muted-foreground))' }} />
+                </div>
+                <p className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>{pageContent.emptyThread}</p>
+                <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>{pageContent.emptyThreadHint}</p>
+              </div>
+            ) : (
+              <DirectThread
+                key={activeConvId}
+                listRef={mobileMessageList}
+                onScroll={onScroll}
+                loadError={threadLoadError}
+                onRetry={() => void loadFolder(folder, activeConvId, otherUserPublicKey, messageTargetRef.current)}
+                onBack={() => {
+                  pendingDraft.current?.();
+                  if (fromActivity) returnToActivity();
+                  else closeThread();
+                }}
+                refreshOtherUserKey={refreshOtherUserKey}
+                deleteConversation={deleteConversation}
+                activeOtherUser={activeOtherUser}
+                messages={messages}
+                loadingMsgs={loadingMsgs}
+                folder={folder}
+                switchFolder={switchFolder}
+                myId={myId}
+                draft={draft}
+                setDraft={value => {
+                  if (!editingMsg) draftChanged.current = true;
+                  setDraft(value);
+                }}
+                sending={sending}
+                handleSend={handleSend}
+                otherUserPublicKey={keyReady ? otherUserPublicKey : null}
+                openMenuId={openMenuId}
+                setOpenMenuId={setOpenMenuId}
+                updateMessageStatus={updateMessageStatus}
+                bottomRef={bottomRef}
+                inputRef={inputRef}
+                otherIsTyping={otherIsTyping}
+                lastReadMsgId={lastReadMsgId}
+                replyTo={replyTo}
+                setReplyTo={setReplyTo}
+                editingMsg={editingMsg}
+                setEditingMsg={value => {
+                  pendingDraft.current?.();
+                  draftChanged.current = false;
+                  setEditingMsg(value);
+                }}
+                reactionPickerMsgId={reactionPickerMsgId}
+                setReactionPickerMsgId={setReactionPickerMsgId}
+                toggleReaction={toggleReaction}
+                softDeleteMessage={softDeleteMessage}
+                wallpaper={wallpaper}
+                isCoven={isCoven}
+                covenStatus={covenStatus}
+                covenConnectionId={covenConnectionId}
+                onCovenAction={handleCovenAction}
+                onOpenWallpaperPicker={() => { /* inline only */ }}
+                onSaveWallpaper={(prefs) => { setWallpaper(prefs); void fetch(`/api/conversations/${activeConvId}/wallpaper`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(prefs) }); }}
+                activeConvId={activeConvId}
+                showSearch={showSearch}
+                onToggleSearch={() => setShowSearch(v => !v)}
+                onSearchJump={scrollToMessage}
+                sendError={sendError}
+                hasMoreMessages={hasMoreMessages}
+                loadingOlder={loadingOlder}
+                onLoadOlder={() => void loadOlderMessages()}
+                deleteForSelf={deleteForSelf}
+                showSharedMedia={showSharedMedia}
+                onToggleSharedMedia={() => setShowSharedMedia(v => !v)}
+                onReportMessage={openReport}
+                onBlockUser={blockUserFromConversation}
+              />
+            )}
+          </div>
+  );
+
   return (
     <>
       <Helmet>
@@ -2487,17 +2831,17 @@ export default function MessagesPage() {
       {/* Horoscope popup removed — now shown as inline strip in sidebar */}
 
       {/* Messaging privacy settings modal */}
-      <MessagingPrivacyModal open={showPrivacySettings} onClose={() => setShowPrivacySettings(false)} />
+      <MessagingPrivacyModal open={showPrivacySettings} onSaved={() => { void loadConversations(); inboxChanged(); }} onClose={() => setShowPrivacySettings(false)} />
+      {actionError && typeof document !== 'undefined' && createPortal(
+        <div role="alert" className="fixed inset-x-3 top-16 z-[90] mx-auto flex max-w-md justify-between gap-3 rounded-xl border bg-card p-4 text-sm shadow-xl">
+          {actionError}<button className="text-primary" onClick={() => setActionError('')}>Dismiss</button>
+        </div>, document.body)}
 
-      {/* ── Mobile: full-screen native-feel stack ── Desktop: two-panel card ── */}
-      <div className="md:max-w-5xl md:mx-auto md:px-4 md:py-8">
 
-        {/* ════════════════════════════════════════════════
-            MOBILE CONVERSATION LIST
-        ════════════════════════════════════════════════ */}
-        <div className={`flex flex-col md:hidden ${mobileView === 'thread' ? 'hidden' : ''}`}
-          style={{ minHeight: 'calc(100dvh - 4rem)' }}>
-
+      <div className="mx-auto max-w-6xl md:px-4 md:py-6">
+        <div className="md:flex md:h-[calc(100dvh-11rem)] md:min-h-[560px] md:overflow-hidden md:rounded-2xl md:border md:bg-card">
+          {/* Both layouts use the same search, filters, requests and group inbox. */}
+          <div className={`flex-col md:w-80 md:shrink-0 md:overflow-y-auto md:border-r md:[&>*]:shrink-0 lg:w-96 ${mobileView === 'thread' ? 'hidden md:flex' : 'flex'}`}>
           <div className="flex items-center justify-between px-4 pt-2 pb-1">
             <div className="w-[65px] h-9 overflow-hidden">
               <img
@@ -2542,7 +2886,9 @@ export default function MessagesPage() {
               Requests{msgRequests.length > 0 ? ` (${msgRequests.length})` : ''}
             </button>
           </div>
-
+          {myId && (keyReady || keyError != null) && (
+            <KeyRecovery userId={myId} error={keyError} onReady={() => setKeyRefresh(n => n + 1)} />
+          )}
           {/* Search bar */}
           <div className="px-4 pb-2">
             <div className="relative">
@@ -2576,12 +2922,13 @@ export default function MessagesPage() {
             {([
               { id: 'all' as const, label: 'All' },
               { id: 'unread' as const, label: totalUnread > 0 ? `Unread (${totalUnread})` : 'Unread' },
-              { id: 'groups' as const, label: 'Groups' },
+              { id: 'groups' as const, label: groupInvitations.length ? `Groups (${groupInvitations.length})` : 'Groups' },
               { id: 'archived' as const, label: 'Archived' },
             ] as { id: 'all' | 'unread' | 'read' | 'requests' | 'groups' | 'archived'; label: string }[]).map(f => (
               <button
                 key={f.id}
-                onClick={() => setInboxFilter(f.id)}
+                onClick={() => { setInboxFilter(f.id); setOpenedRequest(null); }}
+                aria-pressed={inboxFilter === f.id}
                 className="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all"
                 style={{
                   background: inboxFilter === f.id ? 'hsl(var(--primary))' : 'hsl(var(--muted))',
@@ -2597,7 +2944,7 @@ export default function MessagesPage() {
 
           {/* ── Mobile requests panel ── */}
           {inboxFilter === 'requests' && (
-            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 md:flex-none md:overflow-visible">
               <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
                 These members want to message you. Accept to move them to your inbox, or decline to remove the request.
               </p>
@@ -2625,21 +2972,26 @@ export default function MessagesPage() {
                     {openedRequest === req.id && (
                       <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg bg-background p-3 text-sm">
                         {!requestMessages ? (messageLinkError ?? (requestError ? 'Could not load this request.' : 'Loading message…')) : requestMessages.map(message => (
-                          <p key={message.id} data-message-id={message.id} tabIndex={-1} className="break-words">{message.plaintext ?? 'Encrypted message'}</p>
+                          <div key={message.id} data-message-id={message.id} tabIndex={-1} className="break-words">
+                            {message.plaintext ?? 'Encrypted message'}
+                            {message.senderId !== myId && !message.deletedAt &&
+                              <button className="block min-h-9 text-xs text-destructive underline" onClick={() => openReport(message.id)}>Report message</button>}
+                          </div>
                         ))}
                       </div>
                     )}
-                    <div className="flex gap-1.5">
-                      <Button size="sm" variant="default"
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button size="sm" variant="default" disabled={!!requestActionId}
                         onClick={() => void handleMsgRequest(req.id, 'accept')}
                         className="text-xs h-8 px-3 rounded-full">
                         Accept
                       </Button>
-                      <Button size="sm" variant="outline"
+                      <Button size="sm" variant="outline" disabled={!!requestActionId}
                         onClick={() => void handleMsgRequest(req.id, 'decline')}
                         className="text-xs h-8 px-3 rounded-full">
                         Decline
                       </Button>
+                      <Button size="sm" variant="ghost" disabled={!!requestActionId} onClick={() => void blockUserFromConversation(req.requesterId)}>Block</Button>
                     </div>
                   </div>
                 ))
@@ -2674,11 +3026,12 @@ export default function MessagesPage() {
                       style={{ color: 'hsl(var(--muted-foreground))' }} />
                     <input
                       autoFocus
+                      aria-label="Search members to message"
                       type="text"
                       placeholder="Search by name or @username…"
                       value={composeQuery}
                       onChange={e => setComposeQuery(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm outline-none"
+                      className="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm focus-visible:ring-2 focus-visible:ring-primary"
                       style={{
                         background: 'hsl(var(--muted))',
                         border: '1px solid hsl(var(--border))',
@@ -2691,17 +3044,19 @@ export default function MessagesPage() {
                     {composeSearching && (
                       <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Searching…</p>
                     )}
-                    {!composeSearching && composeQuery.length >= 2 && composeResults.length === 0 && (
-                      <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>No members found</p>
+                    {!composeError && !composeSearching && composeQuery.trim().replace(/^@/, '').length >= 2 && composeResults.length === 0 && (
+                      <p role="status" className="text-sm text-center py-3 text-muted-foreground">
+                        No matches. Try a shorter name or <Link className="underline" to="/community/discover">discover members</Link>.
+                      </p>
                     )}
-                    {!composeSearching && composeQuery.length < 2 && (
+                    {!composeSearching && composeQuery.trim().replace(/^@/, '').length < 2 && (
                       <p className="text-sm text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Type 2+ characters to search</p>
                     )}
                     {composeResults.map(u => (
                       <button
                         key={u.id}
                         onClick={() => void startConversationWith(u)}
-                        disabled={composeStarting === u.id}
+                        disabled={!!composeStarting}
                         className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors"
                         style={{ opacity: composeStarting === u.id ? 0.6 : 1 }}>
                         <Avatar user={u} size={36} />
@@ -2734,7 +3089,7 @@ export default function MessagesPage() {
           </AnimatePresence>
 
           {/* Conversation rows */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto md:flex-none md:overflow-visible">
             {inboxFilter === 'groups' || inboxFilter === 'requests' ? null : loadingConvs || (loadingGroups && inboxRows.length === 0) ? (
               <div className="flex flex-col gap-0 px-0 pt-2">
                 {[1, 2, 3, 4].map(i => (
@@ -2840,7 +3195,8 @@ export default function MessagesPage() {
                     <motion.button
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.04 }}
+                    transition={{ delay: Math.min(idx, 6) * 0.04 }}
+                    data-conversation-id={conv.id}
                     onClick={() => conv.otherUser && void openConversation(conv.id, conv.otherUser)}
                     onContextMenu={(e) => { e.preventDefault(); setConvMenuId(convMenuId === conv.id ? null : conv.id); }}
                     className="w-full flex items-center gap-3.5 py-2.5 pl-4 pr-14 text-left active:opacity-60 transition-opacity">
@@ -2858,6 +3214,7 @@ export default function MessagesPage() {
                           style={{ color: 'hsl(var(--foreground))' }}>
                           {conv.otherUser?.name ?? conv.otherUser?.username ?? 'Unknown'}
                           {conv.isCoven && <span className="ml-1 text-xs" title="Coven friend">🔮</span>}
+                          {conv.isPinned && <span className="ml-1 text-xs" title="Pinned">📌</span>}
                           {conv.isMuted && <span className="ml-1 text-xs opacity-60">🔇</span>}
                         </span>
                         {conv.lastMessage && (
@@ -2895,18 +3252,17 @@ export default function MessagesPage() {
                     <button
                       onClick={() => setConvMenuId(convMenuId === conv.id ? null : conv.id)}
                       className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground"
-                      aria-label="Conversation options"
+                      aria-haspopup="dialog" aria-label="Conversation options"
                       aria-expanded={convMenuId === conv.id}>
                       <MoreVertical className="w-4 h-4" />
                     </button>
                   {/* Conversation context menu */}
                   {convMenuId === conv.id && (
                     <>
-                      <div className="fixed inset-0 z-20" onClick={() => setConvMenuId(null)} />
-                      <div
-                        className="absolute right-3 top-12 z-30 rounded-2xl shadow-xl py-1 min-w-[190px]"
-                        style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                        onClick={(e) => e.stopPropagation()}>
+                      <Dialog open onOpenChange={open => { if (!open) setConvMenuId(null); }}>
+                      <DialogContent className="z-[81] max-h-[85dvh] w-[92vw] max-w-xs gap-1 overflow-y-auto rounded-2xl p-4 [&_button]:min-h-10" overlayClassName="z-[80]">
+                        <DialogTitle className="pr-7 font-serif">Conversation options</DialogTitle>
+                        <DialogDescription>{conv.otherUser?.name ?? conv.otherUser?.username ?? 'Member'}</DialogDescription>
                         <button onClick={() => void convStateAction(conv.id, { isPinned: !conv.isPinned })}
                           className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs hover:opacity-80 text-left"
                           style={{ color: 'hsl(var(--foreground))' }}>
@@ -2945,14 +3301,17 @@ export default function MessagesPage() {
                           style={{ color: 'hsl(var(--destructive))' }}>
                           🗑 Delete for me
                         </button>
-                      </div>
+                      </DialogContent>
+                      </Dialog>
                     </>
                   )}
                   </div>
                 </React.Fragment>
               ))
             )}
-            {inboxFilter === 'all' && !loadingConvs && !loadingGroups && !convLoadError && !isOffline && (
+            {hasMoreChats && !['groups', 'requests'].includes(inboxFilter) &&
+              <button className="min-h-11 w-full text-sm text-primary" onClick={() => void loadConversations(false, true)}>Load more conversations</button>}
+            {inboxFilter === 'all' && !loadingConvs && !loadingGroups && !convLoadError && !isOffline && inboxRows.length === 0 && !inboxSearch && !hasMoreChats && (
               <footer className="mx-4 my-4 rounded-2xl border border-border bg-card px-4 py-4">
                 <p className="mb-3 font-serif text-base text-foreground">Every connection begins with a little magic</p>
                 <div className="flex flex-wrap gap-2">
@@ -2977,7 +3336,7 @@ export default function MessagesPage() {
             {inboxFilter === 'groups' && (
               <div className="flex items-center justify-between px-5 py-2.5" style={{ borderBottom: '1px solid hsl(var(--border) / 0.5)' }}>
                 <button
-                  onClick={() => { setShowGroupInvitations(true); void loadGroupInvitations(); }}
+                  onClick={() => { setGroupActionError(''); setShowGroupInvitations(true); void loadGroupInvitations(); }}
                   className="flex items-center gap-1.5 text-xs font-medium transition-opacity active:opacity-70"
                   style={{ color: 'hsl(var(--muted-foreground))' }}>
                   <UserCheck className="w-3.5 h-3.5" />
@@ -2990,7 +3349,7 @@ export default function MessagesPage() {
                   )}
                 </button>
                 <button
-                  onClick={() => setShowCreateGroup(true)}
+                  onClick={() => { setGroupActionError(''); setShowCreateGroup(true); }}
                   className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full transition-opacity active:opacity-70"
                   style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
                   <Users className="w-3 h-3" />
@@ -3029,7 +3388,7 @@ export default function MessagesPage() {
                     Create a group to chat with multiple members at once.
                   </p>
                   <button
-                    onClick={() => setShowCreateGroup(true)}
+                    onClick={() => { setGroupActionError(''); setShowCreateGroup(true); }}
                     className="mt-1 px-6 py-2.5 rounded-full text-sm font-medium transition-opacity active:opacity-70"
                     style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
                     Create a Group
@@ -3046,8 +3405,19 @@ export default function MessagesPage() {
             <InstallBanner />
           </div>
 
-          {/* Test notification button — shown when notifications are granted */}
-          {isInstalled && typeof Notification !== 'undefined' && Notification.permission === 'granted' && (
+          {push.status && (push.status !== 'granted' || testNotifStatus === 'unregistered') && (
+            <div className="px-4 pb-2">
+              <button
+                onClick={() => { setTestNotifStatus('idle'); void push.enable(); }}
+                disabled={push.status === 'saving'}
+                className="w-full min-h-11 rounded-2xl border border-border px-3 text-sm font-medium text-primary disabled:opacity-50">
+                {push.status === 'saving' ? 'Enabling notifications…'
+                  : push.status === 'retry' || testNotifStatus === 'unregistered'
+                    ? 'Retry push registration' : 'Enable push notifications'}
+              </button>
+            </div>
+          )}
+          {push.status === 'granted' && testNotifStatus !== 'unregistered' && (
             <div className="px-4 pb-2">
               <button
                 onClick={() => void sendTestNotification()}
@@ -3057,7 +3427,6 @@ export default function MessagesPage() {
                 {testNotifStatus === 'sending' && '⏳ Sending…'}
                 {testNotifStatus === 'sent' && 'Test alert accepted. Check your notifications.'}
                 {testNotifStatus === 'unavailable' && 'Browser push is currently unavailable.'}
-                {testNotifStatus === 'unregistered' && 'No browser subscription is registered yet.'}
                 {testNotifStatus === 'error' && 'Could not send a test alert. Try again later.'}
                 {testNotifStatus === 'idle' && '🔔 Test push notification'}
               </button>
@@ -3065,1216 +3434,39 @@ export default function MessagesPage() {
           )}
 
           {/* Bottom bar — quick actions */}
-          <div className="flex items-center justify-between px-5 py-3"
+          <div className="flex flex-wrap items-center justify-between gap-1 px-4 py-3"
             style={{ borderTop: '1px solid hsl(var(--border))', background: 'hsl(var(--card))' }}>
             <button
               onClick={() => navigate('/community/discover')}
-              className="flex items-center gap-1.5 text-xs transition-opacity active:opacity-70"
+              className="flex min-h-10 items-center gap-1.5 text-xs transition-opacity active:opacity-70"
               style={{ color: 'hsl(var(--muted-foreground))' }}>
               <Users className="w-3.5 h-3.5" />
               Discover members
             </button>
             <button
               onClick={() => setShowPrivacySettings(true)}
-              className="flex items-center gap-1.5 text-xs transition-opacity active:opacity-70"
+              className="flex min-h-10 items-center gap-1.5 text-xs transition-opacity active:opacity-70"
               style={{ color: 'hsl(var(--muted-foreground))' }}>
               <ShieldCheck className="w-3.5 h-3.5" />
               Privacy
             </button>
             <button
               onClick={() => setShowBlockedMembers(true)}
-              className="flex items-center gap-1.5 text-xs transition-opacity active:opacity-70"
+              className="flex min-h-10 items-center gap-1.5 text-xs transition-opacity active:opacity-70"
               style={{ color: 'hsl(var(--muted-foreground))' }}>
               <ShieldOff className="w-3.5 h-3.5" />
               Blocked
             </button>
           </div>
         </div>
-
-        {/* ════════════════════════════════════════════════
-            MOBILE THREAD VIEW (full-screen slide-in)
-        ════════════════════════════════════════════════ */}
-        {typeof document !== 'undefined' && createPortal(
-          <AnimatePresence>
-          {mobileView === 'thread' && activeGroupId && (
-            <motion.div
-              key="group-thread"
-              className="spellful-mobile-thread md:hidden fixed inset-0 w-full max-w-full flex flex-col overflow-hidden"
-              style={{ background: 'hsl(var(--background))', zIndex: 60 }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] as const }}>
-              <GroupThreadView
-                group={groups.find(g => g.id === activeGroupId) ?? null}
-                messages={groupMessages}
-                members={groupMembers}
-                loading={loadingGroupMsgs}
-                myId={myId}
-                draft={groupDraft}
-                setDraft={setGroupDraft}
-                sending={sendingGroup}
-                sendError={groupSendError}
-                onSend={() => void sendGroupMessage()}
-                onLeave={() => void leaveGroup(activeGroupId)}
-                onClose={() => { setActiveGroupId(null); setGroupMessages([]); setGroupMembers([]); setMobileView('list'); }}
-                mobile
-              />
-            </motion.div>
-          )}
-          {mobileView === 'thread' && !activeGroupId && (
-            <motion.div
-              key="thread"
-              className="spellful-mobile-thread md:hidden fixed inset-0 w-full max-w-full flex flex-col overflow-hidden"
-              style={{ background: 'hsl(var(--background))', zIndex: 60 }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] as const }}>
-
-              {/* Thread top bar */}
-              <div className="flex-shrink-0 flex items-center gap-2 px-4 pb-3"
-                style={{
-                  paddingTop: 'calc(12px + env(safe-area-inset-top, 0px))',
-                  borderBottom: '1px solid hsl(var(--border))',
-                  background: 'hsl(var(--card))',
-                }}>
-                <button
-                  onClick={() => fromActivity ? returnToActivity() : setMobileView('list')}
-                  className="flex items-center gap-0.5 -ml-1 py-1 pr-2 rounded-lg active:opacity-60 transition-opacity"
-                  aria-label="Back">
-                  <ArrowLeft className="w-5 h-5" style={{ color: 'hsl(var(--primary))' }} />
-                  <span className="text-sm font-medium" style={{ color: 'hsl(var(--primary))' }}>Back</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { if (activeOtherUser) navigate(`/u/${encodeURIComponent(activeOtherUser.username || '~' + activeOtherUser.id)}`); }}
-                  className="min-w-0 flex-1 flex flex-col items-center gap-0.5 cursor-pointer disabled:cursor-default"
-                  disabled={!activeOtherUser}
-                  aria-label={activeOtherUser ? `View ${activeOtherUser.name ?? activeOtherUser.username ?? 'member'}'s profile` : undefined}>
-                  <span className="relative">
-                    <Avatar user={activeOtherUser} size={32} />
-                    {activeOtherUser && (
-                      <span className="absolute -bottom-0.5 -right-0.5">
-                        <OnlineDot userId={activeOtherUser.id} size={9} presenceData={batchPresence[activeOtherUser.id] ?? null} />
-                      </span>
-                    )}
-                  </span>
-                  <p className="max-w-full truncate text-sm font-semibold leading-tight hover:underline" style={{ color: 'hsl(var(--foreground))' }}>
-                    {activeOtherUser?.name ?? activeOtherUser?.username ?? 'Unknown'}
-                  </p>
-                  <AnimatePresence mode="wait">
-                    {otherIsTyping ? (
-                      <motion.p key="typing-m" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="max-w-full truncate text-xs leading-tight" style={{ color: 'hsl(var(--primary))' }}>
-                        typing…
-                      </motion.p>
-                    ) : activeOtherUser?.username ? (
-                      <motion.p key="username-m" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                        className="max-w-full truncate text-xs leading-tight" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        @{activeOtherUser.username}
-                      </motion.p>
-                    ) : null}
-                  </AnimatePresence>
-                </button>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    onClick={() => setShowSearch(v => !v)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center"
-                    style={{
-                      background: showSearch ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--muted))',
-                      color: showSearch ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                    }}
-                    aria-label="Search messages">
-                    <Search className="w-4 h-4" />
-                  </button>
-                  {isCoven && (
-                    <button
-                      onClick={() => setShowWallpaperMobile(v => !v)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center transition-all"
-                      style={{
-                        background: showWallpaperMobile ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--muted))',
-                        color: showWallpaperMobile ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                      }}
-                      aria-label="Chat appearance">
-                      <Palette className="w-4 h-4" />
-                    </button>
-                  )}
-                  <Lock className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'hsl(var(--success))' }} />
-                  <button
-                    onClick={() => {
-                      if (window.confirm('Delete this conversation for you? The other person keeps their history.')) {
-                        void deleteConversation();
-                      }
-                    }}
-                    className="w-8 h-8 rounded-full flex items-center justify-center ml-1"
-                    style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--destructive))' }}
-                    aria-label="Delete conversation">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
+          {mobile ? mobileView === 'thread' && createPortal(
+            <div className="spellful-mobile-thread fixed inset-0 z-[60] flex w-full flex-col overflow-hidden bg-background">
               {messageLinkNotice}
+              {!!keyError && <KeyRecovery userId={myId} error={keyError} onReady={() => setKeyRefresh(n => n + 1)} />}
+              {threadPanel}
+            </div>, document.body
+          ) : threadPanel}
 
-              {/* ── Phase 5: Mobile search panel ── */}
-              <AnimatePresence>
-                {showSearch && (
-                  <MessengerSearchPanel
-                    messages={messages}
-                    myId={myId}
-                    otherUserName={activeOtherUser?.name ?? activeOtherUser?.username ?? 'Them'}
-                    onClose={() => setShowSearch(false)}
-                    onJumpTo={scrollToMessage}
-                  />
-                )}
-              </AnimatePresence>
-
-              {/* ── Mobile inline wallpaper panel ── */}
-              <AnimatePresence>
-                {showWallpaperMobile && activeConvId !== null && (
-                  <motion.div
-                    key="wallpaper-mobile-inline"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="overflow-hidden"
-                    style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                    <MessengerWallpaperPicker
-                      conversationId={activeConvId}
-                      current={wallpaper}
-                      onClose={() => setShowWallpaperMobile(false)}
-                      onSave={(prefs) => { setWallpaper(prefs); setShowWallpaperMobile(false); void fetch(`/api/conversations/${activeConvId}/wallpaper`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(prefs) }); }}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Folder tabs */}
-              <div className="flex-shrink-0 flex items-center gap-1 px-2 pt-2 pb-0 overflow-x-auto scrollbar-none"
-                style={{ borderBottom: '1px solid hsl(var(--border))', background: 'hsl(var(--card))' }}>
-                {([
-                  { id: 'inbox', label: 'Inbox', icon: Inbox },
-                  { id: 'requests', label: 'Requests', icon: UserCheck },
-                  { id: 'drafts', label: 'Drafts', icon: FileText },
-                  { id: 'trash', label: 'Trash', icon: Trash2 },
-                ] as { id: Folder; label: string; icon: LucideIcon }[]).map(tab => (
-                  <button key={tab.id} onClick={() => void switchFolder(tab.id)}
-                    className="flex items-center gap-1.5 px-3 py-2 text-xs rounded-t-lg transition-colors flex-shrink-0"
-                    style={{
-                      color: folder === tab.id ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                      borderBottom: folder === tab.id ? '2px solid hsl(var(--primary))' : '2px solid transparent',
-                    }}>
-                    <tab.icon className="w-3.5 h-3.5" />
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Messages scroll area */}
-              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-2 relative" onClick={() => setOpenMenuId(null)}>
-                {/* Wallpaper background */}
-                {(() => {
-                  const theme = MESSENGER_THEMES.find(t => t.id === wallpaper.themeId);
-                  const bgStyle: React.CSSProperties = wallpaper.themeId === 'custom' && wallpaper.customImageUrl
-                    ? { backgroundImage: `url(${wallpaper.customImageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'local' }
-                    : theme?.backgroundStyle
-                      ? { background: theme.backgroundStyle }
-                      : {};
-                  return Object.keys(bgStyle).length > 0 ? (
-                    <>
-                      <div className="absolute inset-0 pointer-events-none" style={{
-                        ...bgStyle,
-                        ...(wallpaper.blurAmount > 0 ? { filter: `blur(${wallpaper.blurAmount}px)`, transform: 'scale(1.05)' } : {}),
-                      }} />
-                      {wallpaper.dimAmount > 0 && (
-                        <div className="absolute inset-0 pointer-events-none"
-                          style={{ background: `hsl(var(--background) / ${wallpaper.dimAmount / 100})` }} />
-                      )}
-                    </>
-                  ) : null;
-                })()}
-                <div className="flex items-center justify-center gap-1.5 py-1 mb-1">
-                  {folder === 'inbox' && (
-                    <><Lock className="w-3 h-3" style={{ color: 'hsl(var(--success))' }} />
-                    <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Private conversation</span></>
-                  )}
-                  {folder === 'requests' && (
-                    <><UserCheck className="w-3 h-3" style={{ color: 'hsl(var(--primary))' }} />
-                    <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Message requests — review before accepting</span></>
-                  )}
-                  {folder === 'drafts' && (
-                    <><FileText className="w-3 h-3" style={{ color: 'hsl(var(--muted-foreground))' }} />
-                    <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Drafts — only visible to you</span></>
-                  )}
-                  {folder === 'trash' && (
-                    <><Trash2 className="w-3 h-3" style={{ color: 'hsl(var(--muted-foreground))' }} />
-                    <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Trash — only visible to you</span></>
-                  )}
-                </div>
-
-                {/* Load older messages — mobile */}
-                {hasMoreMessages && !loadingMsgs && (
-                  <div className="flex justify-center pt-2 pb-1">
-                    <button
-                      onClick={() => void loadOlderMessages()}
-                      disabled={loadingOlder}
-                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-opacity active:opacity-70 disabled:opacity-50"
-                      style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))' }}>
-                      {loadingOlder ? (
-                        <><span className="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin inline-block" />Loading…</>
-                      ) : (
-                        <>↑ Load older</>
-                      )}
-                    </button>
-                  </div>
-                )}
-                {threadLoadError ? (
-                  <div className="py-12 text-center">
-                    <p className="mb-3 text-sm text-muted-foreground">Couldn’t load this conversation.</p>
-                    <Button variant="outline" onClick={() => {
-                      if (activeConvId) void loadFolder(folder, activeConvId, otherUserPublicKey, messageTargetRef.current);
-                    }}>Try again</Button>
-                  </div>
-                ) : loadingMsgs ? (
-                  <div className="flex flex-col gap-3 pt-4">
-                    {[1, 2, 3].map(i => (
-                      <div key={i} className={`flex ${i % 2 === 0 ? 'justify-start' : 'justify-end'} animate-pulse`}>
-                        <div className="h-10 rounded-3xl" style={{ width: `${40 + i * 15}%`, background: 'hsl(var(--muted))' }} />
-                      </div>
-                    ))}
-                  </div>
-                ) : messages.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center gap-3 pt-12 text-center">
-                    <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      {folder === 'drafts' ? 'No drafts.' : folder === 'trash' ? 'Trash is empty.' : pageContent.emptyMessages}
-                    </p>
-                  </div>
-                ) : (
-                  <AnimatePresence initial={false}>
-                    {messages.map((msg, idx) => {
-                      const isMine = msg.senderId === myId;
-                      const isSystem = !!msg.systemMessage;
-                      const isRich = isRichCard(msg.systemMessage);
-                      const prevMsgM: Message | undefined = idx > 0 ? messages[idx - 1] : undefined;
-                      const showDateSepM = !prevMsgM || new Date(msg.createdAt).toDateString() !== new Date(prevMsgM.createdAt).toDateString();
-                      const isLastMineM = isMine && !isSystem && messages.slice(idx + 1).every(m => m.senderId !== myId || !!m.systemMessage);
-                      return (
-                        <React.Fragment key={msg.id}>
-                          {showDateSepM && (
-                            <div className="flex items-center gap-3 py-2">
-                              <div className="flex-1 h-px" style={{ background: 'hsl(var(--border))' }} />
-                              <span className="text-xs px-2 py-0.5 rounded-full" style={{ color: 'hsl(var(--muted-foreground))', background: 'hsl(var(--muted))' }}>{formatDateLabel(msg.createdAt)}</span>
-                              <div className="flex-1 h-px" style={{ background: 'hsl(var(--border))' }} />
-                            </div>
-                          )}
-                          <motion.div
-                            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.9 }}
-                            transition={{ duration: 0.18 }}
-                            id={`msg-${msg.id}`}
-                    data-message-id={msg.id}
-                    tabIndex={-1}
-                            className={'flex ' + (isMine ? 'justify-end' : 'justify-start')}>
-                            <div className={isSystem ? 'w-full' : 'min-w-0 max-w-[78%] [overflow-wrap:anywhere]'} style={{ marginLeft: isSystem ? 'auto' : undefined, marginRight: isSystem ? 'auto' : undefined }}>
-                            <div className="relative group">
-                              {isRich && msg.systemMessage ? (
-                                <RichMessageCard systemMessage={msg.systemMessage} isMine={isMine} />
-                              ) : isSystem ? (
-                                <div className="rounded-2xl overflow-hidden"
-                                  style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-                                  <img
-                                    src="/airo-assets/images/logo/official-white"
-                                    alt="Welcome to Spellful"
-                                    className="w-full object-cover"
-                                    style={{ maxHeight: 160 }}
-                                    loading="eager"
-                                  />
-                                  <div className="px-4 py-3 text-sm whitespace-pre-line"
-                                    style={{ color: 'hsl(var(--foreground))', lineHeight: 1.7, fontFamily: 'var(--font-sans)' }}>
-                                    {msg.plaintext}
-                                  </div>
-                                  <div className="px-4 pb-3 text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                                    {formatTime(msg.createdAt)}
-                                  </div>
-                                </div>
-                              ) : (
-                              <div>
-                                {/* Reply-to quote */}
-                                {msg.replyToId && (() => {
-                                  const quoted = messages.find(m => m.id === msg.replyToId);
-                                  return quoted ? (
-                                    <div className="mb-1 px-3 py-1.5 rounded-xl text-xs border-l-2"
-                                      style={{
-                                        background: 'hsl(var(--card))',
-                                        borderLeftColor: 'hsl(var(--accent))',
-                                        color: 'hsl(var(--muted-foreground))',
-                                      }}>
-                                      <span className="font-medium mr-1">{quoted.senderId === myId ? 'You' : 'Them'}:</span>
-                                      <span className="line-clamp-1">{quoted.deletedAt ? 'Message deleted' : (quoted.plaintext ?? '🔒')}</span>
-                                    </div>
-                                  ) : null;
-                                })()}
-                                {/* Bubble */}
-                                <div className="px-4 py-2.5 text-sm leading-relaxed"
-                                  style={{
-                                    background: msg.deletedAt ? 'transparent' : msg.status === 'draft' ? 'hsl(var(--muted))' : isMine ? 'hsl(var(--primary))' : 'hsl(var(--card))',
-                                    color: msg.deletedAt ? 'hsl(var(--muted-foreground))' : msg.status === 'draft' ? 'hsl(var(--muted-foreground))' : isMine ? 'hsl(var(--primary-foreground))' : 'hsl(var(--foreground))',
-                                    borderRadius: isMine ? '20px 20px 5px 20px' : '20px 20px 20px 5px',
-                                    opacity: msg.status === 'draft' ? 0.8 : 1,
-                                    border: msg.deletedAt ? '1px dashed hsl(var(--border))' : msg.status === 'draft' ? '1px dashed hsl(var(--border))' : isMine ? 'none' : '1px solid hsl(var(--border))',
-                                    boxShadow: msg.deletedAt ? 'none' : '0 1px 4px hsl(var(--background) / 0.4)',
-                                    fontStyle: msg.deletedAt ? 'italic' : undefined,
-                                  }}>
-                                  {msg.deletedAt ? 'Message deleted' : (msg.plaintext ?? '🔒 Encrypted')}
-                                  {msg.status === 'draft' && !msg.deletedAt && (
-                                    <span className="ml-2 text-xs italic" style={{ color: 'hsl(var(--muted-foreground))' }}>Draft</span>
-                                  )}
-                                </div>
-                              </div>
-                              )}
-                              {/* Long-press / hover action row */}
-                              {!isSystem && !msg.deletedAt && (
-                                <div className={'absolute -top-8 flex items-center gap-1 ' + (isMine ? 'right-0' : 'left-0') + ' opacity-0 group-hover:opacity-100 transition-opacity z-10'}>
-                                  {/* Reaction picker */}
-                                  <div className="relative">
-                                    <button
-                                      onClick={(e) => { e.stopPropagation(); setReactionPickerMsgId(reactionPickerMsgId === msg.id ? null : msg.id); }}
-                                      className="w-7 h-7 rounded-full flex items-center justify-center text-sm"
-                                      style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                                      aria-label="React">
-                                      😊
-                                    </button>
-                                    <AnimatePresence>
-                                      {reactionPickerMsgId === msg.id && (
-                                        <motion.div
-                                          initial={{ opacity: 0, scale: 0.85 }}
-                                          animate={{ opacity: 1, scale: 1 }}
-                                          exit={{ opacity: 0, scale: 0.85 }}
-                                          className={'absolute bottom-9 flex gap-1 px-2 py-1.5 rounded-2xl shadow-xl z-30 ' + (isMine ? 'right-0' : 'left-0')}
-                                          style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                                          onClick={e => e.stopPropagation()}>
-                                          {['👍', '❤️', '✨', '🌙', '🔮', '🕯️', '🌿', '⚡'].map(emoji => {
-                                            const myReaction = msg.reactions?.find(r => r.emoji === emoji && r.userIds.includes(myId));
-                                            return (
-                                              <button key={emoji} onClick={() => void toggleReaction(msg.id, emoji)}
-                                                className="text-lg w-8 h-8 flex items-center justify-center rounded-full"
-                                                style={{ background: myReaction ? 'hsl(var(--primary) / 0.2)' : 'transparent' }}
-                                                aria-label={emoji}>
-                                                {emoji}
-                                              </button>
-                                            );
-                                          })}
-                                        </motion.div>
-                                      )}
-                                    </AnimatePresence>
-                                  </div>
-                                  {/* Reply */}
-                                  <button
-                                    onClick={() => { setReplyTo(msg); setReactionPickerMsgId(null); }}
-                                    className="w-7 h-7 rounded-full flex items-center justify-center"
-                                    style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}
-                                    aria-label="Reply">
-                                    <CornerUpLeft className="w-3.5 h-3.5" />
-                                  </button>
-                                  {/* Menu (own messages) */}
-                                  {isMine && (
-                                    <div className="relative">
-                                      <button
-                                        onClick={(e) => { e.stopPropagation(); setOpenMenuId(openMenuId === msg.id ? null : msg.id); }}
-                                        className="w-7 h-7 rounded-full flex items-center justify-center"
-                                        style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}
-                                        aria-label="Message options">
-                                        <MoreVertical className="w-3.5 h-3.5" />
-                                      </button>
-                                      {openMenuId === msg.id && (
-                                        <div className={'absolute bottom-9 z-20 rounded-2xl shadow-xl py-1 min-w-[160px] ' + (isMine ? 'right-0' : 'left-0')}
-                                          style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                                          onClick={e => e.stopPropagation()}>
-                                          {msg.status === 'sent' && (
-                                            <button onClick={() => { setEditingMsg(msg); setDraft(msg.plaintext ?? ''); setOpenMenuId(null); }}
-                                              className="w-full flex items-center gap-2 px-4 py-2.5 text-xs hover:opacity-80"
-                                              style={{ color: 'hsl(var(--foreground))' }}>
-                                              <Pencil className="w-3.5 h-3.5" />Edit
-                                            </button>
-                                          )}
-                                          {msg.status === 'draft' && (
-                                            <button onClick={() => void updateMessageStatus(msg.id, 'sent')}
-                                              className="w-full flex items-center gap-2 px-4 py-2.5 text-xs hover:opacity-80"
-                                              style={{ color: 'hsl(var(--success))' }}>
-                                              <Send className="w-3.5 h-3.5" />Send now
-                                            </button>
-                                          )}
-                                          {msg.status === 'trashed' && (
-                                            <button onClick={() => void updateMessageStatus(msg.id, 'sent')}
-                                              className="w-full flex items-center gap-2 px-4 py-2.5 text-xs hover:opacity-80"
-                                              style={{ color: 'hsl(var(--foreground))' }}>
-                                              <RotateCcw className="w-3.5 h-3.5" />Restore
-                                            </button>
-                                          )}
-                                          {msg.status !== 'trashed' && (
-                                            <button onClick={() => void updateMessageStatus(msg.id, 'trashed')}
-                                              className="w-full flex items-center gap-2 px-4 py-2.5 text-xs hover:opacity-80"
-                                              style={{ color: 'hsl(var(--warning))' }}>
-                                              <Trash2 className="w-3.5 h-3.5" />Move to trash
-                                            </button>
-                                          )}
-                                          <button onClick={() => { deleteForSelf(msg.id); setOpenMenuId(null); }}
-                                            className="w-full flex items-center gap-2 px-4 py-2.5 text-xs hover:opacity-80"
-                                            style={{ color: 'hsl(var(--muted-foreground))' }}>
-                                            <Trash2 className="w-3.5 h-3.5" />Delete for me
-                                          </button>
-                                          <button onClick={() => void softDeleteMessage(msg.id)}
-                                            className="w-full flex items-center gap-2 px-4 py-2.5 text-xs hover:opacity-80"
-                                            style={{ color: 'hsl(var(--destructive))' }}>
-                                            <Trash2 className="w-3.5 h-3.5" />Delete for everyone
-                                          </button>
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                            {/* Reactions row */}
-                            {!isSystem && (msg.reactions?.length ?? 0) > 0 && (
-                              <div className={'flex flex-wrap gap-1 mt-1 ' + (isMine ? 'justify-end' : 'justify-start')}>
-                                {(msg.reactions ?? []).map(r => (
-                                  <button key={r.emoji} onClick={() => void toggleReaction(msg.id, r.emoji)}
-                                    className="flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs"
-                                    style={{
-                                      background: r.userIds.includes(myId) ? 'hsl(var(--primary) / 0.2)' : 'hsl(var(--muted))',
-                                      border: r.userIds.includes(myId) ? '1px solid hsl(var(--primary) / 0.4)' : '1px solid hsl(var(--border))',
-                                      color: 'hsl(var(--foreground))',
-                                    }}>
-                                    <span>{r.emoji}</span>
-                                    <span style={{ color: 'hsl(var(--muted-foreground))' }}>{r.count}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                            {!isSystem && (
-                            <div className={'flex items-center gap-1.5 text-xs px-1 ' + (isMine ? 'justify-end' : 'justify-start')}
-                              style={{ color: 'hsl(var(--muted-foreground))' }}>
-                              {formatTime(msg.createdAt)}
-                              {msg.editedAt && !msg.deletedAt && <span className="italic">· edited</span>}
-                              {isMine && isLastMineM && (
-                                <span className="flex items-center gap-0.5">
-                                  {(lastReadMsgId !== null && msg.id <= lastReadMsgId) || msg.readAt
-                                    ? <><CheckCheck className="w-3 h-3" style={{ color: 'hsl(var(--success))' }} /><span style={{ color: 'hsl(var(--success))' }}>Read</span></>
-                                    : <><Check className="w-3 h-3" /><span>Sent</span></>
-                                  }
-                                </span>
-                              )}
-                            </div>
-                            )}
-                          </div>
-                          </motion.div>
-                        </React.Fragment>
-                      );
-                    })}
-                    {otherIsTyping && (
-                      <motion.div
-                        key="typing-mobile"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: 6 }}
-                        className="flex justify-start">
-                        <div className="flex items-center gap-2 px-4 py-2.5 rounded-[20px_20px_20px_5px]"
-                          style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', maxWidth: '80px' }}>
-                          <span className="flex gap-1">
-                            {[0, 1, 2].map(i => (
-                              <span key={i} className="w-1.5 h-1.5 rounded-full animate-bounce"
-                                style={{ background: 'hsl(var(--muted-foreground))', animationDelay: i * 0.15 + 's' }} />
-                            ))}
-                          </span>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                )}
-                {/* Coven accepted notification */}
-                {covenStatus === 'accepted' && messages.length === 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="flex flex-col items-center gap-1 py-6 px-4 text-center">
-                    <span className="text-2xl">✨</span>
-                    <p className="text-sm font-medium" style={{ color: 'hsl(var(--primary))' }}>
-                      You're now Coven friends with {activeOtherUser?.name ?? activeOtherUser?.username ?? 'them'}!
-                    </p>
-                    <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Send your first message.</p>
-                  </motion.div>
-                )}
-                <div ref={bottomRef} />
-              </div>
-
-              {/* Coven connection banner — shown when not yet accepted friends */}
-              {folder === 'inbox' && covenStatus !== 'accepted' && (
-                <div className="px-4 py-3 flex flex-col gap-2"
-                  style={{ borderTop: '1px solid hsl(var(--border))', background: 'hsl(var(--muted))' }}>
-                  {covenStatus === null && (
-                    <>
-                      <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        You're not Coven friends yet. Send a request to unlock full messaging.
-                      </p>
-                      <button
-                        onClick={() => void handleCovenAction('send')}
-                        className="w-full py-2 rounded-full text-sm font-medium transition-opacity hover:opacity-80"
-                        style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                        Send Coven Request
-                      </button>
-                    </>
-                  )}
-                  {covenStatus === 'pending_sent' && (
-                    <p className="text-xs text-center py-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      ✨ Coven request sent — waiting for {activeOtherUser?.name ?? activeOtherUser?.username ?? 'them'} to accept.
-                    </p>
-                  )}
-                  {covenStatus === 'pending_received' && (
-                    <>
-                      <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        {activeOtherUser?.name ?? activeOtherUser?.username ?? 'They'} sent you a Coven request.
-                      </p>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => void handleCovenAction('accept')}
-                          className="flex-1 py-2 rounded-full text-sm font-medium transition-opacity hover:opacity-80"
-                          style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                          Accept
-                        </button>
-                        <button
-                          onClick={() => void handleCovenAction('decline')}
-                          className="flex-1 py-2 rounded-full text-sm font-medium transition-opacity hover:opacity-80"
-                          style={{ background: 'hsl(var(--muted-foreground) / 0.2)', color: 'hsl(var(--foreground))' }}>
-                          Decline
-                        </button>
-                      </div>
-                    </>
-                  )}
-                  {covenStatus === 'declined' && (
-                    <p className="text-xs text-center py-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      Coven request was declined.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Sticky input bar — always shown in inbox regardless of Coven status */}
-              {folder === 'inbox' && (
-                <div className="flex-shrink-0 px-4 pt-3"
-                  style={{
-                    borderTop: '1px solid hsl(var(--border))',
-                    background: 'hsl(var(--card))',
-                    paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
-                  }}>
-                  <>
-                      {/* Reply/edit context bar */}
-                      <AnimatePresence>
-                        {replyTo && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-xl"
-                            style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
-                            <CornerUpLeft className="w-3 h-3 flex-shrink-0" style={{ color: 'hsl(var(--accent))' }} />
-                            <span className="text-xs flex-1 truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                              <span className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>
-                                {replyTo.senderId === myId ? 'You' : (activeOtherUser?.name ?? 'Them')}:
-                              </span>{' '}{replyTo.plaintext ?? '🔒'}
-                            </span>
-                            <button onClick={() => setReplyTo(null)} aria-label="Cancel reply"
-                              style={{ color: 'hsl(var(--muted-foreground))' }}>
-                              <XIcon className="w-3.5 h-3.5" />
-                            </button>
-                          </motion.div>
-                        )}
-                        {editingMsg && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            className="flex items-center gap-2 mb-2 px-3 py-1.5 rounded-xl"
-                            style={{ background: 'hsl(var(--primary) / 0.1)', border: '1px solid hsl(var(--primary) / 0.3)' }}>
-                            <Pencil className="w-3 h-3 flex-shrink-0" style={{ color: 'hsl(var(--primary))' }} />
-                            <span className="text-xs flex-1" style={{ color: 'hsl(var(--primary))' }}>Editing message</span>
-                            <button onClick={() => { setEditingMsg(null); setDraft(''); }} aria-label="Cancel edit"
-                              style={{ color: 'hsl(var(--primary))' }}>
-                              <XIcon className="w-3.5 h-3.5" />
-                            </button>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                      <form onSubmit={(e) => { e.preventDefault(); void handleSend(); }}
-                        className="flex items-center gap-2">
-                        <input
-                          ref={inputRef}
-                          value={draft}
-                          onChange={e => setDraft(e.target.value)}
-                          onFocus={() => void refreshOtherUserKey()}
-                          placeholder={editingMsg ? 'Edit your message…' : 'Message…'}
-                          className="min-w-0 flex-1 rounded-full px-4 py-2.5 text-base outline-none"
-                          style={{
-                            background: 'hsl(var(--muted))',
-                            border: '1px solid hsl(var(--border))',
-                            color: 'hsl(var(--foreground))',
-                          }}
-                          maxLength={2000}
-                          autoComplete="off"
-                        />
-                        <motion.button
-                          type="submit"
-                          disabled={!draft.trim() || sending}
-                          whileTap={{ scale: 0.88 }}
-                          className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 disabled:opacity-40 transition-opacity"
-                          style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                          {editingMsg ? <Check className="w-4 h-4" /> : <Send className="w-4 h-4" />}
-                        </motion.button>
-                      </form>
-                      {!otherUserPublicKey && (
-                        <p className="text-xs text-center px-2 mt-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                          You can send a private message once they open Messages.
-                        </p>
-                      )}
-                      {sendError && (
-                        <p className="text-xs text-center px-2 mt-1" style={{ color: 'hsl(var(--destructive))' }}>{sendError}</p>
-                      )}
-
-                    </>
-                </div>
-              )}
-            </motion.div>
-          )}
-          </AnimatePresence>,
-          document.body,
-        )}
-
-        {/* ════════════════════════════════════════════════
-            DESKTOP TWO-PANEL LAYOUT
-        ════════════════════════════════════════════════ */}
-        <div className="hidden md:flex rounded-2xl overflow-hidden"
-          style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', minHeight: 560 }}>
-
-          {/* Desktop sidebar */}
-          <div className="w-72 flex-shrink-0 flex flex-col" style={{ borderRight: '1px solid hsl(var(--border))' }}>
-            <div className="flex items-center justify-between px-4 py-3.5"
-              style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-              <div>
-                <p className="font-serif text-base font-semibold" style={{ color: 'hsl(var(--foreground))' }}>
-                  Messages
-                  {totalUnread > 0 && (
-                    <span className="ml-2 text-xs font-sans px-1.5 py-0.5 rounded-full"
-                      style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                      {totalUnread}
-                    </span>
-                  )}
-                </p>
-                <div className="flex items-center gap-1 mt-0.5">
-                  <ShieldCheck className="w-3 h-3" style={{ color: 'hsl(var(--success))' }} />
-                  <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Encrypted</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setShowPrivacySettings(true)}
-                  className="w-7 h-7 rounded-full flex items-center justify-center transition-all hover:opacity-80"
-                  style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))' }}
-                  aria-label="Messaging privacy settings">
-                  <Settings className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => { if (showCompose) clearShare(); setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
-                  className="w-8 h-8 rounded-full flex items-center justify-center transition-all hover:opacity-80"
-                  style={{
-                    background: showCompose ? 'hsl(var(--muted))' : 'hsl(var(--primary))',
-                    color: showCompose ? 'hsl(var(--muted-foreground))' : 'hsl(var(--primary-foreground))',
-                    border: showCompose ? '1px solid hsl(var(--border))' : 'none',
-                  }}
-                  aria-label={showCompose ? 'Cancel' : 'New message'}>
-                  {showCompose ? <XIcon className="w-3.5 h-3.5" /> : <PenSquare className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </div>
-
-            {/* ── Inline compose panel (desktop) ── */}
-            <AnimatePresence>
-              {showCompose && (
-                <motion.div
-                  key="inline-compose-desktop"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden"
-                  style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                  <div className="p-3 space-y-2">
-                    <p className="text-xs font-medium px-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      New direct message
-                    </p>
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none"
-                        style={{ color: 'hsl(var(--muted-foreground))' }} />
-                      <input
-                        autoFocus
-                        type="text"
-                        placeholder="Search by name or @username…"
-                        value={composeQuery}
-                        onChange={e => setComposeQuery(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2 rounded-xl text-xs outline-none"
-                        style={{
-                          background: 'hsl(var(--muted))',
-                          border: '1px solid hsl(var(--border))',
-                          color: 'hsl(var(--foreground))',
-                        }}
-                      />
-                    </div>
-                    <div className="flex flex-col gap-0.5 max-h-48 overflow-y-auto">
-                      {composeError && <p role="alert" className="px-2 py-1 text-sm">{composeError}</p>}
-                      {composeSearching && (
-                        <p className="text-xs text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Searching…</p>
-                      )}
-                      {!composeSearching && composeQuery.length >= 2 && composeResults.length === 0 && (
-                        <p className="text-xs text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>No members found</p>
-                      )}
-                      {!composeSearching && composeQuery.length < 2 && (
-                        <p className="text-xs text-center py-3" style={{ color: 'hsl(var(--muted-foreground))' }}>Type 2+ characters to search</p>
-                      )}
-                      {composeResults.map(u => (
-                        <button
-                          key={u.id}
-                          onClick={() => void startConversationWith(u)}
-                          disabled={composeStarting === u.id}
-                          className="flex items-center gap-2.5 px-2 py-2 rounded-xl text-left transition-colors"
-                          style={{ opacity: composeStarting === u.id ? 0.6 : 1, background: 'transparent' }}
-                          onMouseEnter={e => (e.currentTarget.style.background = 'hsl(var(--muted))')}
-                          onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
-                          <Avatar user={u} size={30} />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium truncate" style={{ color: 'hsl(var(--foreground))' }}>
-                              {u.name ?? u.username ?? 'Unknown'}
-                            </p>
-                            {u.username && (
-                              <p className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>@{u.username}</p>
-                            )}
-                          </div>
-                          {composeStarting === u.id ? (
-                            <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>…</span>
-                          ) : (
-                            <Send className="w-3 h-3 flex-shrink-0" style={{ color: 'hsl(var(--primary))' }} />
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      onClick={() => { setShowCompose(false); navigate('/community/discover'); }}
-                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-xl text-xs transition-opacity hover:opacity-80"
-                      style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      <Users className="w-3.5 h-3.5" />
-                      Browse member directory
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* ── Desktop sidebar folder tabs ── */}
-            <div className="flex items-center gap-0 px-3 pt-2 pb-0"
-              style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-              {([
-                { id: 'inbox' as Folder, label: 'Chats' },
-                { id: 'requests' as Folder, label: 'Requests', badge: msgRequests.length },
-                { id: 'drafts' as Folder, label: 'More' },
-              ]).map(tab => (
-                <button key={tab.id} onClick={() => void switchFolder(tab.id)}
-                  className="flex items-center gap-1 px-3 py-2 text-xs font-medium transition-colors relative"
-                  style={{
-                    color: folder === tab.id ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
-                    borderBottom: folder === tab.id ? '2px solid hsl(var(--primary))' : '2px solid transparent',
-                  }}>
-                  {tab.label}
-                  {tab.badge != null && tab.badge > 0 && (
-                    <span className="w-4 h-4 rounded-full text-xs flex items-center justify-center"
-                      style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                      {tab.badge > 9 ? '9+' : tab.badge}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {/* Horoscope strip removed — per inbox redesign spec */}
-
-            <div className="flex-1 overflow-y-auto">
-              {/* Message Requests panel */}
-              {folder === 'requests' && (
-                <div className="p-4 space-y-3">
-                  <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                    These members want to message you. Accept to move them to your inbox, or decline to remove the request.
-                  </p>
-                  {!msgRequestsLoaded ? (
-                    <button
-                      className="text-xs underline"
-                      style={{ color: 'hsl(var(--primary))' }}
-                      onClick={() => {
-                        setMsgRequestsLoaded(true);
-                        fetch('/api/message-requests', { credentials: 'include' })
-                          .then(r => r.ok ? r.json() : null)
-                          .then((d: { requests?: MsgRequest[] } | null) => { if (d?.requests) setMsgRequests(d.requests); })
-                          .catch(() => undefined);
-                      }}
-                    >
-                      Load requests
-                    </button>
-                  ) : msgRequests.length === 0 ? (
-                    <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>No pending message requests.</p>
-                  ) : (
-                    msgRequests.map(req => (
-                      <div key={req.id} className="flex items-center gap-3 p-3 rounded-xl"
-                        style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-                        <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center"
-                          style={{ background: 'hsl(var(--muted))' }}>
-                          {req.requesterImage ? (
-                            <img src={uploadedMediaUrl(req.requesterImage)} alt={req.requesterName ?? ''} className="w-full h-full object-cover" />
-                          ) : (
-                            <span className="text-sm font-semibold" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                              {(req.requesterName ?? req.requesterUsername ?? '?')[0].toUpperCase()}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate" style={{ color: 'hsl(var(--foreground))' }}>
-                            {req.requesterName ?? req.requesterUsername ?? 'Unknown member'}
-                          </p>
-                          {req.requesterUsername && (
-                            <p className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>@{req.requesterUsername}</p>
-                          )}
-                        </div>
-                        {openedRequest === req.id && (
-                          <div className="max-h-48 min-w-0 space-y-2 overflow-y-auto rounded-lg bg-background p-3 text-sm">
-                            {!requestMessages ? (messageLinkError ?? (requestError ? 'Could not load this request.' : 'Loading message…')) : requestMessages.map(message => (
-                              <p key={message.id} data-message-id={message.id} tabIndex={-1} className="break-words">{message.plaintext ?? 'Encrypted message'}</p>
-                            ))}
-                          </div>
-                        )}
-                        <div className="flex gap-1.5 flex-shrink-0">
-                          <Button size="sm" disabled={requestActionId === req.id}
-                            className="h-7 text-xs"
-                            style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
-                            onClick={async () => {
-                              setRequestActionId(req.id);
-                              try { await handleMsgRequest(req.id, 'accept'); }
-                              finally { setRequestActionId(null); }
-                            }}>
-                            Accept
-                          </Button>
-                          <Button size="sm" variant="ghost" disabled={requestActionId === req.id}
-                            className="h-7 text-xs"
-                            onClick={async () => {
-                              setRequestActionId(req.id);
-                              try { await handleMsgRequest(req.id, 'decline'); }
-                              finally { setRequestActionId(null); }
-                            }}>
-                            Decline
-                          </Button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
-
-              {folder !== 'requests' && loadingConvs ? (
-                /* Desktop loading skeleton */
-                <div className="flex flex-col gap-0 pt-1">
-                  {[1, 2, 3, 4, 5].map(i => (
-                    <div key={i} className="flex items-center gap-3 px-4 py-3 animate-pulse"
-                      style={{ borderBottom: '1px solid hsl(var(--border) / 0.4)' }}>
-                      <div className="rounded-full flex-shrink-0" style={{ width: 40, height: 40, background: 'hsl(var(--muted))' }} />
-                      <div className="flex-1 space-y-1.5">
-                        <div className="h-2.5 rounded-full w-2/5" style={{ background: 'hsl(var(--muted))' }} />
-                        <div className="h-2 rounded-full w-3/5" style={{ background: 'hsl(var(--muted))' }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : folder !== 'requests' && isOffline ? (
-                /* Desktop offline */
-                <div className="flex flex-col items-center justify-center gap-3 px-5 py-12 text-center">
-                  <svg viewBox="0 0 24 24" className="w-8 h-8 opacity-30" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"
-                    style={{ color: 'hsl(var(--muted-foreground))' }}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 3l18 18M8.111 8.111A5.5 5.5 0 0112 7c1.657 0 3.156.733 4.172 1.899M15.536 15.536A5.5 5.5 0 0112 17a5.5 5.5 0 01-3.536-1.464" />
-                  </svg>
-                  <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>You're offline</p>
-                  <p className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                    Check your connection — we'll reconnect automatically.
-                  </p>
-                  <button
-                    onClick={() => { setConvLoadError(false); setLoadingConvs(true); void loadConversations(true); }}
-                    className="text-xs underline mt-1"
-                    style={{ color: 'hsl(var(--primary))' }}>
-                    Check connection
-                  </button>
-                </div>
-              ) : folder !== 'requests' && convLoadError ? (
-                /* Desktop error */
-                <div className="flex flex-col items-center justify-center gap-3 px-5 py-12 text-center">
-                  <div className="w-12 h-12 rounded-full flex items-center justify-center"
-                    style={{ background: 'hsl(var(--destructive) / 0.1)' }}>
-                    <MessageCircle className="w-5 h-5" style={{ color: 'hsl(var(--destructive))' }} />
-                  </div>
-                  <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>Couldn't load messages</p>
-                  <p className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                    Your messages are safe. Please try again.
-                  </p>
-                  <button
-                    onClick={() => { setConvLoadError(false); setLoadingConvs(true); void loadConversations(true); }}
-                    className="mt-1 px-4 py-1.5 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
-                    style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                    Try again
-                  </button>
-                </div>
-              ) : folder !== 'requests' && conversations.length === 0 ? (
-                /* Desktop empty inbox — celestial treatment */
-                <div className="flex flex-col items-center justify-center gap-4 px-5 py-10 text-center">
-                  <div className="relative w-20 h-20 flex items-center justify-center">
-                    <div className="absolute inset-0 rounded-full opacity-15"
-                      style={{ background: 'radial-gradient(circle, hsl(var(--primary)) 0%, transparent 70%)' }} />
-                    <svg viewBox="0 0 80 80" className="w-16 h-16" aria-hidden="true">
-                      <circle cx="40" cy="40" r="16" fill="none" stroke="hsl(var(--primary))" strokeWidth="1.5" opacity="0.5" />
-                      <circle cx="40" cy="40" r="8" fill="hsl(var(--primary))" opacity="0.25" />
-                      <circle cx="40" cy="40" r="4" fill="hsl(var(--primary))" opacity="0.6" />
-                      {[0,60,120,180,240,300].map((deg, i) => {
-                        const rad = (deg * Math.PI) / 180;
-                        const x = 40 + 26 * Math.cos(rad);
-                        const y = 40 + 26 * Math.sin(rad);
-                        return <circle key={i} cx={x} cy={y} r="1.5" fill="hsl(var(--accent))" opacity="0.7" />;
-                      })}
-                      <path d="M40 12 L41.5 18 L40 16.5 L38.5 18 Z" fill="hsl(var(--primary))" opacity="0.5" />
-                    </svg>
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-serif text-base" style={{ color: 'hsl(var(--foreground))' }}>
-                      Every connection begins with a little magic.
-                    </p>
-                    <p className="text-xs leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      Messages are private and encrypted.
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-1.5 w-full">
-                    <button
-                      onClick={() => { if (showCompose) clearShare(); setShowCompose(v => !v); setComposeQuery(''); setComposeResults([]); }}
-                      className="w-full py-2 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
-                      style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                      Start a Conversation
-                    </button>
-                    <button
-                      onClick={() => navigate('/community/discover')}
-                      className="w-full py-2 rounded-full text-xs font-medium transition-opacity hover:opacity-80"
-                      style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--foreground))', border: '1px solid hsl(var(--border))' }}>
-                      Discover Members
-                    </button>
-                    <div className="flex items-center gap-3 mt-0.5">
-                      <button
-                        onClick={() => setShowPrivacySettings(true)}
-                        className="text-xs transition-opacity hover:opacity-70"
-                        style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        Privacy settings
-                      </button>
-                      <span style={{ color: 'hsl(var(--border))' }}>·</span>
-                      <button
-                        onClick={() => setShowBlockedMembers(true)}
-                        className="text-xs transition-opacity hover:opacity-70"
-                        style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        Blocked members
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : folder !== 'requests' && filteredConversations.length === 0 ? (
-                /* Desktop empty filter */
-                <div className="flex flex-col items-center justify-center gap-2 px-5 py-10 text-center">
-                  {inboxSearch ? (
-                    <>
-                      <svg viewBox="0 0 24 24" className="w-8 h-8 opacity-25" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"
-                        style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z" />
-                      </svg>
-                      <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>No results</p>
-                      <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Try a different name or username</p>
-                      <button onClick={() => setInboxSearch('')} className="text-xs underline mt-1" style={{ color: 'hsl(var(--primary))' }}>Clear search</button>
-                    </>
-                  ) : inboxFilter === 'unread' ? (
-                    <>
-                      <svg viewBox="0 0 24 24" className="w-8 h-8 opacity-25" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"
-                        style={{ color: 'hsl(var(--primary))' }}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>All caught up ✨</p>
-                      <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>No unread messages</p>
-                      <button onClick={() => setInboxFilter('all')} className="text-xs underline mt-1" style={{ color: 'hsl(var(--primary))' }}>View all</button>
-                    </>
-                  ) : inboxFilter === 'archived' ? (
-                    <>
-                      <svg viewBox="0 0 24 24" className="w-8 h-8 opacity-25" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"
-                        style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
-                      </svg>
-                      <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>No archived chats</p>
-                      <button onClick={() => setInboxFilter('all')} className="text-xs underline mt-1" style={{ color: 'hsl(var(--primary))' }}>Back to inbox</button>
-                    </>
-                  ) : (
-                    <>
-                      <MessageCircle className="w-8 h-8 opacity-25" style={{ color: 'hsl(var(--muted-foreground))' }} />
-                      <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>No conversations here</p>
-                      <button onClick={() => setInboxFilter('all')} className="text-xs underline mt-1" style={{ color: 'hsl(var(--primary))' }}>Back to inbox</button>
-                    </>
-                  )}
-                </div>
-              ) : folder === 'requests' ? null : (
-                filteredConversations.map(conv => (
-                  <button key={conv.id}
-                    onClick={() => conv.otherUser && void openConversation(conv.id, conv.otherUser)}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:opacity-90"
-                    style={{
-                      background: activeConvId === conv.id ? 'hsl(var(--muted))' : 'transparent',
-                      borderBottom: '1px solid hsl(var(--border))',
-                    }}>
-                    <a
-                      href={conv.otherUser ? `/u/${encodeURIComponent(conv.otherUser.username || '~' + conv.otherUser.id)}` : undefined}
-                      onClick={e => e.stopPropagation()}
-                      className="relative flex-shrink-0"
-                      aria-label={conv.otherUser ? `View ${conv.otherUser.name ?? conv.otherUser.username ?? 'member'}'s profile` : undefined}>
-                      <Avatar user={conv.otherUser} size={40} />
-                      {conv.otherUser && (
-                        <div className="absolute -bottom-0.5 -right-0.5">
-                          <OnlineDot userId={conv.otherUser.id} size={10} presenceData={batchPresence[conv.otherUser.id] ?? null} />
-                        </div>
-                      )}
-                    </a>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className={`text-sm truncate ${conv.unreadCount > 0 ? 'font-semibold' : ''}`}
-                          style={{ color: 'hsl(var(--foreground))' }}>
-                          {conv.otherUser?.name ?? conv.otherUser?.username ?? 'Unknown'}
-                          {conv.isCoven && <span className="ml-1 text-xs" title="Coven friend">🔮</span>}
-                        </span>
-                        {conv.lastMessage && (
-                          <span className="text-xs flex-shrink-0 ml-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                            {formatTime(conv.lastMessage.createdAt)}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between mt-0.5">
-                        <span className="text-xs truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                          {conv.lastMessage ? (conv.lastMessage.systemMessage ? richCardPreview(conv.lastMessage.systemMessage) : '🔒 Encrypted message') : 'No messages yet'}
-                        </span>
-                        {conv.unreadCount > 0 && (
-                          <span className="ml-1 flex-shrink-0 text-xs w-5 h-5 rounded-full flex items-center justify-center"
-                            style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                            {conv.unreadCount > 9 ? '9+' : conv.unreadCount}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                ))
-              )}
-            </div>
-
-            {/* Desktop footer bar — Drafts only; New Message is the icon in the sidebar header */}
-            <div className="flex gap-2 p-3" style={{ borderTop: '1px solid hsl(var(--border))' }}>
-              <button
-                onClick={() => { if (activeConvId) void switchFolder('drafts'); }}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium transition-opacity hover:opacity-80"
-                style={{ background: 'hsl(var(--muted))', color: activeConvId ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))', opacity: activeConvId ? 1 : 0.5 }}>
-                <FileText className="w-3.5 h-3.5" />
-                Drafts
-              </button>
-            </div>
-          </div>
-
-          {/* Desktop thread panel */}
-          <div className="flex-1 flex flex-col">
-            {activeGroupId ? (
-              <GroupThreadView
-                group={groups.find(g => g.id === activeGroupId) ?? null}
-                messages={groupMessages}
-                members={groupMembers}
-                loading={loadingGroupMsgs}
-                myId={myId}
-                draft={groupDraft}
-                setDraft={setGroupDraft}
-                sending={sendingGroup}
-                sendError={groupSendError}
-                onSend={() => void sendGroupMessage()}
-                onLeave={() => void leaveGroup(activeGroupId)}
-                onClose={() => { setActiveGroupId(null); setGroupMessages([]); setGroupMembers([]); }}
-              />
-            ) : !activeConvId ? (
-              <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
-                <div className="w-16 h-16 rounded-full flex items-center justify-center"
-                  style={{ background: 'hsl(var(--muted))' }}>
-                  <Lock className="w-7 h-7" style={{ color: 'hsl(var(--muted-foreground))' }} />
-                </div>
-                <p className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>{pageContent.emptyThread}</p>
-                <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>{pageContent.emptyThreadHint}</p>
-              </div>
-            ) : (
-              <DesktopThread
-                refreshOtherUserKey={refreshOtherUserKey}
-                deleteConversation={deleteConversation}
-                activeOtherUser={activeOtherUser}
-                messages={messages}
-                loadingMsgs={loadingMsgs}
-                folder={folder}
-                switchFolder={switchFolder}
-                myId={myId}
-                draft={draft}
-                setDraft={setDraft}
-                sending={sending}
-                handleSend={handleSend}
-                otherUserPublicKey={otherUserPublicKey}
-                openMenuId={openMenuId}
-                setOpenMenuId={setOpenMenuId}
-                updateMessageStatus={updateMessageStatus}
-                bottomRef={bottomRef}
-                inputRef={inputRef}
-                otherIsTyping={otherIsTyping}
-                lastReadMsgId={lastReadMsgId}
-                replyTo={replyTo}
-                setReplyTo={setReplyTo}
-                editingMsg={editingMsg}
-                setEditingMsg={setEditingMsg}
-                reactionPickerMsgId={reactionPickerMsgId}
-                setReactionPickerMsgId={setReactionPickerMsgId}
-                toggleReaction={toggleReaction}
-                softDeleteMessage={softDeleteMessage}
-                wallpaper={wallpaper}
-                isCoven={isCoven}
-                covenStatus={covenStatus}
-                covenConnectionId={covenConnectionId}
-                onCovenAction={handleCovenAction}
-                onOpenWallpaperPicker={() => { /* inline only */ }}
-                onSaveWallpaper={(prefs) => { setWallpaper(prefs); void fetch(`/api/conversations/${activeConvId}/wallpaper`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(prefs) }); }}
-                activeConvId={activeConvId}
-                showSearch={showSearch}
-                onToggleSearch={() => setShowSearch(v => !v)}
-                onSearchJump={scrollToMessage}
-                sendError={sendError}
-                hasMoreMessages={hasMoreMessages}
-                loadingOlder={loadingOlder}
-                onLoadOlder={() => void loadOlderMessages()}
-                deleteForSelf={deleteForSelf}
-                showSharedMedia={showSharedMedia}
-                onToggleSharedMedia={() => setShowSharedMedia(v => !v)}
-                onReportMessage={(msgId) => { setReportingMsgId(msgId); setReportReason(''); setReportDetails(''); setReportDone(false); }}
-                onBlockUser={blockUserFromConversation}
-              />
-            )}
-          </div>
         </div>
       </div>
 
@@ -4285,112 +3477,56 @@ export default function MessagesPage() {
       {/* Wallpaper picker modal removed — now inline in thread header */}
 
       {/* ── Blocked Members modal ── */}
-      <BlockedMembersModal open={showBlockedMembers} onClose={() => setShowBlockedMembers(false)} />
+      <BlockedMembersModal open={showBlockedMembers} onClose={() => setShowBlockedMembers(false)} onUnblocked={() => {
+        void loadConversations(); void loadMessageRequests(); inboxChanged();
+      }} />
 
-      {/* ── Report Message modal ── */}
-      <AnimatePresence>
-        {reportingMsgId !== null && (
-          <>
-            <div className="fixed inset-0 z-50 bg-black/60" onClick={() => setReportingMsgId(null)} />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-50 rounded-3xl shadow-2xl max-w-md mx-auto"
-              style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              <div className="flex items-center justify-between px-5 pt-5 pb-3" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                <p className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>Report Message</p>
-                <button onClick={() => setReportingMsgId(null)} style={{ color: 'hsl(var(--muted-foreground))' }}>
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="p-5 flex flex-col gap-3">
-                {reportDone ? (
-                  <div className="flex flex-col items-center gap-2 py-6 text-center">
-                    <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: 'hsl(var(--success) / 0.15)' }}>
-                      <span className="text-2xl">✓</span>
-                    </div>
-                    <p className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>Report submitted</p>
-                    <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Thank you. Our team will review this message.</p>
-                  </div>
-                ) : (
-                  <>
-                    <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Why are you reporting this message?</p>
-                    <div className="flex flex-col gap-1.5">
-                      {[
-                        { value: 'harassment', label: 'Harassment or bullying' },
-                        { value: 'hate_speech', label: 'Hate speech' },
-                        { value: 'spam', label: 'Spam' },
-                        { value: 'threats', label: 'Threats or violence' },
-                        { value: 'sexual_content', label: 'Unwanted sexual content' },
-                        { value: 'misinformation', label: 'Misinformation' },
-                        { value: 'other', label: 'Other' },
-                      ].map(opt => (
-                        <button key={opt.value}
-                          onClick={() => setReportReason(opt.value)}
-                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-left transition-opacity active:opacity-70"
-                          style={{
-                            background: reportReason === opt.value ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--muted))',
-                            border: reportReason === opt.value ? '1px solid hsl(var(--primary) / 0.4)' : '1px solid transparent',
-                            color: 'hsl(var(--foreground))',
-                          }}>
-                          <span className="w-4 h-4 rounded-full flex-shrink-0 border-2 flex items-center justify-center"
-                            style={{ borderColor: reportReason === opt.value ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))' }}>
-                            {reportReason === opt.value && <span className="w-2 h-2 rounded-full" style={{ background: 'hsl(var(--primary))' }} />}
-                          </span>
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                    {reportReason && (
-                      <textarea
-                        value={reportDetails}
-                        onChange={e => setReportDetails(e.target.value)}
-                        placeholder="Additional details (optional)"
-                        maxLength={500}
-                        rows={3}
-                        className="w-full rounded-xl px-3 py-2 text-sm resize-none"
-                        style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))' }}
-                      />
-                    )}
-                    <button
-                      onClick={() => void submitMessageReport()}
-                      disabled={!reportReason || reportSubmitting}
-                      className="w-full py-3 rounded-2xl text-sm font-semibold transition-opacity disabled:opacity-50"
-                      style={{ background: 'hsl(var(--destructive))', color: 'hsl(var(--destructive-foreground))' }}>
-                      {reportSubmitting ? 'Submitting…' : 'Submit Report'}
-                    </button>
-                  </>
-                )}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      <Dialog open={reportingMsgId !== null} onOpenChange={open => { if (!open && !reportSubmitting) setReportingMsgId(null); }}>
+        <DialogContent className="z-[81] max-h-[85dvh] w-[92vw] max-w-md overflow-y-auto rounded-2xl" overlayClassName="z-[80]">
+          <DialogTitle className="font-serif">{reportDone ? 'Report submitted' : 'Report message'}</DialogTitle>
+          <DialogDescription>{reportDone ? 'Our team will review the information you provided.' :
+            'Moderators receive the message identifier, reason and notes. They cannot read encrypted text. Include only details you want to share.'}</DialogDescription>
+          {reportDone ? (
+            <Button onClick={() => setReportingMsgId(null)}>Done</Button>
+          ) : (
+            <>
+              <label className="text-sm">Reason
+                <select className="mt-1 block min-h-11 w-full rounded-xl border bg-muted px-3" value={reportReason}
+                  onChange={event => setReportReason(event.target.value)}>
+                  <option value="">Choose a reason</option>
+                  <option value="harassment">Harassment or bullying</option>
+                  <option value="hate_speech">Hate speech</option>
+                  <option value="spam">Spam</option>
+                  <option value="threats">Threats or violence</option>
+                  <option value="sexual_content">Unwanted sexual content</option>
+                  <option value="misinformation">Misinformation</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label className="text-sm">Additional details (optional)
+                <textarea value={reportDetails} onChange={event => setReportDetails(event.target.value)}
+                  rows={4} maxLength={500} className="mt-1 w-full rounded-xl border bg-muted p-3" />
+              </label>
+              {reportError && <p role="alert" className="text-sm text-destructive">{reportError}</p>}
+              <Button disabled={!reportReason || reportSubmitting} onClick={() => void submitMessageReport()}>
+                {reportSubmitting ? 'Submitting…' : 'Submit report'}
+              </Button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* ── Create Group modal ── */}
-      <AnimatePresence>
-        {showCreateGroup && (
-          <>
-            <div className="fixed inset-0 z-50 bg-black/60" onClick={() => setShowCreateGroup(false)} />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-50 rounded-3xl shadow-2xl max-w-md mx-auto"
-              style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              <div className="flex items-center justify-between px-5 pt-5 pb-3" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                <p className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>New Group</p>
-                <button onClick={() => setShowCreateGroup(false)} style={{ color: 'hsl(var(--muted-foreground))' }}>
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
+      <Dialog open={showCreateGroup} onOpenChange={setShowCreateGroup}>
+        <DialogContent className="z-[81] max-h-[90dvh] w-[92vw] max-w-md overflow-y-auto rounded-2xl" overlayClassName="z-[80]">
+          <DialogTitle className="font-serif">New Group</DialogTitle>
+          <DialogDescription>{groupDisclosure}</DialogDescription>
               <div className="p-5 flex flex-col gap-4 max-h-[70vh] overflow-y-auto">
+                <p className="text-xs text-muted-foreground">Selected members will receive an invitation and choose whether to join.</p>
+                {groupActionError && <p role="alert" className="text-sm text-destructive">{groupActionError}</p>}
                 <div>
-                  <label className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Group name *</label>
-                  <Input
+                  <label htmlFor="newGroupName" className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Group name *</label>
+                  <Input id="newGroupName"
                     value={newGroupName}
                     onChange={e => setNewGroupName(e.target.value)}
                     placeholder="e.g. Moon Circle"
@@ -4399,8 +3535,8 @@ export default function MessagesPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Description (optional)</label>
-                  <Input
+                  <label htmlFor="newGroupDescription" className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Description (optional)</label>
+                  <Input id="newGroupDescription"
                     value={newGroupDescription}
                     onChange={e => setNewGroupDescription(e.target.value)}
                     placeholder="What's this group about?"
@@ -4409,18 +3545,21 @@ export default function MessagesPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Add members *</label>
-                  <Input
+                  <label htmlFor="newGroupMemberSearch" className="text-xs font-medium mb-1.5 block" style={{ color: 'hsl(var(--muted-foreground))' }}>Invite members *</label>
+                  <Input id="newGroupMemberSearch"
                     value={newGroupMemberSearch}
                     onChange={e => setNewGroupMemberSearch(e.target.value)}
                     placeholder="Search by name or username…"
                     style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}
                   />
+                  {groupSearchStatus === 'loading' && <p role="status" className="text-sm">Searching…</p>}
+                  {groupSearchStatus === 'empty' && <p role="status" className="text-sm">No more matches. Try part of a name or username.</p>}
+                  {groupSearchStatus === 'error' && <p role="alert" className="text-sm">Search failed. Change the search to try again.</p>}
                   {newGroupMemberResults.length > 0 && (
                     <div className="mt-1 rounded-xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
                       {newGroupMemberResults.slice(0, 6).map(u => (
                         <button key={u.id}
-                          onClick={() => { setNewGroupMemberIds(prev => [...prev, u.id]); setNewGroupMemberSearch(''); setNewGroupMemberResults([]); }}
+                          onClick={() => { setPickedMembers(prev => [...prev, u]); setNewGroupMemberIds(prev => [...prev, u.id]); setNewGroupMemberSearch(''); setNewGroupMemberResults([]); }}
                           className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:opacity-80 transition-opacity"
                           style={{ background: 'hsl(var(--muted))', borderBottom: '1px solid hsl(var(--border) / 0.5)' }}>
                           <Avatar user={u} size={28} />
@@ -4435,7 +3574,7 @@ export default function MessagesPage() {
                   {newGroupMemberIds.length > 0 && (
                     <div className="flex flex-wrap gap-2 mt-2">
                       {newGroupMemberIds.map(id => {
-                        const found = composeResults.find(u => u.id === id) ?? newGroupMemberResults.find(u => u.id === id);
+                        const found = pickedMembers.find(u => u.id === id);
                         return (
                           <span key={id} className="flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium"
                             style={{ background: 'hsl(var(--primary) / 0.15)', color: 'hsl(var(--primary))', border: '1px solid hsl(var(--primary) / 0.3)' }}>
@@ -4454,33 +3593,19 @@ export default function MessagesPage() {
                   disabled={!newGroupName.trim() || newGroupMemberIds.length === 0 || creatingGroup}
                   className="w-full py-3 rounded-2xl text-sm font-semibold transition-opacity disabled:opacity-50"
                   style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                  {creatingGroup ? 'Creating…' : 'Create Group'}
+                  {creatingGroup ? 'Creating…' : 'Create group and invite'}
                 </button>
               </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+        </DialogContent>
+      </Dialog>
 
       {/* ── Group Invitations modal ── */}
-      <AnimatePresence>
-        {showGroupInvitations && (
-          <>
-            <div className="fixed inset-0 z-50 bg-black/60" onClick={() => setShowGroupInvitations(false)} />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-x-4 top-1/2 -translate-y-1/2 z-50 rounded-3xl shadow-2xl max-w-md mx-auto"
-              style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              <div className="flex items-center justify-between px-5 pt-5 pb-3" style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                <p className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>Group Invitations</p>
-                <button onClick={() => setShowGroupInvitations(false)} style={{ color: 'hsl(var(--muted-foreground))' }}>
-                  <XIcon className="w-5 h-5" />
-                </button>
-              </div>
+      <Dialog open={showGroupInvitations} onOpenChange={setShowGroupInvitations}>
+        <DialogContent className="z-[81] max-h-[90dvh] w-[92vw] max-w-md overflow-y-auto rounded-2xl" overlayClassName="z-[80]">
+          <DialogTitle className="font-serif">Group Invitations</DialogTitle>
+          <DialogDescription>{groupDisclosure}</DialogDescription>
               <div className="p-4 flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
+                {groupActionError && <p role="alert" className="text-sm text-destructive">{groupActionError}</p>}
                 {loadingGroupInvitations ? (
                   <div className="flex justify-center py-8">
                     <span className="w-6 h-6 rounded-full border-2 border-current border-t-transparent animate-spin" style={{ color: 'hsl(var(--primary))' }} />
@@ -4500,13 +3625,13 @@ export default function MessagesPage() {
                       </p>
                     </div>
                     <div className="flex gap-1.5 flex-shrink-0">
-                      <button
+                      <button disabled={!!invitePending}
                         onClick={() => void respondToGroupInvitation(inv.id, true)}
                         className="px-3 py-1.5 rounded-full text-xs font-semibold transition-opacity active:opacity-70"
                         style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
                         Join
                       </button>
-                      <button
+                      <button disabled={!!invitePending}
                         onClick={() => void respondToGroupInvitation(inv.id, false)}
                         className="px-3 py-1.5 rounded-full text-xs font-medium transition-opacity active:opacity-70"
                         style={{ background: 'hsl(var(--muted-foreground) / 0.15)', color: 'hsl(var(--muted-foreground))' }}>
@@ -4516,10 +3641,8 @@ export default function MessagesPage() {
                   </div>
                 ))}
               </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -4540,16 +3663,28 @@ interface GroupThreadViewProps {
   onLeave: () => void;
   onClose: () => void;
   mobile?: boolean;
+  hasMore: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
+  onAtBottom: (value: boolean) => void;
 }
 
-function GroupThreadView({ group, messages, members, loading, myId, draft, setDraft, sending, sendError, onSend, onLeave, onClose, mobile }: GroupThreadViewProps) {
+function GroupThreadView({ group, messages, members, loading, myId, draft, setDraft, sending, sendError, onSend, onLeave, onClose, mobile, hasMore, loadingOlder, onLoadOlder, onAtBottom }: GroupThreadViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [showMembers, setShowMembers] = useState(false);
 
+  const atBottom = useRef(true);
+  const list = useRef<HTMLDivElement>(null);
+  const previousHeight = useRef<number | null>(null);
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
+    if (previousHeight.current !== null && list.current && !loadingOlder) {
+      list.current.scrollTop += list.current.scrollHeight - previousHeight.current;
+      previousHeight.current = null;
+    } else if (atBottom.current && !loadingOlder) {
+      bottomRef.current?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [messages.length, loadingOlder]);
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
@@ -4594,7 +3729,7 @@ function GroupThreadView({ group, messages, members, loading, myId, draft, setDr
           Leave
         </button>
       </div>
-
+      <p className="px-4 py-2 text-center text-xs text-muted-foreground">{groupDisclosure}</p>
       {/* Members panel */}
       <AnimatePresence>
         {showMembers && (
@@ -4626,7 +3761,16 @@ function GroupThreadView({ group, messages, members, loading, myId, draft, setDr
       </AnimatePresence>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2">
+      <div ref={list} className="min-h-0 flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-2"
+        onScroll={event => {
+          const el = event.currentTarget;
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36;
+          onAtBottom(atBottom.current);
+        }}>
+        {hasMore && <button className="shrink-0 py-2 text-sm text-primary" disabled={loadingOlder} onClick={() => {
+          previousHeight.current = list.current?.scrollHeight ?? null;
+          onLoadOlder();
+        }}>{loadingOlder ? 'Loading…' : 'Load older messages'}</button>}
         {loading ? (
           <div className="flex flex-col gap-3 pt-4">
             {[1, 2, 3].map(i => (
@@ -4684,6 +3828,11 @@ function GroupThreadView({ group, messages, members, loading, myId, draft, setDr
                     </span>
                   </div>
                 )}
+                {!isMine && !isSystem && !msg.deletedAt && (
+                  <div className="self-start">
+                    <PeerSafety userId={msg.senderId} targetType="group_message" targetId={msg.id} />
+                  </div>
+                )}
               </React.Fragment>
             );
           })
@@ -4707,6 +3856,8 @@ function GroupThreadView({ group, messages, members, loading, myId, draft, setDr
           value={draft}
           onChange={e => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
+          aria-label="Message the group"
+          maxLength={4000}
           placeholder="Message the group…"
           disabled={sending}
           className="flex-1 rounded-full text-sm"

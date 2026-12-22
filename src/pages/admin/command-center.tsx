@@ -1011,6 +1011,7 @@ interface MsgReport {
   convP1Username: string | null;
   convP2Username: string | null;
   totalReportsOnUser: number;
+  activeRestriction: boolean;
 }
 
 interface MsgReportsResponse { reports: MsgReport[]; hasMore: boolean; total: number; }
@@ -1081,6 +1082,8 @@ function MessagingTab() {
 
   async function resolveReport(id: number, action: string) {
     setActionMsg(null);
+    if (action === 'restrict' && !window.confirm('Prevent this member from sending messages until a moderator lifts this restriction?')) return;
+    try {
     const res = await fetch(`/api/admin/messaging/reports/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -1088,32 +1091,36 @@ function MessagingTab() {
     });
     const json = await res.json() as { error?: string };
     if (json.error) { setActionMsg(`Error: ${json.error}`); return; }
-    setActionMsg(`Report #${id} marked as ${action}`);
+    if (!res.ok || !(json as {ok?:boolean}).ok) throw new Error();
+    setActionMsg(action === 'warn' ? 'Warning sent' : action === 'restrict' ? 'Messaging restricted' : action === 'lift' ? 'Restriction lifted' : 'Report reviewed');
     load('reports', offset);
+    } catch { setActionMsg('Error saving the decision. Refresh to check its status.'); }
   }
 
   async function saveConfig() {
     if (!Object.keys(configDraft).length) return;
     setConfigSaving(true);
     setActionMsg(null);
+    try {
     const res = await fetch('/api/admin/messaging/config', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(configDraft),
     });
     const json = await res.json() as { error?: string; config?: MsgConfig };
-    setConfigSaving(false);
+    if (!res.ok || !json.config) throw new Error();
     if (json.error) { setActionMsg(`Error: ${json.error}`); return; }
     setConfig(json.config ?? null);
     setConfigDraft({});
     setActionMsg('Configuration saved');
+    } catch { setActionMsg('Error saving messaging settings. Please retry.'); } finally { setConfigSaving(false); }
   }
 
 
   const VIEWS: { id: MessagingView; label: string }[] = [
     { id: 'analytics', label: 'Analytics' },
-    { id: 'threads',   label: `Threads${threadsData ? ` (${threadsData.total.toLocaleString()})` : ''}` },
-    { id: 'requests',  label: `Requests${reqData ? ` (${reqData.total})` : ''}` },
+    ...(isOwnerActor ? [{ id: 'threads' as const,   label: `Threads${threadsData ? ` (${threadsData.total.toLocaleString()})` : ''}` },
+    { id: 'requests' as const,  label: `Requests${reqData ? ` (${reqData.total})` : ''}` }] : []),
     { id: 'reports',   label: `Reports${reports ? ` (${reports.total})` : ''}` },
     { id: 'config',    label: 'Config' },
   ];
@@ -1151,7 +1158,7 @@ function MessagingTab() {
       {/* E2E notice */}
       <div className="flex items-start gap-2 px-3 py-2 rounded-lg text-xs" style={{ background: 'hsl(var(--muted))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))', fontFamily: 'var(--font-sans)' }}>
         <Shield className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: 'hsl(var(--accent))' }} />
-        <span>DMs are end-to-end encrypted — only metadata is visible. Group messages are plaintext and visible to moderators reviewing reports.</span>
+        <span>Private text is encrypted. Reports contain the reason and any details the reporter added. Shared cards, system notices and group messages are readable by Spellful.</span>
       </div>
 
       {/* Action / error feedback */}
@@ -1384,7 +1391,7 @@ function MessagingTab() {
                     Report #{r.id} — <span style={{ color: 'hsl(var(--destructive))' }}>{r.reason.replace(/_/g, ' ')}</span>
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                    @{r.reporterUsername ?? '?'} reported @{r.reportedUsername ?? '?'}
+                    {r.reason === 'active_restriction' ? 'Original report removed. Restricted account' : '@' + (r.reporterUsername ?? '?') + ' reported'} @{r.reportedUsername ?? '?'}
                     {r.totalReportsOnUser > 1 && (
                       <span className="ml-1.5 font-semibold" style={{ color: 'hsl(var(--warning))' }}>
                         ({r.totalReportsOnUser} total reports on this user)
@@ -1396,10 +1403,10 @@ function MessagingTab() {
                       "{r.details}"
                     </p>
                   )}
-                  <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
+                  {r.conversationId != null && <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                     Conversation #{r.conversationId} · @{r.convP1Username ?? '?'} ↔ @{r.convP2Username ?? '?'}
                     {' · '}{new Date(r.createdAt).toLocaleDateString()}
-                  </p>
+                  </p>}
                   {r.reviewedAt && (
                     <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                       Reviewed by @{r.reviewerUsername ?? '?'} on {new Date(r.reviewedAt).toLocaleDateString()}
@@ -1418,6 +1425,9 @@ function MessagingTab() {
                   {r.status}
                 </Badge>
               </div>
+              {r.activeRestriction && (
+                <Button size="sm" variant="outline" onClick={() => void resolveReport(r.id, 'lift')}>Lift messaging restriction</Button>
+              )}
               {r.status === 'pending' && (
                 <div className="flex items-center gap-2 pt-1 flex-wrap">
                   <Button size="sm" variant="outline" className="text-xs h-7 px-2 gap-1" style={{ color: 'hsl(var(--success))', borderColor: 'hsl(var(--success) / 0.4)' }} onClick={() => void resolveReport(r.id, 'resolve')}>
@@ -1427,7 +1437,7 @@ function MessagingTab() {
                     <AlertTriangle className="w-3 h-3" />Warn user
                   </Button>
                   <Button size="sm" variant="outline" className="text-xs h-7 px-2 gap-1" style={{ color: 'hsl(var(--destructive))', borderColor: 'hsl(var(--destructive) / 0.4)' }} onClick={() => void resolveReport(r.id, 'restrict')}>
-                    <XCircle className="w-3 h-3" />Restrict
+                    <XCircle className="w-3 h-3" />Restrict messaging
                   </Button>
                   <Button size="sm" variant="ghost" className="text-xs h-7 px-2" style={{ color: 'hsl(var(--muted-foreground))' }} onClick={() => void resolveReport(r.id, 'dismiss')}>
                     Dismiss

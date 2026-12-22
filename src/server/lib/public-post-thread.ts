@@ -5,7 +5,7 @@ import { parseSparkReading } from '@/lib/spark-reading';
 import { sparkReplyPath } from '@/lib/spark-comments';
 import { db } from '@/server/db/client.js';
 import { communityCategories, communityPosts as posts, communityReplies as replies, user } from '@/server/db/schema.js';
-import { readableReplies } from './community-post-access.js';
+import { authorVisible, readableReplies } from './community-post-access.js';
 import { redistributionAllowed, replyPermission } from './conversation-settings.js';
 import { memberAvatar } from './member-avatar.js';
 import { authorOfficial } from './official-author.js';
@@ -17,18 +17,26 @@ const author = {
 };
 
 async function firstReplies(postId: number, viewer?: string) {
-  return db.select({
+  // Put roots first to match the paged client. Count every readable descendant
+  // before limiting, then keep only the roots for the initial collapsed view.
+  const child = sql`child.user_id`;
+  const rows = await db.select({
     ...author, id: replies.id, postId: replies.postId, parentId: replies.parentId, userId: replies.userId,
     body: replies.body, likeCount: replies.likeCount, depth: replies.depth, gifUrl: replies.gifUrl,
     suppressLinkPreview: replies.suppressLinkPreview, sparkMedia: replies.sparkMedia,
     createdAt: replies.createdAt, updatedAt: replies.updatedAt,
+    hasChildren: sql<number>`exists(select 1 from community_replies child
+      where child.post_id=${postId} and child.parent_id=${replies.id}
+        and child.is_hidden=false and ${authorVisible(child)}
+        ${viewer ? sql`and ${authorVisible(child, viewer)}` : sql``})`.mapWith(Boolean),
     total: sql<number>`count(*) over ()`.mapWith(Number),
   }).from(replies)
     .innerJoin(posts, eq(posts.id, replies.postId))
     .innerJoin(user, eq(user.id, replies.userId))
     .where(and(publicPostCondition(postId, viewer), sql`${replies.id} in (${readableReplies(undefined, postId)})`,
       viewer ? sql`${replies.id} in (${readableReplies(viewer, postId)})` : undefined))
-    .orderBy(asc(replies.createdAt), asc(replies.id)).limit(10);
+    .orderBy(asc(sql`${replies.parentId} is not null`), asc(replies.createdAt), asc(replies.id)).limit(10);
+  return rows.filter(row => row.parentId === null);
 }
 
 // Public, read-only first paint. No view increment, private poll votes, member

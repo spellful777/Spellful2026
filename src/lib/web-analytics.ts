@@ -11,7 +11,7 @@ declare global {
 }
 
 // Previous versions could accept from a preview message. Require a fresh choice.
-export const analyticsKey = 'spellful-web-analytics-v2';
+export const analyticsKey = 'spellful-web-analytics-v3';
 const duration = 365 * 86_400_000;
 const publicPaths = new Set(['/', '/about', '/explore', '/spells', '/herbs', '/moon-calendar',
   '/privacy', '/terms', '/community/help/getting-started', '/community/help/faq']);

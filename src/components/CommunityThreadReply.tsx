@@ -1,12 +1,13 @@
-import { Children, useState } from 'react';
+import { Children, useRef, useState } from 'react';
 import { CheckCircle2, Flag, MapPin, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { parseFragment } from 'parse5';
 import { community_post } from 'virtual:content';
 import type { CommunityReply } from '@/hooks/useCommunityPost';
-import { SPARK_COMMENT_LIMIT } from '@/lib/spark-comments';
+import { SPARK_COMMENT_LIMIT, sparkReplyPath } from '@/lib/spark-comments';
 import { countSparkCharacters } from '@/lib/sparks';
-import { BlockUserSheet } from './BlockUserSheet';
+import { Link } from 'react-router';
+import { PeerSafety } from './PeerSafety';
 import { CommentLinkPreview } from './CommentLinkPreview';
 import { CommunityPostBody } from './CommunityPostBody';
 import { CommentHandle, type ReplyTarget } from './CommunityReplyComposer';
@@ -25,7 +26,6 @@ export function ReplyCard({
   sparkContext,
   onUpdate,
   onAccept,
-  onLike,
   onReplyTo,
   onDeleted,
   currentUserId,
@@ -40,14 +40,16 @@ export function ReplyCard({
   sparkContext?: { original: string; parent: string; audience: string | null; allowReshares?: boolean; locked: boolean; canInteract: boolean };
   onUpdate: (reply: CommunityReply) => void;
   onAccept: (replyId: number) => void;
-  onLike: (replyId: number) => void;
   onReplyTo: (reply: ReplyTarget) => void;
   onDeleted: (replyId: number) => void;
   currentUserId: string | undefined;
   depth?: number;
   children?: React.ReactNode;
 }) {
-  const [blockSheetOpen, setBlockSheetOpen] = useState(false);
+  const options = useRef<HTMLButtonElement>(null);
+  const [safetyOpen, setSafetyOpen] = useState(false);
+  const [failure, setFailure] = useState('');
+  const login = '/login?redirect=' + encodeURIComponent(sparkReplyPath(reply.postId, reply.id));
   const [reportOpen, setReportOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [editBody, setEditBody] = useState(reply.body);
@@ -66,23 +68,31 @@ export function ReplyCard({
   const saveEdit = async () => {
     if (invalidEdit || editSaving) return;
     setEditSaving(true);
-    const response = await fetch(`/api/community/replies/${reply.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ body: spark ? editBody : editBody.trim() }),
-    });
-    setEditSaving(false);
-    if (!response.ok) return;
-    const { body } = await response.json();
-    setEditMode(false);
-    onUpdate({ ...reply, body });
+    setFailure('');
+    try {
+      const response = await fetch(`/api/community/replies/${reply.id}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: spark ? editBody : editBody.trim() }),
+      });
+      if (!response.ok) throw Error();
+      const { body } = await response.json();
+      if (typeof body !== 'string') throw Error();
+      setEditMode(false);
+      onUpdate({ ...reply, body });
+    } catch { setFailure('Couldn’t save this edit. Your draft is still here. Try again.'); }
+    finally { setEditSaving(false); }
   };
 
   const deleteReply = async () => {
+    if (deleting) return;
     setDeleting(true);
-    const res = await fetch(`/api/community/replies/${reply.id}`, { method: 'DELETE' });
-    setDeleting(false);
-    if (res.ok) onDeleted(reply.id);
+    setFailure('');
+    try {
+      const res = await fetch(`/api/community/replies/${reply.id}`, { method: 'DELETE' });
+      if (!res.ok || !(await res.json()).ok) throw Error();
+      onDeleted(reply.id);
+    } catch { setFailure('Couldn’t delete this reply. Try again.'); }
+    finally { setDeleting(false); }
   };
 
   // Keep every depth in one column. The line runs through the avatar gutter
@@ -102,11 +112,13 @@ export function ReplyCard({
           <SparkThreadAuthor author={reply} permalinkReply />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Comment options" className="-my-3 -mr-3 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-primary">
+              <button ref={options} type="button" aria-label="Comment options" className="-my-3 -mr-3 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-primary">
                 <MoreHorizontal size={18} />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="[&>[role=menuitem]]:min-h-11" onCloseAutoFocus={event => {
+              if (safetyOpen || reportOpen) event.preventDefault();
+            }}>
               {isMyReply ? <>
                 <DropdownMenuItem onSelect={() => { setEditMode(true); setEditBody(editableBody); }}>
                   <Pencil /> Edit
@@ -114,12 +126,12 @@ export function ReplyCard({
                 <DropdownMenuItem className="text-destructive" onSelect={() => setConfirmDelete(true)}>
                   <Trash2 /> Delete
                 </DropdownMenuItem>
-              </> : <>
-                <DropdownMenuItem onSelect={() => setReportOpen(true)}><Flag /> Report</DropdownMenuItem>
-                {currentUserId && reply.userId && (
-                  <DropdownMenuItem onSelect={() => setBlockSheetOpen(true)}>Restrict member</DropdownMenuItem>
+              </> : currentUserId ? <>
+                <DropdownMenuItem onSelect={() => setReportOpen(true)}><Flag /> Report reply</DropdownMenuItem>
+                {reply.userId && (
+                  <DropdownMenuItem onSelect={() => setSafetyOpen(true)}>Safety options for this member</DropdownMenuItem>
                 )}
-              </>}
+              </> : <DropdownMenuItem asChild><Link to={login}>Sign in to report</Link></DropdownMenuItem>}
               {isPostAuthor && postType === 'question' && !isAccepted && (
                 <DropdownMenuItem className="text-success" onSelect={() => onAccept(reply.id)}>
                   <CheckCircle2 /> {community_post.acceptAnswerLabel}
@@ -139,18 +151,15 @@ export function ReplyCard({
         {!spark && reply.authorLocation && (
           <p className="flex items-center gap-1 text-xs text-muted-foreground"><MapPin size={12}/>{reply.authorLocation}</p>
         )}
-        {blockSheetOpen && reply.userId && reply.userId !== currentUserId && (
-          <BlockUserSheet
-            open={blockSheetOpen}
-            onOpenChange={setBlockSheetOpen}
-            displayName={reply.authorName ?? 'this member'}
-            userId={reply.userId}
-          />
+        {failure && <p role="alert" className="py-1 text-sm text-foreground">{failure}</p>}
+        {safetyOpen && currentUserId && reply.userId && !isMyReply && (
+          <PeerSafety userId={reply.userId} open={safetyOpen} onOpenChange={open => {
+            setSafetyOpen(open);
+            if (!open) options.current?.focus({ preventScroll: true });
+          }} />
         )}
-
-        {/* Report modal */}
         {reportOpen && <ReportModal
-          open={reportOpen}
+          open={reportOpen} returnFocus={options}
           onClose={() => setReportOpen(false)}
           targetType="reply"
           targetId={reply.id}
@@ -168,7 +177,7 @@ export function ReplyCard({
               <p className="text-xs text-destructive">Delete this reply?</p>
               <div className="flex gap-2">
                 <button
-                  onClick={() => setConfirmDelete(false)}
+                  onClick={() => { setConfirmDelete(false); setFailure(''); }}
                   className="text-xs px-2 py-1 rounded border border-border text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Cancel
@@ -197,7 +206,7 @@ export function ReplyCard({
             />
             <div className="flex gap-2 justify-end">
               <button
-                onClick={() => setEditMode(false)}
+                onClick={() => { setEditMode(false); setFailure(''); }}
                 className="text-xs px-3 py-1.5 rounded border border-border text-muted-foreground hover:text-foreground transition-colors"
               >
                 Cancel
@@ -223,7 +232,7 @@ export function ReplyCard({
           permalink
           reply={reply}
           onReply={() => onReplyTo(reply)}
-          onLike={spark ? undefined : () => onLike(reply.id)}
+          mutating={editSaving || deleting}
           locked={!!sparkContext?.locked}
           canInteract={sparkContext?.canInteract ?? !!currentUserId}
           audience={sparkContext?.audience ?? null}

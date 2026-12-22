@@ -93,7 +93,7 @@ function ReplyDraft({
   useEffect(() => {
     if (!draftKey || draftKey !== loadedKey) return;
     try { sessionStorage.setItem(draftKey, JSON.stringify({body, gifUrl, removedPreview,
-      photos: photos.uploads.filter(u => u.state === 'ready').map(u => ({ id: u.id, kind: u.kind, name: u.file.name }))})); } catch { /* optional storage */ }
+      photos: photos.uploads.filter(u => u.state === 'ready').map(u => ({ id: u.id, kind: u.kind, name: u.file.name, description: u.description }))})); } catch { /* optional storage */ }
   }, [draftKey, loadedKey, body, gifUrl, removedPreview, photos.uploads]);
   const navigate = useNavigate();
   const privateReport = isOwlReport(body);
@@ -109,7 +109,7 @@ function ReplyDraft({
       const res = await fetch(`/api/community/posts/${postId}/replies`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: submitBody({ body, suppressLinkPreview: !!activeLink && activeLink === removedPreview, gifUrl: gifUrl ?? undefined, mediaIds: photos.uploads.map(upload => upload.id), parentId: replyTo?.id ?? null, followUp: canFollowUp && !replyTo && followUp }),
+        body: submitBody({ body, suppressLinkPreview: !!activeLink && activeLink === removedPreview, gifUrl: gifUrl ?? undefined, mediaIds: photos.uploads.map(upload => upload.id), mediaDescriptions: photos.uploads.some(file => file.description) ? photos.uploads.map(file => file.description || '') : undefined, parentId: replyTo?.id ?? null, followUp: canFollowUp && !replyTo && followUp }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({})) as { error?: string };

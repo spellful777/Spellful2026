@@ -1,5 +1,4 @@
-import { publicDiscoveryEligible } from '@/server/lib/people-suggestions.js';
-import { authorVisible } from '@/server/lib/community-post-access.js';
+import { memberQuery, discoverableTo, publicTags } from '@/server/lib/member-search.js';
 import { memberAvatar } from '@/server/lib/member-avatar.js';
 /**
  * GET /api/community/discover
@@ -25,14 +24,13 @@ function normalizeInstagram(handle: string): string | null {
 }
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { getBlockedUserIds } from '@/server/lib/block-check.js';
-import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   const viewerId = session?.user?.id ?? null;
 
   const tagsParam = (req.query.tags as string) || '';
-  const rawQ = ((req.query.q as string) || '').trim().toLowerCase().slice(0, 50);
+  const { query:rawQ, matches, priority } = memberQuery(req.query.q);
   const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
   const offset = parseInt(req.query.offset as string) || 0;
   const typeFilter = (req.query.type as string) || ''; // 'member' | 'creator' | 'organization' | ''
@@ -48,22 +46,12 @@ export default async function handler(req: Request, res: Response) {
 
   // Build DB-side where clause
   res.setHeader('Cache-Control', 'private, no-store');
-  const conditions = [
-    publicDiscoveryEligible(),
-    authorVisible(user.id, viewerId ?? undefined),
-    // Exclude system account
-    ne(user.id, SPELLFUL_TEAM_ID),
-  ];
-
+  const conditions = [discoverableTo(viewerId ?? undefined, !!rawQ)];
   if (viewerId) {
     conditions.push(ne(user.id, viewerId));
   }
 
-  if (rawQ) {
-    conditions.push(eq(user.searchIndexed, true));
-    const qLike = `%${rawQ}%`;
-    conditions.push(sql`(LOWER(${user.username}) LIKE ${qLike} OR LOWER(${user.name}) LIKE ${qLike})`);
-  }
+  if (rawQ) conditions.push(matches);
 
   // Account type filter — DB-side
   if (typeFilter === 'creator') {
@@ -77,7 +65,7 @@ export default async function handler(req: Request, res: Response) {
   // Tag filter — DB-side using JSON_CONTAINS or LIKE on the JSON column
   if (filterTags.length > 0) {
     const tagConditions = filterTags.map((tag) =>
-      sql`JSON_CONTAINS(${user.interestTags}, ${JSON.stringify(tag)}, '$')`,
+      sql`JSON_CONTAINS(${publicTags}, ${JSON.stringify(tag)}, '$')`,
     );
     conditions.push(or(...tagConditions)!);
   }
@@ -104,12 +92,13 @@ export default async function handler(req: Request, res: Response) {
       name: user.name,
       image: memberAvatar,
       bio: sql<string | null>`case when ${user.bioVisibility} = 'public' then ${user.bio} else null end`,
-      interestTags: user.interestTags,
+      interestTags: sql<string[]>`${publicTags}`.mapWith(user.interestTags),
       witchPath: user.witchPath,
       accountType: user.accountType,
     })
     .from(user)
     .where(whereClause)
+    .orderBy(...(rawQ ? [priority, user.id] : [user.id]))
     .limit(limit)
     .offset(offset);
 

@@ -23,10 +23,18 @@ export default function SparkHeartButton({ postId, liked, likeCount, onChanged, 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
 
-  useEffect(() => setReaction({ liked, likeCount }), [liked, likeCount, postId]);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setReaction({ liked, likeCount });
+    setPending(false);
+    setError(false);
+    return () => { active.current?.abort(); active.current = null; };
+  }, [liked, likeCount, postId]);
 
   async function toggleHeart() {
-    if (pending) return;
+    if (pending || active.current) return;
+    const request = new AbortController();
+    active.current = request;
     const previous = reaction;
     const next = {
       liked: !previous.liked,
@@ -38,12 +46,13 @@ export default function SparkHeartButton({ postId, liked, likeCount, onChanged, 
 
     try {
       const response = await fetch(`/api/community/posts/${postId}/like`, {
-        method: 'POST',
+        method: 'POST', signal: request.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ liked: next.liked }),
       });
       if (!response.ok) throw new Error('Heart update failed');
       const result: { liked: boolean; likeCount?: number } = await response.json();
+      if (request.signal.aborted) return;
       if (typeof result.liked !== 'boolean') throw new Error('Missing like state');
       const confirmed = { liked: result.liked, likeCount: result.likeCount ?? next.likeCount };
       setReaction(confirmed);
@@ -56,10 +65,11 @@ export default function SparkHeartButton({ postId, liked, likeCount, onChanged, 
       }
       onChanged?.(confirmed);
     } catch {
+      if (request.signal.aborted) return;
       setReaction(previous);
       setError(true);
     } finally {
-      setPending(false);
+      if (active.current === request) { active.current = null; setPending(false); }
     }
   }
 
@@ -79,7 +89,7 @@ export default function SparkHeartButton({ postId, liked, likeCount, onChanged, 
         <span aria-hidden="true">{showZero ? reaction.likeCount : reaction.likeCount || ''}</span>
       </button>
       {picker && <PostReactions picker={picker} liked={reaction.liked} pending={pending} toggle={toggleHeart} />}
-      {error && <span role="status" className="sr-only">Couldn’t update your heart. Try again.</span>}
+      {error && <span role="status" className="text-xs text-foreground">Couldn’t update your heart. Try again.</span>}
     </span>
   );
 }

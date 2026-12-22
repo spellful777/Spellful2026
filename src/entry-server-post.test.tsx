@@ -91,6 +91,7 @@ describe('public permalink server render', () => {
     for (const index of [0, 1]) {
       expect(sql(index).sql).toContain("= 'public'");
       expect(sql(index).sql).toContain('community_blocks');
+      expect(sql(index).sql).toContain('peer_hides');
       expect(sql(index).params).toContain('viewer-id');
     }
     expect(result?.post?.replyCount).toBe(34);

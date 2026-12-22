@@ -1,0 +1,129 @@
+name: Messaging release checks
+on:
+  pull_request:
+    paths:
+      - 'src/server/db/**'
+      - 'src/pages/messages*.tsx'
+      - 'src/server/api/conversations/**'
+      - 'src/server/api/messages/**'
+      - 'src/server/api/groups/**'
+      - 'qa/messaging/**'
+      - 'qa/peers/**'
+      - 'scripts/verify-peer-db.ts'
+      - 'src/server/lib/peer-*.ts'
+      - '.github/workflows/messaging-mysql.yml'
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_DATABASE: spellful_qa
+          MYSQL_USER: spellful_qa
+          MYSQL_PASSWORD: ephemeral-${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exercise the inbox upgrade twice on a disposable database
+        env:
+          SPELLFUL_TEST_MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
+          SPELLFUL_TEST_MYSQL_PASSWORD: ephemeral-${{ github.run_id }}-${{ github.run_attempt }}
+        run: node --experimental-strip-types qa/messaging/mysql-upgrade.ts
+
+      - name: Type-check client and server
+        env:
+          NODE_OPTIONS: --max-old-space-size=4608
+        run: npx --no-install tsc --noEmit --pretty false
+      - name: Check messaging, privacy and alerts
+        run: |
+          node_modules/.bin/vitest run --maxWorkers=2 --testTimeout=60000 --hookTimeout=60000 \
+            src/pages/messages.activity.test.tsx src/lib/__tests__/{dm-recovery,inbox-flag,inbox-groups}.test.ts src/server/db/conversation-state.test.ts src/server/lib/{inbox-safety,inbox-readiness,message-targets,community-notification-groups,push-notify,deletion-purge}.test.ts src/components/NotificationReadSync.test.tsx src/lib/pwa-registration.test.ts src/pages/privacy.test.tsx src/server/api/push/apple/POST.test.ts
+      - name: Package and restore both hosted bundles
+        env:
+          EXPECTED_SOURCE: ${{ github.event.pull_request.head.sha }}
+          NODE_OPTIONS: --max-old-space-size=4608
+        run: |
+          set -euo pipefail
+          npm run pack:hosted
+          node --check dist/server.bundle.mjs
+          mv dist "$RUNNER_TEMP/original"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const manifest = JSON.parse(readFileSync('scripts/hosted-build/manifest.json','utf8'));
+          assert.equal(manifest.sourceRevision, process.env.EXPECTED_SOURCE);
+          assert(restoreHostedBuild());
+          assert(restoreHostedBuild({ complete: true }));
+          JS
+          cmp dist/server.bundle.mjs "$RUNNER_TEMP/original/server.bundle.mjs"
+          diff -qr dist/bin "$RUNNER_TEMP/original/bin"
+          diff -qr -x spellful-build.json dist/client "$RUNNER_TEMP/original/client"
+          sha256sum scripts/hosted-build/*
+          git hash-object scripts/hosted-build/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spellful-verified-inbox
+          path: scripts/hosted-build/
+          retention-days: 2
+          if-no-files-found: error
+
+  peer-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Rehearse full application startup, consent and purge
+        run: |
+          set -eu
+          export SPELLFUL_PEER_TEST_PASSWORD="$(openssl rand -hex 32)"
+          export SPELLFUL_DISPOSABLE_DB=yes
+          init=$(mktemp -d)
+          chmod 755 "$init"
+          trap 'docker rm -f peer-rehearsal >/dev/null 2>&1 || true; rm -f "$init/grants.sql"; rmdir "$init"' EXIT
+          printf "CREATE USER 'spellful_peer_test'@'%%' IDENTIFIED BY '%s';\n" "$SPELLFUL_PEER_TEST_PASSWORD" > "$init/grants.sql"
+          cat >> "$init/grants.sql" <<'SQL'
+          GRANT ALL PRIVILEGES ON `spellful\_peer\_test\_%`.* TO 'spellful_peer_test'@'%';
+          SQL
+          chmod 644 "$init/grants.sql"
+          docker run -d --name peer-rehearsal -p 127.0.0.1::3306 \
+            -e MYSQL_RANDOM_ROOT_PASSWORD=yes -v "$init:/docker-entrypoint-initdb.d:ro" mysql:8.4 >/dev/null
+          export SPELLFUL_PEER_TEST_PORT="$(docker port peer-rehearsal 3306/tcp | cut -d: -f2)"
+          for attempt in $(seq 1 90); do
+            if docker exec peer-rehearsal mysqladmin ping -h 127.0.0.1 --silent >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          node --import tsx scripts/verify-peer-db.ts --run
+      - name: Run peer component and contract checks
+        if: always()
+        run: |
+          node_modules/.bin/vitest run --maxWorkers=2 --testTimeout=60000 --hookTimeout=60000 \
+            src/components/{CookieBanner,PeerInteraction,CommunitySocial}.test.tsx src/pages/{discovery-flows,circles}.test.tsx \
+            src/lib/{homepage-metrics,peer-contract}.test.ts src/lib/__tests__/analytics-consent.test.ts src/server/lib/report-details.test.ts

@@ -40,7 +40,7 @@ export function postForumAllows(viewer?: string | SQLWrapper) {
 export function authorVisible(author: SQLWrapper, viewer?: string | SQLWrapper) {
   const audience = viewer ? sql`(a.profile_visibility = 'public' or a.id = ${viewer} or
     (a.profile_visibility = 'coven' and ${acceptedFriend(viewer, author)}))` : sql`a.profile_visibility = 'public'`;
-  const unblocked = viewer ? sql`not exists(select 1 from community_blocks b where
+  const unblocked = viewer ? sql`not exists(select 1 from peer_hides h where h.viewer_id=${viewer} and h.member_id=a.id) and not exists(select 1 from community_blocks b where
     (b.blocker_id = ${viewer} and b.blocked_id = a.id) or (b.blocked_id = ${viewer} and b.blocker_id = a.id))` : sql`true`;
   return sql`exists(select 1 from user a where a.id = ${author} and a.deletion_requested_at is null
     and coalesce(a.platform_role, 'member') <> 'banned' and ${audience} and ${unblocked})`;

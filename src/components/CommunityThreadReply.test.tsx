@@ -19,7 +19,7 @@ function props(viewer?: string) {
     reply, postId: reply.postId, postType: 'spark' as const, currentUserId: viewer,
     sparkContext: { original: '@luna', parent: '@sky', audience: 'public', locked: false, canInteract: !!viewer },
     isPostAuthor: false, isAccepted: false, onUpdate: vi.fn(), onAccept: vi.fn(),
-    onLike: vi.fn(), onReplyTo: vi.fn(), onDeleted: vi.fn(),
+    onReplyTo: vi.fn(), onDeleted: vi.fn(),
   };
 }
 
@@ -41,13 +41,20 @@ it('renders the public reply branch before hydration and shares the selected fra
 
 it('keeps forum actions and answer selection bound to the selected reply', async () => {
   const actions = props('reader');
+  const request = vi.fn(async () => Response.json({ liked: true, likeCount: 3 }));
+  vi.stubGlobal('fetch', request);
   render(<MemoryRouter><ReplyCard {...actions} isPostAuthor postType="question" /></MemoryRouter>);
   fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
   expect(actions.onReplyTo).toHaveBeenCalledWith(reply);
   fireEvent.click(screen.getByRole('button', { name: /Like · 2 likes/ }));
-  expect(actions.onLike).toHaveBeenCalledWith(27);
+  await waitFor(() => expect(actions.onUpdate).toHaveBeenCalledWith({ ...reply, liked: true, likeCount: 3 }));
+  expect(request).toHaveBeenCalledWith('/api/community/replies/27/like', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ liked: true }),
+  }));
   fireEvent.keyDown(screen.getByRole('button', { name: 'Comment options' }), { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark as Answer' }));
+  expect(await screen.findByRole('menuitem', { name: 'Report reply' })).toBeVisible();
+  expect(screen.getByRole('menuitem', { name: 'Safety options for this member' })).toBeVisible();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Mark as Answer' }));
   expect(actions.onAccept).toHaveBeenCalledWith(27);
 });
 

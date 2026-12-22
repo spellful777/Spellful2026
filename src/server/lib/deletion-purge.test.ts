@@ -28,7 +28,31 @@ beforeEach(() => {
     PRAGMA foreign_keys = ON;
     CREATE TABLE user (id TEXT PRIMARY KEY, deletion_requested_at TEXT);
     CREATE TABLE session (user_id TEXT);
+    CREATE TABLE group_conversations(id INTEGER PRIMARY KEY, created_by TEXT REFERENCES user(id) ON DELETE CASCADE);
+    CREATE TABLE group_members(group_id INTEGER, user_id TEXT REFERENCES user(id) ON DELETE CASCADE,
+      role TEXT, joined_at TEXT, left_at TEXT);
     CREATE TABLE push_subscriptions (user_id TEXT);
+    CREATE TABLE conversations(id integer, participant1_id text, participant2_id text);
+    CREATE TABLE messages(id integer, conversation_id integer);
+    CREATE TABLE messaging_restrictions(user_id text);
+    INSERT INTO messaging_restrictions VALUES ('expired'), ('recent');
+    CREATE TABLE message_reports(reporter_id text,reported_user_id text);
+    CREATE TABLE message_user_hidden(user_id text,message_id integer);
+    CREATE TABLE message_reactions(user_id text,message_id integer);
+    CREATE TABLE message_requests(conversation_id integer);
+    CREATE TABLE messenger_wallpapers(conversation_id integer);
+    INSERT INTO messenger_wallpapers VALUES (1),(2);
+    CREATE TABLE typing_indicators(conversation_id integer);
+    CREATE TABLE conversation_user_state(conversation_id integer);
+    CREATE TABLE conversation_drafts(conversation_id integer,user_id text);
+    CREATE TABLE messaging_privacy_settings(user_id text);
+    CREATE TABLE user_public_keys(user_id text);
+    CREATE TABLE user_presence(user_id text);
+    INSERT INTO conversations VALUES (1,'recent','expired'),(2,'canceled','recent');
+    INSERT INTO messages VALUES (11,1),(12,2);
+    INSERT INTO message_reports VALUES ('expired','recent'),('recent','expired'),('recent','canceled');
+    INSERT INTO message_user_hidden VALUES ('recent',11);
+    INSERT INTO push_subscriptions VALUES ('expired'),('recent');
     CREATE TABLE marketing_consent (user_id TEXT);
     CREATE TABLE moments_email_sends (user_id TEXT);
     CREATE TABLE audit_events (actor_id TEXT NOT NULL REFERENCES user(id), target_id TEXT, action TEXT,
@@ -74,6 +98,13 @@ it('purges once at 30 days and records an anonymous event with a valid actor', a
     { actor_id: SPELLFUL_TEAM_ID, target_id: null, action: 'account.purged' },
   ]);
   expect(count('user')).toBe(3);
+  expect(count('message_reports')).toBe(1);
+  expect(store.prepare('select * from messenger_wallpapers').all()).toEqual([{conversation_id:2}]);
+  expect(store.prepare('select * from messaging_restrictions').all()).toEqual([{user_id:'recent'}]);
+  expect(count('message_user_hidden')).toBe(0);
+  expect(count('push_subscriptions')).toBe(1);
+  expect(store.prepare('select * from messages').all()).toEqual([{ id: 12, conversation_id: 2 }]);
+  expect(store.prepare('select id from conversations').all()).toEqual([{ id: 2 }]);
   expect(console.error).not.toHaveBeenCalled();
 });
 
@@ -91,5 +122,19 @@ it('rolls back removals when a required audit record fails', async () => {
   expect(console.error).toHaveBeenCalledWith(expect.stringContaining('deletion.purge.error'));
   expect(count('user')).toBe(3);
   expect(count('session')).toBe(3);
+  expect(count('messages')).toBe(2);
+  expect(count('message_reports')).toBe(3);
   expect(count('audit_events')).toBe(0);
+});
+
+it('transfers the creator FK and admin role before purging, preferring remaining active members', async () => {
+  store.exec(`
+    INSERT INTO group_conversations VALUES(1,'expired');
+    INSERT INTO group_members VALUES (1,'expired','admin','2026-01-01',NULL),
+      (1,'recent','member','2026-01-03',NULL), (1,'canceled','member','2026-01-04',NULL);
+  `);
+  await runDeletionPurge();
+  expect(store.prepare('SELECT created_by FROM group_conversations WHERE id=1').get()?.created_by).toBe('canceled');
+  expect(store.prepare("SELECT user_id FROM group_members WHERE role='admin'").all()).toEqual([{user_id:'canceled'}]);
+  expect(console.error).not.toHaveBeenCalled();
 });

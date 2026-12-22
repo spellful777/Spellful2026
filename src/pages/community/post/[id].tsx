@@ -23,9 +23,9 @@ import {
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
-import { ReportModal } from '@/components/ReportModal';
+import { ReplyPageButton, ReplyPageFooter } from '@/components/ReplyPageButton';
 import AppealModal from '@/components/AppealModal';
-import { usePostDetail, useReplies, type CommunityPostDetail, type CommunityReply } from '@/hooks/useCommunityPost';
+import { groupReplies, usePostDetail, useReplies, type CommunityPostDetail, type CommunityReply } from '@/hooks/useCommunityPost';
 import { community_post } from 'virtual:content';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -136,7 +136,12 @@ export default function PostThreadPage() {
   const { post: livePost, loading: postLoading, error: postError, reload: reloadPost, setPost } = usePostDetail(postId, session?.user.id);
   const error = postId ? postError : 'Not found';
   const [sort, setSort] = useState<'chrono' | 'liked'>('chrono');
-  const { replies: liveReplies, loading: repliesLoading, error: repliesError, reload: reloadReplies, setReplies } = useReplies(postId, sort, session?.user.id);
+  const location = useLocation();
+  const { hash, pathname } = location;
+  const fromCircles = typeof location.state?.fromCircles === 'string' && /^\/circles(?:\?q=[^#&]*)?$/.test(location.state.fromCircles) ? location.state.fromCircles : null;
+  const anchor = /^#reply-([1-9]\d*)$/.exec(hash);
+  const thread = useReplies(postId, sort, session?.user.id, anchor && Number.isSafeInteger(+anchor[1]) ? +anchor[1] : undefined);
+  const { replies: liveReplies, loading: repliesLoading, error: repliesError, reload: reloadReplies, setReplies } = thread;
   // The public snapshot covers only the first paint. Never reuse it across
   // accounts, reorders, mutations or a denied read from the existing hooks.
   const [initial, setInitial] = useState(() => loader?.post ? loader : null);
@@ -148,8 +153,6 @@ export default function PostThreadPage() {
   const snapshot = !session && !error && initial?.post?.id === postId ? initial : null;
   const post = livePost ?? (postLoading ? snapshot?.post : null);
   const replies = repliesLoading && !repliesError && sort === 'chrono' ? snapshot?.replies ?? liveReplies : liveReplies;
-  const location = useLocation();
-  const { hash, pathname } = location;
   const fromActivity = location.state?.fromActivity === true;
   const [editingSettings,setEditingSettings] = useState(false);
   const [pinStatus,setPinStatus] = useState('');
@@ -234,7 +237,7 @@ export default function PostThreadPage() {
   const [muting, setMuting] = useState(false);
   const [muteStatus, setMuteStatus] = useState('');
   const [appealOpen, setAppealOpen] = useState(false);
-  const [postReportOpen, setPostReportOpen] = useState(false);
+  const threadRef = useRef<HTMLElement>(null);
   const [postEditMode, setPostEditMode] = useState(false);
   const [postEditTitle, setPostEditTitle] = useState('');
   const [postEditBody, setPostEditBody] = useState('');
@@ -299,25 +302,43 @@ export default function PostThreadPage() {
     finally { setMuting(false); }
   };
 
-  const handleReplyDeleted = (_replyId: number) => {
+  const [accepting, setAccepting] = useState(false);
+  const [answerError, setAnswerError] = useState(false);
+  const focusAfterModeration = useRef(false);
+  useEffect(() => {
+    function invalidate() {
+      focusAfterModeration.current = true;
+      setReplyTo(null);
+      setInitial(null);
+    }
+    window.addEventListener('spellful:peer-safety', invalidate);
+    return () => window.removeEventListener('spellful:peer-safety', invalidate);
+  }, []);
+  useEffect(() => {
+    if (!focusAfterModeration.current || postLoading || repliesLoading) return;
+    focusAfterModeration.current = false;
+    (document.querySelector<HTMLElement>('.spark-comment-thread [id^="reply-"]') ??
+      document.getElementById('post-' + postId) ?? threadRef.current?.querySelector<HTMLElement>('button,a'))?.focus();
+  }, [postLoading, repliesLoading, postId]);
+  const handleReplyDeleted = () => {
     reloadReplies();
-    setPost((p) => p ? { ...p, replyCount: Math.max(0, p.replyCount - 1) } : p);
+    reloadPost();
   };
 
   const acceptAnswer = async (replyId: number) => {
-    if (!post) return;
-    await fetch(`/api/community/posts/${post.id}/accept-answer`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ replyId }),
-    });
-    setPost((p) => p ? { ...p, acceptedReplyId: replyId } : p);
-  };
-
-  const likeReply = async (replyId: number) => {
-    const response = await fetch(`/api/community/replies/${replyId}/like`, { method: 'POST' });
-    if (response.ok && (await response.json()).liked === true) feel('like');
-    reloadReplies();
+    if (!post || accepting) return;
+    setAnswerError(false);
+    setAccepting(true);
+    try {
+      const response = await fetch(`/api/community/posts/${post.id}/accept-answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ replyId }),
+      });
+      if (!response.ok || !(await response.json()).ok) throw Error();
+      setPost(current => current?.id === post.id ? { ...current, acceptedReplyId: replyId } : current);
+    } catch { setAnswerError(true); }
+    finally { setAccepting(false); }
   };
 
   const sharePost = async () => {
@@ -350,15 +371,9 @@ export default function PostThreadPage() {
   const spark = post?.type === 'spark';
   const sparkAuthor = post ? handleName(post) : undefined;
   const visibleReplies = new Map(replies.map(reply => [reply.id, reply]));
-  const branches = new Map<number | null, CommunityReply[]>();
-  for (const reply of replies) {
-    const parent = reply.parentId && visibleReplies.has(reply.parentId) ? reply.parentId : null;
-    const siblings = branches.get(parent);
-    if (siblings) siblings.push(reply);
-    else branches.set(parent, [reply]);
-  }
+  const branches = replies === liveReplies ? thread.groups : groupReplies(replies);
   const updateReply = (reply: CommunityReply) => setReplies(items => items.map(item => item.id === reply.id ? reply : item));
-  const buildTree = (parentId: number | null = null, depth = 0): React.ReactNode[] => {
+  const buildTree = (parentId = 0, depth = 0): React.ReactNode[] => {
     return (branches.get(parentId) ?? []).map((r) => (
         <ReplyCard
           key={r.id}
@@ -369,20 +384,22 @@ export default function PostThreadPage() {
           postId={post?.id ?? 0}
           sparkContext={sparkAuthor && post ? {
             original: sparkAuthor,
-            parent: parentId !== null && visibleReplies.has(parentId) ? handleName(visibleReplies.get(parentId)!) : sparkAuthor,
+            parent: visibleReplies.has(parentId) ? handleName(visibleReplies.get(parentId)!) : sparkAuthor,
             audience: post.audience, allowReshares:post.allowReshares,
             locked: post.canReply === false || post.isLocked,
             canInteract: !!session,
           } : undefined}
           onUpdate={updateReply}
           onAccept={acceptAnswer}
-          onLike={likeReply}
           onReplyTo={focusReply}
           onDeleted={handleReplyDeleted}
           currentUserId={session?.user?.id}
           depth={depth}
         >
           {branches.has(r.id) && buildTree(r.id, depth + 1)}
+          {thread.hasMore(r) && <div className="border-b border-border/70 pl-14 pr-4">
+            <ReplyPageButton thread={thread} parent={r} />
+          </div>}
         </ReplyCard>
       ));
   };
@@ -419,8 +436,8 @@ export default function PostThreadPage() {
         onClear={() => setReplyTo(null)}
         onSubmitted={replyId => {
           postedReply.current = replyId ?? null;
-          reloadReplies();
-          setPost(current => current ? { ...current, replyCount: current.replyCount + 1 } : current);
+          thread.showReply(replyId);
+          setPost(current => current?.id === post.id ? { ...current, replyCount: current.replyCount + 1 } : current);
         }}
         isLocked={post.isLocked || post.canReply === false}
       />
@@ -448,13 +465,14 @@ export default function PostThreadPage() {
         <meta name="robots" content="noindex" />
       </Helmet>
 
-      <main className="spark-comments mx-auto min-h-dvh w-full max-w-[600px] border-border sm:border-x">
+      <main ref={threadRef} className="spark-comments mx-auto min-h-dvh w-full max-w-[600px] border-border sm:border-x">
         <div className="spark-comments-header sticky top-0 z-30 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
           <div className="flex h-14 items-center justify-between px-4">
             <Link to="/community" aria-label="Back to Community" className="-ml-2 flex min-h-11 items-center gap-3 px-2 hover:text-primary">
               <ArrowLeft size={20} aria-hidden="true" /><h1 className="font-heading text-2xl font-bold">Post</h1>
             </Link>
             {fromActivity ? <button type="button" className="min-h-11 text-sm text-primary" onClick={returnToActivity}>Back to Activity</button>
+              : fromCircles ? <Link className="py-3 text-sm text-primary" to={fromCircles}>Back to Circles</Link>
               : post && <button type="button" onClick={sharePost} className="-mr-2 grid size-11 place-items-center text-muted-foreground hover:text-primary"
                 aria-label="Share link"><Share size={18} /></button>}
           </div>
@@ -495,12 +513,12 @@ export default function PostThreadPage() {
                       } catch {setPinStatus('Couldn’t update the welcome pin.');}
                     }}>{post.welcomePinned ? 'Unpin welcome' : 'Pin as public welcome'}</DropdownMenuItem>}
                     {spark && session?.user.id === post.userId && <DropdownMenuItem onSelect={()=>setEditingSettings(true)}>Edit conversation settings</DropdownMenuItem>}
-                    {session && <DropdownMenuItem disabled={muting} onSelect={toggleConversationMute}>{post.muted ? 'Unmute conversation' : 'Mute conversation'}</DropdownMenuItem>}
+                    {session && <DropdownMenuItem disabled={muting} onSelect={toggleConversationMute}>{post.muted ? 'Unmute conversation alerts' : 'Mute conversation alerts'}</DropdownMenuItem>}
                     {session?.user.id === post.userId ? <>
                       <DropdownMenuItem onSelect={() => { setPostEditTitle(post.title); setPostEditBody(post.body); setPostEditError(false); setPostEditMode(true); }}>Edit Post</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setPostConfirmDelete(true)}>Delete Post</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setAppealOpen(true)}>Appeal moderation decision</DropdownMenuItem>
-                    </> : <DropdownMenuItem onSelect={() => setPostReportOpen(true)}>Report Post</DropdownMenuItem>}
+                    </> : !session && <DropdownMenuItem asChild><Link to={signInPath}>Sign in to report</Link></DropdownMenuItem>}
                   </>} />
                 </PermalinkAuthor>
                 <div className="flex flex-wrap items-center gap-2 empty:hidden">
@@ -624,16 +642,6 @@ export default function PostThreadPage() {
             )}
           </AnimatePresence>
 
-          {/* Post report modal */}
-          {post && (
-            <ReportModal
-              open={postReportOpen}
-              onClose={() => setPostReportOpen(false)}
-              targetType="post"
-              targetId={post.id}
-            />
-          )}
-
           {appealOpen && post && <AppealModal targetType="post" targetId={post.id} onClose={() => setAppealOpen(false)} />}
           {post && missingReply && <p role="status" className="px-4 py-2 text-sm text-muted-foreground">
             That reply is unavailable. You can still read the conversation.
@@ -661,8 +669,9 @@ export default function PostThreadPage() {
                 </div>
               </div>
 
+              {answerError && <p role="alert" className="px-4 py-3 text-sm">Couldn’t accept the answer. Try again.</p>}
               {repliesLoading && !replies.length && !snapshot?.replies ? (
-                <div className="space-y-3">
+                <div className="space-y-3" role="status" aria-label="Loading replies">
                   {[...Array(3)].map((_, i) => <Skeleton key={i} className="mx-4 h-16" />)}
                 </div>
               ) : repliesError ? (
@@ -677,6 +686,7 @@ export default function PostThreadPage() {
                   {buildTree()}
                 </div>
               )}
+              {!repliesLoading && !repliesError && <div className="px-2"><ReplyPageFooter thread={thread} /></div>}
             </section>
           )}
 

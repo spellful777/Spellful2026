@@ -5,6 +5,7 @@
  * No explicit React context provider is needed - the authClient manages session state.
  */
 
+import { retireBrowserPush } from '../pwa';
 import { apiOrigin } from '../native-api';
 import { createAuthClient } from 'better-auth/react';
 import { emailOTPClient } from 'better-auth/client/plugins';
@@ -61,7 +62,12 @@ function useStaleSessionRecovery(status: number | undefined, isAuthenticated: bo
 }
 
 export const authClient = _authClient;
-export const { signIn, signUp, signOut } = _authClient;
+export const { signIn, signUp } = _authClient;
+export async function signOut() {
+  window.dispatchEvent(new Event('spellful:sign-out'));
+  await Promise.race([retireBrowserPush().catch(() => {}), new Promise(resolve => setTimeout(resolve, 1200))]);
+  return _authClient.signOut();
+}
 
 /**
  * useSession — null-safe session hook.

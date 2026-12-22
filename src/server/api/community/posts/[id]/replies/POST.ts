@@ -1,3 +1,5 @@
+import {productCount,reciprocal} from '@/server/lib/peer-metrics.js';
+import { mediaDescriptions } from '@/lib/media-description';
 import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { communityQuestionText } from '@/lib/community-mentions';
 import { OWL_ID, isOwlReport } from '@/lib/spellful-owl';
@@ -33,7 +35,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const postId = Number(req.params.id);
   if (!Number.isSafeInteger(postId) || postId < 1) return res.status(400).json({ error: 'Invalid id' });
 
-  const [post] = await db.select({ userId: communityPosts.userId, type: communityPosts.type, isLocked: communityPosts.isLocked }).from(communityPosts).where(visiblePostForMember(postId, session.user.id)).limit(1);
+  const [post] = await db.select({ userId: communityPosts.userId,audience:communityPosts.audience, type: communityPosts.type, isLocked: communityPosts.isLocked }).from(communityPosts).where(visiblePostForMember(postId, session.user.id)).limit(1);
   if (!post) return res.status(404).json({ error: 'Post not found' });
   const questionText = typeof req.body.body !== 'string' ? '' : post.type==='spark' ? req.body.body : communityQuestionText(req.body.body);
   if (isOwlReport(questionText)) {
@@ -53,6 +55,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       !mediaIds.every(isSparkMediaId) || new Set(mediaIds).size !== mediaIds.length) {
     return res.status(400).json({ error: 'Invalid reply attachments.' });
   }
+  const descriptions = mediaDescriptions(req.body.mediaDescriptions, mediaIds.length);
+  if (!descriptions) return res.status(400).json({ error: 'Check the attachment descriptions.' });
+  if (blockedText(...descriptions)) return res.status(422).json({ error: filterMessage });
   const gifUrl = commentGifUrl(rawGif);
   if (rawGif != null && !gifUrl) return res.status(400).json({ error: 'Invalid GIF link' });
   if (gifUrl && mediaIds.length) return res.status(400).json({ error: 'Choose one GIF, photos, or one video.' });
@@ -88,7 +93,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     }
     const [parent] = await db.select({ depth: communityReplies.depth, userId: communityReplies.userId })
       .from(communityReplies)
-      .where(and(eq(communityReplies.id, parentId), eq(communityReplies.postId, postId), sql`${communityReplies.id} in (${readableReplies(session.user.id)})`))
+      .where(and(eq(communityReplies.id, parentId), eq(communityReplies.postId, postId), sql`${communityReplies.id} in (${readableReplies(session.user.id, postId)})`))
       .limit(1);
     if (!parent || await isBlocked(session.user.id, parent.userId)) {
       return res.status(404).json({ error: 'Parent reply not found' });
@@ -119,7 +124,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       parentId: parentId ?? null,
       body: followUp ? `<p><strong>Author follow-up</strong></p>${replyBody}${readingHtml}` : replyBody,
       gifUrl,
-      sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
+      sparkMedia: mediaIds.length ? mediaIds.map((id, i) => descriptions[i] ? { ...byId.get(id)!, description: descriptions[i] } : byId.get(id)!) : null,
       suppressLinkPreview: suppressLinkPreview === true,
       depth,
     });
@@ -147,5 +152,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   const [reply] = await db.select(replyPreviewFields).from(communityReplies)
     .innerJoin(user, eq(user.id, communityReplies.userId)).where(eq(communityReplies.id, replyId)).limit(1);
+  if(!replay){
+    productCount(session.user.id,'reply_published','forum');
+    if(post.audience==='public')reciprocal(parentAuthor??post.userId,session.user.id);
+  }
   res.status(replay ? 200 : 201).json({ id: replyId, reply });
 }

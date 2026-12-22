@@ -1,3 +1,4 @@
+import { mediaDescriptions } from '@/lib/media-description';
 import { blockedText, filterMessage } from '@/server/lib/community-filter.js';
 import { communityQuestionText } from '@/lib/community-mentions';
 import { claimFirstPost, owlConversation } from '@/server/lib/community-owl.js';
@@ -145,6 +146,9 @@ export default async function handler(req: Request, res: Response) {
       .limit(1);
     if (!category) return res.status(503).json({ error: 'Sparks are temporarily unavailable' });
 
+    const descriptions = mediaDescriptions(req.body.mediaDescriptions, mediaIds.length);
+    if (!descriptions) return res.status(400).json({ error: 'Check the attachment descriptions.' });
+    if (blockedText(...descriptions)) return res.status(422).json({ error: filterMessage });
     const text = body;
     if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
     const {item:spark, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['post', req.body], async tx => {
@@ -169,7 +173,7 @@ export default async function handler(req: Request, res: Response) {
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, forumPost: categoryId !== undefined, type, title: text, body: sparkBodyHtml(text),
         replyPolicy, allowReshares, audience, imageUrl: postImageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, postLocation: location, sparkTopic: topic, sparkReading: reading,
-        sparkMedia: mediaIds.length ? mediaIds.map(id => byId.get(id)!) : null,
+        sparkMedia: mediaIds.length ? mediaIds.map((id, i) => descriptions[i] ? { ...byId.get(id)!, description: descriptions[i] } : byId.get(id)!) : null,
       }).$returningId();
       if (uploads.length) await tx.update(sparkMediaUploads).set({ postId: created.id })
         .where(inArray(sparkMediaUploads.id, mediaIds));
