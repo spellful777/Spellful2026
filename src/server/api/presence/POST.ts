@@ -17,6 +17,8 @@ export default async function handler(req: Request, res: Response) {
     ON DUPLICATE KEY UPDATE last_seen = NOW()
   `);
 
+  if (req.query.activity === '1') return res.json({ ok: true });
+
   // SSE fanout — notify conversation partners of presence update
   // Find all accepted conversation partners to push to
   const [partnerRows] = await db.execute(sql`

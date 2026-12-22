@@ -586,6 +586,15 @@ export function sunSignFromDate(birthDate: string): ZodiacSign {
   return 'Pisces';
 }
 
+// Some older profiles store only the birthday month and day. Use a leap year to validate them.
+export function profileSunSign(birthDate: string | null, savedSign: string | null): ZodiacSign | null {
+  if (!birthDate || !/^(?:\d{4}-)?\d{2}-\d{2}$/.test(birthDate)) return null;
+  const iso = birthDate.length === 5 ? '2000-' + birthDate : birthDate;
+  const parsed = new Date(iso + 'T00:00:00Z');
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== iso) return null;
+  return SIGN_NAMES.find(sign => sign === savedSign) ?? sunSignFromDate(iso);
+}
+
 // ── Main generator ────────────────────────────────────────────────────────────
 export interface DailyHoroscope {
   sign: ZodiacSign;

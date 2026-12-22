@@ -1,0 +1,36 @@
+import { useContext, useRef } from 'react';
+import { FeedQuoteContext } from '@/lib/feed-composer';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { Repeat2 } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { SPARK_COMPOSE } from '@/lib/community-navigation';
+
+export function ReshareMenu({ postId, replyId, allowed, active, busy, onToggle, signedIn, onQuote }: {
+  postId: number; replyId?: number; allowed: boolean; active: boolean; busy: boolean; signedIn: boolean; onToggle: () => void;
+  onQuote?: () => void;
+}) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const composeQuote = useContext(FeedQuoteContext);
+  const quoting = useRef(false);
+  const quote = SPARK_COMPOSE + '&quote=' + postId + (replyId ? '&quoteReply=' + replyId : '');
+  return <DropdownMenu>
+    <DropdownMenuTrigger asChild><button type="button" aria-label="Reshare options" data-reshared={active || undefined} disabled={busy}><Repeat2 size={18} /></button></DropdownMenuTrigger>
+    <DropdownMenuContent align="end" onCloseAutoFocus={event => {
+      if (!quoting.current) return;
+      event.preventDefault();
+      quoting.current = false;
+      // Finish closing the menu before handing focus to the quote composer.
+      onQuote?.();
+      if (composeQuote) composeQuote({ post: postId, reply: replyId });
+      else navigate(quote);
+    }}>
+      {!signedIn ? <DropdownMenuItem asChild><Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search + location.hash)}>Sign in to reshare</Link></DropdownMenuItem> : <>
+        {(!allowed && !active) ? <p className="max-w-52 p-2 text-sm">Quotes and reshares are unavailable for this conversation.</p> : <>
+          <DropdownMenuItem onSelect={onToggle}>{active ? 'Undo reshare' : 'Reshare'}</DropdownMenuItem>
+          {allowed && <DropdownMenuItem onSelect={() => { quoting.current = true; }}>Quote with a comment</DropdownMenuItem>}
+        </>}
+      </>}
+    </DropdownMenuContent>
+  </DropdownMenu>;
+}

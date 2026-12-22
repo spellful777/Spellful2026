@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
+import { horoscopeDate } from '../../../../lib/horoscope-date.js';
 import { db } from '../../../db/client.js';
 import { user } from '../../../db/schema.js';
 import { eq } from 'drizzle-orm';
 import { getAuthSession } from '../../../lib/auth-session.js';
-import { generateDailyHoroscope, sunSignFromDate } from '../../../../lib/horoscope-engine.js';
+import { generateDailyHoroscope, profileSunSign } from '../../../../lib/horoscope-engine.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
@@ -16,20 +17,19 @@ export default async function handler(req: Request, res: Response) {
       .where(eq(user.id, session.user.id))
       .limit(1);
 
-    if (!profile?.birthDate) {
-      return res.status(400).json({ error: 'no_birth_date', message: 'Birth date required for daily horoscope.' });
+    const sign = profileSunSign(profile?.birthDate ?? null, profile?.sunSign ?? null);
+    if (!profile || !sign) {
+      return res.status(400).json({ error: 'no_birth_date', message: 'A valid birth date is required for your daily horoscope.' });
     }
 
-    // Use stored sunSign if available, otherwise derive from birthDate
-    const sign = (profile.sunSign as ReturnType<typeof sunSignFromDate> | null) ?? sunSignFromDate(profile.birthDate);
-
-    // Today's date in UTC (YYYY-MM-DD) — same for all timezones so the reading
-    // is consistent regardless of where the user is.
-    const today = new Date().toISOString().slice(0, 10);
+    // Compute the civil day from the server clock and the device's IANA time zone.
+    // Older clients without a time zone retain the UTC fallback.
+    const today = horoscopeDate(new Date(), req.query.timeZone);
 
     // Pass Moon and Rising signs for personalized context lines (optional — only shown when stored)
     const horoscope = generateDailyHoroscope(sign, today, profile.moonSign, profile.risingSign);
 
+    res.set('Cache-Control', 'private, no-store');
     res.json(horoscope);
   } catch {
     res.status(500).json({ error: 'Failed to generate horoscope', message: 'Internal server error' });

@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { connectAvatarQueryCache } from './lib/profile-avatar-sync';
 import AiroErrorBoundary from '../export-plugins/AiroErrorBoundary';
 import App from './App';
 import './styles/globals.css';
@@ -25,6 +26,9 @@ const queryClient = new QueryClient({
     mutations: { retry: 0 },
   },
 });
+
+const disconnectAvatarCache = connectAvatarQueryCache(queryClient);
+import.meta.hot?.dispose(disconnectAvatarCache);
 
 const rootElement = document.getElementById('app');
 if (!rootElement) throw new Error('Root element not found');

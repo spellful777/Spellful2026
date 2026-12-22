@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
@@ -88,6 +89,7 @@ export default function HousesPage() {
             >
               {astrology_houses.hero.title}
             </motion.h1>
+            <div className="mb-4 flex justify-center"><ResourceFeedShare path="/astrology/houses" title="Astrological houses" /></div>
             <motion.p
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}

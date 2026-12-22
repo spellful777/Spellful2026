@@ -1,3 +1,5 @@
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { STARTER_AVATAR } from '@/lib/default-avatars';
 /**
  * BetterAuth Server Configuration
  *
@@ -14,6 +16,9 @@ import { emailOTP } from 'better-auth/plugins';
 import { twoFactor } from 'better-auth/plugins';
 
 import { db } from '@/server/db/client';
+import { eq, sql } from 'drizzle-orm';
+import { isAutomatedQaEmail, isLegacyQaIdentity, qaPrivacy } from '@/server/lib/qa-privacy.js';
+import { welcomeSpellbotMember } from '@/server/lib/spellbot-signup.js';
 import { user, session, account, verification, twoFactorTable } from '@/server/db/schema';
 import { getSecret } from '#airo/secrets';
 
@@ -46,16 +51,24 @@ function createAuth() {
 
     user: {
       additionalFields: {
+        spellbotSignupPending: { type: 'boolean', input: false, returned: false, required: false },
+        isInternalQa: { type: 'boolean', input: false, returned: false, required: false },
+        profileVisibility: { type: 'string', input: false, returned: false, required: false },
+        discoverable: { type: 'boolean', input: false, returned: false, required: false },
+        searchIndexed: { type: 'boolean', input: false, returned: false, required: false },
         isAdmin: {
           type: 'boolean',
           defaultValue: false,
           input: false,
           returned: true,
         },
+        // Set on account creation, including social sign-up. Migrated members keep the database default.
+        memberTourPending: { type: 'boolean', defaultValue: true, input: false, returned: true },
         // No defaultValue — must be NULL until the user sets one.
         // An empty-string default causes ER_DUP_ENTRY on the unique index
         // when a second user signs up before choosing a username.
         username: { type: 'string', input: false, returned: true },
+        avatarPreset: { type: 'string', input: false, returned: true },
         platformRole: { type: 'string', defaultValue: 'member', input: false, returned: true },
         accountType: { type: 'string', defaultValue: 'community_member', input: false, returned: true },
         // Birth data is sensitive — not returned in session; fetch via profile API only
@@ -109,6 +122,13 @@ function createAuth() {
       minPasswordLength: 12,
     },
 
+    emailVerification: {
+      afterEmailVerification: async verified => {
+        const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
+        await sendWelcomeEmail(verified.id);
+      },
+    },
+
     // ── Email OTP — verification on signup & password reset ──────────────────
     plugins: [
       emailOTP({
@@ -122,7 +142,7 @@ function createAuth() {
               heading: 'Your sign-in code',
               paragraphs: [
                 `Use the code below to sign in to your Spellful account.`,
-                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#111111;margin:8px 0 4px;">${otp}</strong>`,
+                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#F4D37D;background:#2B2140;border:1px solid #6D5893;border-radius:8px;padding:16px 8px;margin:8px 0 4px;">${otp}</strong>`,
                 `This code expires in 10 minutes.`,
               ],
               footerNote: "If you didn't request this, you can safely ignore this email.",
@@ -132,7 +152,7 @@ function createAuth() {
               heading: 'Confirm your email address',
               paragraphs: [
                 `Welcome to Spellful. Enter the code below to verify your email address and activate your account.`,
-                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#111111;margin:8px 0 4px;">${otp}</strong>`,
+                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#F4D37D;background:#2B2140;border:1px solid #6D5893;border-radius:8px;padding:16px 8px;margin:8px 0 4px;">${otp}</strong>`,
                 `This code expires in 10 minutes.`,
               ],
               footerNote: "If you didn't create a Spellful account, you can safely ignore this email.",
@@ -142,7 +162,7 @@ function createAuth() {
               heading: 'Reset your password',
               paragraphs: [
                 `We received a request to reset the password for your Spellful account.`,
-                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#111111;margin:8px 0 4px;">${otp}</strong>`,
+                `<strong style="display:block;text-align:center;font-size:32px;letter-spacing:0.18em;color:#F4D37D;background:#2B2140;border:1px solid #6D5893;border-radius:8px;padding:16px 8px;margin:8px 0 4px;">${otp}</strong>`,
                 `This code expires in 10 minutes.`,
               ],
               footerNote: "If you didn't request a password reset, you can safely ignore this email.",
@@ -187,15 +207,40 @@ function createAuth() {
     ],
 
     // ── Database Hooks — server-side lifecycle events ────────────────────────
+    hooks: {
+      before: createAuthMiddleware(async ctx => {
+        if (ctx.path === '/update-user' && ctx.body?.image !== undefined) {
+          throw new APIError('BAD_REQUEST', { message: 'Choose a witch hat or upload a Plus photo in your profile.' });
+        }
+      }),
+    },
     databaseHooks: {
+      // A later session retries a welcome interrupted during account creation.
+      session: { create: { after: async session => { await welcomeSpellbotMember(session.userId); } } },
       user: {
         create: {
-          after: async (createdUser) => {
+          before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src, spellbotSignupPending: true,
+            ...(isAutomatedQaEmail(createdUser.email) || isLegacyQaIdentity(createdUser.name, null) ? { isInternalQa: true, ...qaPrivacy } : {}) } }),
+          after: async (createdUser, ctx) => {
+            // Also enforce the fixture privacy state before any welcome delivery.
+            if (isAutomatedQaEmail(createdUser.email) || isLegacyQaIdentity(createdUser.name, null)) {
+              await db.update(user).set({ isInternalQa: true, ...qaPrivacy }).where(eq(user.id, createdUser.id));
+            }
+            await welcomeSpellbotMember(createdUser.id);
+            const consent = ctx?.path === '/sign-up/email' && ctx.body?.marketingConsent;
+            if (consent && typeof consent === 'object') {
+              const choices = ['birthday', 'moon_seasonal', 'community'].filter(key => typeof consent[key] === 'boolean');
+              if (choices.length) {
+                const rows = choices.map(key => sql`(${createdUser.id}, ${key}, ${consent[key]}, 'signup', '1.0')`);
+                await db.execute(sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
+                  VALUES ${sql.join(rows, sql`, `)}`);
+              }
+            }
             // For OAuth providers, the user is created already-verified.
             // Queue the welcome email server-side without depending on the browser.
             if (createdUser.emailVerified) {
               const { sendWelcomeEmail } = await import('@/server/lib/welcome-email.js');
-              void sendWelcomeEmail(createdUser.id);
+              await sendWelcomeEmail(createdUser.id);
             }
           },
         },

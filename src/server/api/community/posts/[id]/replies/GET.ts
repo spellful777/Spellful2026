@@ -1,5 +1,7 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
+import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { communityLikePreviews } from '@/server/lib/community-like-previews.js';
-import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { postAudienceAllows, readableReplies } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityReplies, communityLikes, communityReplyFavorites, user } from '@/server/db/schema.js';
@@ -26,7 +28,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     }
   }
 
-  const conditions = [eq(communityReplies.postId, postId), eq(communityReplies.isHidden, false)];
+  const conditions = [eq(communityReplies.postId, postId), sql`${communityReplies.id} in (${readableReplies(myId)})`];
   if (blockedIds.length) conditions.push(notInArray(communityReplies.userId, blockedIds));
 
   const replies = await db.select({
@@ -35,21 +37,24 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     parentId: communityReplies.parentId,
     body: communityReplies.body,
     suppressLinkPreview: communityReplies.suppressLinkPreview,
-    gifUrl: communityReplies.gifUrl,
+    sparkMedia: communityReplies.sparkMedia, gifUrl: communityReplies.gifUrl,
+    reshared: myId ? sql<number>`exists(select 1 from community_posts rr where rr.user_id=${myId} and rr.original_reply_id=${communityReplies.id} and rr.reply_reshare=true)`.mapWith(Boolean) : sql`false`,
     likeCount: communityReplies.likeCount,
     depth: communityReplies.depth,
     createdAt: communityReplies.createdAt,
     updatedAt: communityReplies.updatedAt,
     userId: communityReplies.userId,
-    authorName: user.name,
-    authorImage: user.image,
+    authorName: user.name, authorOfficial,
+    authorImage: memberAvatar,
+    authorFrame: user.avatarFrame,
+    authorPreset: user.avatarPreset,
     authorUsername: user.username,
     authorLocation: sql<string | null>`case when ${user.locationVisibility} = 'public' then ${user.location} else null end`,
   })
     .from(communityReplies)
     .innerJoin(communityPosts, eq(communityPosts.id, communityReplies.postId))
     .leftJoin(user, eq(communityReplies.userId, user.id))
-    .where(and(...conditions, eq(communityPosts.isHidden, false), postAudienceAllows(myId), myId ? undefined : eq(communityPosts.type, 'spark')))
+    .where(and(...conditions, eq(communityPosts.isHidden, false), postAudienceAllows(myId)))
     .orderBy(sort === 'liked' ? desc(communityReplies.likeCount) : asc(communityReplies.createdAt));
 
   // Liked state

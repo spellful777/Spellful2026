@@ -1,3 +1,4 @@
+import ZodiacIcon from '@/components/ZodiacIcon';
 /**
  * DailyHoroscopeWidget — compact Spellful-style horoscope card for the homepage.
  * Shows headline + body excerpt + Do/Don't preview + link to full reading.
@@ -7,38 +8,41 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'motion/react';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
+import { formatHoroscopeDate } from '@/lib/horoscope-date';
+import { useLocalHoroscopeRequest } from '@/lib/use-local-horoscope-request';
 import HoroscopeShareMenu from '@/components/HoroscopeShareMenu';
 
-const SIGN_SYMBOLS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
-
 export default function DailyHoroscopeWidget() {
+  const request = useLocalHoroscopeRequest();
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
   const [loading, setLoading] = useState(true);
   const [noBirthDate, setNoBirthDate] = useState(false);
 
-  const fetch_ = useCallback(async () => {
+  const fetch_ = useCallback(async (signal: AbortSignal) => {
     try {
-      const res = await fetch('/api/horoscope/today');
+      const res = await fetch(request.url, { signal, cache: 'no-store' });
+      if (signal.aborted) return;
       if (res.status === 400) {
         const data = await res.json() as { error: string };
-        if (data.error === 'no_birth_date') { setNoBirthDate(true); return; }
+        if (signal.aborted) return;
+        if (data.error === 'no_birth_date') { setNoBirthDate(true); setHoroscope(null); return; }
       }
       if (!res.ok) return;
       const data = await res.json() as DailyHoroscope;
-      setHoroscope(data);
-    } finally {
-      setLoading(false);
+      if (!signal.aborted) { setNoBirthDate(false); setHoroscope(data); }
+    } catch { /* a temporary failure leaves the previous reading dated accurately */ }
+    finally {
+      if (!signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [request]);
 
-  useEffect(() => { void fetch_(); }, [fetch_]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch_(controller.signal);
+    return () => controller.abort();
+  }, [fetch_]);
 
-  const today = new Date();
-  const dateLabel = today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const dateLabel = formatHoroscopeDate(horoscope?.date ?? request.date);
 
   if (loading) {
     return (
@@ -103,10 +107,7 @@ export default function DailyHoroscopeWidget() {
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5">
-            <span style={{ color: 'hsl(var(--primary))', fontSize: '1.25rem' }}>
-              {/* eslint-disable-next-line security/detect-object-injection */}
-              {SIGN_SYMBOLS[horoscope.sign] ?? '✦'}
-            </span>
+            <ZodiacIcon sign={horoscope.sign} size={28} className="block" />
             <span
               style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-heading)', fontSize: '0.9rem', fontStyle: 'italic' }}
             >

@@ -1,7 +1,7 @@
 /**
  * Automated welcome message system.
  *
- * Sends a personalized welcome DM from the Spellful Team account to every
+ * Sends a personalized welcome DM from The High Coven account to every
  * new user immediately after registration. Idempotent — safe to call multiple
  * times; only sends once per user (guarded by the welcome_sent column).
  *
@@ -15,22 +15,21 @@
 import { db } from '../db/client.js';
 import { user, conversations, messages } from '../db/schema.js';
 import { eq, and, sql } from 'drizzle-orm';
+import { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/lib/team-identity';
 
-// Fixed ID for the Spellful Team virtual account — never changes.
-export const SPELLFUL_TEAM_ID = 'spellful-team-system-001';
+export { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/lib/team-identity';
 
 // Welcome hero image — white Spellful logo on cosmic starfield
 // Alt text: 'Spellful white logo against a mystical moonlit starfield'
 // Official white logo on cosmic background — registered via BrandLogo system
 export const WELCOME_HERO_IMAGE_URL = '/airo-assets/images/logo/official-white';
-export const SPELLFUL_TEAM_NAME = 'Spellful Team';
 export const SPELLFUL_TEAM_EMAIL = 'team@spellful.com';
 
-/** Ensure the Spellful Team virtual user exists in the database. */
-async function ensureTeamUser(): Promise<void> {
+/** Create the official account when missing and reconcile its current display name. */
+export async function ensureTeamUser(): Promise<void> {
   if (!db) return;
   const [existing] = await db
-    .select({ id: user.id })
+    .select({ id: user.id, name: user.name })
     .from(user)
     .where(eq(user.id, SPELLFUL_TEAM_ID))
     .limit(1);
@@ -43,7 +42,13 @@ async function ensureTeamUser(): Promise<void> {
       emailVerified: true,
       isAdmin: false,
       profileVisibility: 'public',
-    });
+    }).onDuplicateKeyUpdate({ set: { id: sql`id` } });
+  }
+
+  // Existing daily questions and welcome conversations use this same user row.
+  // Restrict the update to its immutable ID, including after a concurrent insert.
+  if (!existing || existing.name !== SPELLFUL_TEAM_NAME) {
+    await db.update(user).set({ name: SPELLFUL_TEAM_NAME }).where(eq(user.id, SPELLFUL_TEAM_ID));
   }
 }
 
@@ -71,7 +76,7 @@ Here's what's waiting for you:
 Have questions? Visit our Help Center at spellful.com/help or reach out through the contact form.
 
 With love, light & a little magic,
-🌙 The Spellful Team 💜`;
+🌙 ${SPELLFUL_TEAM_NAME} 💜`;
   }
 
   if (accountType === 'organization') {
@@ -92,7 +97,7 @@ Here's how to get started:
 Have questions? Visit our Help Center at spellful.com/help or reach out through the contact form.
 
 With love, light & a little magic,
-🌙 The Spellful Team 💜`;
+🌙 ${SPELLFUL_TEAM_NAME} 💜`;
   }
 
   // Default: community_member
@@ -115,7 +120,7 @@ Here's some of the magic waiting for you:
 Have questions? Visit our Help Center at spellful.com/help or reach out through the contact form.
 
 With love, light & a little magic,
-🌙 The Spellful Team 💜`;
+🌙 ${SPELLFUL_TEAM_NAME} 💜`;
 }
 
 /**

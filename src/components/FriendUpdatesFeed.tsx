@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * FriendUpdatesFeed — Friend Updates tab content for the Community page.
  *
@@ -50,7 +51,7 @@ function ActorAvatar({ actor }: { actor: FeedActor }) {
   return (
     <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center bg-muted">
       {actor.image ? (
-        <img src={actor.image} alt={actor.name ?? ''} className="w-full h-full object-cover" />
+        <img src={uploadedMediaUrl(actor.image)} alt={actor.name ?? ''} className="w-full h-full object-cover" />
       ) : (
         <span className="text-sm font-semibold text-muted-foreground">{initials}</span>
       )}

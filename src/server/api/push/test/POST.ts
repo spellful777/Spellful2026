@@ -15,12 +15,15 @@ export default async function handler(req: Request, res: Response): Promise<void
   }
 
   try {
-    await sendPushToUser(session.user.id, {
+    const result = await sendPushToUser(session.user.id, {
       title: '✨ Spellful Messages',
       body: 'Push notifications are working! You\'ll be alerted when new messages arrive.',
       url: '/messages',
     });
-    res.json({ ok: true, message: 'Test notification sent' });
+    if (result === 'unconfigured') { res.status(503).json({ error: 'Browser push is not configured' }); return; }
+    if (result === 'no-subscriptions') { res.status(409).json({ error: 'No registered browser push subscription' }); return; }
+    if (result === 'failed') { res.status(502).json({ error: 'Push service did not accept the test notification' }); return; }
+    res.json({ ok: true, message: 'Test notification accepted by a push service' });
   } catch (err) {
     console.error('push.test.error', err);
     console.error(JSON.stringify({ event: 'push.test.error', msg: String(err).slice(0, 120) }));

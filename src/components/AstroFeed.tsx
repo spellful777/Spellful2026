@@ -1,3 +1,4 @@
+import AstroEventDetail from '@/components/AstroEventDetail';
 /**
  * AstroFeed — live scrolling list of upcoming astrological events.
  * Recalculates from the real current date on every mount. No API needed.
@@ -96,7 +97,7 @@ function EventRow({ event, isToday }: { event: AstroEvent; isToday: boolean }) {
             {event.label}
           </p>
           <p className="text-xs mt-0.5 leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>
-            {event.detail}
+            <AstroEventDetail event={event} />
           </p>
           {/* "Practices" hint text */}
           {hasPractices && (

@@ -1,10 +1,11 @@
+import { OWL_AVATAR, OWL_NAME } from '@/lib/owl-identity';
 /**
  * ReportModal — reusable report dialog for posts, replies, and profiles.
  * Usage: <ReportModal targetType="post" targetId={post.id} onClose={() => setOpen(false)} />
  */
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { X, Flag, CheckCircle2 } from 'lucide-react';
+import { X, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface Props {
@@ -76,7 +77,7 @@ export function ReportModal({ targetType, targetId, onClose, open }: Props) {
       >
         {/* Header */}
         <div className="flex items-center gap-3 px-5 py-4 border-b border-border">
-          <Flag className="w-5 h-5 text-destructive" />
+          <img src={OWL_AVATAR} alt="" className="size-9 rounded-full"/>
           <h2 className="text-base font-semibold text-foreground flex-1">Report {targetType}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
             <X className="w-5 h-5" />
@@ -97,7 +98,7 @@ export function ReportModal({ targetType, targetId, onClose, open }: Props) {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Reports are confidential. Please select the reason that best describes the issue.
+                {OWL_NAME} sends this report privately to the moderation team. What happened?
               </p>
 
               {error && <p className="text-xs text-destructive">{error}</p>}

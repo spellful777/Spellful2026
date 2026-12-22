@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useEffect, useCallback } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
@@ -23,6 +24,8 @@ interface Member {
   platformRole: string | null;
   accountType: string | null;
   isAdmin: boolean | null;
+  isInternalQa?: boolean;
+  profileVisibility?: string | null;
   createdAt: string | null;
 }
 
@@ -494,7 +497,7 @@ export default function AdminRolesPage() {
                       <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center"
                         style={{ background: 'hsl(var(--muted))' }}>
                         {m.image
-                          ? <img src={m.image} alt="" className="w-full h-full object-cover" />
+                          ? <img src={uploadedMediaUrl(m.image)} alt="" className="w-full h-full object-cover" />
                           : <User className="w-4 h-4" style={{ color: 'hsl(var(--muted-foreground))' }} />}
                       </div>
 
@@ -511,6 +514,12 @@ export default function AdminRolesPage() {
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
                           <RoleBadge role={m.platformRole ?? (m.isAdmin ? 'admin' : 'member')} />
                           <AccountTypeBadge type={m.accountType ?? 'community_member'} />
+                          {m.isInternalQa && (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                              <Shield className="w-3 h-3" />
+                              QA · {m.profileVisibility === 'private' ? 'Private' : 'Privacy check needed'}
+                            </span>
+                          )}
                           {m.createdAt && (
                             <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
                               Joined {formatDistanceToNow(new Date(m.createdAt), { addSuffix: true })}

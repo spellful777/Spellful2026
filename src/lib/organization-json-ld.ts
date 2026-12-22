@@ -35,12 +35,21 @@ export function buildHomepageSameAsJsonLdDocument(params: {
   siteUrl: string;
   organizationName: string;
 }): Record<string, unknown> {
+  const origin = params.siteUrl.replace(/\/+$/, '');
+  const url = origin + '/';
+  const isSpellful = origin === 'https://spellful.com';
   return {
     '@context': 'https://schema.org',
-    ...buildOrganizationNode({
-      siteUrl: params.siteUrl,
-      name: params.organizationName,
-    }),
+    '@graph': [
+      buildOrganizationNode({
+        siteUrl: origin, name: params.organizationName,
+        ...(isSpellful ? { logo: origin + '/assets/media/spellful-icon-180.png' } : {}),
+      }),
+      {'@type':'WebSite', '@id': url + '#website', url, name: params.organizationName,
+        inLanguage: 'en', publisher: {'@id':url+'#organization'}},
+      {'@type':'WebPage', '@id': url+'#webpage', url, name: params.organizationName,
+        isPartOf:{'@id':url+'#website'}, about:{'@id':url+'#organization'}, inLanguage:'en'},
+    ],
   };
 }
 

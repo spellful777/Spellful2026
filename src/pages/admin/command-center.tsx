@@ -1,3 +1,6 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
+import { OWL_NAME } from '@/lib/owl-identity';
+import { OwlInbox } from '@/components/admin/OwlInbox';
 /**
  * /admin/command-center — Owner Command Center
  * 9-tab unified control panel. Owner-only (platform_role = 'owner').
@@ -52,6 +55,7 @@ const TABS = [
   { id: 'dashboard',     label: 'Dashboard',       icon: LayoutDashboard },
   { id: 'members',       label: 'Members',          icon: Users },
   { id: 'community',     label: 'Community',        icon: MessageSquare },
+  { id: 'owl',           label: `${OWL_NAME} support`, icon: HelpCircle },
   { id: 'messaging',     label: 'Messaging',        icon: Mail },
   { id: 'monetization',  label: 'Monetization',     icon: CreditCard },
   { id: 'email',         label: 'Email Marketing',  icon: TrendingUp },
@@ -596,7 +600,7 @@ function MembersTab() {
             {/* Avatar */}
             <div className="w-8 h-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden" style={{ background: 'hsl(var(--muted))' }}>
               {m.image
-                ? <img src={m.image} alt="" className="w-full h-full object-cover" />
+                ? <img src={uploadedMediaUrl(m.image)} alt="" className="w-full h-full object-cover" />
                 : <span className="text-xs font-bold" style={{ color: 'hsl(var(--muted-foreground))' }}>{(m.name ?? m.username ?? '?')[0]?.toUpperCase()}</span>
               }
             </div>
@@ -2723,6 +2727,7 @@ function HelpTab() {
 type EmailDays = 7 | 30 | 90;
 
 interface EmailKpis {
+  unconfirmed: number;
   total: number; sent: number; failed: number; skipped: number;
   uniqueRecipients: number; deliveryRate: number | null;
 }
@@ -2743,6 +2748,7 @@ interface EmailMarketingData {
   scheduler: EmailScheduler | null;
   kpis: EmailKpis;
   occasions: EmailOccasion[];
+  variants?: { occasion: string; variant: string; sent: number; failed: number; acceptanceRate: number | null }[];
   trend: EmailTrendDay[];
   consent: { categories: EmailConsentCat[]; totalWithAnyConsent: number; totalAllOptedIn: number; };
 }
@@ -2753,7 +2759,11 @@ const OCCASION_LABELS: Record<string, string> = {
   full_moon: 'Full Moon',
   sabbat: 'Sabbat / Seasonal',
   re_engagement: 'Re-engagement',
+  community_check_in: 'Coven conversation invitation',
   discovery: 'Feature Discovery',
+  onboarding_practice: 'New Member — First Practice',
+  onboarding_coven: 'New Member — Find Your Coven',
+  anniversary: 'Membership Anniversary',
 };
 
 const CONSENT_LABELS: Record<string, string> = {
@@ -2791,22 +2801,24 @@ function EmailMarketingTab() {
     if (!data?.scheduler) return;
     setPauseLoading(true);
     try {
-      await fetch('/api/moments/status', {
+      const response = await fetch('/api/moments/status', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ paused: !data.scheduler.paused }),
       });
+      if (!response.ok) throw new Error();
       await load(days);
-    } catch { /* non-fatal */ }
+    } catch { setError('Could not change the scheduler status.'); }
     setPauseLoading(false);
   }
 
   async function runNow() {
     setRunLoading(true);
     try {
-      await fetch('/api/moments/run', { method: 'POST' });
+      const response = await fetch('/api/moments/run', { method: 'POST' });
       await load(days);
-    } catch { /* non-fatal */ }
+      if (!response.ok) setError('The scheduler reported an error. Check the latest run below.');
+    } catch { setError('Could not reach the scheduler.'); }
     setRunLoading(false);
   }
 
@@ -2814,6 +2826,12 @@ function EmailMarketingTab() {
   const labelStyle = { color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: '0.75rem', textTransform: 'uppercase' as const, letterSpacing: '0.05em' } as const;
   const valueStyle = { color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)', fontSize: '1.75rem', fontWeight: 700, lineHeight: 1.1 } as const;
   const subStyle = { color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontSize: '0.75rem' } as const;
+
+  const scheduler = data?.scheduler;
+  const schedulerStatus = !scheduler?.lastRunAt ? 'Awaiting first run'
+    : scheduler.lastRunErrorDetail || scheduler.lastRunErrorCount > 0 ? 'Error'
+    : Date.now() - Date.parse(scheduler.lastRunAt) > 45 * 60_000 ? 'Overdue' : 'Healthy';
+  const statusLabel = scheduler?.paused ? 'Paused' : schedulerStatus;
 
   const sortedOccasions = data ? [...data.occasions].sort((a, b) => {
     if (sortCol === 'deliveryRate') return (b.deliveryRate ?? -1) - (a.deliveryRate ?? -1);
@@ -2866,7 +2884,7 @@ function EmailMarketingTab() {
         </div>
       )}
 
-      {!loading && !error && data && (
+      {!loading && data && (
         <>
           {/* Scheduler status card */}
           <div style={cardStyle}>
@@ -2876,22 +2894,11 @@ function EmailMarketingTab() {
                 <div className="flex items-center gap-2 mt-1">
                   <span className="inline-block w-2.5 h-2.5 rounded-full"
                     style={{
-                      background: !data.scheduler
-                        ? 'hsl(var(--muted-foreground))'
-                        : data.scheduler.paused
-                          ? 'hsl(var(--warning))'
-                          : (data.scheduler.consecutiveFailDays > 0 || data.scheduler.lastRunErrorDetail)
-                            ? 'hsl(var(--destructive))'
-                            : 'hsl(var(--success))',
+                      background: statusLabel === 'Healthy' ? 'hsl(var(--success))'
+                        : statusLabel === 'Error' ? 'hsl(var(--destructive))' : 'hsl(var(--warning))',
                     }} />
                   <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
-                    {!data.scheduler
-                      ? 'No state yet'
-                      : data.scheduler.paused
-                        ? 'Paused'
-                        : (data.scheduler.consecutiveFailDays > 0 || data.scheduler.lastRunErrorDetail)
-                          ? 'Error'
-                          : 'Healthy'}
+                    {statusLabel}
                   </span>
                 </div>
                 {data.scheduler && (
@@ -2931,12 +2938,13 @@ function EmailMarketingTab() {
           {/* KPI cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Total Sends', value: data.kpis.total.toLocaleString(), sub: `last ${days} days` },
-              { label: 'Delivered', value: data.kpis.sent.toLocaleString(), sub: 'status = sent' },
+              { label: 'Campaign records', value: data.kpis.total.toLocaleString(), sub: `last ${days} days` },
+              { label: 'Accepted by email provider', value: data.kpis.sent.toLocaleString(), sub: 'Gateway receipt recorded' },
               { label: 'Failed', value: data.kpis.failed.toLocaleString(), sub: 'status = failed', warn: data.kpis.failed > 0 },
-              { label: 'Skipped', value: data.kpis.skipped.toLocaleString(), sub: 'dedup / no consent' },
+              { label: 'Skipped', value: data.kpis.skipped.toLocaleString(), sub: 'Logged skips' },
               { label: 'Unique Recipients', value: data.kpis.uniqueRecipients.toLocaleString(), sub: 'deduplicated' },
-              { label: 'Delivery Rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ total', note: 'Provider-accepted; not confirmed inbox delivery' },
+              { label: 'Unconfirmed', value: (data.kpis.unconfirmed ?? 0).toLocaleString(), sub: 'Missing gateway acknowledgement', warn: data.kpis.unconfirmed > 0 },
+              { label: 'Acceptance rate', value: data.kpis.deliveryRate !== null ? `${data.kpis.deliveryRate}%` : '—', sub: 'sent ÷ (sent + failed)', note: 'Based on gateway receipts' },
             ].map(k => (
               <div key={k.label} style={cardStyle}>
                 <p style={labelStyle}>{k.label}</p>
@@ -3006,8 +3014,28 @@ function EmailMarketingTab() {
                 </table>
               </div>
               <p style={{ ...subStyle, marginTop: '0.75rem', fontStyle: 'italic' }}>
-                Delivery rate = sent ÷ total attempts. Does not confirm inbox delivery or open tracking.
+                Acceptance rate uses sent ÷ (sent + failed). It does not confirm inbox delivery or engagement.
               </p>
+              {(data.variants?.length ?? 0) > 0 && (
+                <div className="mt-5 overflow-x-auto">
+                  <p style={{ ...labelStyle, marginBottom: '0.5rem' }}>Creative variant outcomes</p>
+                  <table className="w-full text-sm" style={{ fontFamily: 'var(--font-sans)', borderCollapse: 'collapse' }}>
+                    <thead><tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                      {['Campaign', 'Variant', 'Accepted', 'Failed', 'Acceptance'].map(label => <th key={label} className="py-2 px-2 text-left" style={subStyle}>{label}</th>)}
+                    </tr></thead>
+                    <tbody>{data.variants?.map(v => (
+                      <tr key={v.occasion + ':' + v.variant} style={{ borderBottom: '1px solid hsl(var(--border)/0.5)' }}>
+                        <td className="py-2 px-2">{OCCASION_LABELS[v.occasion] ?? v.occasion}</td>
+                        <td className="py-2 px-2">{v.variant.toUpperCase()}</td>
+                        <td className="py-2 px-2">{v.sent.toLocaleString()}</td>
+                        <td className="py-2 px-2">{v.failed.toLocaleString()}</td>
+                        <td className="py-2 px-2">{v.acceptanceRate === null ? '—' : v.acceptanceRate + '%'}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                  <p style={{ ...subStyle, marginTop: '0.5rem' }}>Operational results only. Do not infer a winning creative from send counts; retention and opt-out outcomes require a separately designed experiment.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -3311,6 +3339,7 @@ export default function CommandCenterPage() {
     switch (activeTab) {
       case 'dashboard':    return <DashboardTab />;
       case 'integrations': return <IntegrationsTab />;
+      case 'owl':          return <OwlInbox />;
       case 'help':         return <HelpTab />;
       case 'members':
         return <MembersTab />;

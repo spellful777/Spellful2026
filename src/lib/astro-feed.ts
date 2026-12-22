@@ -203,10 +203,6 @@ function saturnLon(jd: number): number {
 // ── Signs ─────────────────────────────────────────────────────────────────────
 
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
-const SIGN_GLYPHS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋', Leo: '♌', Virgo: '♍',
-  Libra: '♎', Scorpio: '♏', Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
 
 function signOf(lon: number): string { return SIGNS[Math.floor(norm360(lon) / 30)]; }
 
@@ -238,6 +234,7 @@ export interface AstroEvent {
   /** Verified astronomical fact about this event (Meeus algorithms, ~0.01° accuracy) */
   astronomicalNote: string;
   glyph: string;
+  zodiacSign?: string;
   category: 'moon' | 'planet' | 'sun' | 'eclipse' | 'sabbat';
   /** Suggested practices, spells, or rituals aligned with this event */
   practices: string[];
@@ -393,8 +390,7 @@ function moonPhaseEvents(fromJd: number, count: number): AstroEvent[] {
     let kind = phase.kind;
     let label = phase.label;
     let glyph = phase.glyph;
-    // eslint-disable-next-line security/detect-object-injection
-    let detail = `in ${moonSign} ${SIGN_GLYPHS[moonSign] ?? ''}`;
+    let detail = `in ${moonSign}`;
     let category: AstroEvent['category'] = 'moon';
 
     if (phase.angle === 0 && nearNode) {
@@ -411,7 +407,7 @@ function moonPhaseEvents(fromJd: number, count: number): AstroEvent[] {
       detail = `in ${moonSign} — revelations & release`;
     }
 
-    events.push({ date, kind, label, detail, astronomicalNote: getAstronomicalNote(kind, category), glyph, category, practices: getPractices(kind, category) });
+    events.push({ date, kind, label, detail, zodiacSign: kind === 'solar_eclipse' ? signOf(sLon) : moonSign, astronomicalNote: getAstronomicalNote(kind, category), glyph, category, practices: getPractices(kind, category) });
     // Advance 3 days past this phase — safely clears the current crossing
     // while staying well short of the next phase (~7.4 days away).
     searchFrom = phaseJd + 3;
@@ -442,8 +438,8 @@ function moonIngressEvents(fromJd: number, count: number): AstroEvent[] {
         date: jdToDate(crossJd),
         kind: 'moon_ingress',
         label: `Moon enters ${sign}`,
-        // eslint-disable-next-line security/detect-object-injection
-        detail: `${SIGN_GLYPHS[sign] ?? ''} shifts emotional tone`,
+        zodiacSign: sign,
+        detail: 'Shifts emotional tone',
         astronomicalNote: getAstronomicalNote('moon_ingress', 'moon'),
         glyph: '☽',
         category: 'moon',
@@ -477,8 +473,8 @@ function sunIngressEvents(fromJd: number, count: number): AstroEvent[] {
         date: jdToDate(crossJd),
         kind: 'sun_ingress',
         label: `Sun enters ${sign}`,
-        // eslint-disable-next-line security/detect-object-injection
-        detail: `${SIGN_GLYPHS[sign] ?? ''} season begins`,
+        zodiacSign: sign,
+        detail: 'Season begins',
         astronomicalNote: getAstronomicalNote('sun_ingress', 'sun'),
         glyph: '☀',
         category: 'sun',
@@ -619,5 +615,3 @@ export function formatEventDate(date: Date): string {
 export function formatEventDay(date: Date): string {
   return date.toLocaleDateString('en-US', { weekday: 'short' });
 }
-
-export { SIGN_GLYPHS };

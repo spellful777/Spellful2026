@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { db } from '../../../db/client.js';
+import { SPELLFUL_TEAM_ID } from '../../../lib/welcome-message.js';
 import { sql } from 'drizzle-orm';
 import { getAuthSession } from '../../../lib/auth-session.js';
 import { hasRole } from '../../../lib/require-role.js';
@@ -29,6 +30,7 @@ export default async function handler(req: Request, res: Response): Promise<void
 
   try {
     const [
+      newcomerRows,
       wamRows,
       activationRows,
       postsWithRepliesRows,
@@ -39,6 +41,32 @@ export default async function handler(req: Request, res: Response): Promise<void
       checkinTrendRows,
       postTrendRows,
     ] = await Promise.all([
+      // Leave enough time for both the first week and seven days after the reply.
+      db.execute(sql`
+        WITH newcomers AS (
+          SELECT id, created_at FROM user
+          WHERE created_at >= NOW() - INTERVAL 44 DAY AND created_at < NOW() - INTERVAL 14 DAY
+            AND COALESCE(platform_role, 'member') = 'member' AND id <> ${SPELLFUL_TEAM_ID}
+            AND deletion_requested_at IS NULL
+        ), received AS (
+          SELECT n.id AS member_id, r.id, r.post_id, r.created_at
+          FROM community_replies r
+          JOIN community_posts p ON p.id = r.post_id AND p.is_hidden = FALSE
+          LEFT JOIN community_replies parent ON parent.id = r.parent_id AND parent.post_id = r.post_id
+          JOIN newcomers n ON n.id = CASE WHEN r.parent_id IS NULL THEN p.user_id ELSE parent.user_id END
+          WHERE r.is_hidden = FALSE AND (r.parent_id IS NULL OR parent.is_hidden = FALSE)
+            AND r.user_id <> n.id AND r.user_id <> ${SPELLFUL_TEAM_ID}
+            AND r.created_at >= n.created_at AND r.created_at < n.created_at + INTERVAL 7 DAY
+        )
+        SELECT (SELECT COUNT(*) FROM newcomers) AS cohort, COUNT(DISTINCT member_id) AS received,
+          COUNT(DISTINCT CASE WHEN EXISTS (
+            SELECT 1 FROM community_replies followup
+            WHERE followup.user_id = received.member_id AND followup.post_id = received.post_id
+              AND followup.is_hidden = FALSE AND (followup.created_at > received.created_at OR
+                (followup.created_at = received.created_at AND followup.id > received.id))
+              AND followup.created_at < received.created_at + INTERVAL 7 DAY
+          ) THEN member_id END) AS continued FROM received
+      `),
       // Weekly active members: distinct users who posted, replied, checked in, or sent a message in last 7 days
       db.execute(sql`
         SELECT COUNT(DISTINCT uid) AS n FROM (
@@ -147,6 +175,7 @@ export default async function handler(req: Request, res: Response): Promise<void
     const row0 = (r: unknown) => (r as [Record<string, unknown>[], unknown])[0][0] ?? {};
     const rows = (r: unknown) => (r as [Record<string, unknown>[], unknown])[0];
 
+    const newcomer = row0(newcomerRows);
     const wam = row0(wamRows);
     const act = row0(activationRows);
     const pwr = row0(postsWithRepliesRows);
@@ -159,7 +188,22 @@ export default async function handler(req: Request, res: Response): Promise<void
     const toPct = (num: number, den: number) =>
       den === 0 ? null : Math.round((num / den) * 1000) / 10; // one decimal
 
+    const [academyProgress, academyEvents] = await Promise.all([
+      db.execute(sql`SELECT topic_slug, lesson_slug, COUNT(*) AS starts, SUM(completed = 1) AS completions
+        FROM academy_lesson_progress GROUP BY topic_slug, lesson_slug ORDER BY starts DESC`),
+      db.execute(sql`SELECT metric, SUM(total) AS n FROM academy_daily_counts
+        WHERE day >= UTC_DATE() - INTERVAL 29 DAY GROUP BY metric ORDER BY n DESC`),
+    ]);
     res.json({
+      academy: {
+        lessons: rows(academyProgress).map(r => ({ topic: String(r.topic_slug), lesson: String(r.lesson_slug), starts: toNum(r.starts), completed: toNum(r.completions) })),
+        events: rows(academyEvents).map(r => ({ metric: String(r.metric), n: toNum(r.n) })),
+      },
+      newcomerConversations: {
+        cohort: toNum(newcomer.cohort), received: toNum(newcomer.received), continued: toNum(newcomer.continued),
+        replyRate: toPct(toNum(newcomer.received), toNum(newcomer.cohort)),
+        continuationRate: toPct(toNum(newcomer.continued), toNum(newcomer.received)),
+      },
       weeklyActiveMembers: toNum(wam.n),
       firstWeekActivation: {
         total: toNum(act.total),

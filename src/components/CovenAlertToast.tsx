@@ -2,7 +2,7 @@
  * CovenAlertToast
  *
  * In-app alert toasts for new Coven activity while the user browses elsewhere.
- * Polls /api/notifications/summary every 30 s (shared with useNotificationCounts).
+ * Uses the same confirmed unread counts as the navigation.
  * Shows a dismissible toast when:
  *   - A new unread DM arrives (not while on /messages)
  *   - A new community notification arrives (not while on /community)
@@ -10,7 +10,7 @@
  * Rules:
  * - Never shows the same event twice (tracks last-seen totals)
  * - Suppresses while already on the relevant page
- * - Batches community posts — one toast for N new posts, not N toasts
+ * - Read notifications and alerts on the page being viewed disappear immediately
  * - Respects reduced-motion preference
  * - Auto-dismisses after 6 s; user can dismiss early
  */
@@ -19,103 +19,81 @@ import { useLocation, useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, MessageSquare, Users } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
+import { useNotificationCounts } from '@/hooks/useNotificationCounts';
+import type { NotificationCounts } from '@/lib/notification-state';
+import { COMMUNITY_FEED } from '@/lib/community-navigation';
 
 interface ToastItem {
   id: string;
-  kind: 'message' | 'community';
+  kind: 'message' | 'community' | 'feed';
   label: string;
   href: string;
 }
 
-const POLL_MS = 30_000;
 const AUTO_DISMISS_MS = 6_000;
 
 export default function CovenAlertToast() {
   const { session } = useSession();
+  const { counts, loaded } = useNotificationCounts();
+  const userId = session?.user?.id;
   const location = useLocation();
   const navigate = useNavigate();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   // Track previous counts to detect increases
-  const prevRef = useRef({ messages: 0, requests: 0, community: 0, newPosts: 0 });
-  const initializedRef = useRef(false);
+  const prevRef = useRef<{ userId: string; counts: NotificationCounts } | null>(null);
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
   const dismiss = useCallback((id: string) => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
     setToasts((t) => t.filter((x) => x.id !== id));
   }, []);
 
   const addToast = useCallback((item: Omit<ToastItem, 'id'>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     setToasts((t) => [...t.slice(-2), { ...item, id }]); // max 3 toasts
-    setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
+    timers.current.set(id, setTimeout(() => dismiss(id), AUTO_DISMISS_MS));
   }, [dismiss]);
 
-  const poll = useCallback(async () => {
-    if (!session?.user?.id) return;
-    try {
-      const res = await fetch('/api/notifications/summary', { credentials: 'include' });
-      if (!res.ok) return;
-      const data = await res.json() as { messages: number; requests: number; community: number; newPosts: number };
-
-      // On first load, just record baseline — don't toast for existing unread
-      if (!initializedRef.current) {
-        prevRef.current = { messages: data.messages, requests: data.requests, community: data.community, newPosts: data.newPosts };
-        initializedRef.current = true;
-        return;
-      }
-
-      const prev = prevRef.current;
-      const onMessages = location.pathname.startsWith('/messages');
-      const onCommunity = location.pathname.startsWith('/community');
-
-      // New DM or request
-      const newMsgDelta = (data.messages + data.requests) - (prev.messages + prev.requests);
-      if (newMsgDelta > 0 && !onMessages) {
-        addToast({
-          kind: 'message',
-          label: newMsgDelta === 1 ? 'You have a new message' : `${newMsgDelta} new messages`,
-          href: '/messages',
-        });
-      }
-
-      // New community notifications or posts
-      const newCommDelta = (data.community + data.newPosts) - (prev.community + prev.newPosts);
-      if (newCommDelta > 0 && !onCommunity) {
-        addToast({
-          kind: 'community',
-          label: newCommDelta === 1 ? 'New activity in your Coven' : `${newCommDelta} new things in your Coven`,
-          href: '/community',
-        });
-      }
-
-      prevRef.current = { messages: data.messages, requests: data.requests, community: data.community, newPosts: data.newPosts };
-    } catch {
-      // Network error — silent
+  useEffect(() => {
+    if (!userId || !loaded) {
+      prevRef.current = null;
+      setToasts([]);
+      return;
     }
-  }, [session?.user?.id, location.pathname, addToast]);
+    const previous = prevRef.current;
+    prevRef.current = { userId, counts };
+    // Existing unread activity is a baseline, including after an account switch.
+    if (!previous || previous.userId !== userId) {
+      setToasts([]);
+      return;
+    }
+
+    const onMessages = location.pathname.startsWith('/messages');
+    const onCommunity = location.pathname.startsWith('/community');
+    setToasts(current => current.filter(item => item.kind === 'message'
+      ? !onMessages && counts.messages + counts.requests > 0
+      : !onCommunity && (item.kind === 'feed' ? counts.newPosts : counts.community) > 0));
+
+    const newMessages = counts.messages + counts.requests - previous.counts.messages - previous.counts.requests;
+    if (newMessages > 0 && !onMessages) {
+      addToast({ kind: 'message', label: newMessages === 1 ? 'You have a new message' : `${newMessages} new messages`, href: '/messages' });
+    }
+    const newCommunity = counts.community - previous.counts.community;
+    if (newCommunity > 0 && !onCommunity) {
+      addToast({ kind: 'community', label: newCommunity === 1 ? 'New activity in your Coven' : `${newCommunity} new things in your Coven`, href: '/community/notifications' });
+    }
+    const newPosts = counts.newPosts - previous.counts.newPosts;
+    if (newPosts > 0 && !onCommunity) {
+      addToast({ kind: 'feed', label: newPosts === 1 ? 'A new post in your Coven' : `${newPosts} new posts in your Coven`, href: COMMUNITY_FEED });
+    }
+  }, [userId, loaded, counts, location.pathname, addToast]);
 
   useEffect(() => {
-    if (!session?.user?.id) return;
-    void poll();
-    const timer = setInterval(() => { if (!document.hidden) void poll(); }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [session?.user?.id, poll]);
-
-  // Reset baseline when navigating to a relevant page (clears stale delta)
-  useEffect(() => {
-    if (location.pathname.startsWith('/messages') || location.pathname.startsWith('/community')) {
-      // Refetch to get fresh baseline after navigation
-      void (async () => {
-        try {
-          const res = await fetch('/api/notifications/summary', { credentials: 'include' });
-          if (res.ok) {
-            const data = await res.json() as { messages: number; requests: number; community: number; newPosts: number };
-            prevRef.current = data;
-          }
-        } catch { /* silent */ }
-      })();
-    }
-  }, [location.pathname]);
+    const pending = timers.current;
+    return () => { pending.forEach(clearTimeout); pending.clear(); };
+  }, []);
 
   if (!session?.user?.id || toasts.length === 0) return null;
 

@@ -2,7 +2,7 @@ import { uploadedMediaUrl } from '@/lib/native-api';
 import { Link } from 'react-router';
 import { useState } from 'react';
 
-interface ActiveUser {
+export interface ActiveUser {
   id: string;
   name: string | null;
   username: string | null;
@@ -14,7 +14,7 @@ interface Props {
   presence: Record<string, { online: boolean }>;
 }
 
-function AvatarBubble({ user, online }: { user: ActiveUser; online: boolean }) {
+export function AvatarBubble({ user, online }: { user: ActiveUser; online: boolean }) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const label = user.name?.trim() || user.username || 'Spellful member';
   const image = user.image !== failedImage ? user.image : null;
@@ -28,7 +28,7 @@ function AvatarBubble({ user, online }: { user: ActiveUser; online: boolean }) {
   return (
     <Link
       to={`/u/${encodeURIComponent(user.username || `~${user.id}`)}`}
-      aria-label={`View ${label}’s profile`}
+      aria-label={`View ${label}’s profile${online ? ', online now' : ''}`}
       className="flex flex-col items-center gap-1 flex-shrink-0"
       style={{ width: 56 }}>
       <span className="relative">
