@@ -1,6 +1,7 @@
 import { feel, useSensory } from '@/lib/sensory';
 import { swipeMonth } from '@/lib/ritual-motion';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 /**
  * /moon-calendar — Lunar Sanctuary redesign
  *
@@ -1429,6 +1430,7 @@ export default function MoonCalendarPage() {
           </div>
         </section>
 
+        <RelatedSeoGuides group="Moon phases & rituals" />
       </main>
     </>
   );

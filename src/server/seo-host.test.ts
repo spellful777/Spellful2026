@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { isSystemHost } from "./seo-host";
+import { isSpellfulSeoHost, isSystemHost } from "./seo-host";
+
+describe('isSpellfulSeoHost', () => {
+	it.each(['spellful.com', 'WWW.Spellful.Com.'])('allows %s', hostname => {
+		expect(isSpellfulSeoHost({ hostname })).toBe(true);
+	});
+	it.each(['staging.spellful.com', 'project.airoapp.ai', 'other.example', '', null])('excludes %s from indexing', hostname => {
+		expect(isSpellfulSeoHost({ hostname })).toBe(false);
+	});
+});
 
 describe("isSystemHost", () => {
 	it("flags Airo subdomains as system hosts", () => {

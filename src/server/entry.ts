@@ -359,14 +359,14 @@ import { inboxReadiness } from "./lib/inbox-readiness";
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
 import { isUtilityRequest, publicSitemapRoutes } from "./public-sitemap";
-import { canonicalSiteOrigin } from "../lib/og-meta";
+import { canonicalSiteOrigin, SITE_URL } from "../lib/og-meta";
 import {
 	EMPTY_ADSENSE_RUNTIME_CONFIG,
 	resolveAdSenseTextFile,
 	type AdSenseRuntimeConfig,
 } from "./adsense-manifest";
 import { loadIndexNowKey } from "./indexnow-key";
-import { isSystemHost } from "./seo-host";
+import { isSpellfulSeoHost, isSystemHost } from "./seo-host";
 import { llmsTxtHandler } from "./llms-txt";
 
 export interface SsrRenderResult {
@@ -1153,14 +1153,13 @@ function escapeXml(s: string): string {
 }
 
 app.get("/robots.txt", (req, res) => {
-	if (isSystemHost(req)) {
+	if (!isSpellfulSeoHost(req)) {
 		res
 			.type("text/plain")
 			.set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host")
 			.send("User-agent: *\nDisallow: /\n");
 		return;
 	}
-	const base = canonicalSiteOrigin(baseUrl(req));
 	const body = [
 		"User-agent: *",
 		"Allow: /",
@@ -1184,19 +1183,19 @@ app.get("/robots.txt", (req, res) => {
 		"Disallow: /app-store-screenshots",
 		"Disallow: /app-launch-kit",
 		"",
-		`Sitemap: ${base}/sitemap.xml`,
+		`Sitemap: ${SITE_URL}/sitemap.xml`,
 		"",
 	].join("\n");
 	res.type("text/plain").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(body);
 });
 
 app.get("/sitemap.xml", async (req, res) => {
-	if (isSystemHost(req)) {
+	if (!isSpellfulSeoHost(req)) {
 		const empty = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>\n`;
 		res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(empty);
 		return;
 	}
-	const base = canonicalSiteOrigin(baseUrl(req));
+	const base = SITE_URL;
 	// A temporary database outage must not remove the static resource sitemap.
 	let spellRoutes: typeof publicSitemapRoutes = [];
 	try {
@@ -1334,7 +1333,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 		if (req.method !== "GET") return next();
 		if (req.path.startsWith("/api")) return next();
 		if (extname(req.path)) return next();
-		if (isSystemHost(req)) res.set('X-Robots-Tag', 'noindex, nofollow');
+		if (!isSpellfulSeoHost(req)) res.set('X-Robots-Tag', 'noindex, nofollow');
 		else if (isUtilityRequest(req.path, req.url.split('?')[1] ?? '')) res.set('X-Robots-Tag', 'noindex');
 		const sendFallback = () =>
 			res

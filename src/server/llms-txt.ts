@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
 import type { SeoRoute } from "../lib/seo-routes";
 import { publicSitemapRoutes } from "./public-sitemap";
-import { canonicalSiteOrigin } from "../lib/og-meta";
+import { SITE_URL } from "../lib/og-meta";
 import { siteMeta } from "../lib/site-meta";
-import { isSystemHost } from "./seo-host";
+import { isSpellfulSeoHost } from "./seo-host";
 
 /**
  * Convert an SEO route path into a human-readable link label.
@@ -190,12 +190,11 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 
 /**
  * Express handler for GET /llms.txt. Host-gated like robots.txt / sitemap.xml:
- * system/preview hosts get a 404 (no real published site to describe);
- * customer-attached domains get the rendered file. Headers mirror the other
+ * only the production aliases get the rendered file. Headers mirror the other
  * SEO routes so CDN behaviour is identical (per-host via `Vary: Host`).
  */
 export function llmsTxtHandler(req: Request, res: Response): void {
-	if (isSystemHost(req)) {
+	if (!isSpellfulSeoHost(req)) {
 		res
 			.status(404)
 			.type("text/plain")
@@ -205,7 +204,7 @@ export function llmsTxtHandler(req: Request, res: Response): void {
 		return;
 	}
 	const body = renderLlmsTxt({
-		baseUrl: canonicalSiteOrigin(`${req.protocol}://${req.hostname}`),
+		baseUrl: SITE_URL,
 		hostname: req.hostname,
 		name: siteMeta.name,
 		summary: siteMeta.summary,

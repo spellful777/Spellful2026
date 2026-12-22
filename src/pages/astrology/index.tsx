@@ -1,4 +1,5 @@
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import FolkloreLink from '@/components/FolkloreLink';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState } from 'react';
@@ -232,6 +233,7 @@ export default function AstrologyIndexPage() {
           </div>
         </section>
       <FolkloreLink query="zodiac" description="Discover the historical stories and symbols behind the zodiac." />
+        <RelatedSeoGuides group="Astrology & birth charts" />
       </main>
     </>
   );

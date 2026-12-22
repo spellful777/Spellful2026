@@ -1,4 +1,5 @@
 import ZodiacIcon from '@/components/ZodiacIcon';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { zodiacIconUrl } from '@/lib/zodiac-icon';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { useState, useRef, useCallback, useEffect } from 'react';
@@ -1683,6 +1684,7 @@ export default function BirthChartPage() {
             </div>
           </div>
         </section>
+        <RelatedSeoGuides group="Astrology & birth charts" />
       </main>
 
       {/* Share Modal */}
