@@ -582,6 +582,7 @@ function CosmicCalendarCard() {
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function CommandCenter({ name }: { name?: string | null }) {
   const firstName = name?.trim().split(/\s+/)[0];
+  const userId = useSession().session?.user?.id;
   const guidance = useDailyGuidance();
 
   const moon = useHomeMoon();
@@ -631,7 +632,7 @@ export default function CommandCenter({ name }: { name?: string | null }) {
           <ChevronRight className="ml-3 size-4 shrink-0 text-primary/50" aria-hidden="true" />
         </CompactCard>
         <DailyGuidanceCard {...guidance} />
-        <CovenUpdates key={user.id} />
+        {userId && <CovenUpdates key={userId} />}
         <HomeActivity />
         <InnerUniverseGrid />
         <Link to="/" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
