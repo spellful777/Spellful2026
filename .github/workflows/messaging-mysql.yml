@@ -1,8 +1,12 @@
-name: Messaging MySQL upgrade
+name: Messaging release checks
 on:
   pull_request:
     paths:
       - 'src/server/db/**'
+      - 'src/pages/messages*.tsx'
+      - 'src/server/api/conversations/**'
+      - 'src/server/api/messages/**'
+      - 'src/server/api/groups/**'
       - 'qa/messaging/**'
       - '.github/workflows/messaging-mysql.yml'
 permissions:
@@ -10,7 +14,7 @@ permissions:
 jobs:
   upgrade:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       mysql:
         image: mysql:8.4
@@ -30,6 +34,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -40,3 +45,41 @@ jobs:
           SPELLFUL_TEST_MYSQL_PORT: ${{ job.services.mysql.ports[3306] }}
           SPELLFUL_TEST_MYSQL_PASSWORD: ephemeral-${{ github.run_id }}-${{ github.run_attempt }}
         run: node --experimental-strip-types qa/messaging/mysql-upgrade.ts
+
+      - name: Type-check client and server
+        env:
+          NODE_OPTIONS: --max-old-space-size=4608
+        run: npx --no-install tsc --noEmit --pretty false
+      - name: Check messaging, privacy and alerts
+        run: |
+          node_modules/.bin/vitest run --maxWorkers=2 --testTimeout=60000 --hookTimeout=60000 \
+            src/pages/messages.activity.test.tsx src/lib/__tests__/{dm-recovery,inbox-flag,inbox-groups}.test.ts src/server/db/conversation-state.test.ts src/server/lib/{inbox-safety,inbox-readiness,message-targets,community-notification-groups,push-notify,deletion-purge}.test.ts src/components/NotificationReadSync.test.tsx src/lib/pwa-registration.test.ts src/pages/privacy.test.tsx src/server/api/push/apple/POST.test.ts
+      - name: Package and restore both hosted bundles
+        env:
+          EXPECTED_SOURCE: ${{ github.event.pull_request.head.sha }}
+          NODE_OPTIONS: --max-old-space-size=4608
+        run: |
+          set -euo pipefail
+          npm run pack:hosted
+          node --check dist/server.bundle.mjs
+          mv dist "$RUNNER_TEMP/original"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const manifest = JSON.parse(readFileSync('scripts/hosted-build/manifest.json','utf8'));
+          assert.equal(manifest.sourceRevision, process.env.EXPECTED_SOURCE);
+          assert(restoreHostedBuild());
+          assert(restoreHostedBuild({ complete: true }));
+          JS
+          cmp dist/server.bundle.mjs "$RUNNER_TEMP/original/server.bundle.mjs"
+          diff -qr dist/bin "$RUNNER_TEMP/original/bin"
+          diff -qr -x spellful-build.json dist/client "$RUNNER_TEMP/original/client"
+          sha256sum scripts/hosted-build/*
+          git hash-object scripts/hosted-build/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Spellful-verified-inbox
+          path: scripts/hosted-build/
+          retention-days: 2
+          if-no-files-found: error
