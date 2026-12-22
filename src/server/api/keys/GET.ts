@@ -1,22 +1,26 @@
-/**
- * GET /api/keys?userId=xxx
- * Returns the ECDH public key for a user (needed by sender to encrypt a message).
- */
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import { userPublicKeys } from '@/server/db/schema.js';
 import { eq } from 'drizzle-orm';
+import { keyVersion, storedPublicPoint } from '@/server/lib/dm-public-key.js';
 
 export default async function handler(req: Request, res: Response) {
-  const session = await getAuthSession(req);
-  if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  const me = (await getAuthSession(req))?.user?.id;
+  if (!me) return res.status(401).json({ error: 'Unauthorized' });
 
-  const targetId = req.query.userId as string;
-  if (!targetId) return res.status(400).json({ error: 'userId required' });
+  // Distinguish a verified, empty directory entry from a generic 404 or a
+  // stale tab whose cookies now belong to a different account.
+  const self = req.query.self !== undefined;
+  if (self && req.query.self !== me) return res.status(409).json({ error: 'Refresh your session.' });
+  const targetId = self ? me : req.query.userId;
+  if (typeof targetId !== 'string' || !targetId) return res.status(400).json({ error: 'userId required' });
 
-  const rows = await db.select().from(userPublicKeys).where(eq(userPublicKeys.userId, targetId)).limit(1);
-  if (!rows.length) return res.status(404).json({ error: 'No public key found' });
-
-  res.json({ publicKey: rows[0].publicKey });
+  const [row] = await db.select({ publicKey: userPublicKeys.publicKey }).from(userPublicKeys)
+    .where(eq(userPublicKeys.userId, targetId)).limit(1);
+  const publicKey = row ? storedPublicPoint(row.publicKey) : null;
+  if (self) return res.json({ publicKey, keyVersion: row ? keyVersion(row.publicKey) : null });
+  if (!publicKey) return res.status(404).json({ error: 'No public key found' });
+  return res.json({ publicKey });
 }

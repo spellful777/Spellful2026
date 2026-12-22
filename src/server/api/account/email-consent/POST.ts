@@ -19,11 +19,14 @@ export default async function handler(req: Request, res: Response) {
     categories?: Record<string, boolean>;
     source?: string;
   };
-  if (!categories || typeof categories !== 'object') {
+  if (!categories || typeof categories !== 'object' || Array.isArray(categories)) {
     return res.status(400).json({ error: 'Missing categories' });
   }
 
   const validSource = ['signup', 'settings'].includes(source ?? '') ? source : 'settings';
+  if (Object.values(categories).some(value => typeof value !== 'boolean')) {
+    return res.status(400).json({ error: 'Email choices must be true or false' });
+  }
   const validIds = new Set<string>(MARKETING_CATEGORIES.map(c => c.id));
   let updated = 0;
 
@@ -31,8 +34,8 @@ export default async function handler(req: Request, res: Response) {
     if (validIds.has(cat)) {
       await db.execute(
         sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
-            VALUES (${session.user.id}, ${cat}, ${val ? 1 : 0}, ${validSource}, '1.0')
-            ON DUPLICATE KEY UPDATE consented = ${val ? 1 : 0}, source = ${validSource}, updated_at = NOW()`,
+            VALUES (${session.user.id}, ${cat}, ${val ? 1 : 0}, ${validSource}, '1.1')
+            ON DUPLICATE KEY UPDATE consented = ${val ? 1 : 0}, source = ${validSource}, version = '1.1', updated_at = NOW()`,
       );
       updated++;
     }

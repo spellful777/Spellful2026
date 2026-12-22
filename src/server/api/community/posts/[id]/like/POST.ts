@@ -1,3 +1,5 @@
+import {productCount} from '@/server/lib/peer-metrics.js';
+import { conversationLike } from '@/server/lib/conversation-like.js';
 import { visiblePostForMember } from '@/server/lib/community-post-access.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
@@ -18,7 +20,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   const result = await db.transaction(async (tx) => {
     // Lock the post so the reaction and its count change together.
-    const [post] = await tx.select({ likeCount: communityPosts.likeCount }).from(communityPosts)
+    const [post] = await tx.select({ likeCount: communityPosts.likeCount, author:communityPosts.userId }).from(communityPosts)
       .where(visiblePostForMember(postId, memberId)).limit(1).for('update');
     if (!post) return null;
 
@@ -38,9 +40,11 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     if (likeCount !== post.likeCount) {
       await tx.update(communityPosts).set({ likeCount }).where(eq(communityPosts.id, postId));
     }
-    return { liked, likeCount };
+    if (liked !== Boolean(existing)) await conversationLike(tx,post.author,memberId,postId,null,liked);
+    return { liked, likeCount,added:liked&&!existing };
   });
 
   if (!result) return res.status(404).json({ error: 'Post not found' });
-  return res.json(result);
+  if('added' in result && result.added)productCount(memberId,'reaction_saved','forum');
+  return res.json('liked' in result ? {liked:result.liked,likeCount:result.likeCount}:result);
 }

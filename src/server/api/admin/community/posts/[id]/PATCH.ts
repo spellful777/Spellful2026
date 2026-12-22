@@ -5,7 +5,9 @@
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityModActions } from '@/server/db/schema.js';
-import { eq } from 'drizzle-orm';
+import { postAudienceAllows } from '@/server/lib/community-post-access.js';
+import { communityWelcomePin } from '@/server/db/schema.js';
+import { and, eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { hasRole } from '@/server/lib/require-role.js';
 
@@ -22,6 +24,20 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     isPinned?: boolean; isLocked?: boolean; isHidden?: boolean; reason?: string;
   };
 
+  if (req.body.welcomePinned !== undefined) {
+    if (typeof req.body.welcomePinned !== 'boolean') return res.sendStatus(400);
+    const success = await db.transaction(async tx => {
+      if (req.body.welcomePinned) {
+        const [source] = await tx.select({ id: communityPosts.id }).from(communityPosts)
+          .where(and(eq(communityPosts.id,postId),eq(communityPosts.isHidden,false),postAudienceAllows())).for('update');
+        if (!source) return false;
+        await tx.insert(communityWelcomePin).values({slot:1,postId}).onDuplicateKeyUpdate({set:{postId}});
+      } else await tx.delete(communityWelcomePin).where(eq(communityWelcomePin.postId,postId));
+      await tx.insert(communityModActions).values({modId:session.user.id,targetType:'post',targetId:String(postId),action:req.body.welcomePinned ? 'pin' : 'unpin',reason:'Public feed welcome'});
+      return true;
+    });
+    return success ? res.json({ok:true}) : res.sendStatus(404);
+  }
   const updates: Record<string, unknown> = {};
   const actions: string[] = [];
 
@@ -31,7 +47,10 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
 
   if (!Object.keys(updates).length) return res.status(400).json({ error: 'No changes specified' });
 
-  await db.update(communityPosts).set(updates).where(eq(communityPosts.id, postId));
+  await db.transaction(async tx => {
+    await tx.update(communityPosts).set(updates).where(eq(communityPosts.id, postId));
+    if (isHidden) await tx.delete(communityWelcomePin).where(eq(communityWelcomePin.postId,postId));
+  });
 
   await db.insert(communityModActions).values({
     modId: session.user.id,

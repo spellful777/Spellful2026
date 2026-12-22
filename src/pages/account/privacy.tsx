@@ -23,7 +23,7 @@ interface PrivacySettings {
   hideOnlineStatus: boolean;
   shareLikesWithCoven: boolean;
   shareFollowing: boolean;
-  messagePermission: 'everyone' | 'coven' | 'nobody';
+  messagePermission: 'open' | 'requests' | 'mutuals' | 'coven' | 'nobody';
   birthdayVisibility: 'public' | 'coven' | 'private';
   shareBirthdayInFeed: boolean;
   guestbookEnabled: boolean;
@@ -37,7 +37,7 @@ interface PrivacySettings {
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 type VisLevel = 'public' | 'coven' | 'private';
-type MsgPerm = 'everyone' | 'coven' | 'nobody';
+type MsgPerm = 'open' | 'requests' | 'mutuals' | 'coven' | 'nobody';
 
 // ─── Shared style constants ───────────────────────────────────────────────────
 const iconBoxStyle: React.CSSProperties = { background: 'hsl(var(--primary)/0.15)' };
@@ -75,6 +75,7 @@ export default function PrivacySanctuaryPage() {
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [dirty, setDirty] = useState(false);
+  const [changes, setChanges] = useState<Partial<PrivacySettings>>({});
 
   const load = useCallback(() => {
     setLoading(true);
@@ -89,7 +90,10 @@ export default function PrivacySanctuaryPage() {
   useEffect(() => { if (!session && !loading) navigate('/login'); }, [session, loading, navigate]);
 
   function update<K extends keyof PrivacySettings>(key: K, value: PrivacySettings[K]) {
+    if (saveStatus === 'saving') return;
+    setSaveStatus('idle');
     setSettings((prev) => prev ? { ...prev, [key]: value } : prev);
+    setChanges(prev => ({ ...prev, [key]: value }));
     setDirty(true);
   }
 
@@ -101,9 +105,9 @@ export default function PrivacySanctuaryPage() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(settings),
+        body: JSON.stringify(changes),
       });
-      if (res.ok) { setSaveStatus('saved'); setDirty(false); setTimeout(() => setSaveStatus('idle'), 2500); }
+      if (res.ok && (await res.json()).ok === true) { setChanges({}); setSaveStatus('saved'); setDirty(false); setTimeout(() => setSaveStatus('idle'), 2500); }
       else setSaveStatus('error');
     } catch { setSaveStatus('error'); }
   }
@@ -288,20 +292,24 @@ export default function PrivacySanctuaryPage() {
                 <div className="flex gap-2 flex-wrap" role="group" aria-label="Message permission">
                   {(
                     [
-                      { value: 'everyone' as MsgPerm, label: pg.messageOptions.everyoneLabel },
+                      { value: 'open' as MsgPerm, label: 'Everyone' },
+                      { value: 'requests' as MsgPerm, label: 'Requests required' },
+                      { value: 'mutuals' as MsgPerm, label: 'Mutual followers' },
                       { value: 'coven' as MsgPerm, label: pg.messageOptions.covenLabel },
                       { value: 'nobody' as MsgPerm, label: pg.messageOptions.nobodyLabel },
                     ]
                   ).map((opt) => (
-                    <button key={opt.value} type="button" onClick={() => update('messagePermission', opt.value)}
+                    <button key={opt.value} type="button" aria-pressed={settings.messagePermission === opt.value} onClick={() => update('messagePermission', opt.value)}
                       className={`rounded-lg border px-4 py-2 text-sm font-medium transition-all ${settings.messagePermission === opt.value ? 'border-primary bg-primary/10 text-foreground' : 'border-border bg-muted text-muted-foreground hover:border-primary/40'}`}>
                       {opt.label}
                     </button>
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {settings.messagePermission === 'everyone' && pg.sections.messaging.everyoneDesc}
-                  {settings.messagePermission === 'coven' && pg.sections.messaging.covenDesc}
+                  {settings.messagePermission === 'open' && 'Anyone can send a message directly to your inbox.'}
+                  {settings.messagePermission === 'requests' && 'New contacts outside your Coven must request permission first.'}
+                  {settings.messagePermission === 'mutuals' && 'Only people who follow you and whom you follow back can message you.'}
+                  {settings.messagePermission === 'coven' && 'Only accepted Coven connections can message you.'}
                   {settings.messagePermission === 'nobody' && pg.sections.messaging.nobodyDesc}
                 </p>
               </CardContent>
@@ -381,10 +389,10 @@ export default function PrivacySanctuaryPage() {
               <CardContent>
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <p className="text-sm font-medium text-foreground">{pg.sections.notifications.lockScreenLabel}</p>
-                    <p className="text-xs text-muted-foreground">{pg.sections.notifications.lockScreenDesc}</p>
+                    <p className="text-sm font-medium text-foreground">Hide notification details on the lock screen</p>
+                    <p className="text-xs text-muted-foreground">Hide the notification type and conversation link. Alerts never include sender names or message text.</p>
                   </div>
-                  <Switch checked={settings.notifPreviewPrivate} onCheckedChange={(v) => update('notifPreviewPrivate', v)} aria-label="Hide message content on lock screen" />
+                  <Switch checked={settings.notifPreviewPrivate} onCheckedChange={(v) => update('notifPreviewPrivate', v)} aria-label="Hide notification type and conversation links on the lock screen" />
                 </div>
               </CardContent>
             </Card>
@@ -402,7 +410,7 @@ export default function PrivacySanctuaryPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <Link to="/account" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+                <Link to="/account#restricted-members" className="inline-flex min-h-11 items-center gap-2 text-sm text-primary hover:underline">
                   <span>{pg.sections.blocked.manageLink}</span>
                 </Link>
               </CardContent>
@@ -415,9 +423,9 @@ export default function PrivacySanctuaryPage() {
                   <Badge variant="outline" className="text-xs shrink-0 mt-0.5">{pg.sections.dataRights.badge}</Badge>
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     <span>You can </span>
-                    <Link to="/account" className="text-primary hover:underline">{pg.sections.dataRights.downloadLink}</Link>
+                    <Link to="/account#your-data" className="text-primary hover:underline">{pg.sections.dataRights.downloadLink}</Link>
                     <span> or </span>
-                    <Link to="/account" className="text-primary hover:underline">{pg.sections.dataRights.deletionLink}</Link>
+                    <Link to="/account/security?manage=deletion" className="text-primary hover:underline">{pg.sections.dataRights.deletionLink}</Link>
                     <span> at any time from Account Settings. Read our </span>
                     <Link to="/privacy" className="text-primary hover:underline">{pg.sections.dataRights.privacyLink}</Link>
                     <span> to learn exactly what we collect and how long we keep it.</span>

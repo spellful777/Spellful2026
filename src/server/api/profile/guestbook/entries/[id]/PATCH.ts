@@ -16,15 +16,16 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   const session = await getAuthSession(req);
   if (!session) return res.status(401).json({ error: 'Unauthorized' });
 
-  const id = parseInt(req.params.id, 10);
-  if (isNaN(id)) return res.status(400).json({ error: 'Invalid id' });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid id' });
 
   const { moderationState } = req.body as { moderationState: string };
   if (!VALID_STATES.has(moderationState)) return res.status(400).json({ error: 'Invalid moderationState' });
 
-  await db.update(profileGuestbookEntries)
+  const [result] = await db.update(profileGuestbookEntries)
     .set({ moderationState })
     .where(and(eq(profileGuestbookEntries.id, id), eq(profileGuestbookEntries.profileUserId, session.user.id)));
 
+  if (!result.affectedRows) return res.status(404).json({ error: 'Entry unavailable.' });
   res.json({ ok: true });
 }

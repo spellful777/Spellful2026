@@ -1,6 +1,6 @@
 /**
- * Auto-synced registry of publicly-crawlable routes. Consumed by the
- * /sitemap.xml handler in src/server/entry.ts.
+ * Auto-synced registry of static routes. The public sitemap selects the
+ * indexable subset in src/server/public-sitemap.ts.
  *
  * DO NOT add or remove paths by hand. Static paths are mirrored here from
  * src/routes.tsx automatically whenever that file is edited (any manual
@@ -28,6 +28,7 @@ export interface SeoRoute {
     | "never";
   priority?: number;
   lastmod?: string;
+  images?: string[];
 }
 
 export const seoRoutes: SeoRoute[] = [
@@ -40,6 +41,7 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/account/edit-profile", changefreq: "monthly", priority: 0.5 },
   { path: "/account/security", changefreq: "monthly", priority: 0.5 },
   { path: "/account/astrology", changefreq: "monthly", priority: 0.5 },
+  { path: "/account/sensory", changefreq: "monthly", priority: 0.5 },
   { path: "/account/accessibility", changefreq: "monthly", priority: 0.5 },
   { path: "/account/account-type", changefreq: "monthly", priority: 0.5 },
   { path: "/sanctuary", changefreq: "monthly", priority: 0.8 },
@@ -59,23 +61,25 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/creator-application", changefreq: "monthly", priority: 0.8 },
   { path: "/grimoire", changefreq: "monthly", priority: 0.8 },
   { path: "/explore", changefreq: "monthly", priority: 0.8 },
-  { path: "/tarot", changefreq: "monthly", priority: 0.9, lastmod: "2026-11-19" },
-  { path: "/moon-ritual", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },
+  { path: "/tarot", changefreq: "monthly", priority: 0.9, lastmod: "2026-12-01" },
+  { path: "/moon-ritual", changefreq: "monthly", priority: 0.8, lastmod: "2026-12-01" },
   { path: "/dashboard", changefreq: "monthly", priority: 0.8 },
   { path: "/timeline", changefreq: "monthly", priority: 0.8 },
   { path: "/calendar", changefreq: "weekly", priority: 0.7 },
+  { path: "/shadow-work", changefreq: "monthly", priority: 0.8 },
   { path: "/dream-journal", changefreq: "monthly", priority: 0.8 },
+  { path: "/folklore", changefreq: "weekly", priority: 0.8 },
   { path: "/resources", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },
   { path: "/moon-calendar", changefreq: "weekly", priority: 0.8, lastmod: "2026-11-19" },
-  { path: "/birth-chart", changefreq: "monthly", priority: 0.9, lastmod: "2026-11-19" },
+  { path: "/birth-chart", changefreq: "monthly", priority: 0.9, lastmod: "2026-12-01" },
   { path: "/about", changefreq: "monthly", priority: 0.7, lastmod: "2026-11-19" },
   { path: "/herbs", changefreq: "weekly", priority: 0.8, lastmod: "2026-11-19" },
-  { path: "/", changefreq: "daily", priority: 1.0, lastmod: "2026-11-19" },
+  { path: "/", changefreq: "weekly", priority: 1.0, lastmod: "2026-12-21" },
   { path: "/numerology", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },
   { path: "/runes", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },
   { path: "/compatibility", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-19" },
   { path: "/messages", changefreq: "monthly", priority: 0.8 },
-  { path: "/community", changefreq: "daily", priority: 0.8, lastmod: "2026-11-19" },
+  { path: "/community", changefreq: "daily", priority: 0.8, lastmod: "2026-12-01" },
   { path: "/community/new", changefreq: "monthly", priority: 0.5 },
   { path: "/community/bookmarks", changefreq: "monthly", priority: 0.5 },
   { path: "/community/notifications", changefreq: "monthly", priority: 0.5 },
@@ -104,6 +108,8 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/app-store-screenshots", changefreq: "monthly", priority: 0.8 },
   { path: "/app-launch-kit", changefreq: "monthly", priority: 0.8 },
   { path: "/horoscope", changefreq: "daily", priority: 0.9, lastmod: "2026-11-19" },
+  { path: "/witchtok", changefreq: "monthly", priority: 0.8, lastmod: "2026-12-01" },
+  { path: "/seo-guides", changefreq: "weekly", priority: 0.8, lastmod: "2026-12-21" },
   { path: "/learn", changefreq: "weekly", priority: 0.9, lastmod: "2026-11-19" },
   { path: "/seo-guides/how-to-read-your-birth-chart", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
   { path: "/seo-guides/sun-moon-rising-signs-explained", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
@@ -115,8 +121,8 @@ export const seoRoutes: SeoRoute[] = [
   { path: "/seo-guides/eight-moon-phases-meaning", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
   { path: "/seo-guides/new-moon-vs-full-moon-rituals", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
   { path: "/seo-guides/how-to-use-a-moon-calendar", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
-  { path: "/seo-guides/witchcraft-for-beginners", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
-  { path: "/seo-guides/how-to-create-a-grimoire", changefreq: "monthly", priority: 0.8, lastmod: "2026-11-20" },
+  { path: "/seo-guides/witchcraft-for-beginners", changefreq: "monthly", priority: 0.8, lastmod: "2026-12-01" },
+  { path: "/seo-guides/how-to-create-a-grimoire", changefreq: "monthly", priority: 0.8, lastmod: "2026-12-01" },
   { path: "/unsubscribe", changefreq: "monthly", priority: 0.8 },
   { path: "/email-preferences", changefreq: "monthly", priority: 0.8 },
 ];

@@ -1,13 +1,21 @@
+import { PeerSafety } from '@/components/PeerSafety';
+import type { PeerAction } from '@/lib/peer-safety';
+import { DEFAULT_AVATARS, findDefaultAvatar, profileAvatar } from '@/lib/default-avatars';
 import { uploadedMediaUrl } from '@/lib/native-api';
+import AvatarUpload from '@/components/AvatarUpload';
+import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
 import { SPARK_TOPICS as INTEREST_SUGGESTIONS } from '@/lib/spark-topics';
 import { parseProfileFeature, type ProfileFeature } from '@/lib/profile-feature';
 import { ACCENTS, COVER_PRESETS } from '@/lib/profile-look';
+import { profileAppearance } from '@/lib/profile-appearance';
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router';
+import { useLocation, useNavigate, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import ProfileLinkShareSheet from '@/components/ProfileLinkShareSheet';
-import { useSession } from '@/lib/auth/auth-client';
+import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
+import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
+import { PlusLink } from '@/components/PlusNote';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,7 +23,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  Camera, Check, X, Eye, Plus, Trash2, ChevronDown, ChevronUp,
+  Check, X, Eye, Plus, Trash2, ChevronDown, ChevronUp,
   Sparkles, Palette, BookOpen, Wand2, Settings2, ArrowLeft, ExternalLink,
   FileText, Clock, CheckCircle2, AlertTriangle, Share2,
 } from 'lucide-react';
@@ -26,28 +34,6 @@ import AvatarWithFrame, { FRAME_DEFS, type FrameKey } from '@/components/AvatarW
 // ─── Accent swatches ──────────────────────────────────────────────────────────
 
 
-// ─── Theme overrides (mirrors /u/[username].tsx) ─────────────────────────────
-const THEME_OVERRIDES: Record<string, React.CSSProperties> = {
-  celestial: { '--profile-accent': 'hsl(var(--accent))',            '--profile-bg': 'hsl(259 39% 10%)' } as React.CSSProperties,
-  forest:    { '--profile-accent': 'hsl(var(--secondary))',         '--profile-bg': 'hsl(120 20% 8%)' } as React.CSSProperties,
-  lunar:     { '--profile-accent': 'hsl(var(--muted-foreground))',  '--profile-bg': 'hsl(248 30% 8%)' } as React.CSSProperties,
-  gothic:    { '--profile-accent': 'hsl(0 0% 80%)',                 '--profile-bg': 'hsl(0 0% 5%)' } as React.CSSProperties,
-  cottage:   { '--profile-accent': 'hsl(var(--secondary))',         '--profile-bg': 'hsl(80 15% 8%)' } as React.CSSProperties,
-  crystal:   { '--profile-accent': 'hsl(var(--primary))',           '--profile-bg': 'hsl(270 30% 9%)' } as React.CSSProperties,
-};
-
-// ─── Default avatar presets ──────────────────────────────────────────────────
-const DEFAULT_AVATARS = [
-  { key: 'default-hat-black',   label: 'White Hat',  src: '/airo-assets/images/avatars/default-hat-black' },
-  { key: 'default-hat-blue',    label: 'Sapphire',  src: '/airo-assets/images/avatars/default-hat-blue' },
-  { key: 'default-hat-green',   label: 'Emerald',   src: '/airo-assets/images/avatars/default-hat-green' },
-  { key: 'default-hat-orange',  label: 'Amber',     src: '/airo-assets/images/avatars/default-hat-orange' },
-  { key: 'default-hat-purple',  label: 'Amethyst',  src: '/airo-assets/images/avatars/default-hat-purple' },
-  { key: 'default-hat-red',     label: 'Crimson',   src: '/airo-assets/images/avatars/default-hat-red' },
-  { key: 'default-hat-rainbow', label: 'Rainbow',   src: '/airo-assets/images/avatars/default-hat-rainbow' },
-  { key: 'default-hat-trans',   label: 'Trans',     src: '/airo-assets/images/avatars/default-hat-trans' },
-  { key: 'default-hat-lesbian', label: 'Lesbian',   src: '/airo-assets/images/avatars/default-hat-lesbian' },
-];
 
 // ─── Cover presets ────────────────────────────────────────────────────────────
 
@@ -93,6 +79,7 @@ const DEFAULT_SECTIONS = [
 type SectionConfig = { id: string; enabled: boolean; order: number };
 
 type FormState = {
+  messagePermission: string; invitePermission: string;
   name: string; bio: string; location: string; pronouns: string;
   witchPath: string; sunSign: string; moonSign: string; risingSign: string;
   profileVisibility: string; accentColor: string; avatarPreset: string; coverPreset: string;
@@ -129,6 +116,7 @@ type Playlist = {
 };
 
 type GuestbookEntry = {
+  authorId: string;
   id: number; text: string; moderationState: string; createdAt: string;
   authorUsername: string | null; authorImage: string | null;
 };
@@ -166,6 +154,7 @@ const PROFILE_LAYOUTS = [
 ];
 
 const DEFAULT_FORM_REAL: FormState = {
+  messagePermission: 'coven', invitePermission: 'everyone',
   name: '', bio: '', location: '', pronouns: '', witchPath: '',
   sunSign: '', moonSign: '', risingSign: '', profileVisibility: 'public',
   accentColor: 'gold', coverPreset: 'spellful-default', coverImage: null,
@@ -181,15 +170,13 @@ const DEFAULT_FORM_REAL: FormState = {
   socialLinksVisibility: 'public',
 };
 
-function accentCss(key: string): string {
-  return ACCENTS.find(a => a.key === key)?.color ?? 'hsl(var(--primary))';
-}
 
 // ─── Small collapsible section wrapper ───────────────────────────────────────
 function Collapsible({ title, children, defaultOpen = false }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
   return (
-    <div className="rounded-xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
+    <div className="studio-section rounded-xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
       <button
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
@@ -240,25 +227,32 @@ const TABS: { id: StudioTab; label: string; icon: React.ElementType }[] = [
   { id: 'more',  label: 'More',  icon: Settings2 },
 ];
 
-export default function ProfileStudioPage() {
+export default function ProfileStudioPage({ editingIdentity = false }: { editingIdentity?: boolean } = {}) {
+  const location = useLocation();
   const navigate = useNavigate();
-  const { session, isPending } = useSession();
+  const { session, isPending, sessionCheckFailed, refetch } = useSession();
+  const memberSlug = (session?.user as SessionUser | undefined)?.username || (session?.user.id && '~' + session.user.id);
   const ent = useEntitlement();
   const isPlus = ent.data?.isPlus ?? false;
 
   const [form, setForm] = useState<FormState>(DEFAULT_FORM_REAL);
   const [original, setOriginal] = useState<FormState>(DEFAULT_FORM_REAL);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [username, setUsername] = useState('');
   const [saving, setSaving] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [featureSparkInput, setFeatureSparkInput] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
+  useEffect(() => () => {
+    if (coverPreview?.startsWith('blob:')) URL.revokeObjectURL(coverPreview);
+  }, [coverPreview]);
   const [previewFrame, setPreviewFrame] = useState<FrameKey | null>(null);
   const [offerUpgrade, setOfferUpgrade] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<StudioTab>('look');
+  const [activeTab, setActiveTab] = useState<StudioTab>(location.hash === '#profile-picture' ? 'look' : editingIdentity ? 'about' : 'look');
   const [previewMode, setPreviewMode] = useState<'me' | 'public' | 'coven'>('me');
   const [tagInput, setTagInput] = useState('');
 
@@ -284,8 +278,6 @@ export default function ProfileStudioPage() {
   const [addingItem, setAddingItem] = useState(false);
 
   // Privacy permissions
-  const [messagePermission, setMessagePermission] = useState('everyone');
-  const [invitePermission, setInvitePermission] = useState('everyone');
 
   // Creator application status
   const [appStatus, setAppStatus] = useState<AppStatus | null>(null);
@@ -308,6 +300,9 @@ export default function ProfileStudioPage() {
   const [guestbookApproval, setGuestbookApproval] = useState(true);
   const [guestbookEntries, setGuestbookEntries] = useState<GuestbookEntry[]>([]);
   const [guestbookLoading, setGuestbookLoading] = useState(false);
+  const [guestbookBusy, setGuestbookBusy] = useState(false);
+  const [guestbookError, setGuestbookError] = useState('');
+  const [guestbookReload, setGuestbookReload] = useState(0);
 
   // Milestones
   const [milestones, setMilestones] = useState<Milestone[]>([]);
@@ -320,9 +315,7 @@ export default function ProfileStudioPage() {
   const [previewStats, setPreviewStats] = useState({ covenCount: 0, followerCount: 0 });
 
 
-  const coverRef = useRef<HTMLInputElement>(null);
-  const [coverUploading, setCoverUploading] = useState(false);
-  const avatarRef = useRef<HTMLInputElement>(null);
+  const focusedPhotoLocation = useRef<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
 
@@ -330,8 +323,26 @@ export default function ProfileStudioPage() {
 
   // ── Auth redirect ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!isPending && !session) navigate('/login?redirect=/account/profile');
-  }, [session, isPending, navigate]);
+    if (!isPending && !session && !sessionCheckFailed) navigate('/login?redirect=' + encodeURIComponent(location.pathname + location.search + location.hash), { replace: true });
+  }, [session, isPending, sessionCheckFailed, location.pathname, location.search, location.hash, navigate]);
+
+  useEffect(() => {
+    if (location.hash === '#profile-picture') setActiveTab('look');
+    else focusedPhotoLocation.current = null;
+  }, [location.key, location.hash]);
+
+  useEffect(() => {
+    if (location.hash !== '#profile-picture' || loading || isPending || ent.isLoading || activeTab !== 'look'
+      || focusedPhotoLocation.current === location.key) return;
+    const frame = requestAnimationFrame(() => {
+      const section = document.getElementById('profile-picture');
+      if (!section) return;
+      section.scrollIntoView({ block: 'start', behavior: 'auto' });
+      (section.querySelector<HTMLButtonElement>('[data-avatar-upload]') ?? section).focus({ preventScroll: true });
+      focusedPhotoLocation.current = location.key;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [location.key, location.hash, loading, isPending, ent.isLoading, activeTab]);
 
   // ── Load identity ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -375,26 +386,33 @@ export default function ProfileStudioPage() {
   // ── Load guestbook ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!session?.user?.id) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function read(path: string) {
+      const response = await fetch('/api/profile/guestbook/' + path, {credentials:'include', signal, cache:'no-store'});
+      if (!response.ok) throw Error();
+      return response.json();
+    }
+    function safetyChanged(event: Event) {
+      const { action, userId } = (event as CustomEvent<PeerAction>).detail;
+      if (action === 'hide' || action === 'block') setGuestbookEntries(old => old.filter(row => row.authorId !== userId));
+      setGuestbookReload(v => v + 1);
+    }
+    window.addEventListener('spellful:peer-safety', safetyChanged);
     setGuestbookLoading(true);
-    Promise.all([
-      fetch('/api/profile/guestbook/settings', { credentials: 'include' }).then(r => r.json()),
-      fetch('/api/profile/guestbook/entries', { credentials: 'include' }).then(r => r.json()),
-    ])
-      .then(([sd, ed]: [
-        { settings?: { enabled: number; allowedSubmitters: string; visibility: string; requireApproval: number } },
-        { entries?: GuestbookEntry[] }
-      ]) => {
-        if (sd.settings) {
-          setGuestbookEnabled(!!sd.settings.enabled);
-          setGuestbookSubmitters(sd.settings.allowedSubmitters ?? 'coven');
-          setGuestbookVis(sd.settings.visibility ?? 'coven');
-          setGuestbookApproval(!!sd.settings.requireApproval);
-        }
-        if (ed.entries) setGuestbookEntries(ed.entries);
-      })
-      .catch(() => {})
-      .finally(() => setGuestbookLoading(false));
-  }, [session?.user?.id]);
+    setGuestbookEntries([]); setGuestbookError('');
+    Promise.all([read('settings'), read('entries')]).then(([sd, ed]) => {
+      if (signal.aborted) return;
+      if (!sd.settings || !Array.isArray(ed.entries)) throw Error();
+      setGuestbookEnabled(!!sd.settings.enabled);
+      setGuestbookSubmitters(sd.settings.allowedSubmitters === 'members' ? 'everyone' : sd.settings.allowedSubmitters ?? 'coven');
+      setGuestbookVis(sd.settings.visibility ?? 'coven');
+      setGuestbookApproval(!!sd.settings.requireApproval);
+      setGuestbookEntries(ed.entries);
+    }).catch(() => { if (!signal.aborted) setGuestbookError('Could not load your guestbook.'); })
+      .finally(() => { if (!signal.aborted) setGuestbookLoading(false); });
+    return () => { controller.abort(); window.removeEventListener('spellful:peer-safety', safetyChanged); };
+  }, [session?.user?.id, guestbookReload]);
 
   // ── Load milestones ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -407,10 +425,16 @@ export default function ProfileStudioPage() {
 
   // ── Load profile ───────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!(session?.user as SessionUser | undefined)?.username) return;
-    fetch(`/api/profile/${(session!.user as SessionUser).username}`, { credentials: 'include' })
-      .then(r => r.json())
+    if (!memberSlug) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadFailed(false);
+    fetch('/api/profile/' + encodeURIComponent(memberSlug), { credentials: 'include', signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then((data: { profile?: Record<string, unknown>; covenCount?: number; followerCount?: number }) => {
+        if (controller.signal.aborted) return;
+        if (!data.profile) throw new Error();
+        setUsername(String(data.profile.username ?? ''));
         if (data.covenCount !== undefined || data.followerCount !== undefined) {
           setPreviewStats({ covenCount: data.covenCount ?? 0, followerCount: data.followerCount ?? 0 });
         }
@@ -423,6 +447,8 @@ export default function ProfileStudioPage() {
           });
           const loaded: FormState = {
             name: String(p.name ?? ''),
+            messagePermission: String(p.messagePermission ?? 'coven'),
+            invitePermission: String(p.invitePermission ?? 'everyone'),
             bio: String(p.bio ?? ''),
             location: String(p.location ?? ''),
             pronouns: String(p.pronouns ?? ''),
@@ -444,7 +470,7 @@ export default function ProfileStudioPage() {
               tumblr: String((p.socialLinks as Record<string, string>)?.tumblr ?? ''),
               website: String((p.socialLinks as Record<string, string>)?.website ?? ''),
             },
-            avatarPreset: String(p.avatarPreset ?? ''),
+            avatarPreset: findDefaultAvatar(profileAvatar(p.image as string | null, p.avatarPreset as string | null))?.key ?? '',
             profileTheme: String(p.profileTheme ?? ''),
             avatarFrame: String(p.avatarFrame ?? ''),
             practiceLabels: Array.isArray(p.practiceLabels) ? (p.practiceLabels as string[]) : [],
@@ -460,17 +486,14 @@ export default function ProfileStudioPage() {
           setForm(loaded);
           setOriginal(loaded);
           // Seed avatar preview from the saved custom image (user.image in DB)
-          if (session?.user?.image && !session.user.image.startsWith('/airo-assets/images/avatars/')) {
-            setAvatarPreview(session.user.image);
-          }
-          setMessagePermission(String(p.messagePermission ?? 'everyone'));
-          setInvitePermission(String(p.invitePermission ?? 'everyone'));
+          setAvatarPreview(typeof p.image === 'string' ? p.image : null);
           setHideOnlineStatus(!!p.hideOnlineStatus);
         }
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [(session?.user as SessionUser | undefined)?.username]);
+      .catch(() => { if (!controller.signal.aborted) setLoadFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [memberSlug, loadAttempt]);
 
   // ── Privacy helpers ────────────────────────────────────────────────────────
   async function saveHideOnlineStatus(val: boolean) {
@@ -531,28 +554,37 @@ export default function ProfileStudioPage() {
   }
 
   // ── Guestbook helpers ──────────────────────────────────────────────────────
-  async function saveGuestbookSettings(updates: { enabled?: boolean; allowedSubmitters?: string; visibility?: string; requireApproval?: boolean }) {
-    await fetch('/api/profile/guestbook/settings', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({
-        ...(updates.enabled !== undefined ? { enabled: updates.enabled ? 1 : 0 } : {}),
-        ...(updates.allowedSubmitters !== undefined ? { allowedSubmitters: updates.allowedSubmitters } : {}),
-        ...(updates.visibility !== undefined ? { visibility: updates.visibility } : {}),
-        ...(updates.requireApproval !== undefined ? { requireApproval: updates.requireApproval ? 1 : 0 } : {}),
-      }),
-    });
+  async function updateGuestbook(path: string, method: string, body?: object) {
+    if (guestbookBusy) return false;
+    setGuestbookBusy(true); setGuestbookError('');
+    try {
+      const response = await fetch('/api/profile/guestbook/' + path, {
+        method, headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: body && JSON.stringify(body),
+      });
+      if (!response.ok || !(await response.json()).ok) throw Error();
+      return true;
+    } catch {
+      setGuestbookError('The change was not confirmed. Please retry.');
+      return false;
+    } finally { setGuestbookBusy(false); }
+  }
+
+  async function saveGuestbookSettings(updates: { enabled?: number; allowedSubmitters?: string; visibility?: string; requireApproval?: number }) {
+    if (!await updateGuestbook('settings', 'PUT', updates)) return;
+    if (updates.enabled !== undefined) setGuestbookEnabled(!!updates.enabled);
+    if (updates.allowedSubmitters) setGuestbookSubmitters(updates.allowedSubmitters);
+    if (updates.visibility) setGuestbookVis(updates.visibility);
+    if (updates.requireApproval !== undefined) setGuestbookApproval(!!updates.requireApproval);
   }
 
   async function moderateEntry(id: number, state: string) {
-    await fetch(`/api/profile/guestbook/entries/${id}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
-      body: JSON.stringify({ moderationState: state }),
-    });
+    if (!await updateGuestbook('entries/' + id, 'PATCH', {moderationState: state})) return;
     setGuestbookEntries(prev => prev.map(e => e.id === id ? { ...e, moderationState: state } : e));
   }
 
   async function deleteEntry(id: number) {
-    await fetch(`/api/profile/guestbook/entries/${id}`, { method: 'DELETE', credentials: 'include' });
+    if (!await updateGuestbook('entries/' + id, 'DELETE')) return;
     setGuestbookEntries(prev => prev.filter(e => e.id !== id));
   }
 
@@ -664,93 +696,70 @@ export default function ProfileStudioPage() {
     return null;
   }
 
-  // ── Upload helpers ─────────────────────────────────────────────────────────
-
-  async function uploadCover(file: File) {
-    setCoverUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('cover', file);
-      const r = await fetch('/api/profile/cover', { method: 'POST', body: fd, credentials: 'include' });
-      const data = await r.json() as { url?: string; error?: string };
-      if (data.url) { set('coverImage', data.url); set('coverPreset', ''); }
-      else setError(data.error ?? 'Upload failed');
-    } catch { setError('Upload failed'); }
-    finally { setCoverUploading(false); }
-  }
-
-  async function uploadAvatar(file: File) {
-    setAvatarUploading(true);
-    try {
-      const fd = new FormData();
-      fd.append('avatar', file);
-      const r = await fetch('/api/account/avatar', { method: 'POST', body: fd, credentials: 'include' });
-      const data = await r.json() as { url?: string; error?: string; code?: string };
-      if (r.ok && data.url) {
-        setAvatarPreview(data.url);
-        // Clear preset so the custom upload is used on save
-        set('avatarPreset', '');
-      } else if (data.code === 'PLUS_REQUIRED') {
-        setError('Custom avatar upload requires Spellful Plus.');
-      } else {
-        setError(data.error ?? 'Avatar upload failed');
-      }
-    } catch {
-      setError('Avatar upload failed. Please try again.');
-    } finally {
-      setAvatarUploading(false);
-    }
+  function handleAvatarUploaded(url: string) {
+    setAvatarPreview(url);
+    setOriginal(current => ({ ...current, avatarPreset: '' }));
+    set('avatarPreset', '');
+    if (session?.user.id) notifyAvatarChanged({ userId: session.user.id, image: url });
+    void refetch();
   }
 
   // ── Save ───────────────────────────────────────────────────────────────────
   async function handleSave() {
+    if (saving || avatarUploading) return;
     if ((previewFrame || coverPreview) && !isPlus) { setOfferUpgrade(true); return; }
-    setSaving(true); setError('');
+    setSaving(true); setSaved(false); setError('');
     try {
       const r = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          name: form.name, bio: form.bio, location: form.location, pronouns: form.pronouns,
-          witchPath: form.witchPath, sunSign: form.sunSign, moonSign: form.moonSign, risingSign: form.risingSign,
-          profileVisibility: form.profileVisibility, profileLayout: form.profileLayout,
-          accentColor: form.accentColor, avatarPreset: form.avatarPreset, coverPreset: form.coverPreset, coverImage: form.coverImage,
-          interestTags: form.interestTags, socialLinks: form.socialLinks,
-          profileTheme: form.profileTheme, avatarFrame: form.avatarFrame,
-          practiceLabels: form.practiceLabels, profileStatus: form.profileStatus,
-          profileSections: form.profileSections,
-          featuredAbout: form.featuredAbout,
-          messagePermission,
-          invitePermission,
-          bioVisibility: form.bioVisibility,
-          locationVisibility: form.locationVisibility,
-          zodiacVisibility: form.zodiacVisibility,
-          socialLinksVisibility: form.socialLinksVisibility,
-        }),
+        body: JSON.stringify(Object.fromEntries(
+          (Object.keys(form) as (keyof FormState)[])
+            .filter(key => JSON.stringify(form[key]) !== JSON.stringify(original[key]))
+            .map(key => [key, form[key]])
+        )),
       });
       const data = await r.json() as { ok?: boolean; error?: string };
-      if (data.ok) { setSaved(true); setOriginal(form); }
-      else setError(data.error ?? 'Save failed');
-    } catch { setError('Save failed'); }
+      if (r.ok && data.ok) {
+        const presetChanged = form.avatarPreset !== original.avatarPreset;
+        const frameChanged = form.avatarFrame !== original.avatarFrame;
+        if ((presetChanged || frameChanged) && session?.user.id) {
+          const image = findDefaultAvatar(form.avatarPreset)?.src ?? avatarPreview;
+          notifyAvatarChanged({ userId: session.user.id,
+            ...(presetChanged ? { image, avatarPreset: form.avatarPreset } : {}),
+            ...(frameChanged ? { avatarFrame: form.avatarFrame } : {}),
+          });
+        }
+        if (presetChanged) void refetch();
+        setSaved(true);
+        setOriginal(form);
+        if (location.state?.firstWeekProfile === true) {
+          const progress = await fetch('/api/dashboard/preferences', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+            body: JSON.stringify({ profileSaved: true }),
+          }).catch(() => null);
+          if (!progress?.ok) setError('Your profile was saved. First-week progress could not be updated.');
+        }
+      }
+      else setError(data.error ?? 'Couldn’t save your profile changes. Please try again.');
+    } catch { setError('Couldn’t save your profile changes. Please try again.'); }
     finally { setSaving(false); }
   }
 
   // ── Derived ────────────────────────────────────────────────────────────────
-  const accent = accentCss(form.accentColor);
+  const appearance = profileAppearance(form.profileTheme, form.accentColor, form.profileLayout);
+  const accent = appearance.accent;
   const visibleCover = coverPreview || form.coverImage;
   const coverBg = visibleCover
     ? { backgroundImage: `url(${uploadedMediaUrl(visibleCover)})`, backgroundSize: 'cover', backgroundPosition: 'center' }
     : { backgroundImage: `url(${COVER_PRESETS.find(p => p.key === form.coverPreset)?.image ?? COVER_PRESETS[0].image})`, backgroundSize: 'cover', backgroundPosition: 'center' };
   const previewAllowed = previewMode === 'me' || form.profileVisibility === 'public' ||
     (previewMode === 'coven' && form.profileVisibility === 'coven');
-  const previewUsername = (session?.user as SessionUser | undefined)?.username ?? '';
+  const previewUsername = username;
+  const profilePath = '/u/' + encodeURIComponent(username || memberSlug || '');
   const displayName = form.name || session?.user?.name || 'Your Name';
-  const initials = displayName.slice(0, 2).toUpperCase();
-  const presetSrc = form.avatarPreset ? DEFAULT_AVATARS.find(a => a.key === form.avatarPreset)?.src ?? null : null;
-  // Preset selection is an explicit studio action — show it immediately in the preview
-  // even when the user already has a session profile photo.
-  const avatarSrc = avatarPreview ?? presetSrc ?? session?.user?.image ?? null;
+  const avatarSrc = findDefaultAvatar(form.avatarPreset)?.src ?? profileAvatar(avatarPreview ?? session?.user?.image);
 
   // Visibility helper — respects the preview mode toggle
   function canSee(fieldVisibility: string): boolean {
@@ -760,15 +769,12 @@ export default function ProfileStudioPage() {
     return fieldVisibility === 'public';
   }
 
-  // ── Completion score (5 signals) ───────────────────────────────────────────
-  const completionScore = [
-    !!avatarSrc,
-    !!form.name,
-    !!form.profileTheme || !!form.accentColor,
-    !!form.bio,
-    form.interestTags.length > 0,
-  ].filter(Boolean).length;
-
+  if (sessionCheckFailed) return <SessionCheckRetry />;
+  if (loadFailed) return <main className="mx-auto max-w-lg space-y-3 p-6">
+    <h1 className="font-serif text-xl">Profile Studio</h1>
+    <p role="alert">Couldn’t load your profile.</p>
+    <Button onClick={() => setLoadAttempt(attempt => attempt + 1)}>Try again</Button>
+  </main>;
   if (isPending || loading) return (
     <main className="min-h-screen flex items-center justify-center">
       <div className="w-10 h-10 rounded-full border-2 border-primary border-t-transparent animate-spin" />
@@ -784,19 +790,18 @@ export default function ProfileStudioPage() {
       </Helmet>
 
       <main className="studio-profile min-h-screen py-3 px-3">
-        <div className="max-w-2xl mx-auto space-y-4">
+        <div className="studio-shell">
 
           {/* ── Top bar ── */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="studio-topbar">
             <button
-              onClick={() => navigate('/account')}
+              aria-label="Back to your profile" onClick={() => navigate(profilePath)}
               className="flex items-center gap-1.5 text-sm transition-colors"
               style={{ color: 'hsl(var(--muted-foreground))' }}
             >
               <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">My Account</span>
             </button>
-            <h1 className="text-lg font-serif font-bold flex-1 text-center sm:text-left" style={{ color: 'hsl(var(--foreground))' }}>
+            <h1 className="text-lg font-serif font-bold flex-1 text-left" style={{ color: 'hsl(var(--foreground))' }}>
               Profile Studio
             </h1>
             {/* Preview mode toggle */}
@@ -818,31 +823,25 @@ export default function ProfileStudioPage() {
                 </button>
               ))}
             </div>
-            <Link
-              to={`/u/${encodeURIComponent(previewUsername)}${previewMode === "me" ? "" : "?preview=" + previewMode}`}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              style={{ borderColor: 'hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}
-              title="View live profile"
-              aria-label="View live public profile"
-            >
-              <Eye className="w-3.5 h-3.5" />
-            </Link>
           </div>
 
-          <div className="studio-preview">
+          <div className="studio-preview" data-theme={appearance.theme} data-layout={appearance.layout} style={appearance.style}>
             {previewAllowed ? <>
-              <div className="studio-preview-cover" style={{ ...coverBg, height: form.profileLayout === 'compact' ? 40 : form.profileLayout === 'immersive' ? 64 : 52 }} />
+              <div className="studio-preview-cover" style={coverBg} />
               <div className="studio-preview-identity">
                 <AvatarWithFrame src={avatarSrc ?? undefined} frameKey={previewFrame ?? form.avatarFrame as FrameKey}
-                  size={52} isPlus={isPlus || !!previewFrame || !!form.avatarFrame} alt={displayName} />
+                  size={appearance.layout === 'compact' ? 44 : appearance.layout === 'immersive' ? 68 : 52} isPlus={isPlus || !!previewFrame || !!form.avatarFrame} alt={displayName} />
                 <div><strong>{displayName}</strong> <span>{previewUsername && '@' + previewUsername}</span>
                   {canSee(form.bioVisibility) && form.bio && <p>{form.bio}</p>}
                 </div>
-                <Eye className="size-4 shrink-0" aria-label="Live preview" />
+                <Link className="studio-preview-link" to={profilePath + (previewMode === 'me' ? '' : '?preview=' + previewMode)}>
+                  <span><Eye size={14} /> Live Preview</span>
+                  {previewMode !== 'me' && <small>{previewMode}</small>}
+                </Link>
               </div>
               <details className="studio-preview-fields"><summary>Preview profile details</summary>
                             {/* Profile info */}
-            <div className="pt-9 pb-3 px-4" style={{ background: (THEME_OVERRIDES[form.profileTheme] as Record<string, string> | undefined)?.['--profile-bg'] ?? 'hsl(var(--card))' }}>
+            <div className="studio-preview-detail-grid">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-serif font-semibold text-sm" style={{ color: 'hsl(var(--foreground))' }}>{displayName}</p>
@@ -960,35 +959,20 @@ export default function ProfileStudioPage() {
           {(previewFrame || coverPreview) && !isPlus && <div className="flex items-center justify-between gap-2 rounded-lg border border-border p-2 text-xs">
             <span>Plus look preview</span><button type="button" className="text-primary" onClick={() => { setPreviewFrame(null); setCoverPreview(null); setOfferUpgrade(false); }}>Clear preview</button>
           </div>}
-          {offerUpgrade && <div role="status" className="rounded-lg border border-border p-3 text-sm">
-            Applying this look requires Spellful Plus. <Link className="text-primary underline" to="/plus">Explore Plus</Link>
+          {offerUpgrade && ent.canExplorePlus && <div role="status" className="rounded-lg border border-border p-3 text-sm">
+            You can save this look with <PlusLink />.
           </div>}
 
-          {/* ── Completion bar (only if < 5/5) ── */}
-          {completionScore < 5 && (
-            <div className="rounded-xl px-4 py-3 flex items-center gap-3" style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
-              <Sparkles className="w-4 h-4 flex-shrink-0" style={{ color: accent }} />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-medium" style={{ color: 'hsl(var(--foreground))' }}>Profile completion</span>
-                  <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{completionScore}/5</span>
-                </div>
-                <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'hsl(var(--border))' }}>
-                  <div className="h-full rounded-full transition-all duration-500" style={{ width: `${(completionScore / 5) * 100}%`, background: accent }} />
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* ── Tab nav ── */}
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl" style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
+          <div className="studio-tabs" aria-label="Studio sections" style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
+                aria-pressed={activeTab === id}
                 onClick={() => setActiveTab(id)}
                 className="flex flex-col items-center gap-1 py-2.5 rounded-lg text-xs font-medium transition-all"
                 style={activeTab === id
-                  ? { background: 'hsl(var(--card))', color: accent, boxShadow: '0 1px 3px hsl(var(--background) / 0.5)' }
+                  ? { background: '#342044', color: '#edcaff' }
                   : { color: 'hsl(var(--muted-foreground))' }
                 }
               >
@@ -1006,7 +990,7 @@ export default function ProfileStudioPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.18 }}
-              className="space-y-3"
+              className="studio-sections"
             >
 
               {/* ════════════════════════════════════════════════════════════
@@ -1014,93 +998,17 @@ export default function ProfileStudioPage() {
               ════════════════════════════════════════════════════════════ */}
               {activeTab === 'look' && (
                 <>
-                  {/* Avatar */}
-                  <Collapsible title="Avatar" defaultOpen>
-                    <div className="space-y-3">
-                      {/* Current avatar preview + upload button */}
-                      <div className="flex items-center gap-4">
-                        <div className="relative flex-shrink-0">
-                          <div className="w-16 h-16 rounded-full overflow-hidden flex items-center justify-center" style={{ background: 'hsl(var(--muted))', boxShadow: `0 0 0 2px ${accent}` }}>
-                            {avatarSrc
-                              ? <img src={uploadedMediaUrl(avatarSrc)} alt={displayName} className="w-full h-full object-cover" />
-                              : <span className="text-xl font-serif" style={{ color: accent }}>{initials}</span>
-                            }
-                          </div>
-                          {ent.data.isPlus && (
-                            <>
-                              <button
-                                onClick={() => { if (!avatarUploading) avatarRef.current?.click(); }}
-                                disabled={avatarUploading}
-                                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full flex items-center justify-center transition-opacity disabled:opacity-60"
-                                style={{ background: accent, color: 'hsl(var(--primary-foreground))' }}
-                                aria-label={avatarUploading ? 'Uploading…' : 'Upload custom photo'}
-                              >
-                                {avatarUploading
-                                  ? <span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
-                                  : <Camera className="w-3 h-3" />}
-                              </button>
-                              <input ref={avatarRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="hidden"
-                                onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAvatar(f); }} />
-                            </>
-                          )}
-                        </div>
-                        <div className="text-xs space-y-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                          {ent.data.isPlus ? (
-                            <>
-                              <p className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>Custom photo</p>
-                              <p>Upload your own · JPG, PNG, WebP, HEIC · max 5 MB</p>
-                            </>
-                          ) : (
-                            <>
-                              <p className="font-medium" style={{ color: 'hsl(var(--foreground))' }}>Custom photo</p>
-                              <Link to="/plus" className="inline-flex items-center gap-1 font-semibold" style={{ color: 'hsl(var(--primary))' }}>
-                                <Sparkles className="w-3 h-3" />
-                                Unlock with Spellful Plus
-                              </Link>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Default avatar preset grid — available to all members */}
-                      <div>
-                        <p className="text-xs mb-2" style={{ color: 'hsl(var(--muted-foreground))' }}>Choose a preset avatar</p>
-                        <div className="grid grid-cols-5 gap-2">
-                          {DEFAULT_AVATARS.map(av => (
-                            <button
-                              key={av.key}
-                              onClick={() => { set('avatarPreset', form.avatarPreset === av.key ? '' : av.key); }}
-                              className="relative rounded-full overflow-hidden transition-all"
-                              style={{
-                                width: '48px', height: '48px',
-                                outline: form.avatarPreset === av.key ? `3px solid ${accent}` : '3px solid transparent',
-                                outlineOffset: '2px',
-                              }}
-                              aria-label={av.label}
-                              title={av.label}
-                            >
-                              <img src={av.src} alt={av.label} className="w-full h-full object-cover" />
-                              {form.avatarPreset === av.key && (
-                                <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/40">
-                                  <Check className="w-4 h-4 text-white drop-shadow" />
-                                </div>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </Collapsible>
-
                   {/* Cover */}
                   <Collapsible title="Cover" defaultOpen>
+                    <p className="text-sm text-muted-foreground">Choose a profile cover.</p>
                     <div className="grid grid-cols-3 gap-2">
                       {COVER_PRESETS.map(p => (
                         <button
                           key={p.key}
-                          onClick={() => { setCoverPreview(null); setOfferUpgrade(false); set('coverPreset', p.key); set('coverImage', null); }}
+                          onClick={() => { if (!isPlus && p.key !== 'spellful-default') { setCoverPreview(p.image); setOfferUpgrade(true); return; } setCoverPreview(null); setOfferUpgrade(false); set('coverPreset', p.key); set('coverImage', null); }}
                           className="relative rounded-lg overflow-hidden transition-all"
                           style={{ height: '44px', backgroundImage: `url(${p.image})`, backgroundSize: 'cover', backgroundPosition: 'center', outline: form.coverPreset === p.key && !form.coverImage ? `2px solid ${accent}` : '2px solid transparent', outlineOffset: '2px' }}
+                          aria-pressed={form.coverPreset === p.key && !form.coverImage}
                           aria-label={p.label}
                           title={p.label}
                         >
@@ -1109,109 +1017,13 @@ export default function ProfileStudioPage() {
                               <Check className="w-3.5 h-3.5 text-white drop-shadow" />
                             </div>
                           )}
-                          <span className="absolute bottom-1 left-0 right-0 text-center text-white/80 text-[10px]">{p.label}</span>
+                          <span className="absolute bottom-1 left-0 right-0 text-center bg-black/50 text-white text-xs">{p.label}</span>
                         </button>
                       ))}
                     </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      {ent.data.isPlus ? (
-                        <>
-                          <Button variant="outline" size="sm" onClick={() => coverRef.current?.click()} disabled={coverUploading} className="gap-1.5 text-xs">
-                            <Camera className="w-3.5 h-3.5" />
-                            {coverUploading ? 'Uploading…' : 'Upload photo'}
-                          </Button>
-                          {form.coverImage && (
-                            <Button variant="ghost" size="sm" onClick={() => { set('coverImage', null); set('coverPreset', 'midnight'); }} className="gap-1.5 text-xs text-destructive">
-                              <X className="w-3.5 h-3.5" /> Remove
-                            </Button>
-                          )}
-                          <input ref={coverRef} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" className="hidden"
-                            onChange={e => { const f = e.target.files?.[0]; if (f) void uploadCover(f); }} />
-                        </>
-                      ) : (
-                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-primary">
-                          <span className="studio-plus-badge">Plus</span> Preview a custom cover
-                          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
-                            onChange={event => {
-                              const file = event.currentTarget.files?.[0];
-                              if (file) { setCoverPreview(URL.createObjectURL(file)); setOfferUpgrade(false); }
-                              event.currentTarget.value = '';
-                            }} />
-                        </label>
-                      )}
-                    </div>
+                    <p className="text-xs text-muted-foreground">The default banner is free. Additional Spellful banners are included with Plus. Custom banner uploads are not available.</p>
                   </Collapsible>
 
-                  {/* Plus upgrade nudge — shown only to free users */}
-                  {!ent.data.isPlus && (
-                    <Link
-                      to="/plus"
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors"
-                      style={{
-                        background: 'hsl(var(--primary) / 0.07)',
-                        border: '1px solid hsl(var(--primary) / 0.25)',
-                      }}
-                    >
-                      <div
-                        className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'hsl(var(--primary) / 0.15)' }}
-                      >
-                        <Sparkles className="w-3.5 h-3.5" style={{ color: 'hsl(var(--primary))' }} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium" style={{ color: 'hsl(var(--primary))' }}>
-                          Unlock more with Spellful Plus
-                        </p>
-                        <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                          More themes, frames &amp; personalization
-                        </p>
-                      </div>
-                      <svg className="w-3.5 h-3.5 flex-shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                    </Link>
-                  )}
-
-                  {/* Theme */}
-                  <Collapsible title="Theme">
-                    <div className="grid grid-cols-1 gap-2">
-                      {PROFILE_THEMES.map(t => (
-                        <button
-                          key={t.key}
-                          onClick={() => set('profileTheme', t.key)}
-                          className="flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all"
-                          style={{
-                            background: form.profileTheme === t.key ? `${accent}15` : 'hsl(var(--muted))',
-                            border: `1px solid ${form.profileTheme === t.key ? accent : 'hsl(var(--border))'}`,
-                          }}
-                        >
-                          <div>
-                            <p className="text-sm font-medium" style={{ color: 'hsl(var(--foreground))' }}>{t.label}</p>
-                            <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{t.desc}</p>
-                          </div>
-                          {form.profileTheme === t.key && <Check className="w-4 h-4 flex-shrink-0" style={{ color: accent }} />}
-                        </button>
-                      ))}
-                    </div>
-                  </Collapsible>
-
-                  {/* Accent color */}
-                  <Collapsible title="Accent Color">
-                    <div className="flex flex-wrap gap-2">
-                      {ACCENTS.map(a => (
-                        <button
-                          key={a.key}
-                          onClick={() => set('accentColor', a.key)}
-                          className="w-9 h-9 rounded-full transition-all flex items-center justify-center"
-                          style={{ background: a.color, outline: form.accentColor === a.key ? `3px solid ${a.color}` : '3px solid transparent', outlineOffset: '2px' }}
-                          aria-label={a.label}
-                          title={a.label}
-                        >
-                          {form.accentColor === a.key && <Check className="w-4 h-4 text-white drop-shadow" />}
-                        </button>
-                      ))}
-                    </div>
-                  </Collapsible>
-
-                  {/* Avatar frame */}
                   <Collapsible title="Avatar Frame">
                     <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
                       {AVATAR_FRAMES.map(f => {
@@ -1249,12 +1061,61 @@ export default function ProfileStudioPage() {
                     </div>
                   </Collapsible>
 
+                  {/* Theme */}
+                  <Collapsible title="Theme">
+                    <div className="grid grid-cols-1 gap-2">
+                      {PROFILE_THEMES.map(t => (
+                        <button
+                          key={t.key}
+                          type="button"
+                          aria-pressed={form.profileTheme === t.key}
+                          onClick={() => set('profileTheme', t.key)}
+                          className="flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all"
+                          style={{
+                            background: profileAppearance(t.key).palette.card,
+                            border: `1px solid ${form.profileTheme === t.key ? profileAppearance(t.key).accent : profileAppearance(t.key).palette.border}`,
+                          }}
+                        >
+                          <div>
+                            <p className="text-sm font-medium" style={{ color: profileAppearance(t.key).palette.text }}>{t.label}</p>
+                            <p className="text-xs" style={{ color: profileAppearance(t.key).palette.subtle }}>{t.desc}</p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0"><span className="size-4 rounded-full" aria-hidden="true" style={{ background: profileAppearance(t.key).accent }} />{form.profileTheme === t.key && <Check className="w-4 h-4 flex-shrink-0" style={{ color: profileAppearance(t.key).accent }} />}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </Collapsible>
+
+                  {/* Accent color */}
+                  <Collapsible title="Accent Color">
+                    <div className="flex flex-wrap gap-2">
+                      {ACCENTS.map(a => (
+                        <button
+                          key={a.key}
+                          type="button"
+                          aria-pressed={form.accentColor === a.key}
+                          onClick={() => { if (!isPlus && a.key !== 'gold') { setOfferUpgrade(true); return; } set('accentColor', a.key); }}
+                          className="w-9 h-9 rounded-full transition-all flex items-center justify-center"
+                          style={{ background: profileAppearance(form.profileTheme, a.key).accent, outline: form.accentColor === a.key ? `3px solid ${profileAppearance(form.profileTheme, a.key).accent}` : '3px solid transparent', outlineOffset: '2px' }}
+                          aria-label={a.key === 'gold' ? 'Theme default' : a.label}
+                          title={a.key === 'gold' ? 'Theme default' : a.label}
+                        >
+                          {form.accentColor === a.key && <Check className="w-4 h-4 text-white drop-shadow" />}
+                        </button>
+                      ))}
+                    </div>
+                  </Collapsible>
+
+
+
                   {/* Layout */}
                   <Collapsible title="Profile Layout">
                     <div className="space-y-2">
                       {PROFILE_LAYOUTS.map(l => (
                         <button
                           key={l.key}
+                          type="button"
+                          aria-pressed={form.profileLayout === l.key}
                           onClick={() => set('profileLayout', l.key)}
                           className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition-all"
                           style={{
@@ -1271,6 +1132,56 @@ export default function ProfileStudioPage() {
                       ))}
                     </div>
                   </Collapsible>
+                  {/* Avatar */}
+                  <div id="profile-picture" tabIndex={-1} className="scroll-mt-24 rounded-xl focus:outline-none">
+                    <Collapsible title="Profile picture" defaultOpen={location.hash === '#profile-picture'}>
+                      <div className="space-y-4">
+                        <AvatarUpload
+                          key={session?.user.id}
+                          image={avatarSrc}
+                          name={displayName}
+                          isPlus={isPlus}
+                          membershipLoading={ent.isLoading}
+                          canExplorePlus={ent.canExplorePlus}
+                          onRetryMembership={ent.refetch}
+                          onUploaded={handleAvatarUploaded}
+                          onBusyChange={setAvatarUploading}
+                          disabled={saving || avatarUploading}
+                          accent={accent}
+                        />
+
+                        {/* Default avatar preset grid — available to all members */}
+                        <div>
+                          <p className="text-xs mb-2" style={{ color: 'hsl(var(--muted-foreground))' }}>Choose a preset avatar</p>
+                          <div className="grid grid-cols-5 gap-2">
+                            {DEFAULT_AVATARS.map(av => (
+                              <button
+                                key={av.key}
+                                onClick={() => set('avatarPreset', av.key)}
+                                className="relative rounded-full overflow-hidden transition-all"
+                                style={{
+                                  width: '48px', height: '48px',
+                                  outline: form.avatarPreset === av.key ? `3px solid ${accent}` : '3px solid transparent',
+                                  outlineOffset: '2px',
+                                }}
+                                disabled={avatarUploading}
+                                aria-pressed={form.avatarPreset === av.key}
+                                aria-label={av.label}
+                                title={av.label}
+                              >
+                                <img src={av.src} alt={av.label} className="w-full h-full object-cover" />
+                                {form.avatarPreset === av.key && (
+                                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/40">
+                                    <Check className="w-4 h-4 text-white drop-shadow" />
+                                  </div>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </Collapsible>
+                  </div>
                 </>
               )}
 
@@ -1279,41 +1190,10 @@ export default function ProfileStudioPage() {
               ════════════════════════════════════════════════════════════ */}
               {activeTab === 'about' && (
                 <>
-                  <Collapsible title="Featured item">
-                    <label className="grid gap-2 text-sm">
-                      Featured item type
-                      <select className="rounded border border-border bg-background p-2" value={form.featuredAbout?.kind ?? ''}
-                        onChange={event => {
-                          const kind = event.target.value;
-                          setFeatureSparkInput(null);
-                          set('featuredAbout', kind === 'playlist' ? { kind, id: playlists[0]?.id ?? 0 }
-                            : kind === 'spark' ? { kind, id: 0 } : kind === 'link' ? { kind, title: '', url: '' } : null);
-                        }}>
-                        <option value="">None</option><option value="playlist">Playlist</option><option value="spark">Spark</option><option value="link">External link</option>
-                      </select>
-                    </label>
-                    {form.featuredAbout?.kind === 'playlist' && <label className="grid gap-1 text-sm">Playlist
-                      <select className="rounded border border-border bg-background p-2" value={form.featuredAbout.id}
-                        onChange={event => set('featuredAbout', { kind: 'playlist', id: Number(event.target.value) })}>
-                        <option value={0}>Choose a playlist</option>
-                        {playlists.map(item => <option key={item.id} value={item.id}>{item.customTitle || item.provider + ' playlist'}</option>)}
-                      </select>
-                    </label>}
-                    {form.featuredAbout?.kind === 'spark' && <label className="grid gap-1 text-sm">Spark link
-                      <Input placeholder="https://spellful.com/community/post/…" value={featureSparkInput ?? (form.featuredAbout.id ? 'https://spellful.com/community/post/' + form.featuredAbout.id : '')}
-                        onChange={event => { setFeatureSparkInput(event.target.value); const id = Number(event.target.value.match(/(?:^|\/community\/post\/)(\d+)\/?$/)?.[1]); set('featuredAbout', { kind: 'spark', id: Number.isSafeInteger(id) ? id : 0 }); }} />
-                    </label>}
-                    {form.featuredAbout?.kind === 'link' && <>
-                      <Field label="Link title"><Input maxLength={100} value={form.featuredAbout.title} onChange={event => {
-                        const current = form.featuredAbout; if (current?.kind === 'link') set('featuredAbout', { ...current, title: event.target.value });
-                      }} /></Field>
-                      <Field label="HTTPS URL"><Input type="url" value={form.featuredAbout.url} onChange={event => {
-                        const current = form.featuredAbout; if (current?.kind === 'link') set('featuredAbout', { ...current, url: event.target.value });
-                      }} /></Field>
-                    </>}
-                  </Collapsible>
 
-                  <Collapsible title="Display Name & Bio" defaultOpen>
+
+                  <Collapsible title="Display Name & Bio" defaultOpen={editingIdentity}>
+                    <Link to="/account#profile-username" className="text-sm text-primary underline">Manage username</Link>
                     <Field label="Display name">
                       <Input value={form.name} onChange={e => set('name', e.target.value)} placeholder="Your name or craft name" className="text-sm" />
                     </Field>
@@ -1324,7 +1204,7 @@ export default function ProfileStudioPage() {
                       <Input value={form.profileStatus} onChange={e => set('profileStatus', e.target.value)} placeholder="e.g. Under the new moon…" className="text-sm" />
                     </Field>
                     <Field label="Bio">
-                      <Textarea value={form.bio} onChange={e => set('bio', e.target.value)} placeholder="Tell your story…" rows={3} className="text-sm resize-none" />
+                      <Textarea maxLength={160} value={form.bio} onChange={e => set('bio', e.target.value)} placeholder="Tell your story…" rows={3} className="text-sm resize-none" />
                     </Field>
                     <Field label="Location">
                       <Input value={form.location} onChange={e => set('location', e.target.value)} placeholder="e.g. Pacific Northwest" className="text-sm" />
@@ -1343,7 +1223,7 @@ export default function ProfileStudioPage() {
                     </Field>
                   </Collapsible>
 
-                  <Collapsible title="Interests" defaultOpen>
+                  <Collapsible title="Interests">
                     <div className="flex flex-wrap gap-1.5 mb-2">
                       {form.interestTags.map(tag => (
                         <span key={tag} className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full" style={{ background: `${accent}20`, color: accent, border: `1px solid ${accent}40` }}>
@@ -1408,6 +1288,41 @@ export default function ProfileStudioPage() {
                         <Input value={form.socialLinks[s.key]} onChange={e => setSocial(s.key, e.target.value)} placeholder={s.placeholder} className="text-sm" />
                       </Field>
                     ))}
+                  </Collapsible>
+
+                  <Collapsible title="Featured item" defaultOpen={!editingIdentity}>
+                    <p className="text-sm text-muted-foreground">Highlight a playlist, Post, or link on your profile.</p>
+                    <label className="grid gap-2 text-sm">
+                      Featured item type
+                      <select className="rounded border border-border bg-background p-2" value={form.featuredAbout?.kind ?? ''}
+                        onChange={event => {
+                          const kind = event.target.value;
+                          setFeatureSparkInput(null);
+                          set('featuredAbout', kind === 'playlist' ? { kind, id: playlists[0]?.id ?? 0 }
+                            : kind === 'spark' ? { kind, id: 0 } : kind === 'link' ? { kind, title: '', url: '' } : null);
+                        }}>
+                        <option value="">None</option><option value="playlist">Playlist</option><option value="spark">Post</option><option value="link">External link</option>
+                      </select>
+                    </label>
+                    {form.featuredAbout?.kind === 'playlist' && <label className="grid gap-1 text-sm">Playlist
+                      <select className="rounded border border-border bg-background p-2" value={form.featuredAbout.id}
+                        onChange={event => set('featuredAbout', { kind: 'playlist', id: Number(event.target.value) })}>
+                        <option value={0}>Choose a playlist</option>
+                        {playlists.map(item => <option key={item.id} value={item.id}>{item.customTitle || item.provider + ' playlist'}</option>)}
+                      </select>
+                    </label>}
+                    {form.featuredAbout?.kind === 'spark' && <label className="grid gap-1 text-sm">Post link
+                      <Input placeholder="https://spellful.com/community/post/…" value={featureSparkInput ?? (form.featuredAbout.id ? 'https://spellful.com/community/post/' + form.featuredAbout.id : '')}
+                        onChange={event => { setFeatureSparkInput(event.target.value); const id = Number(event.target.value.match(/(?:^|\/community\/post\/)(\d+)\/?$/)?.[1]); set('featuredAbout', { kind: 'spark', id: Number.isSafeInteger(id) ? id : 0 }); }} />
+                    </label>}
+                    {form.featuredAbout?.kind === 'link' && <>
+                      <Field label="Link title"><Input maxLength={100} value={form.featuredAbout.title} onChange={event => {
+                        const current = form.featuredAbout; if (current?.kind === 'link') set('featuredAbout', { ...current, title: event.target.value });
+                      }} /></Field>
+                      <Field label="HTTPS URL"><Input type="url" value={form.featuredAbout.url} onChange={event => {
+                        const current = form.featuredAbout; if (current?.kind === 'link') set('featuredAbout', { ...current, url: event.target.value });
+                      }} /></Field>
+                    </>}
                   </Collapsible>
                 </>
               )}
@@ -1666,17 +1581,19 @@ export default function ProfileStudioPage() {
                           Messaging & invites
                         </p>
                         <Field label="Who can message me">
-                          <Select value={messagePermission} onValueChange={setMessagePermission}>
+                          <Select value={form.messagePermission} onValueChange={value => set('messagePermission', value)}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="everyone">Everyone</SelectItem>
-                              <SelectItem value="coven">Coven only</SelectItem>
+                              <SelectItem value="open">Everyone</SelectItem>
+                              <SelectItem value="requests">Requests required</SelectItem>
+                              <SelectItem value="mutuals">Mutual followers only</SelectItem>
+                              <SelectItem value="coven">Coven connections only</SelectItem>
                               <SelectItem value="nobody">No one</SelectItem>
                             </SelectContent>
                           </Select>
                         </Field>
                         <Field label="Who can invite me to Coven">
-                          <Select value={invitePermission} onValueChange={setInvitePermission}>
+                          <Select value={form.invitePermission} onValueChange={value => set('invitePermission', value)}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="everyone">Everyone</SelectItem>
@@ -1828,14 +1745,16 @@ export default function ProfileStudioPage() {
                   </Collapsible>
 
                   <Collapsible title="Guestbook">
+                    {guestbookError && <p role="alert">{guestbookError} <button type="button" className="underline" onClick={() => setGuestbookReload(v => v + 1)}>Reload guestbook</button></p>}
                     {guestbookLoading ? (
                       <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>Loading…</p>
                     ) : (
-                      <div className="space-y-3">
+                      <fieldset className="space-y-3" disabled={guestbookBusy || guestbookError === 'Could not load your guestbook.'}>
                         <div className="flex items-center justify-between">
                           <span className="text-sm" style={{ color: 'hsl(var(--foreground))' }}>Enable guestbook</span>
                           <button
-                            onClick={() => { const v = !guestbookEnabled; setGuestbookEnabled(v); void saveGuestbookSettings({ enabled: v }); }}
+                            aria-label="Enable guestbook" aria-pressed={guestbookEnabled}
+                            onClick={() => void saveGuestbookSettings({enabled: guestbookEnabled ? 0 : 1})}
                             className="text-xs px-3 py-1 rounded-full border transition-all"
                             style={{
                               borderColor: guestbookEnabled ? accent : 'hsl(var(--border))',
@@ -1849,21 +1768,21 @@ export default function ProfileStudioPage() {
                         {guestbookEnabled && (
                           <>
                             <Field label="Who can leave messages">
-                              <Select value={guestbookSubmitters} onValueChange={v => { setGuestbookSubmitters(v); void saveGuestbookSettings({ allowedSubmitters: v }); }}>
+                              <Select value={guestbookSubmitters} onValueChange={v => void saveGuestbookSettings({allowedSubmitters: v})}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="public">Anyone</SelectItem>
-                                  <SelectItem value="members">Members</SelectItem>
+                                  <SelectItem value="everyone">All signed-in members</SelectItem>
+                                  <SelectItem value="nobody">Nobody</SelectItem>
                                   <SelectItem value="coven">Coven only</SelectItem>
                                 </SelectContent>
                               </Select>
                             </Field>
                             <Field label="Who can see entries">
-                              <Select value={guestbookVis} onValueChange={v => { setGuestbookVis(v); void saveGuestbookSettings({ visibility: v }); }}>
+                              <Select value={guestbookVis} onValueChange={v => void saveGuestbookSettings({visibility: v})}>
                                 <SelectTrigger><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="public">Public</SelectItem>
-                                  <SelectItem value="members">Members</SelectItem>
+                                  <SelectItem value="private">Only me</SelectItem>
                                   <SelectItem value="coven">Coven only</SelectItem>
                                 </SelectContent>
                               </Select>
@@ -1871,7 +1790,8 @@ export default function ProfileStudioPage() {
                             <div className="flex items-center justify-between">
                               <span className="text-sm" style={{ color: 'hsl(var(--foreground))' }}>Require approval</span>
                               <button
-                                onClick={() => { const v = !guestbookApproval; setGuestbookApproval(v); void saveGuestbookSettings({ requireApproval: v }); }}
+                                aria-label="Require approval" aria-pressed={guestbookApproval}
+                                onClick={() => void saveGuestbookSettings({requireApproval: guestbookApproval ? 0 : 1})}
                                 className="text-xs px-3 py-1 rounded-full border transition-all"
                                 style={{
                                   borderColor: guestbookApproval ? accent : 'hsl(var(--border))',
@@ -1888,7 +1808,8 @@ export default function ProfileStudioPage() {
                                 {guestbookEntries.map(e => (
                                   <div key={e.id} className="p-2.5 rounded-lg space-y-1.5" style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
                                     <p className="text-xs" style={{ color: 'hsl(var(--foreground))' }}>{e.text}</p>
-                                    <div className="flex items-center justify-between gap-2">
+                                    <PeerSafety userId={e.authorId} targetType="guestbook" targetId={e.id} />
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                       <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>@{e.authorUsername ?? 'anonymous'} · {e.moderationState}</span>
                                       <div className="flex gap-1.5">
                                         {e.moderationState === 'pending' && (
@@ -1897,7 +1818,7 @@ export default function ProfileStudioPage() {
                                             <button onClick={() => void moderateEntry(e.id, 'rejected')} className="text-xs px-2 py-0.5 rounded-full text-destructive" style={{ background: 'hsl(var(--destructive) / 0.1)' }}>Reject</button>
                                           </>
                                         )}
-                                        <button onClick={() => void deleteEntry(e.id)} className="text-destructive opacity-60 hover:opacity-100"><Trash2 className="w-3 h-3" /></button>
+                                        <button aria-label="Delete guestbook note" onClick={() => void deleteEntry(e.id)} className="text-destructive opacity-60 hover:opacity-100"><Trash2 className="w-3 h-3" /></button>
                                       </div>
                                     </div>
                                   </div>
@@ -1906,7 +1827,7 @@ export default function ProfileStudioPage() {
                             )}
                           </>
                         )}
-                      </div>
+                      </fieldset>
                     )}
                   </Collapsible>
 
@@ -1990,7 +1911,7 @@ export default function ProfileStudioPage() {
 
                   <Collapsible title="Advanced">
                     <p className="text-xs mb-3" style={{ color: 'hsl(var(--muted-foreground))' }}>View your public profile as others see it.</p>
-                    <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => navigate(`/u/${(session?.user as SessionUser | undefined)?.username ?? ''}`)}>
+                    <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => navigate(profilePath)}>
                       <ExternalLink className="w-3.5 h-3.5" /> View public profile
                     </Button>
                   </Collapsible>
@@ -2004,49 +1925,32 @@ export default function ProfileStudioPage() {
           <ProfileLinkShareSheet
             open={shareOpen}
             onClose={() => setShareOpen(false)}
-            username={(session?.user as SessionUser | undefined)?.username ?? ''}
+            username={username || memberSlug || ''}
             displayName={form.name || null}
             bio={form.bio || null}
             isOwn
           />
 
           {/* ── Install Spellful ── */}
-          <InstallSection />
+          {activeTab === 'more' && <InstallSection />}
 
           {/* ── Save bar ── */}
-          <div
-            className="sticky bottom-4 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 transition-all"
-            style={{
-              background: isDirty ? 'hsl(var(--card))' : 'hsl(var(--muted))',
-              border: `1px solid ${isDirty ? accent : 'hsl(var(--border))'}`,
-              boxShadow: isDirty ? `0 4px 24px ${accent}25` : 'none',
-            }}
-          >
-            <div className="flex items-center gap-2">
-              {isDirty && <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: accent }} />}
-              <span className="text-xs" style={{ color: isDirty ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))' }}>
-                {saved ? 'All changes saved' : isDirty ? 'Unsaved changes' : 'No changes'}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              {isDirty && (
-                <Button variant="ghost" size="sm" className="text-xs" onClick={() => { setForm(original); setSaved(false); setError(''); }}>
-                  Discard
-                </Button>
-              )}
+          <div className="studio-save">
+            <ProfileSaveFeedback saved={saved && !isDirty && !saving} error={error} />
+            <div className="studio-save-actions">
+              {isDirty && <Button variant="ghost" size="sm" disabled={saving} onClick={() => { setForm(original); setSaved(false); setError(''); }}>Discard</Button>}
               <Button
                 size="sm"
                 onClick={() => void handleSave()}
-                disabled={saving || (!isDirty && !previewFrame && !coverPreview)}
-                className="gap-1.5 text-xs"
-                style={isDirty ? { background: accent, color: 'hsl(var(--primary-foreground))', border: 'none' } : {}}
+                disabled={saving || avatarUploading || (!isDirty && !previewFrame && !coverPreview)}
+                className="studio-save-button"
               >
                 {saving ? (
                   <span className="flex items-center gap-1.5">
                     <span className="w-3.5 h-3.5 border border-current border-t-transparent rounded-full animate-spin" />
                     Saving…
                   </span>
-                ) : saved ? (
+                ) : saved && !isDirty && !error ? (
                   <span className="flex items-center gap-1.5"><Check className="w-3.5 h-3.5" /> Saved</span>
                 ) : (
                   'Save Changes'
@@ -2054,11 +1958,6 @@ export default function ProfileStudioPage() {
               </Button>
             </div>
           </div>
-
-          {error && (
-            <p className="text-xs text-center text-destructive pb-2">{error}</p>
-          )}
-
         </div>
       </main>
     </>

@@ -1,6 +1,9 @@
+import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { getTrendingTopics } from '@/lib/community-trending-topics';
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { notificationCountsKey } from '@/lib/notification-state';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { community } from 'virtual:content';
@@ -10,8 +13,11 @@ import {
   Bell, Bookmark, TrendingUp, MessageSquare, HelpCircle,
   Pin, Lock, Eye, ChevronRight, Search, Users, Star, Building2,
 } from 'lucide-react';
-import { useSession } from '@/lib/auth/auth-client';
+import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 import SparkCard from '@/components/SparkCard';
+import PublicCommunityIntro from '@/components/PublicCommunityIntro';
+import CommunitySocial from '@/components/CommunitySocial';
+import { SocialWordmark } from '@/components/HomeSocialMenu';
 import { SPARK_COMPOSE, COMMUNITY_FAVORITES } from '@/lib/community-navigation';
 import SparkHeartButton from '@/components/SparkHeartButton';
 import SparkIcon from '@/components/SparkIcon';
@@ -183,6 +189,7 @@ export function PostCard({ post }: { post: ReturnType<typeof useCommunityPosts>[
                 {post.authorName ?? post.authorUsername}
               </Link>
             ) : <span>{post.authorName ?? 'Unknown'}</span>}
+            <OfficialAccountBadge official={post.authorOfficial} />
             <span>·</span>
             <span>{ago}</span>
             {post.categoryName && (
@@ -326,9 +333,9 @@ function TrendingSidebar({ onSelectTrending }: { onSelectTrending: () => void })
         </h3>
         <nav className="space-y-1.5">
           {[
-            { to: COMMUNITY_FAVORITES, icon: Bookmark, label: 'Favorites', desc: 'Your saved Sparks and discussions' },
+            { to: COMMUNITY_FAVORITES, icon: Bookmark, label: 'Favorites', desc: 'Your saved Posts and discussions' },
             { to: '/community/notifications', icon: Bell, label: 'Notifications', desc: 'Replies & mentions' },
-            { to: SPARK_COMPOSE, icon: SparkIcon, label: 'Spark it', desc: 'Start a conversation' },
+            { to: SPARK_COMPOSE, icon: SparkIcon, label: 'Post it', desc: 'Start a conversation' },
             { to: '/creators', icon: Star, label: 'Creators', desc: 'Browse verified creators' },
             { to: '/organizations', icon: Building2, label: 'Organizations', desc: 'Shops, studios & collectives' },
           ].map(({ to, icon: Icon, label, desc }) => (
@@ -367,7 +374,63 @@ const COMMUNITY_VIEWS = [
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function CommunityPage() {
-  const { session, isPending } = useSession();
+  const { session, isPending, sessionCheckFailed } = useSession();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const view = params.get('view');
+  const publicFeed = (!view || view === 'feed') && !['following', 'friends'].includes(params.get('filter') ?? '');
+  if (isPending) return <main className="community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
+    <SocialWordmark />
+    {publicFeed && <PublicCommunityIntro />}
+    <p role="status" className="text-sm text-muted-foreground">Loading Coven…</p>
+  </main>;
+  if (params.get('compose') === '1' && !session) {
+    if (sessionCheckFailed) return <SessionCheckRetry />;
+    return <Navigate replace to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)} />;
+  }
+  if (!view || ['feed', 'forums', 'groups', 'following', 'friends'].includes(view)) {
+    if (!session && sessionCheckFailed && ([view, new URLSearchParams(location.search).get('filter')].some(value => value === 'following' || value === 'friends'))) return <SessionCheckRetry />;
+    return <CommunitySocial key={(session?.user.id ?? 'guest') + location.key}
+      viewer={session?.user.id} image={session?.user.image} username={(session?.user as {username?: string})?.username}
+      forums={view === 'groups' || view === 'forums'} />;
+  }
+  if (!session) {
+    if (sessionCheckFailed) return <SessionCheckRetry />;
+    const destination = encodeURIComponent(location.pathname + location.search);
+    return <Navigate to={`/login?redirect=${destination}`} replace />;
+  }
+  if (view === 'coven') return <main key={session.user.id} className="mx-auto min-h-screen max-w-2xl px-4 pb-20 pt-3">
+    <Helmet><title>My Coven | Spellful</title><meta name="robots" content="noindex" /></Helmet>
+    {!(session.user as { username?: string }).username && <UsernameSetupModal onComplete={() => window.location.reload()} />}
+    <div className="flex items-center justify-between">
+      <h1 className="font-heading text-3xl">My Coven</h1>
+      <Link to="/messages" className="social-primary">Messages</Link>
+    </div>
+    <nav aria-label="Coven activities" className="my-3 grid grid-cols-2 gap-2">
+      {[
+        ['/circles', 'Coven Circles', 'Join a gathering or host one'],
+        ['/community/discover', 'Find people', 'Explore shared interests'],
+        ['/community?view=forums', 'Forums', 'Browse discussions'],
+        ['/community/notifications', 'Activity', 'Replies and mentions'],
+      ].map(([path, title, detail]) =>
+        <Link key={path} to={path} className="rounded-xl border border-primary/25 bg-card p-3">
+          <span className="font-heading text-lg text-primary">{title}</span>
+          <span className="block text-xs leading-relaxed text-muted-foreground">{detail}</span>
+        </Link>)}
+    </nav>
+    <MyCoven currentUserId={session.user.id} />
+    <div className="flex flex-wrap items-center justify-center gap-x-4 text-sm text-primary">
+      <Link className="inline-flex min-h-11 items-center" to="/community?view=hearth">Hearth</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/community?view=updates">Friend updates</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/community/help/safety">Safety</Link>
+      <Link className="inline-flex min-h-11 items-center" to="/about#support">Contact support</Link>
+    </div>
+  </main>;
+  return <MemberCommunity key={session.user.id} session={session} />;
+}
+
+function MemberCommunity({ session }: { session: NonNullable<ReturnType<typeof useSession>['session']> }) {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const [filter, setFilter] = useState<PostFilter>('latest');
@@ -412,20 +475,13 @@ export default function CommunityPage() {
     return () => { controller.abort(); clearInterval(timer); };
   }, [isFeed, session?.user?.id, feedPage, newestId, postsLoading, postsError]);
 
-  // Presence heartbeat — registers this user as online so the live count is accurate.
-  // Fires immediately on mount and refreshes every 4 minutes (well within the 5-min window).
-  useEffect(() => {
-    if (!session?.user?.id) return;
-    const ping = () => { void fetch('/api/presence', { method: 'POST', credentials: 'include' }); };
-    ping();
-    const interval = setInterval(ping, 4 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, [session?.user?.id]);
-
-  // Advance community feed cursor — marks all current posts as seen, clearing the badge.
+  // Advance community feed cursor — marks current posts as seen in the feed banner.
   // Called on mount AND when the user dismisses the since-you-were-away banner.
   const advanceCursor = () => {
-    void fetch('/api/notifications/community-cursor', { method: 'POST', credentials: 'include' });
+    void fetch('/api/notifications/community-cursor', { method: 'POST', credentials: 'include' })
+      .then(response => {
+        if (response.ok) return queryClient.invalidateQueries({ queryKey: notificationCountsKey(session.user.id), exact: true });
+      }).catch(() => undefined);
   };
 
   useEffect(() => {
@@ -436,14 +492,7 @@ export default function CommunityPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.id]);
 
-  // Auth gate — redirect to login
-  if (!isPending && !session) {
-    const destination = encodeURIComponent(location.pathname + location.search);
-    return <Navigate to={`/login?redirect=${destination}`} replace />;
-  }
-
-  // Username gate — must choose a username before participating
-  const needsUsername = !isPending && session && !(session.user as { username?: string }).username;
+  const needsUsername = !(session.user as { username?: string }).username;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -763,7 +812,7 @@ export default function CommunityPage() {
               <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                 Choose a group to browse its conversations.
               </p>
-              <Button asChild variant="outline" className="mt-3"><Link to="/community/new">Start a discussion</Link></Button>
+              <Button asChild variant="outline" className="mt-3"><Link to="/community/new?kind=discussion">Start a discussion</Link></Button>
             </div>
 
             {(() => {
@@ -912,7 +961,7 @@ export default function CommunityPage() {
               {showPosts && session && (<>
               {isFeed ? (
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-heading text-xl">Sparks from people you follow</h2>
+                  <h2 className="font-heading text-xl">Posts from people you follow</h2>
                   {hasNewFeedPosts && <Button size="sm" onClick={reloadPosts}>Show new posts</Button>}
                 </div>
               ) : (
@@ -976,7 +1025,7 @@ export default function CommunityPage() {
                       </Button>
                     </Link>
                   ) : (
-                    <Link to="/community/new" className="mt-4 inline-block">
+                    <Link to="/community/new?kind=discussion" className="mt-4 inline-block">
                       <Button size="sm" variant="outline" className="gap-2 mt-3">
                         Start a discussion
                       </Button>

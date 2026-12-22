@@ -6,9 +6,17 @@ import { ContentListContext } from '@airo/content';
 const SLUG = 'witchcraft-for-beginners';
 const CANONICAL = 'https://spellful.com/seo-guides/witchcraft-for-beginners/';
 const SITE_URL = 'https://spellful.com';
-const ARTICLE_TITLE = "Witchcraft for Beginners: Where to Start | Spellful";
-const ARTICLE_DESCRIPTION = "A welcoming, practical introduction to witchcraft traditions, ethical exploration, journaling, and simple low-risk practices.";
-const ARTICLE_JSON_LD = `{"@context":"https://schema.org","@type":"Article","@id":"https://spellful.com/seo-guides/witchcraft-for-beginners/#article","headline":"Witchcraft for Beginners: Where to Start","description":"A welcoming, practical introduction to witchcraft traditions, ethical exploration, journaling, and simple low-risk practices.","url":"https://spellful.com/seo-guides/witchcraft-for-beginners/","datePublished":"2026-11-20","dateModified":"2026-11-20","author":{"@type":"Organization","name":"Spellful","url":"https://spellful.com"},"publisher":{"@type":"Organization","name":"Spellful","url":"https://spellful.com","logo":{"@type":"ImageObject","url":"https://spellful.com/airo-assets/images/logo/horizontal"}},"isPartOf":{"@id":"https://spellful.com/#website"}}`;
+const ARTICLE_TITLE = seo_guide_witchcraft.title;
+const ARTICLE_DESCRIPTION = seo_guide_witchcraft.description;
+const ARTICLE_JSON_LD = JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'Article', '@id': CANONICAL + '#article',
+  headline: seo_guide_witchcraft.h1, description: ARTICLE_DESCRIPTION, url: CANONICAL,
+  datePublished: seo_guide_witchcraft.publishedDate, dateModified: '2026-12-01',
+  author: { '@type': 'Organization', name: 'Spellful', url: SITE_URL },
+  publisher: { '@type': 'Organization', name: 'Spellful', url: SITE_URL,
+    logo: { '@type': 'ImageObject', url: SITE_URL + '/airo-assets/images/logo/horizontal' } },
+  isPartOf: { '@id': SITE_URL + '/#website' },
+}).replace(/</g, '\\u003c');
 
 export default function WitchcraftForBeginnersPage() {
   return (
@@ -49,6 +57,10 @@ export default function WitchcraftForBeginnersPage() {
               </section>
             ))}
           </ContentListContext>
+          <p className="spellful-seo-guide__section-body mt-4">
+            For your first journal page, try the <a className="text-primary underline" href="/seo-guides/how-to-create-a-grimoire/">digital grimoire guide</a>.
+            If you would like a question to write about, explore Spellful’s <a className="text-primary underline" href="/shadow-work">shadow work prompts</a>.
+          </p>
         </article>
       </SeoGuideShell>
     </>

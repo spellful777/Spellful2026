@@ -54,11 +54,28 @@ if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
     const apiPath = url.pathname.startsWith('/api/');
     const authPath = url.pathname.startsWith('/api/auth/');
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-    const sessionRead = method === 'GET' &&
-      /^\/api\/(conversations|messages|groups|presence|profile|keys|message-requests)(?:\/|$)/.test(url.pathname);
-    const covenReadingRequest = /^\/api\/coven\/(chart|reading)$/.test(url.pathname) ||
-      (url.pathname === '/api/community/posts' && method === 'POST' && url.searchParams.get('from') === 'coven-question');
-    if ((authPath || sessionRead || covenReadingRequest) && (local || url.origin === apiOrigin)) {
+    const profileJson = (method === 'GET' && /^\/api\/profile(?:\/|$)/.test(url.pathname))
+      || (method === 'PATCH' && url.pathname === '/api/profile');
+    const messengerJson = ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'].includes(method) &&
+      /^\/api\/(conversations|messages|groups|presence|keys|message-requests|messaging|notifications|share|account\/privacy-settings|community\/notifications)(?:\/|$)/.test(url.pathname);
+    // Session cookies belong to the same native transport that signed in.
+    // Keep uploads, assets, and arbitrary external URLs on the browser path.
+    const memberJson =
+      (['GET', 'POST', 'DELETE'].includes(method) && url.pathname === '/api/account/delete') ||
+      (method === 'GET' && ['/api/plus/entitlement', '/api/blocks'].includes(url.pathname)) ||
+      (method === 'DELETE' && /^\/api\/blocks\/[^/]+$/.test(url.pathname)) ||
+      (method === 'POST' && [
+        '/api/plus/verify-purchase', '/api/push/apple', '/api/coven/request', '/api/coven/respond',
+        '/api/community/blocks', '/api/community/reports',
+      ].includes(url.pathname));
+    const gifConfigRead = method === 'GET' && url.pathname === '/api/community/gif-gallery';
+    const tourWrite = method === 'PUT' && url.pathname === '/api/account/member-tour';
+    // Keep JSON-only horoscope and feed requests on the native session transport.
+    const feedJson = (method === 'GET' && (/^\/api\/community\/posts(?:\/\d+)?$/.test(url.pathname) || url.pathname === '/api/horoscope/today'))
+      || (method === 'POST' && url.pathname === '/api/community/posts');
+    const covenReadingRequest = (method === 'GET' && url.pathname === '/api/coven/reading')
+      || (['GET', 'PUT', 'DELETE'].includes(method) && url.pathname === '/api/coven/chart');
+    if ((authPath || profileJson || messengerJson || memberJson || gifConfigRead || tourWrite || feedJson || covenReadingRequest) && (local || url.origin === apiOrigin)) {
       const target = apiOrigin + url.pathname + url.search;
       const request = input instanceof Request ? new Request(input, init) : new Request(target, init);
       return fetchNativeJson(target, request);

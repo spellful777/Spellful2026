@@ -1,3 +1,4 @@
+import ZodiacIcon from '@/components/ZodiacIcon';
 /**
  * RecentlyVisited.tsx
  *
@@ -8,7 +9,7 @@
  * Storage key: "spellful_recent_pages"
  * Shape: Array<{ path: string; label: string; visitedAt: number }>
  */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import { Clock, ChevronRight, X } from 'lucide-react';
@@ -68,13 +69,13 @@ function labelForPath(path: string): string {
 }
 
 // Page glyphs for visual interest
-const PATH_GLYPHS: Record<string, string> = {
+const PATH_GLYPHS: Record<string, ReactNode> = {
   '/tarot':             '🃏',
   '/birth-chart':       '⭐',
   '/moon-ritual':       '🌙',
   '/moon-calendar':     '📅',
   '/moon/phases':       '🌕',
-  '/astrology':         '♈',
+  '/astrology':         <ZodiacIcon sign="Aries" size={20} />,
   '/astrology/planets': '🪐',
   '/astrology/houses':  '🏠',
   '/astrology/aspects': '△',
@@ -90,10 +91,10 @@ const PATH_GLYPHS: Record<string, string> = {
   '/runes':             '᚛',
   '/compatibility':     '💫',
   '/dream-journal':     '💭',
-  '/horoscope':         '♊',
+  '/horoscope':         <ZodiacIcon sign="Gemini" size={20} />,
 };
 
-function glyphForPath(path: string): string {
+function glyphForPath(path: string): ReactNode {
   // Check exact match first
   if (PATH_GLYPHS[path]) return PATH_GLYPHS[path];
   // Check prefix matches for dynamic routes

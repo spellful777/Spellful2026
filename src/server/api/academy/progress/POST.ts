@@ -1,60 +1,26 @@
 import type { Request, Response } from 'express';
+import { sql } from 'drizzle-orm';
 import { db } from '../../../db/client.js';
 import { academyLessonProgress } from '../../../db/schema.js';
-import { eq, and } from 'drizzle-orm';
 import { getAuthSession } from '../../../lib/auth-session.js';
+import { getLesson } from '../../../../lib/academy-data.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
   if (!session) return res.status(401).json({ error: 'Unauthorized' });
-
-  const { topicSlug, lessonSlug, completed, quizScore } = req.body as {
-    topicSlug: string;
-    lessonSlug: string;
-    completed?: boolean;
-    quizScore?: number;
-  };
-
-  if (!topicSlug || !lessonSlug) {
-    return res.status(400).json({ error: 'topicSlug and lessonSlug are required' });
+  const { topicSlug, lessonSlug, completed, quizScore } = req.body ?? {};
+  if (!getLesson(topicSlug, lessonSlug) || (completed !== undefined && typeof completed !== 'boolean') ||
+      (quizScore != null && (!Number.isInteger(quizScore) || quizScore < 0 || quizScore > 100))) {
+    return res.status(400).json({ error: 'Invalid lesson progress' });
   }
-
   try {
-    const [existing] = await db
-      .select()
-      .from(academyLessonProgress)
-      .where(
-        and(
-          eq(academyLessonProgress.userId, session.user.id),
-          eq(academyLessonProgress.topicSlug, topicSlug),
-          eq(academyLessonProgress.lessonSlug, lessonSlug),
-        ),
-      )
-      .limit(1);
-
-    if (existing) {
-      await db
-        .update(academyLessonProgress)
-        .set({
-          completed: completed ?? existing.completed,
-          quizScore: quizScore ?? existing.quizScore,
-          completedAt: completed && !existing.completed ? new Date() : existing.completedAt,
-        })
-        .where(eq(academyLessonProgress.id, existing.id));
-    } else {
-      await db.insert(academyLessonProgress).values({
-        userId: session.user.id,
-        topicSlug,
-        lessonSlug,
-        completed: completed ?? false,
-        quizScore: quizScore ?? null,
-        completedAt: completed ? new Date() : null,
-      });
-    }
-
+    // A delayed view must never undo a completed quiz.
+    await db.insert(academyLessonProgress).values({ userId: session.user.id, topicSlug, lessonSlug,
+      completed: completed === true, quizScore: completed ? quizScore ?? null : null, completedAt: completed ? new Date() : null,
+    }).onDuplicateKeyUpdate({ set: {
+      lastViewedAt: sql`CURRENT_TIMESTAMP`,
+      ...(completed ? { completed: true, completedAt: sql`COALESCE(${academyLessonProgress.completedAt}, CURRENT_TIMESTAMP)`, ...(quizScore != null && {quizScore}) } : {}),
+    } });
     res.json({ ok: true });
-  } catch (error) {
-    console.error('[academy/progress/POST] DB error:', error);
-    res.status(500).json({ error: 'Failed to save progress', message: 'Internal server error' });
-  }
+  } catch { res.status(500).json({ error: 'Failed to save progress' }); }
 }

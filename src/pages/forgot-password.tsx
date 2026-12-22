@@ -26,13 +26,6 @@ const STAR_DATA = Array.from({ length: 40 }, (_, i) => {
 
 type Step = 'email' | 'code' | 'newpassword' | 'done';
 
-type EmailOtpClient = {
-  emailOtp?: {
-    sendVerificationOtp: (opts: { email: string; type: string }) => Promise<{ error?: { message?: string } }>;
-    resetPassword: (opts: { email: string; otp: string; password: string }) => Promise<{ error?: { message?: string } }>;
-  };
-};
-
 export default function ForgotPasswordPage() {
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
@@ -50,7 +43,7 @@ export default function ForgotPasswordPage() {
     setError('');
     setLoading(true);
     try {
-      const result = await (authClient as unknown as EmailOtpClient).emailOtp?.sendVerificationOtp({ email, type: 'forget-password' });
+      const result = await authClient.emailOtp.requestPasswordReset({ email });
       if (result?.error) {
         setError(result.error.message ?? 'Could not send reset code. Please try again.');
       } else {
@@ -67,7 +60,8 @@ export default function ForgotPasswordPage() {
     setResending(true);
     setError('');
     try {
-      await (authClient as unknown as EmailOtpClient).emailOtp?.sendVerificationOtp({ email, type: 'forget-password' });
+      const result = await authClient.emailOtp.requestPasswordReset({ email });
+      if (result.error) setError('Could not resend code. Please try again.');
     } catch {
       setError('Could not resend code. Please try again.');
     } finally {
@@ -84,12 +78,12 @@ export default function ForgotPasswordPage() {
 
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (newPassword.length < 8) { setError('Password must be at least 8 characters.'); return; }
+    if (newPassword.length < 12) { setError('Password must be at least 12 characters.'); return; }
     if (newPassword !== confirmPassword) { setError('Passwords do not match.'); return; }
     setError('');
     setLoading(true);
     try {
-      const result = await (authClient as unknown as EmailOtpClient).emailOtp?.resetPassword({ email, otp, password: newPassword });
+      const result = await authClient.emailOtp.resetPassword({ email, otp, password: newPassword });
       if (result?.error) {
         setError(result.error.message ?? 'Could not reset password. The code may have expired.');
         setStep('code');
@@ -252,7 +246,7 @@ export default function ForgotPasswordPage() {
                     <Input id="newpw" type="password" value={newPassword}
                       onChange={e => setNewPassword(e.target.value)}
                       placeholder="••••••••"
-                      required autoComplete="new-password" minLength={8}
+                      required autoComplete="new-password" minLength={12}
                       className="bg-muted border-border" />
                     <p className="text-xs text-muted-foreground">{c.passwordStep.passwordHint}</p>
                   </div>

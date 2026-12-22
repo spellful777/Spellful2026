@@ -1,7 +1,9 @@
-export const SPARK_LIMIT = 160;
+export const SPARK_LIMIT = 280;
+
+const characters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 export function countSparkCharacters(text: string) {
-  return Array.from(text).length;
+  return Array.from(characters.segment(text)).length;
 }
 
 export function sparkBodyHtml(text: string) {

@@ -1,0 +1,1 @@
+{"name":"spellful-peer-evidence","type":"module","private":true,"scripts":{"test":"playwright test","browsers":"playwright install chromium webkit"},"devDependencies":{"playwright":"1.62.1"}}

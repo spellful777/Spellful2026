@@ -1,3 +1,5 @@
+import { authorVisible } from '@/server/lib/community-post-access.js';
+import { memberAvatar } from '@/server/lib/member-avatar.js';
 import { profileAudience } from '@/server/lib/profile-audience.js';
 /**
  * GET /api/profile/:username/guestbook
@@ -6,7 +8,7 @@ import { profileAudience } from '@/server/lib/profile-audience.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { user, profileGuestbookSettings, profileGuestbookEntries } from '@/server/db/schema.js';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, lt } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 export default async function handler(req: Request<{ username: string }>, res: Response) {
@@ -36,22 +38,31 @@ export default async function handler(req: Request<{ username: string }>, res: R
   if (sectionVis === 'private' && !isOwner) return res.json({ enabled: false, entries: [] });
   if (sectionVis === 'coven' && !isOwner && !isCoven) return res.json({ enabled: false, entries: [] });
 
-  const entries = await db
+  const before = req.query.before === undefined ? undefined : Number(req.query.before);
+  if (before !== undefined && (!Number.isSafeInteger(before) || before < 1)) {
+    return res.status(400).json({ error: 'Invalid guestbook page.' });
+  }
+  const pageSize = before ? 10 : 3;
+  const rows = await db
     .select({
       id: profileGuestbookEntries.id,
       text: profileGuestbookEntries.text,
       createdAt: profileGuestbookEntries.createdAt,
+      authorId: profileGuestbookEntries.authorUserId,
       authorUsername: user.username,
-      authorImage: user.image,
+      authorImage: memberAvatar,
     })
     .from(profileGuestbookEntries)
     .innerJoin(user, eq(profileGuestbookEntries.authorUserId, user.id))
     .where(and(
       eq(profileGuestbookEntries.profileUserId, profileUser.id),
       eq(profileGuestbookEntries.moderationState, 'approved'),
+      authorVisible(profileGuestbookEntries.authorUserId, access.preview ? undefined : viewerId ?? undefined),
+      before ? lt(profileGuestbookEntries.id, before) : undefined,
     ))
-    .orderBy(desc(profileGuestbookEntries.createdAt))
-    .limit(50);
+    .orderBy(desc(profileGuestbookEntries.id))
+    .limit(pageSize + 1);
+  const entries = rows.slice(0, pageSize);
 
-  res.json({ enabled: true, settings: { allowedSubmitters: settings.allowedSubmitters, visibility: sectionVis }, entries });
+  res.json({ enabled: true, hasMore: rows.length > pageSize, settings: { allowedSubmitters: settings.allowedSubmitters, visibility: sectionVis }, entries });
 }

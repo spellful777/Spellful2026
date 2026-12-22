@@ -1,3 +1,4 @@
+import { authorOfficial } from '@/server/lib/official-author.js';
 /**
  * GET /api/community/announcements
  * Returns published announcements, newest first. Pinned items always first.
@@ -24,7 +25,7 @@ export default async function handler(req: Request, res: Response) {
       isPinned: communityAnnouncements.isPinned,
       publishedAt: communityAnnouncements.publishedAt,
       authorId: communityAnnouncements.authorId,
-      authorName: user.name,
+      authorName: user.name, authorOfficial,
       authorUsername: user.username,
     })
     .from(communityAnnouncements)

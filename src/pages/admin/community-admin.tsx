@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 /**
  * /admin/community-admin — Community Admin Console
  * Manage forum settings, pin/unpin posts, and assign/remove local moderators
@@ -264,7 +265,7 @@ export default function CommunityAdminConsolePage() {
                         <div key={a.id} className="flex items-center gap-3 p-2 rounded-lg border border-border">
                           <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-muted flex items-center justify-center">
                             {a.userImage
-                              ? <img src={a.userImage} alt="" className="w-full h-full object-cover" />
+                              ? <img src={uploadedMediaUrl(a.userImage)} alt="" className="w-full h-full object-cover" />
                               : <Users className="w-4 h-4 text-muted-foreground" />
                             }
                           </div>

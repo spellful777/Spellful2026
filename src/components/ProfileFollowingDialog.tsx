@@ -1,3 +1,4 @@
+import { uploadedMediaUrl } from '@/lib/native-api';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -87,7 +88,7 @@ export default function ProfileFollowingDialog({ username, kind = 'following', c
                   onClick={() => { setOpen(false); changePage([]); }}
                   className="flex min-h-12 items-center gap-3 rounded px-2 py-2 hover:bg-muted focus-visible:outline focus-visible:outline-primary"
                 >
-                  {member.image && <img src={member.image} alt="" loading="lazy" className="h-8 w-8 rounded-full object-cover" />}
+                  {member.image && <img src={uploadedMediaUrl(member.image)} alt="" loading="lazy" className="h-8 w-8 rounded-full object-cover" />}
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{member.name ?? member.username}</span>
                     <span className="block truncate text-xs text-muted-foreground">@{member.username}</span>

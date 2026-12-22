@@ -1,3 +1,4 @@
+import { validConfigPatch, messagingDefaults } from '@/server/lib/messaging-enforcement.js';
 import { selectRows } from '@/server/db/select-rows';
 /**
  * PATCH /api/admin/messaging/config
@@ -20,7 +21,7 @@ export default async function handler(req: Request, res: Response) {
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
 
   const patch = req.body as Record<string, unknown>;
-  if (!patch || typeof patch !== 'object') {
+  if (!validConfigPatch(patch)) {
     return res.status(400).json({ error: 'Invalid body' });
   }
 
@@ -32,7 +33,7 @@ export default async function handler(req: Request, res: Response) {
   const existing = ((selectRows<SettingsRow>(row[0]))[0]);
   const current = existing ? (JSON.parse(existing.value) as Record<string, unknown>) : {};
 
-  const updated = { ...current, ...patch };
+  const updated = { ...messagingDefaults, ...current, ...patch };
 
   // Upsert
   await db.execute(sql`

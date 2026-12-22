@@ -33,6 +33,8 @@ export default async function handler(req: Request, res: Response) {
       platformRole: user.platformRole,
       accountType: user.accountType,
       isAdmin: user.isAdmin,
+      isInternalQa: user.isInternalQa,
+      profileVisibility: user.profileVisibility,
       createdAt: user.createdAt,
     })
     .from(user)

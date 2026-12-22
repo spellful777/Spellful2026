@@ -1,3 +1,6 @@
+import { ReadingFeedShare } from '@/components/ReadingFeedShare';
+import { horoscopeSnapshot } from '@/lib/spark-reading';
+import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -6,6 +9,8 @@ import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import { useSession } from '@/lib/auth/auth-client';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
+import { formatHoroscopeDate } from '@/lib/horoscope-date';
+import { useLocalHoroscopeRequest } from '@/lib/use-local-horoscope-request';
 import { horoscope as hc } from 'virtual:content';
 
 // ── Share button ──────────────────────────────────────────────────────────────
@@ -88,16 +93,10 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
   );
 }
 
-// ── Sign symbol map ───────────────────────────────────────────────────────────
-const SIGN_SYMBOLS: Record<string, string> = {
-  Aries: '♈', Taurus: '♉', Gemini: '♊', Cancer: '♋',
-  Leo: '♌', Virgo: '♍', Libra: '♎', Scorpio: '♏',
-  Sagittarius: '♐', Capricorn: '♑', Aquarius: '♒', Pisces: '♓',
-};
-
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function HoroscopePage() {
   const { session, isPending } = useSession();
+  const request = useLocalHoroscopeRequest();
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +113,7 @@ export default function HoroscopePage() {
         credentials: 'include',
         body: JSON.stringify({
           type: 'journal',
-          title: `${horoscope.sign} Horoscope — ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`,
+          title: `${horoscope.sign} Horoscope — ${formatHoroscopeDate(horoscope.date, { month: 'long', day: 'numeric', year: 'numeric' })}`,
           content: `${horoscope.headline}\n\n${horoscope.body}\n\n${horoscope.planetNote}`,
           notes: [
             horoscope.moonContext ? `Moon: ${horoscope.moonContext}` : '',
@@ -123,7 +122,7 @@ export default function HoroscopePage() {
             horoscope.dont.length ? `Don't: ${horoscope.dont.join(', ')}` : '',
           ].filter(Boolean).join('\n'),
           tags: `horoscope,${horoscope.sign.toLowerCase()}`,
-          entryDate: new Date().toISOString().split('T')[0],
+          entryDate: horoscope.date,
           metadata: { sign: horoscope.sign, source: 'horoscope' },
         }),
       });
@@ -136,13 +135,15 @@ export default function HoroscopePage() {
     }
   }, [horoscope, session]);
 
-  const fetchHoroscope = useCallback(async () => {
+  const fetchHoroscope = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/horoscope/today');
+      const res = await fetch(request.url, { signal, cache: 'no-store' });
+      if (signal?.aborted) return;
       if (res.status === 400) {
         const data = await res.json() as { error: string };
+        if (signal?.aborted) return;
         if (data.error === 'no_birth_date') {
           setError('birth_date');
           return;
@@ -150,20 +151,23 @@ export default function HoroscopePage() {
       }
       if (!res.ok) throw new Error('Failed to load horoscope');
       const data = await res.json() as DailyHoroscope;
-      setHoroscope(data);
+      if (!signal?.aborted) setHoroscope(data);
     } catch {
-      setError('failed');
+      if (!signal?.aborted) setError('failed');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [request]);
 
   useEffect(() => {
-    if (session) void fetchHoroscope();
+    if (!session) return;
+    const controller = new AbortController();
+    void fetchHoroscope(controller.signal);
+    return () => controller.abort();
   }, [session, fetchHoroscope]);
 
-  const today = new Date();
-  const dateLabel = today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  useEffect(() => { setHoroscopeSaved(false); }, [horoscope?.date]);
+  const dateLabel = formatHoroscopeDate(horoscope?.date ?? request.date);
 
   return (
     <>
@@ -282,10 +286,7 @@ export default function HoroscopePage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span style={{ color: 'hsl(var(--primary))', fontSize: '1.6rem', lineHeight: 1, filter: 'drop-shadow(0 0 6px hsl(var(--primary) / 0.4))' }}>
-                    {/* eslint-disable-next-line security/detect-object-injection */}
-                    {SIGN_SYMBOLS[horoscope.sign] ?? '✦'}
-                  </span>
+                  <ZodiacIcon sign={horoscope.sign} size={36} className="block" />
                   <span
                     style={{
                       fontFamily: 'var(--font-heading)',
@@ -497,6 +498,7 @@ export default function HoroscopePage() {
                       {horoscopeSaved ? '✓ Saved to Grimoire' : horoscopeSaving ? 'Saving…' : '📖 Save to Grimoire'}
                     </button>
                   )}
+                  <ReadingFeedShare reading={horoscopeSnapshot(horoscope)} />
                   <SharePanel horoscope={horoscope} />
                 </div>
               </div>

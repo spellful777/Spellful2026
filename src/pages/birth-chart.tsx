@@ -1,8 +1,10 @@
-import { useNavigate } from 'react-router';
-import { startSparkReadingDraft } from '@/lib/spark-reading-draft';
+import ZodiacIcon from '@/components/ZodiacIcon';
+import { zodiacIconUrl } from '@/lib/zodiac-icon';
+import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
+import natalChartWordmark from '@/assets/natal-chart-wordmark.png';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { birth_chart } from 'virtual:content';
 import CovenChartSharing from '@/components/CovenChartSharing';
@@ -66,6 +68,7 @@ const TIMEZONES = [
   { label: 'UTC+12:00 (Auckland)', value: 12 },
 ];
 
+const normalizeAngle = (value:number) => ((value % 360) + 360) % 360;
 const PLANET_KEYS = ['sun','moon','mercury','venus','mars','jupiter','saturn','uranus','neptune','pluto'] as const;
 type PlanetKey = typeof PLANET_KEYS[number];
 
@@ -106,7 +109,6 @@ function ChartWheel({ chart }: { chart: ChartData }) {
   const signR = 120;
   const innerR = 90;
   const planetR = 70;
-  const signSymbols = ['\u2648','\u2649','\u264A','\u264B','\u264C','\u264D','\u264E','\u264F','\u2650','\u2651','\u2652','\u2653'];
   const signNames = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 
   function toRad(d: number) { return d * Math.PI / 180; }
@@ -127,7 +129,7 @@ function ChartWheel({ chart }: { chart: ChartData }) {
       <circle cx={cx} cy={cy} r={signR} fill="none" stroke="hsl(var(--border))" strokeWidth="0.5" />
       <circle cx={cx} cy={cy} r={innerR} fill="none" stroke="hsl(var(--border))" strokeWidth="1" />
       <circle cx={cx} cy={cy} r={planetR - 10} fill="hsl(var(--card))" stroke="hsl(var(--border))" strokeWidth="0.5" />
-      {Array.from({ length: 12 }, (_, i) => {
+      {signNames.map((sign, i) => {
         const startAngle = chartAngle(i * 30) - 90;
         const startRad = toRad(startAngle);
         const x1 = cx + outerR * Math.cos(startRad);
@@ -139,13 +141,10 @@ function ChartWheel({ chart }: { chart: ChartData }) {
         const symR = (outerR + signR) / 2;
         const sx = cx + symR * Math.cos(midRad);
         const sy = cy + symR * Math.sin(midRad);
-        // eslint-disable-next-line security/detect-object-injection
-        const col = SIGN_COLOR_VARS[signNames[i]];
         return (
           <g key={i}>
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="hsl(var(--border))" strokeWidth="0.5" />
-            {/* eslint-disable-next-line security/detect-object-injection */}
-            <text x={sx} y={sy} textAnchor="middle" dominantBaseline="middle" fontSize="10" fill={col} style={{ fontFamily: 'serif' }}>{signSymbols[i]}</text>
+            <image href={zodiacIconUrl(sign)} x={sx - 9} y={sy - 9} width={18} height={18}><title>{sign}</title></image>
           </g>
         );
       })}
@@ -208,7 +207,6 @@ function PlanetRow({ label, symbol, pos }: { label: string; symbol: string; pos:
 }
 
 export default function BirthChartPage() {
-  const navigate = useNavigate();
   const [form, setForm] = useState({
     name: '', year: '', month: '', day: '',
     hour: '12', minute: '0', city: '', lat: '', lon: '', utcOffset: -7,
@@ -609,22 +607,22 @@ export default function BirthChartPage() {
   return (
     <>
       <Helmet>
-        <title>{chart && form.name ? `${form.name}'s Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'}</title>
-        <meta name="description" content={chart ? `${form.name ? form.name + "'s" : 'Your'} natal chart: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign}. Discover your planetary positions, houses, and astrological interpretations.` : 'Calculate your full natal birth chart. Enter your birth date, time, and location to reveal your planetary positions, houses, aspects, and personalized astrological interpretations.'} />
+        <title>Free Birth Chart Calculator — Natal Astrology | Spellful</title>
+        <meta name="description" content="Calculate your free natal birth chart, explore planetary positions, houses, aspects and sun, moon and rising signs. Discover the astrology behind your chart." />
         <link rel="canonical" href="https://spellful.com/birth-chart" />
-        <meta property="og:title" content={chart ? `${form.name ? form.name + "'s" : 'My'} Big Three: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign} — Spellful` : 'Birth Chart Calculator — Spellful'} />
-        <meta property="og:description" content={chart ? `Cast your natal chart at Spellful. Sun in ${chart.sun.sign}, Moon in ${chart.moon.sign}, ${chart.ascendant.sign} Rising.` : 'Reveal your natal chart — planetary positions, houses, aspects, and deep astrological interpretations.'} />
+        <meta property="og:title" content="Free Birth Chart Calculator — Natal Astrology | Spellful" />
+        <meta property="og:description" content="Explore your free natal chart: planetary positions, houses, aspects, sun, moon and rising signs." />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://spellful.com/birth-chart" />
-        <meta property="og:image" content={chart ? ogImageUrl() : 'https://spellful.com/airo-assets/images/pages/birth-chart/og-image'} />
+        <meta property="og:image" content="https://spellful.com/airo-assets/images/pages/birth-chart/og-image" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content={chart ? `${form.name ? form.name + "'s" : 'My'} Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'} />
+        <meta property="og:image:alt" content="Spellful Birth Chart Calculator" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={chart ? `${form.name ? form.name + "'s" : 'My'} Big Three: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign} — Spellful` : 'Birth Chart Calculator — Spellful'} />
-        <meta name="twitter:description" content={chart ? `Cast your natal chart at Spellful. Sun in ${chart.sun.sign}, Moon in ${chart.moon.sign}, ${chart.ascendant.sign} Rising.` : 'Reveal your natal chart — planetary positions, houses, aspects, and deep astrological interpretations.'} />
-        <meta name="twitter:image" content={chart ? ogImageUrl() : 'https://spellful.com/airo-assets/images/pages/birth-chart/og-image'} />
-        <meta name="twitter:image:alt" content={chart ? `${form.name ? form.name + "'s" : 'My'} Birth Chart — Spellful` : 'Birth Chart Calculator — Spellful'} />
+        <meta name="twitter:title" content="Free Birth Chart Calculator — Natal Astrology | Spellful" />
+        <meta name="twitter:description" content="Explore your free natal chart: planetary positions, houses, aspects, sun, moon and rising signs." />
+        <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/birth-chart/og-image" />
+        <meta name="twitter:image:alt" content="Spellful Birth Chart Calculator" />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
@@ -641,12 +639,20 @@ export default function BirthChartPage() {
 
       <main>
         {/* HERO */}
-        <section className="relative py-xxxl text-center overflow-hidden" style={{ background: 'linear-gradient(to bottom, hsl(var(--background)), hsl(var(--card)))' }}>
+        <section className="relative py-16 md:py-20 text-center overflow-hidden" style={{ background: 'linear-gradient(to bottom, hsl(var(--background)), hsl(var(--card)))' }}>
           <MoonNightSky moonPosition="top-right" moonSize={76} opacity={0.65} shootingStars={true} />
           <TwinkleStars count={36} opacity={0.45} />
           <div className="relative max-w-content mx-auto px-base">
             <p className="text-sm tracking-widest uppercase mb-4" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}>{birth_chart.hero.eyebrow}</p>
-            <h1 className="text-5xl md:text-7xl mb-6" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{birth_chart.hero.title}</h1>
+            <h1 className="mx-auto mb-4 max-w-md">
+              <img
+                src={natalChartWordmark}
+                alt={birth_chart.hero.title}
+                width={2172}
+                height={724}
+                className="block h-auto w-full"
+              />
+            </h1>
             <p className="text-lg max-w-2xl mx-auto leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
               {birth_chart.hero.subtitle}
             </p>
@@ -800,12 +806,8 @@ export default function BirthChartPage() {
                   ? <div className="mx-auto mb-4 max-w-lg"><CovenChartSharing key={session.user.id + JSON.stringify(covenChart)} chart={covenChart} /></div>
                   : <p className="mb-4 text-sm">The Sun changed signs on this date. A birth time is needed to use this chart for Coven Updates.</p>)}
                 <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button type="button" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground"
-                    onClick={() => {
-                      const angle = (value: number) => ((value % 360) + 360) % 360;
-                      navigate(startSparkReadingDraft({ type: 'natal', ascendant: angle(chart.ascendant.longitude),
-                        houses: chart.houses.map(angle), planets: PLANET_KEYS.map(key => angle(chart[key].longitude)) }));
-                    }}>Spark this chart</button>
+                  <ReadingFeedShare reading={{type:'natal',ascendant:normalizeAngle(chart.ascendant.longitude),houses:chart.houses.map(normalizeAngle),
+                    planets:PLANET_KEYS.map(key => normalizeAngle(chart[key].longitude))}}/>
                   <button onClick={downloadChart} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs tracking-widest uppercase transition-all duration-300"
                     style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--primary) / 0.4)', color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 0 16px hsl(var(--primary) / 0.25)'; }}
@@ -836,17 +838,17 @@ export default function BirthChartPage() {
               {/* Big 3 */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
                 {([
-                  { label: 'Sun Sign', symbol: '\u2609', pos: chart.sun, desc: 'Your core identity' },
-                  { label: 'Moon Sign', symbol: '\u263D', pos: chart.moon, desc: 'Your emotional nature' },
-                  { label: 'Rising Sign', symbol: '\u2191', pos: chart.ascendant, desc: 'How the world sees you' },
-                ] as { label: string; symbol: string; pos: PlanetPosition; desc: string }[])
+                  { label: 'Sun Sign', pos: chart.sun, desc: 'Your core identity' },
+                  { label: 'Moon Sign', pos: chart.moon, desc: 'Your emotional nature' },
+                  { label: 'Rising Sign', pos: chart.ascendant, desc: 'How the world sees you' },
+                ] as { label: string; pos: PlanetPosition; desc: string }[])
                 .filter((_, idx) => idx < 2 || !unknownTime)
-                .map(({ label, symbol, pos, desc }) => {
+                .map(({ label, pos, desc }) => {
                   const signColor = SIGN_COLOR_VARS[pos.sign] || 'hsl(var(--foreground))';
                   const signInterp = SIGN_INTERPRETATIONS[pos.sign];
                   return (
                     <div key={label} className="rounded-2xl p-6 text-center" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}>
-                      <div className="text-4xl mb-2" style={{ color: 'hsl(var(--primary))' }}>{symbol}</div>
+                      <ZodiacIcon sign={pos.sign} size={48} className="mx-auto mb-2 block" />
                       <p className="text-xs tracking-widest uppercase mb-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}>{label}</p>
                       <h3 className="text-3xl mb-1" style={{ fontFamily: 'var(--font-heading)', color: signColor }}>{pos.sign}</h3>
                       <p className="text-sm mb-3" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{desc}</p>
@@ -1011,6 +1013,7 @@ export default function BirthChartPage() {
                                       <span key={kw} className="text-xs px-3 py-1 rounded-full" style={{ background: 'hsl(var(--card))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))', fontFamily: 'var(--font-sans)' }}>{kw}</span>
                                     ))}
                                   </div>
+                                  <ReadingFeedShare reading={{type:'planet',planet:k, sign:pos.sign as import('@/lib/spark-reading').SharedHoroscope['sign']}}/>
                                   {/* Layer 3: House placement */}
                                   {(() => {
                                     const houseInterp = HOUSE_INTERPRETATIONS[pos.house as keyof typeof HOUSE_INTERPRETATIONS];

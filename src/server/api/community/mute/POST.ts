@@ -1,3 +1,4 @@
+import {safetyCount} from '@/server/lib/peer-metrics.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityMutes, communityPosts } from '@/server/db/schema.js';
@@ -19,8 +20,9 @@ export default async function handler(req: Request, res: Response) {
     const muted = desired ?? !existing;
     if (muted && !existing) await tx.insert(communityMutes).values({ userId: viewer, postId });
     if (!muted && existing) await tx.delete(communityMutes).where(condition);
-    return { muted };
+    return { muted,created:muted&&!existing };
   });
   if (!result) return res.sendStatus(404);
-  return res.json(result);
+  if(result.created)safetyCount('mute_saved','forum');
+  return res.json({muted:result.muted});
 }

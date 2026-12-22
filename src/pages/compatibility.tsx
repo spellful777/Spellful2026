@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
+import RelationshipComparison from '@/components/synastry/RelationshipComparison';
 import { Heart } from 'lucide-react';
+import ZodiacIcon from '@/components/ZodiacIcon';
+import compatibilityWordmark from '@/assets/zodiac-compatibility-wordmark.png';
 
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
-const SYMBOLS: Record<string, string> = { Aries:'♈',Taurus:'♉',Gemini:'♊',Cancer:'♋',Leo:'♌',Virgo:'♍',Libra:'♎',Scorpio:'♏',Sagittarius:'♐',Capricorn:'♑',Aquarius:'♒',Pisces:'♓' };
 const ELEMENTS: Record<string, string> = { Aries:'Fire',Leo:'Fire',Sagittarius:'Fire',Taurus:'Earth',Virgo:'Earth',Capricorn:'Earth',Gemini:'Air',Libra:'Air',Aquarius:'Air',Cancer:'Water',Scorpio:'Water',Pisces:'Water' };
 const MODALITIES: Record<string, string> = { Aries:'Cardinal',Cancer:'Cardinal',Libra:'Cardinal',Capricorn:'Cardinal',Taurus:'Fixed',Leo:'Fixed',Scorpio:'Fixed',Aquarius:'Fixed',Gemini:'Mutable',Virgo:'Mutable',Sagittarius:'Mutable',Pisces:'Mutable' };
 
@@ -93,7 +95,7 @@ const COMPAT: Record<string, CompatData> = {
 };
 
 function getCompat(a: string, b: string): CompatData {
-  const key = [a, b].sort().join('-');
+  const key = SIGNS.indexOf(a) <= SIGNS.indexOf(b) ? a + '-' + b : b + '-' + a;
   // eslint-disable-next-line security/detect-object-injection
   return COMPAT[key] ?? { love:70, friendship:70, communication:70, overall:70, summary:'A unique and interesting pairing with much to discover together.', tip:'Approach each other with curiosity and openness.' };
 }
@@ -127,27 +129,26 @@ export default function CompatibilityPage() {
   return (
     <>
       <Helmet>
-        <title>Zodiac Compatibility — Spellful</title>
-        <meta name="description" content="Discover your zodiac compatibility. Check love, friendship, and communication scores for any two signs." />
+        <title>Natal Chart Compatibility for Love &amp; Friendship | Spellful</title>
+        <link rel="canonical" href="https://spellful.com/compatibility" />
+        <meta name="description" content="Compare two natal charts for romance or friendship. Explore planetary aspects, house overlays and a printable relationship report." />
         <meta property="og:title" content="Zodiac Compatibility — Spellful" />
-        <meta property="og:description" content="Discover your zodiac compatibility. Check love, friendship, and communication scores for any two signs." />
+        <meta property="og:description" content="Compare two natal charts for romance or friendship. Explore planetary aspects, house overlays and a printable relationship report." />
         <meta property="og:type" content="website" />
         <meta property="og:url" content="https://spellful.com/compatibility" />
 
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Zodiac Compatibility — Spellful" />
-        <meta name="twitter:description" content="Discover your zodiac compatibility. Check love, friendship, and communication scores for any two signs." />
+        <meta name="twitter:description" content="Compare two natal charts for romance or friendship. Explore planetary aspects, house overlays and a printable relationship report." />
         <meta name="twitter:image" content="https://spellful.com/airo-assets/uploads/pages-og-image-7ff4c824.png" />
         <meta name="twitter:image:alt" content="Zodiac Compatibility — Spellful" />
       </Helmet>
-      <main className="min-h-screen py-16 px-4">
-        <div className="max-w-2xl mx-auto space-y-8">
-          <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="text-center space-y-3">
-            <p className="text-4xl">♈ ♉ ♊ ♋ ♌ ♍</p>
-            <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground">Zodiac Compatibility</h1>
-            <p className="text-muted-foreground">Discover the cosmic chemistry between any two signs</p>
-          </motion.div>
-
+      <main className="compat-page">
+        <header className="compat-hero"><h1><img src={compatibilityWordmark} alt="Zodiac Compatibility" width="2172" height="724" /></h1>
+          <p>Compare two birth charts to explore how you communicate, what feels familiar, and where you can grow together.</p>
+        </header>
+        <RelationshipComparison />
+        <details className="compat-quick"><summary>Quick Sun sign comparison</summary>
           <div className="rounded-xl border border-border bg-card p-6 space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[{ label: 'First Sign', value: sign1, set: setSign1 }, { label: 'Second Sign', value: sign2, set: setSign2 }].map(({ label, value, set }) => (
@@ -155,10 +156,9 @@ export default function CompatibilityPage() {
                   <p className="text-sm text-muted-foreground">{label}</p>
                   <div className="grid grid-cols-3 gap-2">
                     {SIGNS.map(s => (
-                      <button key={s} onClick={() => set(s)}
+                      <button key={s} type="button" aria-pressed={value === s} onClick={() => { set(s); setResult(null); }}
                         className={`p-2 rounded-lg border text-xs transition-all flex flex-col items-center gap-0.5 ${value === s ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:border-primary/40'}`}>
-                        {/* eslint-disable-next-line security/detect-object-injection */}
-                        <span className="text-lg">{SYMBOLS[s]}</span>
+                        <ZodiacIcon sign={s} size={32} />
                         <span>{s}</span>
                       </button>
                     ))}
@@ -177,8 +177,7 @@ export default function CompatibilityPage() {
               <div className="rounded-xl border border-border bg-card p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="text-center flex-1">
-                    {/* eslint-disable-next-line security/detect-object-injection */}
-                    <p className="text-4xl">{SYMBOLS[sign1]}</p>
+                    <ZodiacIcon sign={sign1} size={44} />
                     <p className="text-sm font-medium text-foreground mt-1">{sign1}</p>
                     {/* eslint-disable-next-line security/detect-object-injection */}
                     <p className="text-xs text-muted-foreground">{ELEMENTS[sign1]} · {MODALITIES[sign1]}</p>
@@ -188,8 +187,7 @@ export default function CompatibilityPage() {
                     <p className="text-xs text-muted-foreground">Overall</p>
                   </div>
                   <div className="text-center flex-1">
-                    {/* eslint-disable-next-line security/detect-object-injection */}
-                    <p className="text-4xl">{SYMBOLS[sign2]}</p>
+                    <ZodiacIcon sign={sign2} size={44} />
                     <p className="text-sm font-medium text-foreground mt-1">{sign2}</p>
                     {/* eslint-disable-next-line security/detect-object-injection */}
                     <p className="text-xs text-muted-foreground">{ELEMENTS[sign2]} · {MODALITIES[sign2]}</p>
@@ -210,7 +208,7 @@ export default function CompatibilityPage() {
               </div>
             </motion.div>
           )}
-        </div>
+        </details>
       </main>
     </>
   );

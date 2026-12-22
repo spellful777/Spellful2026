@@ -6,6 +6,7 @@ import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect } from 'react';
 import type React from 'react';
 import { Link } from 'react-router';
+import { SPARK_COMPOSE } from '@/lib/community-navigation';
 import { Bell, PenLine, HelpCircle, BookOpen, Shield, BookMarked, ChevronDown, Sparkles, Bug, Megaphone, Lightbulb } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import CommunityStatsInline from '@/components/CommunityStatsInline';
@@ -144,7 +145,7 @@ export default function CommunityNavBar({
           </div>
 
           {/* New Post */}
-          <Link to="/community/new">
+          <Link to={SPARK_COMPOSE}>
             <Button
               size="sm"
               className="gap-1.5 text-xs font-semibold px-3 py-1.5 h-8 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"

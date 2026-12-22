@@ -6,10 +6,11 @@ interface SocialSummary {
   followerCount: number;
 }
 
-export function useSocialSummary() {
+export function useSocialSummary(enabled = true) {
   const [summary, setSummary] = useState<SocialSummary | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     let pending = false;
     async function refresh() {
@@ -31,11 +32,13 @@ export function useSocialSummary() {
     void refresh();
     const timer = setInterval(() => { void refresh(); }, 15_000);
     window.addEventListener('focus', refresh);
+    window.addEventListener('spellful:coven-changed', refresh);
     return () => {
       controller.abort();
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('spellful:coven-changed', refresh);
     };
-  }, []);
+  }, [enabled]);
   return summary;
 }
