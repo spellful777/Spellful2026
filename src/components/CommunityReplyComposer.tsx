@@ -11,7 +11,6 @@ import { ReplyGif } from './ReplyGif';
 import { useSession } from '@/lib/auth/auth-client';
 import { ArrowUp, Plus, Send, X, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CommentGifPicker } from '@/components/CommentGifPicker';
 import { useCommentGifsEnabled } from '@/hooks/useCommentGifsEnabled';
 import { CommentLinkPreview } from '@/components/CommentLinkPreview';
 import { commentUrl } from '@/lib/comment-links';
@@ -62,8 +61,6 @@ function ReplyDraft({
 }: ReplyComposerProps) {
   const countId = useId();
   const optionsId = useId();
-  const gifPickerId = useId();
-  const gifButton = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [body, setBody] = useState('');
@@ -71,7 +68,6 @@ function ReplyDraft({
   const [submitting, setSubmitting] = useState(false);
   const [followUp, setFollowUp] = useState(false);
   const [error, setError] = useState('');
-  const [gifOpen, setGifOpen] = useState(false);
   const [removedPreview, setRemovedPreview] = useState<string | null>(null);
   const activeLink = commentUrl(body)?.href || null;
   const [gifUrl, setGifUrl] = useState<string | null>(null);
@@ -122,7 +118,6 @@ function ReplyDraft({
       setBody('');
       setRemovedPreview(null);
       setGifUrl(null);
-      setGifOpen(false);
       setFollowUp(false);
       if (created.privateReport) { navigate('/community/notifications'); return; }
       if (Number.isSafeInteger(created.id) && created.id > 0) feel('post');
@@ -185,22 +180,6 @@ function ReplyDraft({
           ? 'min-h-11 max-h-[35dvh] min-w-0 flex-1 resize-none scroll-my-24 bg-transparent py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground [field-sizing:content] focus:outline-none focus-visible:ring-1 focus-visible:ring-primary'
           : 'w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-1 focus:ring-primary'}
       />);
-  const gifAction = gifsEnabled && <button ref={gifButton} type="button" aria-label={gifUrl ? 'Change GIF' : 'Choose a GIF'}
-    aria-expanded={gifOpen} aria-controls={gifOpen ? gifPickerId : undefined} data-selected={!!gifUrl}
-    disabled={submitting || photos.busy || !!photos.replacement || photos.uploads.length > 0}
-    onClick={() => setGifOpen(open => !open)}>
-    <span aria-hidden="true" className="rounded border border-current px-1 text-xs font-semibold">GIF</span>
-  </button>;
-  const mediaHint = gifUrl ? <p className="text-xs text-muted-foreground">Remove the GIF to add photos or a video. Your message stays.</p>
-    : photos.uploads.length > 0 && gifsEnabled ? <p className="text-xs text-muted-foreground">Remove your photos or video to choose a GIF. Your message stays.</p> : null;
-  const gifPicker = gifsEnabled && gifOpen && !photos.uploads.length && <div onKeyDown={event => {
-    if (event.key === 'Escape') { event.stopPropagation(); setGifOpen(false); gifButton.current?.focus(); }
-  }}><CommentGifPicker id={gifPickerId} onPick={url => {
-    if (submitting || photos.uploads.length) return;
-    const selected = commentGifUrl(url);
-    if (!selected) return;
-    setGifUrl(selected); setGifOpen(false); fieldRef.current?.focus({ preventScroll: true });
-  }} /></div>;
   const gifPreview = gifUrl && <div className="mb-2"><ReplyGif url={gifUrl} /><button type="button"
     disabled={submitting} onClick={() => { setGifUrl(null); fieldRef.current?.focus({ preventScroll: true }); }}
     className="min-h-11 text-xs">Remove GIF</button></div>;
@@ -232,21 +211,19 @@ function ReplyDraft({
             {submitting ? community_post.postingLabel : privateReport ? 'Send' : error ? 'Retry' : followUp ? 'Post' : 'Reply'}
           </Button>
         </> : <>
-          {gifAction}
           <button type="button" className="thread-send" aria-label={privateReport ? 'Send private report' : error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
         </>}
       </div>
       {sparkAuthor && /^@(?:hexley|spellbot)(?:\s|$)/i.test(body) && !privateReport && <p className="text-xs text-muted-foreground"><Link to="/community/help/faq#hexley-commands" className="text-primary underline">Hexley’s commands</Link> · Try @hexley blessing</p>}
       {privateReport && <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>}
       {showCount && <small id={countId} aria-invalid={tooLong}>{count} / {SPARK_COMMENT_LIMIT}</small>}
-      <div id={optionsId} hidden={permalink && !optionsOpen && !photos.uploads.length && !gifOpen && !gifUrl}
+      <div id={optionsId} hidden={permalink && !optionsOpen && !photos.uploads.length && !gifUrl}
         className={permalink ? 'text-muted-foreground [&_.spark-draft-media-buttons]:flex-wrap' : undefined}>
-        <SparkAttachments attachments={photos} disabled={submitting || !!gifUrl} ariaLabel="Reply attachments" actions={permalink && gifAction} />
-        {mediaHint}
+        <SparkAttachments attachments={photos} disabled={submitting || !!gifUrl} ariaLabel="Reply attachments" />
+        {gifUrl && <p className="text-xs text-muted-foreground">Remove the GIF to add photos or a video. Your message stays.</p>}
         {optionsOpen && sparkAuthor && <div className="thread-extras">
           <details><summary>Post options</summary><Link to="/community/new?kind=discussion" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: photos.uploads.length || gifUrl ? 'Your attachments stay in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
         </div>}
-        {gifPicker}
         {gifPreview}
       </div>
       {followUpOption}
@@ -262,9 +239,8 @@ function ReplyDraft({
     {followUpOption}
     {error && <p role="alert">{error}</p>}
     {input}
-    <SparkAttachments attachments={photos} disabled={submitting || !!gifUrl} ariaLabel="Reply attachments" actions={gifAction} />
-    {mediaHint}
-    {gifPicker}
+    <SparkAttachments attachments={photos} disabled={submitting || !!gifUrl} ariaLabel="Reply attachments" />
+    {gifUrl && <p className="text-xs text-muted-foreground">Remove the GIF to add photos or a video. Your message stays.</p>}
     {gifPreview}
     <div className="flex justify-end mt-2"><Button size="sm" disabled={disabled} onClick={submit}><Send size={14}/>
       {privateReport ? 'Send private report' : submitting ? community_post.postingLabel : followUp ? 'Post follow-up' : community_post.postReplyLabel}
