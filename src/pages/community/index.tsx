@@ -1,5 +1,3 @@
-import { OfficialAccountBadge } from '@/components/OfficialAccountBadge';
-import { uploadedMediaUrl } from '@/lib/native-api';
 import { getTrendingTopics } from '@/lib/community-trending-topics';
 import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,15 +9,14 @@ import { motion } from 'motion/react';
 import {
   Wand2, Layers, Moon, Leaf, Heart, BookOpen, Sparkles, Globe,
   Bell, Bookmark, TrendingUp, MessageSquare, HelpCircle,
-  Pin, Lock, Eye, ChevronRight, Search, Users, Star, Building2,
+  Lock, ChevronRight, Search, Users, Star, Building2,
 } from 'lucide-react';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
-import SparkCard from '@/components/SparkCard';
+import PostCard from '@/components/PostCard';
 import PublicCommunityIntro from '@/components/PublicCommunityIntro';
 import CommunitySocial from '@/components/CommunitySocial';
 import { SocialWordmark } from '@/components/HomeSocialMenu';
 import { SPARK_COMPOSE, COMMUNITY_FAVORITES } from '@/lib/community-navigation';
-import SparkHeartButton from '@/components/SparkHeartButton';
 import SparkIcon from '@/components/SparkIcon';
 import SparkItLink from '@/components/SparkItLink';
 import MyCoven from '@/components/MyCoven';
@@ -28,7 +25,6 @@ import { useCommunityCategories, useCommunityPosts, useCommunityNotifications, t
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatDistanceToNow } from 'date-fns';
 import FriendUpdatesFeed from '@/components/FriendUpdatesFeed';
 import SinceYouWereAwayBanner from '@/components/SinceYouWereAwayBanner';
 import CovenHearth from '@/components/CovenHearth';
@@ -156,115 +152,7 @@ const FILTERS: { value: PostFilter; label: string }[] = [
 ];
 
 // ── Post card ─────────────────────────────────────────────────────────────────
-export function PostCard({ post }: { post: ReturnType<typeof useCommunityPosts>['posts'][number] }) {
-  if (post.type === 'spark') return <SparkCard post={post} />;
-  const tags = post.tags ? post.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
-  const ago = formatDistanceToNow(new Date(post.createdAt), { addSuffix: true });
-
-  return (
-    <article
-      data-feed-post-id={post.id}
-      className="group relative rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 focus-within:border-primary"
-    >
-      {/* Top row */}
-      <div className="flex items-start gap-3">
-        <div aria-hidden="true" className="shrink-0 mt-0.5">
-          {post.authorImage ? (
-            <img loading="lazy" src={uploadedMediaUrl(post.authorImage)} alt="" className="w-8 h-8 rounded-full object-cover hover:ring-2 hover:ring-primary/50 transition-all" />
-          ) : (
-            <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-semibold text-muted-foreground hover:ring-2 hover:ring-primary/50 transition-all">
-              {(post.authorName ?? '?')[0].toUpperCase()}
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 min-w-0">
-          {/* Meta row */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground mb-1">
-            {post.authorUsername ? (
-              <Link
-                to={`/u/${post.authorUsername}`}
-                className="relative z-10 rounded font-medium text-foreground/70 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-              >
-                {post.authorName ?? post.authorUsername}
-              </Link>
-            ) : <span>{post.authorName ?? 'Unknown'}</span>}
-            <OfficialAccountBadge official={post.authorOfficial} />
-            <span>·</span>
-            <span>{ago}</span>
-            {post.categoryName && (
-              <>
-                <span>·</span>
-                <span className="text-accent">{post.categoryName}</span>
-              </>
-            )}
-            {post.isPinned && <Pin className="w-3 h-3 text-primary" />}
-            {post.isLocked && <Lock className="w-3 h-3 text-muted-foreground" />}
-          </div>
-
-          {/* Title */}
-          <div className="flex items-start gap-2">
-            {post.type === 'question' && (
-              <HelpCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-            )}
-            <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors leading-snug line-clamp-2">
-              <Link
-                to={`/community/post/${post.id}`}
-                className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
-              >
-                {post.title}
-              </Link>
-            </h3>
-            {post.acceptedReplyId && (
-              <Badge variant="outline" className="shrink-0 text-[10px] border-[hsl(var(--success))] text-[hsl(var(--success))] px-1.5 py-0">
-                Solved
-              </Badge>
-            )}
-          </div>
-
-          {post.preview && (
-            <p className="mt-1 line-clamp-3 break-words text-sm text-muted-foreground">{post.preview}</p>
-          )}
-
-          {/* Tags */}
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1 mt-1.5">
-              {tags.slice(0, 4).map((tag) => (
-                <Link key={tag} to={`/community/search?tag=${encodeURIComponent(tag)}`} className="relative z-10 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground hover:underline">
-                  #{tag}
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {post.imageUrl && /^https:\/\//i.test(post.imageUrl) && (
-        <img
-          src={post.imageUrl}
-          alt="Image attached to the post"
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          className="mt-3 aspect-video w-full rounded-lg bg-muted object-contain"
-        />
-      )}
-
-      {/* Stats row */}
-      <div className="flex items-center gap-4 mt-2.5 pl-11 text-xs text-muted-foreground">
-        <SparkHeartButton regularLike postId={post.id} liked={post.liked} likeCount={post.likeCount} />
-        {!!post.likedBy?.length && <span className="text-xs text-muted-foreground">
-          Liked by {post.likedBy.join(', ')}{post.likeCount > post.likedBy.length ? ` and ${post.likeCount - post.likedBy.length} others` : ''}
-        </span>}
-        <span className="flex items-center gap-1">
-          <MessageSquare className="w-3 h-3" /> {post.replyCount}
-        </span>
-        <span className="flex items-center gap-1">
-          <Eye className="w-3 h-3" /> {post.viewCount}
-        </span>
-      </div>
-    </article>
-  );
-}
+export { PostCard };
 
 // ── Trending sidebar ──────────────────────────────────────────────────────────
 function TrendingSidebar({ onSelectTrending }: { onSelectTrending: () => void }) {

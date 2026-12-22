@@ -102,14 +102,14 @@ export function ReplyCard({
       <article
         id={`reply-${reply.id}`}
         tabIndex={-1}
-        className="relative min-w-0 scroll-mt-24 border-b border-border/70 pb-1 pl-[3.875rem] pr-4 pt-3 [overflow-wrap:anywhere] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        className="relative min-w-0 scroll-mt-24 border-b border-border/70 pb-2 pl-[3.875rem] pr-4 pt-3 [overflow-wrap:anywhere] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         {depth > 0 && <span aria-hidden="true" className="absolute left-[2.0625rem] top-0 h-2.5 w-0.5 bg-border" />}
         {hasChildren ? <span aria-hidden="true" className="absolute -bottom-px left-[2.0625rem] top-[3.125rem] w-0.5 bg-border" />
           : depth > 0 && <span aria-hidden="true" className="absolute -bottom-px left-[2.0625rem] top-[3.125rem] hidden w-0.5 bg-border group-[:not(:last-child)]/branch:block" />}
 
         <div className="flex min-h-5 items-center justify-between gap-1">
-          <SparkThreadAuthor author={reply} permalinkReply />
+          <SparkThreadAuthor author={reply} permalinkReply edited={reply.updatedAt !== reply.createdAt} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button ref={options} type="button" aria-label="Comment options" className="-my-3 -mr-3 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:text-primary">
