@@ -1,3 +1,5 @@
+import { saveMemberSettings } from '@/server/lib/dm-settings.js';
+import { accountMessageOptions } from '@/server/lib/dm-permissions.js';
 /**
  * PATCH /api/account/privacy-settings
  * Updates the authenticated member's privacy settings.
@@ -10,13 +12,14 @@ import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 type VisibilityLevel = 'public' | 'coven' | 'private';
-type MessagePermission = 'everyone' | 'coven' | 'nobody';
+type MessagePermission = 'open' | 'requests' | 'mutuals' | 'everyone' | 'coven' | 'nobody';
 
 interface PrivacyUpdate {
   profileVisibility?: VisibilityLevel;
   discoverable?: boolean;
   searchIndexed?: boolean;
   hideOnlineStatus?: boolean;
+  commentGifsEnabled?: boolean;
   shareLikesWithCoven?: boolean;
   shareFollowing?: boolean;
   messagePermission?: MessagePermission;
@@ -32,7 +35,7 @@ interface PrivacyUpdate {
 }
 
 const VISIBILITY_VALUES: VisibilityLevel[] = ['public', 'coven', 'private'];
-const MESSAGE_VALUES: MessagePermission[] = ['everyone', 'coven', 'nobody'];
+const MESSAGE_VALUES = accountMessageOptions;
 
 export default async function handler(req: Request, res: Response): Promise<void> {
   const session = await getAuthSession(req);
@@ -50,6 +53,10 @@ export default async function handler(req: Request, res: Response): Promise<void
   if (body.discoverable !== undefined) update.discoverable = Boolean(body.discoverable);
   if (body.searchIndexed !== undefined) update.searchIndexed = Boolean(body.searchIndexed);
   if (body.hideOnlineStatus !== undefined) update.hideOnlineStatus = Boolean(body.hideOnlineStatus);
+  if (body.commentGifsEnabled !== undefined) {
+    if (typeof body.commentGifsEnabled !== 'boolean') { res.status(400).json({ error: 'Invalid GIF setting' }); return; }
+    update.commentGifsEnabled = body.commentGifsEnabled;
+  }
   if (body.shareLikesWithCoven !== undefined) {
     if (typeof body.shareLikesWithCoven !== 'boolean') { res.status(400).json({ error: 'Invalid like sharing setting' }); return; }
     update.shareLikesWithCoven = body.shareLikesWithCoven;
@@ -87,8 +94,13 @@ export default async function handler(req: Request, res: Response): Promise<void
     update.socialLinksVisibility = body.socialLinksVisibility;
   }
 
+  if ((update.profileVisibility && update.profileVisibility !== 'private') || update.discoverable === true || update.searchIndexed === true) {
+    const [account] = await db.select({ isInternalQa: user.isInternalQa }).from(user).where(eq(user.id, session.user.id)).limit(1);
+    if (account?.isInternalQa) { res.status(403).json({ error: 'Internal QA accounts must remain private' }); return; }
+  }
+
   if (Object.keys(update).length === 0) { res.status(400).json({ error: 'No valid fields provided' }); return; }
 
-  await db.update(user).set(update).where(eq(user.id, session.user.id as string));
+  await saveMemberSettings(session.user.id, update);
   res.json({ ok: true });
 }

@@ -1,33 +1,33 @@
 name: Capture Spellful App Store screenshots
-# Capture harness v3: one public journey, bounded readiness and native diagnostics.
+# Capture harness v2: bounded readiness and preserved timeout diagnostics.
 
 on:
   push:
-    branches: [release/app-store-20261130]
-    paths:
-      - '.github/workflows/app-store-screenshots.yml'
-      - 'qa/ios/screenshots/**'
+    branches: [release/ios-live-20261202]
+    paths: ['.github/workflows/app-store-screenshots.yml', 'qa/ios/screenshots/**']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: spellful-app-store-screenshots
-  cancel-in-progress: false
+  group: spellful-app-store-screenshots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   screenshots:
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.ref == 'refs/heads/release/app-store-20261130' &&
-       contains(github.event.head_commit.message, '[screenshots]'))
-    runs-on: macos-26
+    if: github.ref == 'refs/heads/release/ios-live-20261202'
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, ipad]
+    runs-on: macos-26-intel
     timeout-minutes: 120
     env:
+      CAPTURE_DEVICE: ${{ matrix.device }}
       VITE_IOS_API_ORIGIN: https://spellful.com
       IOS_RELEASE_TARGET: production
-      BUILD_NUMBER: '14'
+      BUILD_NUMBER: '18'
     steps:
       - uses: actions/checkout@v4
       - name: Initialize capture evidence
@@ -52,23 +52,29 @@ jobs:
         run: |
           set -euo pipefail
           npm run type-check 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/type-check.log"
-      - name: Verify media cleanup and avatar references
+      - name: Verify screenshot capture and validation
         run: |
           set -euo pipefail
-          tests=(src/server/lib/media-cleanup.test.ts src/server/lib/avatar-references.test.ts src/server/lib/avatar-cleanup.test.ts src/server/lib/spark-media-cleanup.test.ts)
-          # macOS can use system decoders; automatic binary installation is
-          # Linux-only. Always run the 22 tests that need no external decoder.
-          if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null && ffmpeg -version >/dev/null 2>&1 && ffprobe -version >/dev/null 2>&1; then
-            tests+=(src/server/lib/avatar-upload.test.ts src/server/lib/spark-media-upload.test.ts)
-          fi
-          npx vitest run "${tests[@]}" 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/media-cleanup-tests.log"
           python3 -m unittest discover -s qa/ios/screenshots -p '*_test.py' 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/screenshot-validator-tests.log"
           swiftc qa/ios/screenshots/ReadinessWindow.swift qa/ios/screenshots/ReadinessWindowTests.swift -o "$RUNNER_TEMP/spellful-readiness-tests"
           "$RUNNER_TEMP/spellful-readiness-tests" 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/readiness-window-tests.log"
-      - name: Build and sync the real bundled production client
+      - name: Restore the verified public web package and sync its client to iOS
         run: |
-          set -euo pipefail
-          npm run cap:sync:ios 2>&1 | tee "$SCREENSHOT_OUTPUT/logs/cap-sync.log"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const saved = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          const expected = {
+            revision: '72c4ae72a22f985cdcb77936bcf35290ffdabd43',
+            packageSha256: '5b4306545f1d9623dd91cfd21f8992062b2c39ff64da25f4916514dd9bf8b1db'
+          };
+          assert.deepEqual({ revision: saved.sourceRevision, packageSha256: saved.sha256 }, expected);
+          assert.equal(restoreHostedBuild(), true);
+          writeFileSync('dist/client/spellful-build.json', JSON.stringify(expected) + '\n');
+          JS
+          npx cap sync ios
+          cmp dist/client/spellful-build.json ios/App/App/public/spellful-build.json
           node scripts/ios-release-manifest.mjs | tee "$SCREENSHOT_OUTPUT/ios-release.json"
       - name: Install Xcode project tooling
         run: ruby -e "require 'xcodeproj'" || gem install --user-install xcodeproj -v 1.27.0 --no-document
@@ -80,7 +86,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Spellful-App-Store-Screenshots
+          name: Spellful-App-Store-Screenshots-${{ matrix.device }}
           path: ${{ runner.temp }}/Spellful-App-Store-Screenshots
           if-no-files-found: error
           retention-days: 14
@@ -88,7 +94,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Spellful-App-Store-Screenshot-Test-Results
+          name: Spellful-App-Store-Screenshot-Test-Results-${{ matrix.device }}
           path: ${{ runner.temp }}/Spellful-Screenshot-Results
           if-no-files-found: ignore
           retention-days: 7

@@ -1,14 +1,13 @@
 import { OWL_AVATAR } from '@/lib/spellful-owl';
 import BigThreeSummary from '@/components/BigThreeSummary';
 import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
-import { TwoFactorSetup, TwoFactorDisable } from '@/components/TwoFactorSettings';
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
 import AvatarUpload from '@/components/AvatarUpload';
 import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
 import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
-import { useNavigate, Link, Navigate } from 'react-router';
+import { useLocation, useNavigate, Link, Navigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import accountWordmark from '@/assets/my-spellful-account.png';
 import { motion, useReducedMotion } from 'motion/react';
@@ -18,6 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TwoFactorDisable, TwoFactorSetup } from '@/components/TwoFactorSettings';
 import {
   User, Star, LogOut, Sparkles, Eye, EyeOff,
   ShieldCheck, ShieldOff, Shield, Key, Check,
@@ -106,6 +106,13 @@ const OFFICIAL_BADGE_LABELS: Record<string, { label: string; emoji: string }> = 
 export default function AccountPage() {
   const navigate = useNavigate();
   const { session, isPending, refetch } = useSession();
+  const { hash } = useLocation();
+  const privacyTarget = hash === '#restricted-members' || hash === '#your-data';
+  useEffect(() => {
+    if (isPending || !session?.user || !privacyTarget) return;
+    const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(frame);
+  }, [hash, privacyTarget, isPending, session?.user.id]);
   const entitlement = useEntitlement();
   const { data: { isPlus } } = entitlement;
 
@@ -139,17 +146,12 @@ export default function AccountPage() {
 
   // Data export / deletion
   const [exportLoading, setExportLoading] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [deletePassword, setDeletePassword] = useState('');
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
-  const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(null);
-  const [cancelDeletionLoading, setCancelDeletionLoading] = useState(false);
+
 
   // Accessibility preferences
-  const [reducedMotion, setReducedMotion] = useState(() => localStorage.getItem('spellful-reduced-motion') === 'true');
-  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'larger'>(() => (localStorage.getItem('spellful-font-size') as 'normal' | 'large' | 'larger') || 'normal');
-  const [highContrast, setHighContrast] = useState(() => localStorage.getItem('spellful-high-contrast') === 'true');
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'larger'>('normal');
+  const [highContrast, setHighContrast] = useState(false);
 
   // Account type
   const [accountType, setAccountType] = useState<string>('community_member');
@@ -179,16 +181,23 @@ export default function AccountPage() {
   const [badgesLoaded, setBadgesLoaded] = useState(false);
   const [badgeSaving, setBadgeSaving] = useState<string | null>(null);
 
-  // Apply accessibility preferences on mount
+  // Read browser preferences after hydration. A restricted WebView may deny storage.
+  useEffect(() => {
+    try {
+      const size = localStorage.getItem('spellful-font-size');
+      setFontSize(size === 'large' || size === 'larger' ? size : 'normal');
+      setReducedMotion(localStorage.getItem('spellful-reduced-motion') === 'true');
+      setHighContrast(localStorage.getItem('spellful-high-contrast') === 'true');
+    } catch { /* Keep the defaults for this visit. */ }
+  }, []);
+
   useEffect(() => {
     const html = document.documentElement;
     html.classList.toggle('reduce-motion', reducedMotion);
-    html.classList.remove('font-size-large', 'font-size-larger');
-    const fs = (localStorage.getItem('spellful-font-size') as 'normal' | 'large' | 'larger') || 'normal';
-    if (fs !== 'normal') html.classList.add(`font-size-${fs}`);
+    html.classList.toggle('font-size-large', fontSize === 'large');
+    html.classList.toggle('font-size-larger', fontSize === 'larger');
     html.classList.toggle('high-contrast', highContrast);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [reducedMotion, fontSize, highContrast]);
 
   // Username change state
   const [usernameInput, setUsernameInput] = useState('');
@@ -207,7 +216,12 @@ export default function AccountPage() {
   const [profileVisibility, setProfileVisibility] = useState('private');
   const [hideOnlineStatus, setHideOnlineStatus] = useState(false);
   const [presenceSaving, setPresenceSaving] = useState(false);
-  const [messagePermission, setMessagePermission] = useState('everyone');
+  const [presenceError, setPresenceError] = useState('');
+  const [savedPermissions, setSavedPermissions] = useState({ messagePermission: '', invitePermission: '' });
+  const [messagePermission, setMessagePermission] = useState('coven');
+  const [privacyLoaded, setPrivacyLoaded] = useState(false);
+  const [permError, setPermError] = useState('');
+  const [notifError, setNotifError] = useState('');
   const [invitePermission, setInvitePermission] = useState('everyone');
   const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({
     covenInvitations: true,
@@ -249,6 +263,8 @@ export default function AccountPage() {
     setMarketingSaving(false);
   }
   const [blockedMembers, setBlockedMembers] = useState<Array<{ id: number; blockedId: string; createdAt: string | null; name: string | null; username: string | null; image: string | null }>>([]);
+  const [blocksLoaded, setBlocksLoaded] = useState(false);
+  const [blockError, setBlockError] = useState('');
   const [blockedLoading, setBlockedLoading] = useState(false);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
   const [publicProfileSaved, setPublicProfileSaved] = useState(false);
@@ -295,11 +311,6 @@ export default function AccountPage() {
     setLocation(extUser.location ?? '');
     setWitchPath(extUser.witchPath ?? '');
     setProfileVisibility(extUser.profileVisibility ?? 'private');
-    const extUser2 = u as { hideOnlineStatus?: boolean; messagePermission?: string; invitePermission?: string; notificationPreferences?: Record<string, boolean> };
-    setHideOnlineStatus(extUser2.hideOnlineStatus ?? false);
-    if (extUser2.messagePermission) setMessagePermission(extUser2.messagePermission);
-    if (extUser2.invitePermission) setInvitePermission(extUser2.invitePermission);
-    if (extUser2.notificationPreferences) setNotifPrefs((prev) => ({ ...prev, ...extUser2.notificationPreferences }));
     setBirthDate(u.birthDate ?? '');
     setBirthTime(u.birthTime ?? '');
     setBirthLocation(u.birthLocation ?? '');
@@ -319,6 +330,35 @@ export default function AccountPage() {
       .then((d: { badges?: UserBadge[] }) => { setMyBadges(d.badges ?? []); setBadgesLoaded(true); })
       .catch(() => setBadgesLoaded(true));
   }, [session]);
+
+  useEffect(() => {
+    if (!session?.user?.id) return;
+    const controller = new AbortController();
+    setPrivacyLoaded(false);
+    setPermError('');
+    setNotifError('');
+    void fetch('/api/account/privacy-settings', { credentials: 'include', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const settings = (await response.json()).settings;
+        if (!settings?.messagePermission) throw new Error();
+        if (controller.signal.aborted) return;
+        setSavedPermissions({
+          messagePermission: settings.messagePermission, invitePermission: settings.invitePermission ?? 'nobody',
+        });
+        setMessagePermission(settings.messagePermission);
+        setInvitePermission(settings.invitePermission ?? 'nobody');
+        setHideOnlineStatus(!!settings.hideOnlineStatus);
+        setNotifPrefs(settings.notificationPreferences ?? {});
+        setPrivacyLoaded(true);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setPermError('Could not load your permissions. Reload before saving.');
+        setNotifError('Could not load your notification preferences. Reload before saving.');
+      });
+    return () => controller.abort();
+  }, [session?.user?.id]);
 
   async function handleSignOut() {
     await signOut();
@@ -411,30 +451,46 @@ export default function AccountPage() {
   }
 
   async function handleSavePermissions() {
+    if (!privacyLoaded) return;
     setPermSaving(true);
+    setPermSaved(false);
+    setPermError('');
     try {
-      await fetch('/api/profile', {
+      const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ messagePermission, invitePermission }),
+        body: JSON.stringify({
+          ...(messagePermission !== savedPermissions.messagePermission ? { messagePermission } : {}),
+          ...(invitePermission !== savedPermissions.invitePermission ? { invitePermission } : {}),
+        }),
       });
+      if (!response.ok || (await response.json()).ok !== true) throw new Error();
+      setSavedPermissions({ messagePermission, invitePermission });
       setPermSaved(true);
       setTimeout(() => setPermSaved(false), 2500);
+    } catch {
+      setPermError('Could not save these preferences. Please try again.');
     } finally { setPermSaving(false); }
   }
 
   async function handleSaveNotifPrefs() {
+    if (!privacyLoaded) return;
     setNotifSaving(true);
+    setNotifSaved(false);
+    setNotifError('');
     try {
-      await fetch('/api/profile', {
+      const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({ notificationPreferences: notifPrefs }),
       });
+      if (!response.ok || (await response.json()).ok !== true) throw new Error();
       setNotifSaved(true);
       setTimeout(() => setNotifSaved(false), 2500);
+    } catch {
+      setNotifError('Could not save these preferences. Please try again.');
     } finally { setNotifSaving(false); }
   }
 
@@ -515,49 +571,12 @@ export default function AccountPage() {
     }
   }
 
-  async function handleRequestDeletion() {
-    if (!deletePassword) { setDeleteError('Please enter your password.'); return; }
-    setDeleteLoading(true);
-    setDeleteError('');
-    try {
-      const res = await fetch('/api/account/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ password: deletePassword }),
-      });
-      const data = await res.json() as { ok?: boolean; scheduledDeletionAt?: string; error?: string };
-      if (data.ok) {
-        setDeletionScheduledAt(data.scheduledDeletionAt ?? null);
-        setDeleteConfirmOpen(false);
-        setDeletePassword('');
-      } else {
-        setDeleteError(data.error ?? 'Something went wrong.');
-      }
-    } finally {
-      setDeleteLoading(false);
-    }
-  }
-
-  async function handleCancelDeletion() {
-    setCancelDeletionLoading(true);
-    try {
-      await fetch('/api/account/delete', { method: 'DELETE', credentials: 'include' });
-      setDeletionScheduledAt(null);
-    } finally {
-      setCancelDeletionLoading(false);
-    }
-  }
-
   function applyAccessibility(rm: boolean, fs: 'normal' | 'large' | 'larger', hc: boolean) {
-    const html = document.documentElement;
-    html.classList.toggle('reduce-motion', rm);
-    html.classList.remove('font-size-large', 'font-size-larger');
-    if (fs !== 'normal') html.classList.add(`font-size-${fs}`);
-    html.classList.toggle('high-contrast', hc);
-    localStorage.setItem('spellful-reduced-motion', String(rm));
-    localStorage.setItem('spellful-font-size', fs);
-    localStorage.setItem('spellful-high-contrast', String(hc));
+    try {
+      localStorage.setItem('spellful-reduced-motion', String(rm));
+      localStorage.setItem('spellful-font-size', fs);
+      localStorage.setItem('spellful-high-contrast', String(hc));
+    } catch { /* The current page still honors the selected preferences. */ }
   }
 
   function handleSocialConnect(provider: 'google' | 'apple') {
@@ -667,8 +686,22 @@ export default function AccountPage() {
               </div>
             </div>
 
+            <nav aria-label="Profile and practice" className="mb-6 grid grid-cols-2 gap-2 text-sm">
+              {[
+                ['View my profile', '/u/' + encodeURIComponent(username || '~' + user.id)],
+                ['My Altar', '/command-center'],
+                ['Daily horoscope', '/horoscope'],
+                ['My Grimoire', '/grimoire'],
+                ['Weekly ritual', '/circles?view=practice'],
+                ['Sensory experience', '/account/sensory'],
+                ['Restricted members', '/account#restricted-members'],
+                ['Delete account', '/account/security?manage=deletion'],
+              ].map(([label, path]) =>
+                <Link key={path} to={path} className="flex min-h-12 items-center justify-center rounded-xl border border-primary/25 bg-card px-2 text-center text-primary hover:border-primary">{label}</Link>)}
+            </nav>
+
             {/* ── Tabs ── */}
-            <Tabs defaultValue="profile">
+            <Tabs key={hash} defaultValue={privacyTarget ? 'privacy' : 'profile'}>
               <div className="mb-6 rounded-xl border border-border bg-muted p-1">
                 <TabsList aria-label="Account settings" className="flex h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-lg p-0.5">
                   {([
@@ -988,22 +1021,27 @@ export default function AccountPage() {
                       <Switch
                         checked={hideOnlineStatus}
                         onCheckedChange={async (checked) => {
-                          setHideOnlineStatus(checked);
+                          setPresenceError('');
                           setPresenceSaving(true);
                           try {
-                            await fetch('/api/presence/settings', {
+                            const response = await fetch('/api/presence/settings', {
                               method: 'PATCH',
                               headers: { 'Content-Type': 'application/json' },
                               credentials: 'include',
                               body: JSON.stringify({ hideOnlineStatus: checked }),
                             });
+                            if (!response.ok || (await response.json()).ok !== true) throw new Error();
+                            setHideOnlineStatus(checked);
+                          } catch {
+                            setPresenceError('Could not save your online status. Please try again.');
                           } finally { setPresenceSaving(false); }
                         }}
-                        disabled={presenceSaving}
+                        disabled={!privacyLoaded || presenceSaving}
                         aria-label="Hide online status"
                       />
                     </div>
 
+                    {presenceError && <p role="alert" className="text-destructive text-sm">{presenceError}</p>}
                     <ProfileSaveFeedback saved={publicProfileSaved} error={publicProfileError} />
 
                     <div className="flex items-center gap-3 pt-1">
@@ -1554,16 +1592,19 @@ export default function AccountPage() {
                   <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Control who can send you direct messages.
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
                     {([
-                      { value: 'everyone', label: 'Everyone', desc: 'Non-Coven messages go to requests' },
-                      { value: 'coven', label: 'My Coven', desc: 'Only Coven members can message you' },
+                      { value: 'open', label: 'Everyone', desc: 'Anyone can message you directly' },
+                      { value: 'requests', label: 'Requests required', desc: 'New non-Coven contacts go to requests' },
+                      { value: 'mutuals', label: 'Mutual followers', desc: 'You must both follow each other' },
+                      { value: 'coven', label: 'My Coven', desc: 'Only accepted Coven connections can message you' },
                       { value: 'nobody', label: 'Nobody', desc: 'No new messages accepted' },
                     ] as const).map(({ value, label, desc }) => (
                       <button
                         key={value}
                         type="button"
-                        onClick={() => setMessagePermission(value)}
+                        disabled={!privacyLoaded || permSaving}
+                        onClick={() => { setMessagePermission(value); setPermSaved(false); }}
                         className="p-3 rounded-xl border text-left transition-all focus:outline-none focus:ring-2 focus:ring-primary"
                         style={messagePermission === value
                           ? { background: 'hsl(var(--primary) / 0.1)', borderColor: 'hsl(var(--primary))' }
@@ -1588,7 +1629,8 @@ export default function AccountPage() {
                       <button
                         key={value}
                         type="button"
-                        onClick={() => setInvitePermission(value)}
+                        disabled={!privacyLoaded || permSaving}
+                        onClick={() => { setInvitePermission(value); setPermSaved(false); }}
                         className="p-3 rounded-xl border text-left transition-all focus:outline-none focus:ring-2 focus:ring-primary"
                         style={invitePermission === value
                           ? { background: 'hsl(var(--primary) / 0.1)', borderColor: 'hsl(var(--primary))' }
@@ -1601,7 +1643,8 @@ export default function AccountPage() {
                     ))}
                   </div>
 
-                  <Button onClick={handleSavePermissions} disabled={permSaving} className="bg-primary text-primary-foreground text-sm">
+                  {permError && <p role="alert" className="text-destructive mb-2 text-sm">{permError}</p>}
+                  <Button onClick={handleSavePermissions} disabled={!privacyLoaded || permSaving || (messagePermission === savedPermissions.messagePermission && invitePermission === savedPermissions.invitePermission)} className="bg-primary text-primary-foreground text-sm">
                     {permSaving ? 'Saving…' : permSaved ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span> : 'Save Permissions'}
                   </Button>
                 </SettingsCard>
@@ -1629,12 +1672,15 @@ export default function AccountPage() {
                         </div>
                         <Switch
                           checked={notifPrefs[key] ?? true}
-                          onCheckedChange={(checked) => setNotifPrefs((prev) => ({ ...prev, [key]: checked }))}
+                          disabled={!privacyLoaded || notifSaving}
+                          aria-label={label}
+                          onCheckedChange={(checked) => { setNotifSaved(false); setNotifPrefs((prev) => ({ ...prev, [key]: checked })); }}
                         />
                       </div>
                     ))}
                   </div>
-                  <Button onClick={handleSaveNotifPrefs} disabled={notifSaving} className="bg-primary text-primary-foreground text-sm">
+                  {notifError && <p role="alert" className="text-destructive mb-2 text-sm">{notifError}</p>}
+                  <Button onClick={handleSaveNotifPrefs} disabled={!privacyLoaded || notifSaving} className="bg-primary text-primary-foreground text-sm">
                     {notifSaving ? 'Saving…' : notifSaved ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />Saved</span> : 'Save Preferences'}
                   </Button>
                 </SettingsCard>
@@ -1671,7 +1717,8 @@ export default function AccountPage() {
                 )}
 
                 {/* Data & Privacy */}
-                <SettingsCard>         <CardHeading icon={Download}>Your Data</CardHeading>
+                <div id="your-data" className="scroll-mt-24" />
+                <SettingsCard><CardHeading icon={Download}>Your Data</CardHeading>
                   <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))' }}>
                     Download a copy of your Spellful data including your profile, posts, and Coven connections.
                   </p>
@@ -1680,54 +1727,14 @@ export default function AccountPage() {
                   </Button>
                 </SettingsCard>
 
-                {/* Account Deletion */}
                 <SettingsCard>
-                  <CardHeading icon={AlertTriangle}>Delete Account</CardHeading>
-                  {deletionScheduledAt ? (
-                    <div className="space-y-3">
-                      <div className="p-3 rounded-xl text-sm" style={{ background: 'hsl(var(--destructive) / 0.1)', border: '1px solid hsl(var(--destructive) / 0.3)', color: 'hsl(var(--destructive))' }}>
-                        Your account is scheduled for deletion on <strong>{new Date(deletionScheduledAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>. You can cancel before then.
-                      </div>
-                      <Button onClick={handleCancelDeletion} disabled={cancelDeletionLoading} variant="outline" className="text-sm">
-                        {cancelDeletionLoading ? 'Cancelling…' : 'Cancel deletion'}
-                      </Button>
-                    </div>
-                  ) : deleteConfirmOpen ? (
-                    <div className="space-y-3">
-                      <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        Your account will be permanently deleted after a 30-day grace period. Enter your password to confirm.
-                      </p>
-                      <Input
-                        type="password"
-                        placeholder="Your current password"
-                        value={deletePassword}
-                        onChange={e => setDeletePassword(e.target.value)}
-                        className="bg-muted border-border"
-                      />
-                      {deleteError && <p className="text-xs text-destructive">{deleteError}</p>}
-                      <div className="flex gap-2">
-                        <Button onClick={handleRequestDeletion} disabled={deleteLoading}
-                          className="text-sm bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                          {deleteLoading ? 'Confirming…' : 'Confirm deletion'}
-                        </Button>
-                        <Button variant="outline" onClick={() => { setDeleteConfirmOpen(false); setDeletePassword(''); setDeleteError(''); }} className="text-sm">
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                        Permanently delete your account and all associated data. This cannot be undone after the 30-day grace period.
-                      </p>
-                      <Button onClick={() => setDeleteConfirmOpen(true)} variant="outline"
-                        className="text-sm text-destructive border-destructive/30 hover:bg-destructive/10">
-                        Request account deletion
-                      </Button>
-                    </div>
-                  )}
+                  <CardHeading icon={AlertTriangle}>Delete account</CardHeading>
+                  <Link to="/account/security?manage=deletion" className="inline-flex min-h-11 items-center text-sm text-primary underline">
+                    Request deletion or cancel a scheduled deletion
+                  </Link>
                 </SettingsCard>
 
+                <div id="restricted-members" className="scroll-mt-24" />
                 {/* Restricted Members */}
                 <SettingsCard>
                   <CardHeading icon={ShieldOff}>Restricted Members</CardHeading>
@@ -1735,19 +1742,23 @@ export default function AccountPage() {
                     Members you've restricted cannot message you, view your profile, or interact with your content. They are not notified.
                   </p>
 
-                  {/* Load on tab focus */}
+                  {blockError && <p role="alert" className="mb-2 text-sm text-destructive">{blockError}</p>}
                   {blockedMembers.length === 0 && !blockedLoading && (
                     <button
                       className="text-xs underline mb-3"
                       style={{ color: 'hsl(var(--primary))' }}
                       onClick={async () => {
                         setBlockedLoading(true);
+                        setBlockError('');
                         try {
                           const r = await fetch('/api/blocks', { credentials: 'include' });
-                          if (r.ok) {
-                            const data = await r.json() as { blocks: typeof blockedMembers };
-                            setBlockedMembers(data.blocks);
-                          }
+                          if (!r.ok) throw Error();
+                          const data = await r.json() as { blocks: typeof blockedMembers };
+                          if (!Array.isArray(data.blocks)) throw Error();
+                          setBlockedMembers(data.blocks);
+                          setBlocksLoaded(true);
+                        } catch {
+                          setBlockError('Couldn’t load restricted members. Please try again.');
                         } finally { setBlockedLoading(false); }
                       }}
                     >
@@ -1759,7 +1770,7 @@ export default function AccountPage() {
                     <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>Loading…</p>
                   )}
 
-                  {!blockedLoading && blockedMembers.length === 0 && (
+                  {blocksLoaded && !blockError && !blockedLoading && blockedMembers.length === 0 && (
                     <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       You haven't restricted any members.
                     </p>
@@ -1796,13 +1807,17 @@ export default function AccountPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={unblockingId === b.blockedId}
-                          className="text-xs h-7 shrink-0"
+                          disabled={unblockingId !== null}
+                          className="text-xs min-h-11 shrink-0"
                           onClick={async () => {
                             setUnblockingId(b.blockedId);
+                            setBlockError('');
                             try {
-                              await fetch(`/api/blocks/${b.blockedId}`, { method: 'DELETE', credentials: 'include' });
+                              const response = await fetch(`/api/blocks/${encodeURIComponent(b.blockedId)}`, { method: 'DELETE', credentials: 'include' });
+                              if (!response.ok || (await response.json()).ok !== true) throw Error();
                               setBlockedMembers((prev) => prev.filter((x) => x.id !== b.id));
+                            } catch {
+                              setBlockError('Couldn’t confirm removal of this restriction. Please try again.');
                             } finally { setUnblockingId(null); }
                           }}
                         >

@@ -16,9 +16,9 @@ import zlib
 
 ROUTES = {
     "01-home": ("/", "Find your magic. Find your people."),
-    "02-tarot": ("/tarot", "The Cards Are Waiting."),
-    "03-moon-calendar": ("/moon-calendar", "Discover Your Moon"),
-    "04-spell-library": ("/spells", "What Are You Calling Into Your Life?"),
+    "02-circles": ("/circles", "Coven Circles"),
+    "03-practice": ("/circles?view=practice", "Try one step a day"),
+    "04-forums": ("/community?view=forums", "Discover forums"),
 }
 
 

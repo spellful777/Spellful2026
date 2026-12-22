@@ -1,26 +1,19 @@
 import { generateDailyHoroscope, profileSunSign } from '@/lib/horoscope-engine';
 
 const prompts = [
-  { slug: 'tarot-divination', question: 'Which tarot card changed your mind?', invitation: 'Think of a card you used to dread pulling. What helped you see it differently?' },
-  { slug: 'herbs-crystals-nature', question: 'What grows on your windowsill?', invitation: 'A stubborn cutting, a thriving basil plant, a pot of mystery seeds. What are you tending, and what has it taught you?' },
-  { slug: 'beginner-witchcraft', question: 'What do you wish you had asked sooner?', invitation: 'Bring one question you had when you started your practice. Someone finding their feet might be wondering the same thing.' },
-  { slug: 'spells-grimoires', question: 'Which page of your grimoire do you return to?', invitation: 'Maybe it holds a recipe, a pressed leaf, or a few words from a friend. Share the idea behind a favorite page if you feel like it.' },
-  { slug: 'moon-magic-rituals', question: 'How do you mark the end of a long day?', invitation: 'For some people it’s a candle. For others it’s five minutes by an open window. What small ritual helps you settle in?' },
-  { slug: 'witches-lounge', question: 'What song belongs on a Coven playlist?', invitation: 'Pick one track you would play for the Coven and tell us when you reach for it. A song title is plenty.' },
-  { slug: 'astrology-birth-charts', question: 'What made astrology click for you?', invitation: 'Was it a book, a chart, or a conversation with a friend? Share the explanation you still remember.' },
-  { slug: 'tarot-divination', question: 'What detail did you miss on a favorite card?', invitation: 'Take another look at a card you know well. A color, a gesture, or something in the background might start a good conversation.' },
+  { slug: 'tarot-divination', question: 'Which tarot card changed your mind?', invitation: 'Think of a card you used to dread pulling. Was there a reading or a tiny detail that helped you see it differently?' },
+  { slug: 'herbs-crystals-nature', question: 'What grows on your windowsill?', invitation: 'Basil, a stubborn cutting, a pot of mystery seeds? Tell us what you’re tending or what you’d love to grow.' },
+  { slug: 'beginner-witchcraft', question: 'What do you wish you’d asked sooner?', invitation: 'Maybe it’s “Can I make an altar on a bookshelf?” Bring a question you had when you started, even if you’re still looking for an answer.' },
+  { slug: 'spells-grimoires', question: 'Which Grimoire page do you return to?', invitation: 'A recipe, a pressed leaf, a few words from a friend. Describe one favorite idea and keep the page itself just for you.' },
+  { slug: 'moon-magic-rituals', question: 'How do you mark the end of a long day?', invitation: 'A few breaths at an open window? A glance at the moon? Tell us about a small ritual that helps you settle in.' },
+  { slug: 'witches-lounge', question: 'What song belongs on a Coven playlist?', invitation: 'Pick one track you’d play for the Coven. A song title and artist are plenty.' },
+  { slug: 'astrology-birth-charts', question: 'What made astrology click for you?', invitation: 'Was it a book, a chart or a conversation with a friend? Try explaining one idea the way you wish you’d first heard it.' },
+  { slug: 'tarot-divination', question: 'What’s hiding in the background of your card?', invitation: 'Look past the main figure on a tarot card. Name the card and one detail you’d love a second pair of eyes on.' },
 ] as const;
 
 export function communityPrompt(year: number, quarter: number) {
   const index = (year * 4 + quarter - 1) % prompts.length;
-  const owlNotes = [
-    'Hoot! I have a weakness for leafy little things. Tell me what you’re growing if you feel like it. Mystery seeds and stubborn cuttings absolutely count.',
-    'A little reminder from your resident owl: there is no perfect Grimoire. One scribbled thought is magic enough. And no, you don’t have to share anything private.',
-    'I may have a tiny obsession with shiny things, but I’m equally curious about music. What would you add to our Coven playlist? No pressure, just a little curiosity.',
-    'Hoot! Look closely at a favorite card. Sometimes the smallest detail is the most interesting. I’m rather good at spotting shiny little details myself.',
-  ];
-  return { ...prompts[index]!, includeHoroscope: index % 2 === 0,
-    owlNote: index % 2 === 1 ? owlNotes[Math.floor(index / 2)] : undefined };
+  return { ...prompts[index]!, variant: 'prompt-' + (index + 1), includeHoroscope: index % 2 === 0 };
 }
 
 export function horoscopeNote(birthDate: string | null, savedSign: string | null, utcDate: string) {

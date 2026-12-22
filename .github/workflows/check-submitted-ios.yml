@@ -1,0 +1,38 @@
+name: Check submitted iOS release
+on:
+  push:
+    branches: [release/ios-live-20261202]
+    paths: ['.github/workflows/check-submitted-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: testflight
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read Apple review states
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { createAppStoreClient } from './scripts/app-store-status.mjs';
+          const get = createAppStoreClient();
+          const app = await get('/v1/apps/6839234489/appStoreVersions', {
+            'filter[platform]': 'IOS', 'filter[versionString]': '1.0', include: 'build',
+            'fields[appStoreVersions]': 'versionString,appStoreState,releaseType,build',
+            'fields[builds]': 'version'
+          });
+          const version = app.data[0];
+          const build = app.included.find(b => b.id === version.relationships.build.data.id);
+          console.log('Release status:', version.attributes.appStoreState, build.attributes.version, version.attributes.releaseType);
+          const subscription = await get('/v1/subscriptions/6841568153', {'fields[subscriptions]':'productId,state'});
+          console.log('Monthly status:', subscription.data.attributes.state);
+          const receipt = '/v1/reviewSubmissions/1fbc45bc-22d8-4091-ab76-f21e9c0103f9';
+          const items = await get(receipt + '/items', {'fields[reviewSubmissionItems]':'state'});
+          console.log('Receipt item states:', items.data.map(i => i.attributes.state).join(', '));
+          JS

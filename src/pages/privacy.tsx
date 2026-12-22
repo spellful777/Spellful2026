@@ -1,90 +1,120 @@
+import { useEffect, useState } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import rehypeRaw from 'rehype-raw';
 
-const markdown = `# Spellful Privacy Notice
+const markdown = `# <span data-field="businessName" data-type="text" data-editable="true">Spellful</span> Privacy Notice
 
-Spellful provides spiritual tools and a member community through spellful.com and the Spellful app. This notice describes the information used to provide accounts, saved content, social features and optional Spellful Plus membership.
+This notice covers the Spellful website, app and companion features. What we receive depends on the features you use and the information you choose to share.
 
-## Information you choose to provide
+## Your account and content
 
-**Account and profile information.** When you register or edit your account, we receive the information you submit, such as your email address, display name, username and profile choices. Optional profile fields include a biography, pronouns, an area or location, spiritual path, interests, social links and profile images. Your privacy settings control the intended audience for profile information and social activity.
+**Account and profile.** We use your email address, sign-in details, name and profile information to run your account. If you connect a sign-in provider, we receive the account details it shares. We also process verification requests, session details, support messages and safety reports to help you sign in, respond to requests and prevent abuse.
 
-Some optional information, including spiritual practices and the content you share, can reveal personal beliefs or other sensitive details. Choose what you want to include and check the audience before sharing.
+**Community and messages.** We store posts, comments, uploaded media, reactions, connections and privacy choices. Your profile and posts can be public, depending on your settings and audience. Others can copy or reshare what they see. Your device encrypts one-to-one text before sending it. We store the encrypted text, participant IDs and timestamps. Group messages, shared cards and system notices are readable by Spellful. Optional inbox notes are also readable by Spellful. We show them to eligible Coven friends for up to 24 hours and regularly remove expired notes. Unread reminders you set are stored on this device. When you report a message, staff receive your reason, any details you provide and information identifying the message and participants.
 
-**Astrology and saved practice.** Birth-chart and compatibility tools use the birth details you enter. Information saved to your account can include dates, times, birthplaces, chart information, readings, intentions, notes, bookmarks and journal entries. Compatibility records can also contain another person's name and birth details that you supply. Only add another person's information when you have permission to do so.
+**Groups and safety.** Group messages and guestbook entries are readable by the service. A report can share the selected item, its author, your identity and your notes with authorized reviewers. A one-to-one message report uses the message reference and the details you choose to provide. To report safety issues, contact support@spellful.com.
 
-**Community content and connections.** We store the posts, replies, reviews, photos, videos, reactions and other content you submit, together with the account and conversation information needed to display them. We also keep the member relationships you create, such as follows, Coven connections, blocks and message requests. Coven refers to mutual friendships; following is a separate relationship.
+**Moving private messages.** Your browser stores a messaging key for your account. Before you change devices or clear browser data, go to Messages → Settings → Back up messaging key. Save the encrypted backup and recovery code separately. Use both to link a new device. Resetting the key changes it across your account and can make older messages unreadable for both participants. Anyone with both can read your private messages if they also obtain the encrypted history. Spellful cannot recover a lost private key.
 
-Publicly shared content can be viewed, copied or reshared by other people. Changing a setting or deleting the original does not remove copies someone else has already saved.
+**Personal practice.** We store entries, notes and readings you save to your account, including private Grimoire entries. These can reveal personal beliefs or experiences. We use the birth dates, times, places and signs you provide for astrology features. A birth chart city search sends your search text to OpenStreetMap’s Nominatim service. When you share a chart, we may record your account, the destination platform and the time.
 
-**Messages and the dream journal.** The one-to-one member messaging feature encrypts message content on the device before sending it to Spellful. We still store information needed to operate messaging, including the participating accounts, encrypted content, message times and delivery state. Group-chat messages and official or system-generated messages use different storage and are not covered by the same end-to-end encryption claim.
+**Spellful Plus.** Apple processes App Store payments. For purchases and restores, we use an account token and Apple’s signed transaction details to link your subscription to your account. We store transaction and product identifiers, subscription status, expiry and purchase updates to manage access. Apple handles your payment card details.
 
-The dream vault encrypts protected dream fields on the device using your journal passphrase. Account information and entry metadata, such as dates and moon phases, are separate from that encrypted content. Other saved Grimoire content is not automatically covered by the dream-vault encryption. Keep your device and passphrase secure; losing the passphrase can prevent access to encrypted entries.
+## On your device
 
-**Support, safety and applications.** When you contact support, report content, or apply for a creator or organization role, we receive the information and attachments you submit. We use them to respond, investigate reports or review the application.
+- **Camera, photos and microphone.** You can choose photos and videos for posts or your profile. Recording a video with sound can use the microphone. Media you upload goes to Spellful.
+- **Location.** Live Sky can use your current position with permission to calculate the sky on your device. You can also enter coordinates manually.
+- **Motion and sound.** Optional tilt and shake controls process motion readings on your device. Spellful generates sound effects and ambient sounds locally without using the microphone. Sensory preferences stay on that installation.
+- **Offline saves.** If you select public Tarot meanings or spread guides for offline use, Spellful stores their identifiers locally. Other people using that device may see your choices even after sign-out. You can remove selections or clear them all in [Offline guides](/grimoire?view=offline).
+- **Private spaces.** If you enable the device lock, iOS checks Face ID, Touch ID or your passcode. Spellful receives the result without receiving your biometric data or passcode. The lock covers selected screens on that device. It does not change how your account data is stored or accessed elsewhere.
+- **Widgets and timers.** Weekly practice checkmarks stay on your device. Where available, Spellful shares the week and ritual count with its widget on your device. Live Activities can display a timer on the Lock Screen. Anyone who can see your screen may see these details.
 
-**Purchases.** Apple processes purchases made through the iOS App Store. Spellful receives the transaction and subscription information needed to verify purchases, provide Plus access and process subscription updates. This includes product and transaction identifiers, subscription status, relevant dates and the connection to your Spellful account. Apple handles payment-card information for these purchases.
+## Notifications
 
-## Information used to operate the service
+Local daily and moon reminders are scheduled on your device. They can continue after sign-out. Apple Watch reminders have separate controls.
 
-Account sessions and security records can contain your IP address, browser or device information, sign-in times and account identifiers. We use these records to maintain sessions, troubleshoot problems and protect accounts.
+If you enable iPhone alerts for Coven invitations and replies, our server associates an Apple push token with your signed-in session. We send the token and a generic alert to Apple for delivery. These alerts omit member names and message text. Turning off those alerts in Spellful removes the registration for that session. If you subscribe to web push, we store your browser’s delivery address and subscription keys with your signed-in session.
 
-We store feature activity needed to operate the service, such as read or delivery states, saved items, notification preferences, moderation history and membership status. Administrators can review service activity and aggregated counts to understand reliability, participation and support needs.
+## Website, usage and service providers
 
-The website and app use local storage and cookies for functions such as authentication, saved preferences and device-held encryption material. Browser controls can clear stored data, but doing so may sign you out or remove access to locally held messaging keys.
+Google Play processes Android purchases and payment details. Spellful sends Google an account identifier when you start a purchase. Our server uses the purchase token to verify the subscription with Google and stores a fingerprint of that token, your Spellful account ID, subscription status, expiry, verification time and whether the purchase was a test. Google sends updates so we can reflect renewals, refunds and other subscription changes.
 
-## When other services receive information
+We use cookies for sign-in and local storage for preferences and recent pages. Our servers process IP addresses, browser details and activity such as sign-ins and visits to support security and online status. Service providers can receive information needed to host Spellful, deliver email or verification codes and provide features you request. Loading fonts from Google also sends your browser’s request to Google.
 
-**Hosting and email delivery.** Spellful uses its hosting and email infrastructure to store account data, serve the app and deliver requested account or service messages. The providers operating that infrastructure process the information necessary for those services.
+With your website analytics opt-in, Spellful measures discovery, requests, replies and connection milestones during the first 14 days after verification. We use a temporary account flag to prevent duplicate milestones. Aggregate counters exclude text, handles, account identifiers and search terms. Revoking the choice stops optional measurement. It cannot reverse anonymous totals. We keep separate operational safety counters for reports, blocks, mutes and response times.
 
+Where offered, optional Airo C2 analytics loads on the website only after you opt in. Spellful reports visits to selected public pages. These events exclude search terms, account identifiers and button text. Your browser also sends network information, including your IP address, when loading the analytics script. The native app skips this website analytics feature.
 
-**Birthplace lookup.** The chart calculator can resolve some cities on your device. When it looks up a city through OpenStreetMap’s Nominatim service, that service receives the search text and network request information.
+You can manage cookies in your browser. Clearing local data may sign you out and remove saved preferences.
 
-**Fonts and linked media.** Displaying the interface can load fonts from Google's font services. Images, videos, profile links or other content hosted on an external service can cause your device to contact that service when loaded or opened.
+## Your choices
 
-**Apple.** App Store billing and subscription management are handled by Apple under its own terms and privacy practices.
+- In [My Account](/account), open **Privacy** to change marketing email preferences or download a copy of selected account data. The export includes profile, post, reply and connection data. You may still receive account and security messages.
+- To [request account deletion](/account/security?manage=deletion), select **Request account deletion** and confirm with your password. You can cancel during the 30-day grace period. When deletion is finalized, shared direct message threads disappear for both participants. Copies saved by others outside Spellful can remain. Deleting a message just for yourself leaves the other participant’s copy available. Contact us if you cannot use this option. Manage any App Store subscription separately through Apple.
+- Review [profile visibility and messaging permissions](/account/privacy) and choose the audience before posting.
+- Open [Sensory experience](/account/sensory) to change motion and sound settings and, on supported devices, the privacy lock, reminders and community alerts. You can also review permissions in your device settings.
 
-An outside service may have its own retention and privacy practices. Review the provider's notice before using a feature or following an external link.
+## Other disclosures
 
-## How we use and share information
+We may preserve or disclose information to respond to legal process, protect people’s safety, investigate abuse or respond to your requests.
 
-We use information to provide and personalize the features you choose, manage accounts and purchases, deliver notifications, answer support requests, maintain the service and handle safety or abuse reports.
+### Merger, Sale, or Other Asset Transfers
 
-We share information with other members according to the feature and audience you select, and with providers needed to operate the relevant service. We may disclose information when required by a lawful request or when necessary to protect the rights and safety of members or the service.
+We may transfer your information to service providers, advisors, potential transactional partners, or other third parties in connection with the consideration, negotiation, or completion of a corporate transaction in which we are acquired by or merged with another company or in which we sell, liquidate, or transfer all or a portion of our assets. The use of your information following any of these events will be governed by the same general provisions of this Privacy Notice.
 
-Selecting an optional email category allows Spellful to send messages in that category. You can change email preferences in your account or use the unsubscribe controls provided in applicable emails. Essential account and security messages are handled separately.
+### Consent
 
-## Your choices and deletion
+We may also disclose your information with your permission.
 
-Use your account controls to edit profile information, adjust visibility, manage contact and notification preferences, block members and report content. Account settings provide a data-export feature. That export covers the categories shown by the export tool; contact us if you need help with other account information.
+## Third-Party Content
 
-You can request account deletion through Account > Privacy > Delete Account. The app explains a 30-day cancellation period. After that period, the account becomes eligible for the scheduled deletion process.
-
-Cancel an App Store subscription in your Apple subscription settings. An account-deletion request and an App Store subscription cancellation are separate actions.
+Our Services may contain links to other websites, products, or services that we do not own or operate. We are not responsible for the content provided by, or the privacy practices of, these third parties. Please be aware that this Privacy Notice does not apply to your activities on these third-party services or any information you disclose to these third parties. We encourage you to read their privacy policies before providing any information to them.
 
 ## Security
 
-We use access controls and technical safeguards designed to protect information. Encryption protects specific features as described above; it does not mean that every kind of account or service data is hidden from Spellful. No device or service can guarantee complete security.
+We make reasonable efforts to protect your information by using administrative, technological, and physical safeguards designed to improve the security of the information we maintain and protect it from accidental loss, unauthorized access or use, or any other inappropriate or unlawful processing. Because no information system can be 100% secure, we cannot guarantee the absolute security of your information.
 
-## Children
+## Children's Privacy
 
-Spellful is not directed to children under 13. If you believe a child has provided information in violation of this notice, contact us so we can investigate. The App Store age rating is determined separately from the app's eligibility rules.
+<span data-section="children" data-section-when="true" data-hidden="true" style="display:none">
+We comply with the Children's Online Privacy Protection Act (COPPA), in addition to other US privacy laws, with respect to any Personal Information we collect or use from children under the age of 13. If you have questions about how we handle children's data, you can contact us at <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
+</span>
+<span data-section="children" data-section-when="false">
+We do not knowingly collect, maintain, or use information from children under 13 years of age, and no part of our Services are directed toward children. If you learn that a child has provided us with information in violation of this Privacy Notice, then you may alert us at <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
+</span>
 
-## Changes and contact
+## International Visitors
 
-We will post revisions to this notice and update its effective date. If a change materially affects how information is handled, we will provide appropriate notice.
+Our Services are hosted in the United States and intended for use by individuals located within the United States. If you choose to use the Services from the European Union or other regions of the world with laws governing data collection and use that may differ from U.S. law, please note that you are transferring your information outside of those regions to the United States for storage and processing. Also, we may transfer your data from the U.S. to other countries or regions in connection with operating the Services and storing or processing data. By using our Services, you consent to the transfer, storage, and processing of your information as described in this Privacy Notice.
 
-For privacy requests, contact legal@spellful.com. For product support, use https://spellful.com/about#support.`;
+## Changes to this Privacy Notice
+
+We will post any adjustments to the Privacy Notice on this page, and the revised version will be effective when it is posted. If we make material changes, we may notify you via a notice posted on our website or another method. We encourage you to read this Privacy Notice periodically to stay up to date about our privacy practices.
+
+## Account deletion
+
+You can request deletion of your Spellful account from the [account settings on our website](https://spellful.com/account) or in the app. Open the Privacy section and choose Delete Account. If you cannot sign in, [email the privacy team to request account deletion](mailto:legal@spellful.com?subject=Spellful%20account%20deletion). The app explains a 30-day cancellation period. After that period, the account becomes eligible for the scheduled deletion process.
+
+Cancel a Google Play subscription in [Google Play subscriptions](https://play.google.com/store/account/subscriptions). Cancel an App Store subscription in your Apple subscription settings. Deleting your Spellful account and canceling a store subscription are separate actions.
+
+## Contact Us
+
+For questions about this notice, help with your account, or requests about your information, email <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
+
+Last updated December 21, 2026
+`;
 
 const components = {
   h1: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h1 className="text-2xl font-bold mt-8 mb-4" {...props} />,
-  h2: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className="text-xl font-bold mt-8 mb-3" {...props} />,
+  h2: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h2 id={props.children === 'Account deletion' ? 'delete-account' : undefined} className="text-xl font-bold mt-8 mb-3" {...props} />,
   h3: (props: React.HTMLAttributes<HTMLHeadingElement>) => <h3 className="text-lg font-bold mt-6 mb-2" {...props} />,
   p: (props: React.HTMLAttributes<HTMLParagraphElement>) => <p className="my-4 leading-relaxed" {...props} />,
   ul: (props: React.HTMLAttributes<HTMLUListElement>) => <ul className="my-4 ml-6 list-disc" {...props} />,
   ol: (props: React.HTMLAttributes<HTMLOListElement>) => <ol className="my-4 ml-6 list-decimal" {...props} />,
   li: (props: React.HTMLAttributes<HTMLLIElement>) => <li className="my-1" {...props} />,
+  a: (props: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a className="underline underline-offset-4" {...props} />,
   // Pass inline HTML spans through verbatim so the editable-field and section
   // markup (data-field / data-section / data-hidden / style) survives into the
   // DOM. Inert in the published build; the preview dev-tools decorate them.
@@ -93,6 +123,23 @@ const components = {
 
 const PAGE_TITLE = 'Privacy Policy';
 const META_DESCRIPTION = 'Our privacy policy explains what personal information we collect, how we use it, and your rights.';
+
+function AnalyticsChoice() {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    const sync = () => setAvailable(typeof window.revokeAnalyticsConsent === 'function');
+    sync();
+    window.addEventListener('cookie-consent-changed', sync);
+    return () => window.removeEventListener('cookie-consent-changed', sync);
+  }, []);
+  if (!available) return null;
+  return (
+    <button type="button" className="mt-3 min-h-11 underline underline-offset-4"
+      onClick={() => window.revokeAnalyticsConsent?.()}>
+      Change website analytics choice
+    </button>
+  );
+}
 
 export default function PrivacyPage() {
   return (
@@ -103,7 +150,8 @@ export default function PrivacyPage() {
         <meta name="robots" content="noindex,follow" />
       </Helmet>
       <article className="max-w-none">
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{markdown}</ReactMarkdown>
+        <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]} components={components}>{markdown}</ReactMarkdown>
+        <AnalyticsChoice />
       </article>
     </div>
   );

@@ -8,7 +8,7 @@ function fixture() {
   const state = {
     bundleId: 'com.spellful.app', selected: null, relationshipReads: 0,
     version: { versionString: '1.0', platform: 'IOS', appStoreState: 'PREPARE_FOR_SUBMISSION', releaseType: 'AFTER_APPROVAL' },
-    build: { version: '12', processingState: 'VALID', expired: false,
+    build: { version: '18', processingState: 'VALID', expired: false,
       buildAudienceType: 'APP_STORE_ELIGIBLE', usesNonExemptEncryption: false },
     pre: { version: '1.0', platform: 'IOS' },
   };
@@ -24,8 +24,8 @@ function fixture() {
       return { data: [version] };
     }
     if (path === '/v1/builds') {
-      assert.equal(params['filter[app]'], 'app-1'); assert.equal(params['filter[version]'], '12');
-      return { data: [{ type: 'builds', id: 'build-12', attributes: { ...state.build },
+      assert.equal(params['filter[app]'], 'app-1'); assert.equal(params['filter[version]'], '18');
+      return { data: [{ type: 'builds', id: 'build-18', attributes: { ...state.build },
         relationships: { preReleaseVersion: { data: { type: 'preReleaseVersions', id: 'pre-1' } } } }],
       included: [{ type: 'preReleaseVersions', id: 'pre-1', attributes: { ...state.pre } }] };
     }
@@ -42,19 +42,19 @@ function fixture() {
   return { state, get, write, writes };
 }
 
-test('selects only build 12, verifies the unchanged draft and release setting, and resumes without another write', async () => {
+test('selects only build 18, verifies the unchanged draft and release setting, and resumes without another write', async () => {
   const f = fixture();
   assert.equal((await readBuildSelectionPlan(f.get)).selectedBuild, null);
   assert.equal(f.writes.length, 0);
   const result = await applyBuildSelection(f.get, f.write);
   assert.equal(result.status, 'DRAFT_BUILD_SELECTED');
-  assert.equal(result.verification.selectedBuild, '12');
+  assert.equal(result.verification.selectedBuild, '18');
   assert.equal(result.verification.state, 'PREPARE_FOR_SUBMISSION');
   assert.equal(result.verification.releaseType, 'AFTER_APPROVAL');
   assert.equal(result.submittedForReview, false);
   assert.equal(result.released, false);
   assert.deepEqual(f.writes, [{ method: 'PATCH', path: '/v1/appStoreVersions/version-1/relationships/build',
-    body: { data: { type: 'builds', id: 'build-12' } } }]);
+    body: { data: { type: 'builds', id: 'build-18' } } }]);
   assert.equal((await applyBuildSelection(f.get, f.write)).status, 'DRAFT_BUILD_ALREADY_SELECTED');
   assert.equal(f.writes.length, 1);
 });
@@ -111,7 +111,7 @@ test('read-back refuses a changed release setting or advanced submission state w
 
 test('the writer has one fixed PATCH shape, rejects path injection, never retries and hides error bodies', async () => {
   for (const invalid of ['..', '../appStoreVersionSubmissions', 'https://other.example', 'version/id', 'id\nvalue']) {
-    assert.throws(() => buildSelectionOperation(invalid, 'build-12'), /invalid/);
+    assert.throws(() => buildSelectionOperation(invalid, 'build-18'), /invalid/);
     assert.throws(() => buildSelectionOperation('version-1', invalid), /invalid/);
   }
   const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256', privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
@@ -120,9 +120,9 @@ test('the writer has one fixed PATCH shape, rejects path injection, never retrie
     requests++;
     assert.equal(url.href, 'https://api.appstoreconnect.apple.com/v1/appStoreVersions/version-1/relationships/build');
     assert.equal(options.method, 'PATCH'); assert.equal(options.redirect, 'error');
-    assert.deepEqual(JSON.parse(options.body), { data: { type: 'builds', id: 'build-12' } });
+    assert.deepEqual(JSON.parse(options.body), { data: { type: 'builds', id: 'build-18' } });
     return { ok: false, status: 409, json: async () => assert.fail('must not read a private error body') };
   });
-  await assert.rejects(write('version-1', 'build-12'), /HTTP 409/);
+  await assert.rejects(write('version-1', 'build-18'), /HTTP 409/);
   assert.equal(requests, 1);
 });

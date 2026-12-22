@@ -76,6 +76,7 @@ export default function LearnPage() {
           </div>
         </section>
         <p className="mb-4 text-muted-foreground">Discovered witchcraft on TikTok? <Link className="text-primary underline" to="/witchtok">Start with the WitchTok beginner’s guide</Link>.</p>
+        <p className="mb-4 text-sm"><Link to="/seo-guides" className="text-primary underline underline-offset-4">Browse all free spiritual guides</Link> — tarot, birth charts, witchcraft and moon rituals.</p>
         <div role="search" className="relative mb-5">
           <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-3.5 size-5 text-primary" />
           <input type="search" aria-label="Search Academy lessons, topics, and guides" placeholder="Search lessons, topics, and guides"

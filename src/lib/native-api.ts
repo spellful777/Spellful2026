@@ -1,21 +1,24 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
-function iosApiOrigin(): string {
-  const url = new URL(import.meta.env.VITE_IOS_API_ORIGIN || 'https://spellful.com');
+const platform = Capacitor.getPlatform();
+const native = platform === 'ios' || platform === 'android';
+
+function nativeApiOrigin(): string {
+  const url = new URL(platform === 'ios' ? (import.meta.env.VITE_IOS_API_ORIGIN || 'https://spellful.com') : 'https://spellful.com');
   if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-    throw new Error('VITE_IOS_API_ORIGIN must be an HTTPS origin');
+    throw new Error('Native API URL must be an HTTPS origin');
   }
   return url.origin;
 }
 
-export const apiOrigin = Capacitor.getPlatform() === 'ios'
-  ? iosApiOrigin()
+export const apiOrigin = native
+  ? nativeApiOrigin()
   : typeof window === 'undefined' ? '' : window.location.origin;
 
-/** Resolve saved user-upload URLs against the server on iOS. Bundled images,
+/** Resolve saved user-upload URLs against the server on mobile. Bundled images,
  * external images, and local blob previews keep their original URLs. */
 export function uploadedMediaUrl(url: string): string {
-  if (Capacitor.getPlatform() === 'ios' && /^\/(?:airo-assets\/uploads|assets\/uploads|uploads)\//.test(url)) {
+  if (native && /^\/(?:airo-assets\/uploads|assets\/uploads|uploads)\//.test(url)) {
     return apiOrigin + url;
   }
   return url;
@@ -46,7 +49,7 @@ async function fetchNativeJson(url: string, request: Request): Promise<Response>
   return new Response(content, { status: result.status, headers: responseHeaders });
 }
 
-if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
+if (typeof window !== 'undefined' && native) {
   const nativeFetch = window.fetch.bind(window);
   window.fetch = (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
@@ -54,14 +57,27 @@ if (typeof window !== 'undefined' && Capacitor.getPlatform() === 'ios') {
     const apiPath = url.pathname.startsWith('/api/');
     const authPath = url.pathname.startsWith('/api/auth/');
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-    const sessionRead = method === 'GET' &&
-      /^\/api\/(conversations|messages|groups|presence|profile|keys|message-requests)(?:\/|$)/.test(url.pathname);
+    const profileJson = (method === 'GET' && /^\/api\/profile(?:\/|$)/.test(url.pathname))
+      || (method === 'PATCH' && url.pathname === '/api/profile');
+    const messengerJson = ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'].includes(method) &&
+      /^\/api\/(conversations|messages|groups|presence|keys|message-requests|messaging|notifications|share|account\/privacy-settings|community\/notifications)(?:\/|$)/.test(url.pathname);
+    // Session cookies belong to the same native transport that signed in.
+    // Keep uploads, assets, and arbitrary external URLs on the browser path.
+    const memberJson =
+      (['GET', 'POST', 'DELETE'].includes(method) && url.pathname === '/api/account/delete') ||
+      (method === 'GET' && ['/api/plus/entitlement', '/api/blocks'].includes(url.pathname)) ||
+      (method === 'DELETE' && /^\/api\/blocks\/[^/]+$/.test(url.pathname)) ||
+      (method === 'POST' && [
+        '/api/plus/verify-purchase', '/api/push/apple', '/api/coven/request', '/api/coven/respond',
+        '/api/community/blocks', '/api/community/reports',
+      ].includes(url.pathname));
+    const gifConfigRead = method === 'GET' && url.pathname === '/api/community/gif-gallery';
     const tourWrite = method === 'PUT' && url.pathname === '/api/account/member-tour';
-    // JSON-only feed reads and writes use the same native session transport as
-    // sign-in. Media uploads and binary chart endpoints retain their existing paths.
+    // Keep JSON-only horoscope and feed requests on the native session transport.
     const feedJson = (method === 'GET' && (/^\/api\/community\/posts(?:\/\d+)?$/.test(url.pathname) || url.pathname === '/api/horoscope/today'))
       || (method === 'POST' && url.pathname === '/api/community/posts');
-    if ((authPath || sessionRead || tourWrite || feedJson) && (local || url.origin === apiOrigin)) {
+    const playVerification = platform === 'android' && method === 'POST' && url.pathname === '/api/plus/verify-google';
+    if ((authPath || profileJson || messengerJson || memberJson || gifConfigRead || tourWrite || feedJson || playVerification) && (local || url.origin === apiOrigin)) {
       const target = apiOrigin + url.pathname + url.search;
       const request = input instanceof Request ? new Request(input, init) : new Request(target, init);
       return fetchNativeJson(target, request);

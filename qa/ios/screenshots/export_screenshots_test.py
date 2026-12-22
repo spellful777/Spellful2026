@@ -86,11 +86,11 @@ class ExportChecks(unittest.TestCase):
 
     def test_failed_readiness_fails_and_keeps_other_valid_captures(self):
         self.attachments()
-        ready = self.root / "02-tarot.json"
+        ready = self.root / "02-circles.json"
         evidence = json.loads(ready.read_text())
         evidence["assertionsPassed"] = False
         ready.write_text(json.dumps(evidence))
-        with self.assertRaisesRegex(ValueError, "02-tarot"):
+        with self.assertRaisesRegex(ValueError, "02-circles"):
             collect(self.root, self.root / "output", SIZE)
         self.assertEqual(len(list((self.root / "output").glob("*.png"))), 3)
         self.assertTrue((self.root / "output" / "validation.json").exists())

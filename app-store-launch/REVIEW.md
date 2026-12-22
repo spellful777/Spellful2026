@@ -1,4 +1,6 @@
-# Spellful App Store update review
+# Spellful artwork review archive
+
+Use the [current review guide](APP-REVIEW.md) for the reviewer walkthrough, build checks and screenshot order. The findings below describe an earlier artwork update. Store status, metadata counts, category suggestions, screenshots and automated results were specific to that update. For current proposed listing text, see [the listing draft](metadata/listing-copy.md).
 
 The public GitHub review branch uses the contents of the attached Spellful-AppStore-Update archive. The repository default branch did not contain that folder when inspected. Both handoff instruction files were reviewed before integration.
 
@@ -12,7 +14,7 @@ All 29 handoff images passed decoding and path, format, color mode, byte-size an
 
 The 24 review-only assets are outside the web bundle and ignored by Git. Their **exact paths and SHA-256 digests** are in [review-assets.json](review-assets.json). To restore them from the handoff ZIP into the release folder, run `python3 app-store-launch/restore-review-artwork.py /path/to/Spellful-AppStore-Update.zip`. The importer verified all 24 locally, restored all 24 into an empty test directory and preserves existing differing files.
 
-## Listing and organic search
+## Historical listing snapshot
 
 Read-only App Store Connect checks found the existing Spellful app under com.spellful.app. Its U.S. name is **Spellful**, the subtitle is empty, and version 1.0 is in Prepare for Submission. Apple returned zero builds and zero subscription groups. The repository listing uses that confirmed identity and the handoff's **one** fallback keyword field. Promotional copy and the description include natural astrology, tarot, moon and grimoire terms. The description retains the existing monthly subscription disclosure.
 
@@ -26,7 +28,7 @@ Read-only App Store Connect checks found the existing Spellful app under com.spe
 
 The proposed name **Spellful: Astrology & Tarot** and subtitle **Daily Horoscope & Birth Chart** are preserved in the original handoff. Confirm name availability with Apple and approve both before switching to the alternative 93-byte keyword set. Lifestyle and Reference are draft category selections. Confirm the legal copyright owner, category choices, localized pricing, privacy disclosures, age rating and export-compliance answers. The repository support page includes a support email at /about#support. The live About HTML retrieved during review did not confirm that contact section; verify it after deploying the support page. Confirm the public privacy URL, review account and moderation contact. Organic search placement and featuring depend on Apple.
 
-## Validation and release gates
+## Historical validation and release gates
 
 - Production client and server builds passed. Capacitor copied the updated bundle and synced the iOS plugins. The two manifest icons decode at their declared sizes in the native web bundle. The Apple touch link and wordmark resolve to bundled files.
 - TypeScript passed. ESLint completed with zero errors and 209 warnings. Vitest reported 345 passed, 2 failed and 8 skipped. The two editor-parity tests lack the original media-slot-preview and text-size modules; the seed suite lacks scripts/seed.ts. These match the pre-update baseline.

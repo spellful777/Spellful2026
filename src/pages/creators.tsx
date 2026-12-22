@@ -18,7 +18,7 @@ const FAQS = [
   },
   {
     q: 'What happens after I apply?',
-    a: 'Our moderation team reviews your application, typically within a few business days. You may be asked for additional information. You can continue using Spellful as a regular member while your application is under review. We will notify you of the outcome via your account.',
+    a: 'Our team reviews your application and may ask for more information. You can keep using Spellful while you wait and check your application status in your account.',
   },
   {
     q: 'Do I need accounts on multiple social platforms?',
@@ -30,7 +30,7 @@ const FAQS = [
   },
   {
     q: 'What does the Creator badge actually do?',
-    a: 'Approved creators receive a visible badge on their public profile and community posts. It signals to the community that your content has been reviewed and meets our standards. It does not grant moderation powers. Creator approval is independent of Plus membership.',
+    a: 'The badge shows that our team approved your creator application. It does not grant moderation powers or certify individual posts. Plus membership has no effect on approval.',
   },
   {
     q: 'Can I apply as both a creator and an organization?',
@@ -75,11 +75,11 @@ const CREATOR_TYPES = [
 // ── Steps ─────────────────────────────────────────────────────────────────────
 
 const STEPS = [
-  { n: '1', title: 'Create your account', desc: 'Sign up as a Community Member or choose Creator at signup.' },
+  { n: '1', title: 'Sign in', desc: 'Use your existing Spellful account or create one for free.' },
   { n: '2', title: 'Complete your profile', desc: 'Add your bio, specialties, and at least one portfolio or social link.' },
   { n: '3', title: 'Submit your application', desc: 'Tell us about your work and what you want to share with the community.' },
   { n: '4', title: 'Review & approval', desc: 'Our team reviews your application. You can participate normally while you wait.' },
-  { n: '5', title: 'Start creating', desc: 'Your Creator badge appears and you can publish resources and share your work.' },
+  { n: '5', title: 'Share your work', desc: 'After approval, your Creator badge identifies you to the community.' },
 ];
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -149,7 +149,7 @@ export default function CreatorsPage() {
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto mb-8 leading-relaxed" style={{ fontFamily: 'var(--font-sans)' }}>
                 {creators.hero.subheading}
               </p>
-              <p className="text-sm text-primary mb-4">Free creator applications. Manual approval required. No Plus subscription required.</p>
+              <p className="text-sm text-primary mb-4">Applying is free. Our team reviews each application. You can apply without Plus.</p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 <Button asChild size="lg" className="w-full sm:w-auto">
                   <Link to="/creator-application?type=creator">
@@ -206,10 +206,8 @@ export default function CreatorsPage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               {[
-                { title: 'Verified Creator Badge', desc: 'A visible badge on your profile and community posts that signals your content has been reviewed and meets our standards.' },
-                { title: 'Creator Profile', desc: 'An enhanced public profile with space for your specialties, portfolio samples, and featured work.' },
-                { title: 'Community Presence', desc: 'Your posts and contributions are visible to the full Spellful community of practitioners.' },
-                { title: 'Shareable Profile Card', desc: 'A branded profile card you can share on social media to grow your audience.' },
+                { title: 'Creator badge', desc: 'Your badge lets people know that Spellful reviewed and approved your application.' },
+                { title: 'Community participation', desc: 'Share your practice in posts, join discussions and answer questions from other members.' },
               ].map(({ title: t, desc }) => (
                 <div key={t} className="flex gap-3 rounded-xl border border-border p-5" style={{ background: 'hsl(var(--card))' }}>
                   <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" style={{ color: 'hsl(var(--success, 160 84% 39%))' }} />

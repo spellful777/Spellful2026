@@ -5,12 +5,6 @@ import { and, eq, sql } from 'drizzle-orm';
 import { grimoireEntries, user } from '../../db/schema.js';
 import { getAuthSession } from '../../lib/auth-session.js';
 
-function hasEncryptedField(value: unknown): boolean {
-  if (!value || typeof value !== 'object') return false;
-  return 'ciphertext' in value && typeof value.ciphertext === 'string' && value.ciphertext.length > 0
-    && 'iv' in value && typeof value.iv === 'string' && value.iv.length > 0;
-}
-
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'private, no-store');
   const session = await getAuthSession(req);
@@ -29,10 +23,7 @@ export default async function handler(req: Request, res: Response) {
     metadata?: Record<string, unknown>;
   };
 
-  // The journal sends an empty plaintext column and stores the encrypted fields in metadata.
-  const encryptedDream = type === 'dream' && content === '' && metadata?.enc === true
-    && hasEncryptedField(metadata.title) && hasEncryptedField(metadata.content) && hasEncryptedField(metadata.tags);
-  if (!type || !title || (!content && !encryptedDream)) {
+  if (!type || !title || !content) {
     return res.status(400).json({ error: 'type, title, and content are required' });
   }
 

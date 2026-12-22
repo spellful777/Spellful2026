@@ -1,7 +1,7 @@
 import { apiOrigin } from '@/lib/native-api';
 import type { SparkReading } from '@/lib/spark-reading';
 export type SparkMediaKind = 'photo' | 'video';
-export interface SparkMedia { id: string; kind: SparkMediaKind }
+export interface SparkMedia { id: string; kind: SparkMediaKind; description?: string }
 export interface SparkMediaLimits {
   photos: number;
   photoBytes: number;

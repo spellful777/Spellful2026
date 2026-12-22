@@ -11,13 +11,12 @@ import {
   communityReports,
   communityModeratorAssignments,
   communityPosts,
-  communityReplies,
   communityCategories,
 } from '@/server/db/schema.js';
-import { eq, and, or, desc } from 'drizzle-orm';
+import {activeScope,priority,elapsedHours,queuePage} from '@/server/lib/peer-triage.js';
+import { eq, and, asc, sql, or,gt,isNull } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { hasRole } from '@/server/lib/require-role.js';
-import { activeModerationAssignment, moderationReportScope } from '@/server/lib/moderation-scope.js';
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
@@ -30,35 +29,30 @@ export default async function handler(req: Request, res: Response) {
   const isAdmin = hasRole(session as { user?: Record<string, unknown> }, 'admin');
 
   const statusFilter = typeof req.query.status === 'string' ? req.query.status : 'pending';
-  const requestedLimit = req.query.limit === undefined ? 25 : Number(req.query.limit);
-  const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
-  if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1 ||
-      !Number.isSafeInteger(offset) || offset < 0 ||
-      !['pending', 'resolved', 'dismissed'].includes(statusFilter)) {
-    return res.status(400).json({ error: 'Invalid queue filters.' });
-  }
-  const limit = Math.min(requestedLimit, 100);
-
+  const {limit,offset}=queuePage(req.query);
+  res.set('Cache-Control','private, no-store');
   // For moderators (not admin), restrict to assigned forums
   let assignedForumSlugs: string[] | null = null;
   if (!isAdmin) {
     const assignments = await db
       .select({ forumSlug: communityModeratorAssignments.forumSlug })
       .from(communityModeratorAssignments)
-      .where(activeModerationAssignment(userId));
+      .where(and(eq(communityModeratorAssignments.userId, userId),or(isNull(communityModeratorAssignments.expiresAt),gt(communityModeratorAssignments.expiresAt,new Date()))));
     assignedForumSlugs = assignments.map((a) => a.forumSlug);
     if (assignedForumSlugs.length === 0) {
       return res.json({ reports: [], hasMore: false, assignedForums: [] });
     }
   }
 
-  const conditions = [eq(communityReports.status, statusFilter),
-    moderationReportScope(userId, isAdmin)];
+  const conditions = [activeScope(userId,isAdmin)];
+  if (['pending', 'resolved', 'dismissed'].includes(statusFilter)) {
+    conditions.push(eq(communityReports.status, statusFilter));
+  }
 
   // Join posts → categories to get the category slug for scope filtering
   const rows = await db
     .select({
-      id: communityReports.id,
+      id: communityReports.id, ownerId:communityReports.ownerId,firstResponseAt:communityReports.firstResponseAt,elapsedHours,priority,alertHours:communityReports.alertHours,
       targetType: communityReports.targetType,
       targetId: communityReports.targetId,
       targetStringId: communityReports.targetStringId,
@@ -69,23 +63,15 @@ export default async function handler(req: Request, res: Response) {
       categorySlug: communityCategories.slug,
     })
     .from(communityReports)
-    .leftJoin(communityReplies, and(eq(communityReports.targetType, 'reply'),
-      eq(communityReports.targetId, communityReplies.id)))
-    .leftJoin(communityPosts, or(
-      and(eq(communityReports.targetType, 'post'), eq(communityReports.targetId, communityPosts.id)),
-      and(eq(communityReports.targetType, 'reply'), eq(communityReplies.postId, communityPosts.id)),
+    .leftJoin(communityPosts, and(
+      or(and(eq(communityReports.targetType,'post'),eq(communityReports.targetId,communityPosts.id)),
+        and(eq(communityReports.targetType,'reply'),sql`${communityPosts.id}=(select post_id from community_replies where id=${communityReports.targetId})`)),
     ))
     .leftJoin(communityCategories, eq(communityPosts.categoryId, communityCategories.id))
-    .where(and(...conditions))
-    .orderBy(desc(communityReports.createdAt), desc(communityReports.id))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(priority,asc(communityReports.createdAt),asc(communityReports.id))
     .limit(limit + 1)
     .offset(offset);
 
-  // Apply scope in SQL before pagination so other forums cannot consume this page.
-  const hasMore = rows.length > limit;
-  return res.json({
-    reports: rows.slice(0, limit),
-    hasMore,
-    assignedForums: assignedForumSlugs ?? 'all',
-  });
+  return res.json({reports:rows.slice(0,limit),hasMore:rows.length>limit,assignedForums:assignedForumSlugs??'all'});
 }

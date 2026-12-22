@@ -20,6 +20,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, Circle, ChevronDown, ChevronUp, X, Sparkles } from 'lucide-react';
 import { Link } from 'react-router';
+import { peoplePath } from '@/lib/people-discovery';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface FirstWeekProgress {
@@ -29,6 +30,7 @@ interface FirstWeekProgress {
 }
 
 interface Props {
+  interests?: string[];
   /** ISO string of when the user first completed the OnboardingWizard */
   startedAt?: string | null;
   /** Raw firstWeekProgress from dashboardPreferences */
@@ -102,7 +104,7 @@ const TASKS: JourneyTask[] = [
     title: 'Complete your profile',
     description: 'Add your witch path, bio, and a profile photo so the Coven can find you.',
     cta: 'Edit profile',
-    href: '/profile/edit',
+    href: '/account/edit-profile',
   },
 ];
 
@@ -131,10 +133,10 @@ function TaskRow({
     <div className="flex items-start gap-3 py-3" style={{ opacity: unlocked ? 1 : 0.4 }}>
       <button
         type="button"
-        disabled={!unlocked || completed}
+        disabled={!unlocked || completed || task.day === 7}
         onClick={() => onComplete(task.day)}
         className="shrink-0 mt-0.5 transition-transform hover:scale-110 disabled:cursor-default"
-        aria-label={completed ? 'Completed' : 'Mark complete'}
+        aria-label={completed ? 'Completed' : task.day === 7 ? 'Complete by saving your profile' : 'Mark complete'}
       >
         {completed ? (
           <CheckCircle2 size={20} strokeWidth={2} style={{ color: 'hsl(var(--primary))' }} />
@@ -172,7 +174,8 @@ function TaskRow({
         {!completed && unlocked && (
           <Link
             to={task.href}
-            onClick={() => onComplete(task.day)}
+            state={task.day === 7 ? { firstWeekProfile: true } : undefined}
+            onClick={task.day === 7 ? undefined : () => onComplete(task.day)}
             className="inline-block mt-1.5 text-xs font-medium underline underline-offset-2 transition-opacity hover:opacity-70"
             style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}
           >
@@ -196,7 +199,13 @@ function TaskRow({
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function FirstWeekJourney({ startedAt, savedProgress, onProgressChange }: Props) {
+const discoveryTopics: Record<string, string> = {
+  tarot: 'Tarot', moon: 'Moon Magic', astrology: 'Astrology', spells: 'Spellwork',
+  herbs: 'Herbalism', crystals: 'Crystals', dreams: 'Dream Work',
+};
+
+export default function FirstWeekJourney({ startedAt, savedProgress, onProgressChange, interests = [] }: Props) {
+  const topic = interests.map(id => discoveryTopics[id]).find(Boolean);
   const [progress, setProgress] = useState<FirstWeekProgress | null>(null);
   const [expanded, setExpanded] = useState(true);
 
@@ -351,6 +360,10 @@ export default function FirstWeekJourney({ startedAt, savedProgress, onProgressC
                   className="px-5 pb-2 divide-y"
                   style={{ borderColor: 'hsl(var(--border) / 0.5)' }}
                 >
+                  <Link className="inline-flex min-h-11 items-center text-sm text-primary underline"
+                    to={topic ? peoplePath(topic) : '/community/discover'}>
+                    {topic === 'Tarot' ? 'Find people who read tarot' : topic ? 'Find people interested in ' + topic : 'Find people who share your interests'}
+                  </Link>
                   {TASKS.map(task => (
                     <TaskRow
                       key={task.day}

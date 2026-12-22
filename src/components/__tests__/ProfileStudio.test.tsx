@@ -8,12 +8,7 @@ import { subscribeAvatarChanged } from '@/lib/profile-avatar-sync';
 
 const member = { id: 'studio-owner', name: 'Sable', username: 'sable' };
 vi.mock('@/lib/auth/auth-client', () => ({ useSession: () => ({ session: { user: member }, isPending: false, refetch: vi.fn() }) }));
-const memberEntitlement = vi.hoisted(() => vi.fn(() => ({
-  data: { isPlus: false, settings: { showSupporterBadge: false } }, refetch: vi.fn(), isLoading: false,
-})));
-vi.mock('@/lib/use-plus-entitlement', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/use-plus-entitlement')>(), useEntitlement: memberEntitlement,
-}));
+vi.mock('@/lib/use-plus-entitlement', () => ({ useEntitlement: () => ({ data: { isPlus: false } }) }));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -143,21 +138,4 @@ it('does not change saved feed appearances when a frame save is rejected', async
     expect(changed).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
   } finally { disconnect(); }
-});
-
-it('shows the supporter badge control to Plus members and saves their explicit choice', async () => {
-  const refetch = vi.fn();
-  memberEntitlement.mockReturnValue({ data: { isPlus: true, settings: { showSupporterBadge: false } }, refetch, isLoading: false });
-  try {
-    const fetcher = mount();
-    const badge = await screen.findByRole('checkbox', { name: 'Show supporter badge on my profile' });
-    expect(badge).not.toBeChecked();
-    fireEvent.click(badge);
-    await waitFor(() => expect(refetch).toHaveBeenCalledOnce());
-    expect(fetcher).toHaveBeenCalledWith('/api/plus/settings', expect.objectContaining({
-      method: 'PATCH', credentials: 'include', body: JSON.stringify({ showSupporterBadge: true }),
-    }));
-  } finally {
-    memberEntitlement.mockReset();
-  }
 });

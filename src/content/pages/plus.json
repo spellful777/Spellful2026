@@ -8,7 +8,7 @@
     "name": "Spellful Plus",
     "primaryCta": "Subscribe to Plus",
     "secondaryCta": "Maybe later",
-    "billingNote": "Subscription renews automatically; cancel anytime."
+    "billingNote": "Apple bills your account monthly. Your subscription renews automatically unless you cancel at least 24 hours before the next billing date."
   },
   "comparison": {
     "freeLabel": "Spellful Free",
@@ -26,7 +26,7 @@
       "Account data access and deletion"
     ],
     "plusItems": [
-      "Everything in Free, plus:",
+      "Everything in Free",
       "Upload your own profile photo from your device",
       "Choose additional Spellful profile banners",
       "Personalize profile accent colors",
@@ -51,22 +51,22 @@
     {
       "id": "faq-2",
       "question": "Can I cancel anytime?",
-      "answer": "Yes. You can cancel your subscription at any time from your account settings. You'll keep Plus access until the end of your current billing period."
+      "answer": "Yes. On your iPhone, open Settings, tap your name, then choose Subscriptions and Spellful Plus. Cancel at least 24 hours before renewal. You keep access through the end of the paid period."
     },
     {
       "id": "faq-3",
       "question": "Will I lose my data if I cancel?",
-      "answer": "No. Your journal entries, readings, and saved content remain yours. Some Plus-exclusive features will become inaccessible, but your data is always safe."
+      "answer": "Your journal entries, readings and saved content remain in your account. Plus profile options expire at the end of your paid period."
     },
     {
       "id": "faq-4",
       "question": "Is Plus available on iOS and Android?",
-      "answer": "Subscriptions are currently offered through the iOS app where available. Sign in with the same account to access your membership."
+      "answer": "Eligible members can subscribe in the mobile app when their store offers Spellful Plus. Sign in with the same account to access your membership."
     },
     {
       "id": "faq-5",
       "question": "What payment methods are accepted?",
-      "answer": "Purchases currently use Apple’s App Store billing where available."
+      "answer": "Your mobile store handles payment and displays your local price before you subscribe."
     },
     {
       "id": "faq-6",
@@ -76,7 +76,12 @@
     {
       "id": "faq-7",
       "question": "Do I need Plus to become a creator?",
-      "answer": "No. Creator applications are free and require manual approval. Plus does not affect approval. Spellful’s planned creator marketplace has no listing fees or Spellful commissions."
+      "answer": "No. Anyone with a Spellful account can apply for free. Our team reviews each application independently of Plus membership."
+    },
+    {
+      "id": "faq-restore",
+      "question": "How do I restore a purchase?",
+      "answer": "Use the Apple Account you subscribed with. Sign in to the same Spellful account in the iOS app, open Plus and tap Restore Purchases. Restoring does not start a new subscription."
     }
   ]
 }

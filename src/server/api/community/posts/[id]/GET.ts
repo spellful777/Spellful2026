@@ -72,7 +72,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       const [myVoteRow] = await db.select({ choiceIndex: communityPollVotes.choiceIndex }).from(communityPollVotes).where(and(eq(communityPollVotes.pollId, pollRow.id), eq(communityPollVotes.userId, myId))).limit(1);
       myVote = myVoteRow?.choiceIndex ?? null;
     }
-    poll = { ...pollRow, tallies, totalVotes: votes.length, myVote };
+    poll = { ...pollRow, closeAt: pollRow.closesAt, tallies, totalVotes: votes.length, myVote };
   }
 
   // Liked / bookmarked / muted

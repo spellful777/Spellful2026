@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-const { nativeRequest } = vi.hoisted(() => ({ nativeRequest: vi.fn() }));
+const { nativeRequest, platform } = vi.hoisted(() => ({ nativeRequest: vi.fn(), platform: vi.fn() }));
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { getPlatform: () => 'ios' },
+  Capacitor: { getPlatform: platform },
   CapacitorHttp: { request: nativeRequest },
 }));
 
@@ -12,7 +12,8 @@ afterEach(() => {
   nativeRequest.mockReset();
 });
 
-it('uses the same native transport for email sign-in and session lookup', async () => {
+it.each(['ios', 'android'])('uses the same native transport for sign-in and session lookup on %s', async os => {
+  platform.mockReturnValue(os);
   const originalFetch = vi.fn();
   vi.stubGlobal('fetch', originalFetch);
   nativeRequest.mockResolvedValue({
@@ -63,4 +64,55 @@ it('uses the authenticated native transport for horoscope reads, feed posts and 
   // Do not send file uploads or binary chart images through the JSON bridge.
   await fetch('/api/community/posts/42/chart.svg');
   expect(originalFetch).toHaveBeenCalledOnce();
+});
+
+it('uses the signed-in native transport only for GIPHY configuration GET requests', async () => {
+  const originalFetch = vi.fn().mockResolvedValue(new Response('{}'));
+  vi.stubGlobal('fetch', originalFetch);
+  nativeRequest.mockResolvedValue({
+    status: 200, headers: { 'content-type': 'application/json' }, data: { browserKey: 'fixture-key' },
+  });
+  await import('../native-api');
+  const config = await fetch('https://spellful.com/api/community/gif-gallery', { credentials: 'include' });
+  expect(await config.json()).toEqual({ browserKey: 'fixture-key' });
+  expect(nativeRequest).toHaveBeenCalledWith(expect.objectContaining({
+    url: 'https://spellful.com/api/community/gif-gallery', method: 'GET',
+    headers: expect.objectContaining({ origin: 'https://spellful.com' }),
+  }));
+  await fetch('/api/community/gif-gallery', { method: 'POST' });
+  await fetch('/api/community/spark-media/config');
+  await fetch('https://api.giphy.com/v1/gifs/trending');
+  expect(nativeRequest).toHaveBeenCalledTimes(1);
+  expect(originalFetch).toHaveBeenCalledTimes(3);
+});
+
+it('uses the sign-in session for member actions and isolates third-party URLs', async () => {
+  const browser = vi.fn().mockResolvedValue(new Response('{}'));
+  vi.stubGlobal('fetch', browser);
+  nativeRequest.mockResolvedValue({ status: 200, headers: {'content-type':'application/json'}, data: {ok:true} });
+  await import('../native-api');
+  await fetch('/api/account/delete');
+  await fetch('/api/account/delete', {method:'DELETE'});
+  for (const path of ['plus/verify-purchase', 'community/blocks', 'community/reports', 'push/apple', 'coven/request']) {
+    await fetch('/api/' + path, {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  }
+  await fetch('https://outside.invalid/api/push/apple',{method:'POST'});
+  expect(nativeRequest).toHaveBeenCalledTimes(7);
+  expect(browser).toHaveBeenCalledTimes(1);
+  for (const [req] of nativeRequest.mock.calls) expect(req.url).toMatch(/^https:\/\/spellful\.com\/api\//);
+});
+
+it('uses the Android sign-in session for purchase verification and Plus access', async () => {
+  platform.mockReturnValue('android');
+  vi.stubGlobal('fetch', vi.fn());
+  nativeRequest.mockResolvedValue({ status: 200, headers: { 'content-type': 'application/json' }, data: {} });
+  await import('../native-api');
+  const body = JSON.stringify({ purchaseToken: 'test-token' });
+  await fetch('/api/plus/verify-google', { method: 'POST', body });
+  await fetch('/api/plus/entitlement');
+  expect(nativeRequest.mock.calls.map(([request]) => [request.method, request.url])).toEqual([
+    ['POST', 'https://spellful.com/api/plus/verify-google'],
+    ['GET', 'https://spellful.com/api/plus/entitlement'],
+  ]);
+  expect(nativeRequest.mock.calls[0][0].data).toBe(body);
 });

@@ -592,6 +592,7 @@ function OnboardingWizard({ onComplete }: { onComplete: (prefs: Partial<Dashboar
     const prefs: Partial<DashboardPrefs> = {
       onboardingComplete: true,
       interests: skip ? [] : interests,
+      firstWeekProgress: { startedAt: new Date().toISOString(), completedDays: [], dismissedAt: null },
       theme: skip ? 'celestial' : theme,
     };
     try {
@@ -642,7 +643,7 @@ function OnboardingWizard({ onComplete }: { onComplete: (prefs: Partial<Dashboar
                   What calls to you?
                 </h2>
                 <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                  Choose your interests — we'll tailor your sanctuary.
+                  Choose your interests — we'll tailor your sanctuary and help you discover topics to explore with your Coven.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   {INTEREST_OPTIONS.map(opt => (
@@ -698,6 +699,12 @@ function OnboardingWizard({ onComplete }: { onComplete: (prefs: Partial<Dashboar
                 <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                   We've set up a starter layout based on your choices. You can rearrange or add widgets any time.
                 </p>
+                <div className="mb-4 rounded-xl border border-primary/25 p-3 text-sm" style={{ color: 'hsl(var(--foreground))' }}>
+                  <p className="mb-2 font-semibold">Practice together</p>
+                  <p className="mb-1"><strong>Sparks:</strong> Share readings, discover spiritual discussions and follow members.</p>
+                  <p className="mb-1"><strong>Coven:</strong> Connect with your people and choose what you share.</p>
+                  <p><strong>Grimoire:</strong> Save the readings and resources you want to revisit.</p>
+                </div>
                 <div className="rounded-xl p-4 mb-4" style={{ background: 'hsl(var(--muted))' }}>
                   <p className="text-xs mb-2 font-medium" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                     Your starter widgets
@@ -1154,7 +1161,8 @@ export default function DashboardPage() {
         {/* ── First-week onboarding journey ── */}
         {prefs?.onboardingComplete && (
           <FirstWeekJourney
-            startedAt={prefs.firstWeekProgress?.startedAt ?? new Date().toISOString()}
+            interests={prefs.interests}
+            startedAt={prefs.firstWeekProgress?.startedAt}
             savedProgress={prefs.firstWeekProgress ?? null}
             onProgressChange={(p) =>
               setPrefs(prev => prev ? { ...prev, firstWeekProgress: p } : prev)

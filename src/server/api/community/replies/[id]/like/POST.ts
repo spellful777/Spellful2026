@@ -1,3 +1,4 @@
+import {productCount} from '@/server/lib/peer-metrics.js';
 import { conversationLike } from '@/server/lib/conversation-like.js';
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
@@ -59,8 +60,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       await conversationLike(tx,reply.author,viewer,reply.postId,replyId,liked);
       await tx.update(communityReplies).set({ likeCount }).where(eq(communityReplies.id, replyId));
     }
-    return { liked, likeCount };
+    return { liked, likeCount,added:liked&&!existing };
   });
   if (!result) return res.status(404).json({ error: 'Reply not found' });
-  return res.json(result);
+  if('added' in result && result.added)productCount(viewer,'reaction_saved','forum');
+  return res.json('liked' in result ? {liked:result.liked,likeCount:result.likeCount}:result);
 }

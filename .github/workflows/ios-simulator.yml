@@ -7,12 +7,27 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths: ['src/**', 'ios/**', 'package*.json', 'capacitor.config.json', 'qa/ios/**', '.github/workflows/ios-simulator.yml']
   workflow_dispatch:
+    inputs:
+      simulator_host:
+        description: macOS runner for the simulator tests
+        type: choice
+        options:
+          - macos-26
+          - macos-26-intel
+        default: macos-26
+      save_simulator_app:
+        description: Upload an installable simulator archive
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
   simulator:
     if: github.event.action != 'labeled' || (github.event.label.name == 'ios-live-qa' && github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: macos-26-intel
+    concurrency:
+      group: spellful-simulator-${{ github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: true
+    runs-on: ${{ (inputs.simulator_host == 'macos-26-intel' || github.head_ref == 'codex/spellful-sensory-ios') && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -35,10 +50,10 @@ jobs:
           xcrun simctl launch "$device" com.spellful.app
           xcrun simctl shutdown "$device"
       - name: Package simulator app
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.save_simulator_app)
         run: ditto -c -k --keepParent build/ios/Build/Products/Release-iphonesimulator/App.app "$RUNNER_TEMP/Spellful-simulator.zip"
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.save_simulator_app)
         with:
           name: Spellful-iPhone-simulator
           path: ${{ runner.temp }}/Spellful-simulator.zip

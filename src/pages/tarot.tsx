@@ -1,11 +1,16 @@
 import FolkloreLink from '@/components/FolkloreLink';
+import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { discussionPath } from '@/components/CovenConversation';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { tarot } from 'virtual:content';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { dailyTarotId } from '@/lib/daily-tarot';
+import { tarotFeedReading } from '@/lib/tarot-feed';
+import { feel, useSensory } from '@/lib/sensory';
+import { foilStyle, foilPointer, useRitualMotion } from '@/hooks/use-ritual-motion';
+import { motion, AnimatePresence } from 'motion/react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import {
@@ -189,7 +194,7 @@ function FlipCard({
   onClick: () => void;
   index: number;
 }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = !useSensory().animations;
 
   return (
     <motion.div
@@ -198,6 +203,7 @@ function FlipCard({
       transition={{ delay: prefersReduced ? 0 : delay, duration: prefersReduced ? 0.1 : 0.5, ease: 'easeOut' as const }}
       className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 rounded-xl"
       style={{ perspective: '1000px', width: '100%', height: '100%', position: 'relative' }}
+      {...(!prefersReduced && foilPointer)}
       onClick={onClick}
       onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       tabIndex={0}
@@ -226,14 +232,16 @@ function FlipCard({
       })}
       <motion.div
         animate={{ rotateY: flipped ? 180 : 0 }}
-        transition={{ duration: prefersReduced ? 0.1 : 0.7, ease: 'easeInOut' as const }}
+        transition={{ duration: prefersReduced ? 0 : 0.7, ease: 'easeInOut' as const }}
         style={{ transformStyle: 'preserve-3d', position: 'relative', width: '100%', height: '100%' }}
       >
         <div style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', position: 'absolute', inset: 0 }}>
           <CardBack />
+          {!prefersReduced && <div aria-hidden="true" className="absolute inset-0 rounded-xl pointer-events-none" style={foilStyle} />}
         </div>
         <div style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', transform: 'rotateY(180deg)', position: 'absolute', inset: 0 }}>
           <CardFace card={card} reversed={reversed} />
+          {!prefersReduced && <div aria-hidden="true" className="absolute inset-0 rounded-xl pointer-events-none" style={foilStyle} />}
         </div>
       </motion.div>
     </motion.div>
@@ -524,7 +532,7 @@ function CardDetailPanel({
 // ── Shuffle Deck ──────────────────────────────────────────────────────────────
 const CARDS = 7;
 function ShuffleDeck({ onDone }: { onDone: () => void }) {
-  const prefersReduced = useReducedMotion();
+  const prefersReduced = !useSensory().animations;
   useEffect(() => {
     const t = setTimeout(onDone, prefersReduced ? 100 : 3800);
     return () => clearTimeout(t);
@@ -582,7 +590,7 @@ function buildNarrative(drawn: DrawnCard[]): string {
 
   const reversedCount = drawn.filter(d => d.reversed).length;
   const reversedNote = reversedCount > 0
-    ? ` With ${reversedCount > 1 && reversedCount === drawn.length ? 'all' : reversedCount} card${reversedCount > 1 ? 's' : ''} reversed, there is an invitation to look inward — to examine what may be blocked, resisted, or ready to shift.`
+    ? ` With ${reversedCount === drawn.length ? 'all' : reversedCount} card${reversedCount > 1 ? 's' : ''} reversed, there is an invitation to look inward — to examine what may be blocked, resisted, or ready to shift.`
     : '';
 
   const arcanaCount = drawn.filter(d => d.card.arcana === 'major').length;
@@ -1186,9 +1194,43 @@ function GuestInvitePanel() {
 }
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
+function WidgetCard() {
+  const [card, setCard] = useState<TarotCard>();
+  useEffect(() => {
+    const refresh = () => setCard(getCardById(dailyTarotId(new Date())));
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  if (!card) return null;
+  return (
+    <article className="mb-10 flex flex-col sm:flex-row gap-5 items-center p-5 rounded-2xl border bg-card">
+      <div className="w-28 shrink-0 aspect-[5/9]"><CardFace card={card} reversed={false} /></div>
+      <div>
+        <p className="text-xs text-primary">Card of the day</p>
+        <h2 className="text-2xl my-2">{card.name}</h2>
+        <p className="text-sm leading-relaxed">{card.uprightMeaning}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <ReadingFeedShare label="Preview a post" reading={tarotFeedReading('one-card', [{ card, reversed: false }])} />
+          <Link className="inline-flex min-h-11 items-center text-sm text-primary underline" to="/community/discover?tab=interests&topic=Tarot">
+            Meet tarot readers
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export default function TarotPage() {
   const { hash, key, search } = useLocation();
-  const spreadId = new URLSearchParams(search).get('spread');
+  const dailyParams = new URLSearchParams(search);
+  const spreadId = dailyParams.get('spread');
+  const showDaily = dailyParams.get('daily') === '1';
+  dailyParams.set('daily', '1');
   const requestedSpread = SPREADS.find(spread => spread.id === spreadId) ?? SPREADS[0];
   useEffect(() => {
     if (hash === '#reading') document.getElementById('reading')?.scrollIntoView();
@@ -1236,18 +1278,23 @@ export default function TarotPage() {
     if (spreadId) handleSpreadSelect(requestedSpread);
   }, [spreadId, requestedSpread, handleSpreadSelect]);
 
-  const handleShuffle = () => {
+  const handleShuffle = useCallback(() => {
     shuffleDoneRef.current = false;
+    feel('shuffle');
     setPhase('shuffle');
-  };
+    announce('Shuffling the deck.');
+  }, [announce]);
+  const gesture = useRitualMotion(phase === 'select' && !showEncyclopedia, handleShuffle, phase === 'reading' && !lightboxCard && !showEncyclopedia && !shareTarotOpen);
 
   const handleShuffleDone = useCallback(() => {
     if (shuffleDoneRef.current) return;
     shuffleDoneRef.current = true;
-    setTimeout(() => setPhase('draw'), 300);
-  }, []);
+    setPhase('draw');
+    announce('The deck is ready. Draw when you are ready.');
+  }, [announce]);
 
   const handleDraw = () => {
+    feel('select');
     const drawn = drawSpread(selectedSpread.positions.length);
     const cards: DrawnCard[] = drawn.map((d, i) => ({
       card: d.card,
@@ -1269,6 +1316,7 @@ export default function TarotPage() {
   };
 
   const handleFlip = (index: number) => {
+    feel(flippedCards.has(index) ? 'select' : 'reveal');
     setFlippedCards(prev => {
       const next = new Set(prev);
       next.add(index);
@@ -1281,6 +1329,7 @@ export default function TarotPage() {
   };
 
   const handleRevealAll = () => {
+    feel('reveal');
     const all = new Set(drawnCards.map((_, i) => i));
     setFlippedCards(all);
     setSelectedCard(null);
@@ -1335,6 +1384,7 @@ export default function TarotPage() {
       });
       if (!res.ok) throw new Error('Failed to save');
       setSaved(true);
+      feel('save');
       if (showHistory) void loadHistory();
       const savedReading = await res.json();
       // Mirror to Grimoire so it appears in the user's Book of Shadows
@@ -1512,6 +1562,13 @@ export default function TarotPage() {
 
         {/* ── Spread Selector ── */}
         <section id="reading" className="max-w-5xl mx-auto px-6 py-12">
+          {showDaily ? <WidgetCard /> : (
+            <div className="mb-4 text-center">
+              <Link className="inline-flex min-h-11 items-center gap-2 text-sm text-primary underline" to={{ search: '?' + dailyParams, hash: '#reading' }}>
+                <Sparkles size={16} aria-hidden="true" />See today’s card
+              </Link>
+            </div>
+          )}
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
             <h2 className="text-3xl mb-2 text-center" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}>
               {tarot.spreadSection.heading}
@@ -1601,6 +1658,17 @@ export default function TarotPage() {
                     <Sparkles className="w-4 h-4" />
                     {tarot.drawSection.shuffleButton}
                   </Button>
+                  {gesture.available && (
+                    <div ref={gesture.control} className="mt-3 text-center text-xs text-muted-foreground">
+                      <button type="button" className="min-h-11 px-3 text-primary underline underline-offset-4"
+                        onClick={gesture.toggle} aria-pressed={gesture.active} disabled={gesture.pending}>
+                        {gesture.active ? 'Turn off motion controls' : 'Enable shake to shuffle'}
+                      </button>
+                      <p role="status">{gesture.notice || (gesture.active
+                        ? 'Shake to shuffle and tilt to catch the light.'
+                        : 'Motion stays on this device.')}</p>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             )}
@@ -1624,7 +1692,7 @@ export default function TarotPage() {
 
             {/* Draw phase */}
             {phase === 'draw' && (
-              <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="text-center py-8">
+              <motion.div initial={gesture.animate ? { opacity: 0, scale: 0.95 } : false} animate={{ opacity: 1, scale: 1 }} className="text-center py-8">
                 <p className="text-lg mb-8" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}>
                   The deck is ready. Draw your {selectedSpread.positions.length === 1 ? 'card' : 'cards'}.
                 </p>
@@ -1663,7 +1731,7 @@ export default function TarotPage() {
                   )}
                 </div>
 
-                <div className="grid mx-auto w-full gap-y-4" style={{ maxWidth: layoutWidth * 18, gridTemplateColumns: `repeat(${layoutWidth}, minmax(0, 1fr))` }}>
+                <div ref={gesture.surface} className="grid mx-auto w-full gap-y-4" style={{ maxWidth: layoutWidth * 18, gridTemplateColumns: `repeat(${layoutWidth}, minmax(0, 1fr))` }}>
                   {drawnCards.map((drawn, i) => (
                     <div key={i} className="flex flex-col items-center gap-1 min-w-0" style={{ gridColumn: `${layout[i].x + 1} / span 10`, gridRow: layout[i].y / 22 + 1 }}>
                       <div className="w-full" style={{ aspectRatio: '5 / 9' }}>
@@ -1703,13 +1771,7 @@ export default function TarotPage() {
 
                 {allFlipped && (
                   <>
-                  <ReadingFeedShare reading={{
-                    type: 'tarot', spreadType: selectedSpread.id, includePositions: true, includeInterpretations: false,
-                    cards: drawnCards.map((item, displayOrder) => ({
-                      cardId: item.card.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-                      reversed: item.reversed, displayOrder,
-                    })),
-                  }}/>
+                  <ReadingFeedShare reading={tarotFeedReading(selectedSpread.id, drawnCards)} />
                   <StoryWeaver drawn={drawnCards} spreadName={selectedSpread.name} onShare={() => setShareTarotOpen(true)} />
                   </>
                 )}
@@ -1795,6 +1857,7 @@ export default function TarotPage() {
           </section>
         )}
       <FolkloreLink query="tarot" description="Explore the history of tarot and the origins of its imagery." />
+        <RelatedSeoGuides group="Tarot & divination" />
       </main>
 
       {/* ── Lightbox ── */}

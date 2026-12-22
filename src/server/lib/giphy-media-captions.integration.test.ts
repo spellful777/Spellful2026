@@ -30,6 +30,7 @@ vi.mock('@/server/lib/community-owl.js', () => ({
 import { db } from '@/server/db/client';
 import { communityPosts, communityReplies, sparkMediaUploads } from '@/server/db/schema';
 import createPost from '../api/community/posts/POST';
+import listPosts from '../api/community/posts/GET';
 import editPost from '../api/community/posts/[id]/PUT';
 import readPost from '../api/community/posts/[id]/GET';
 import createReply from '../api/community/posts/[id]/replies/POST';
@@ -38,6 +39,7 @@ import readReplies from '../api/community/posts/[id]/replies/GET';
 const app = express();
 app.use(express.json());
 app.post('/posts', createPost);
+app.get('/posts', listPosts);
 app.get('/posts/:id', readPost);
 app.put('/posts/:id', editPost);
 app.post('/posts/:id/replies', createReply);
@@ -95,10 +97,52 @@ describe.skipIf(!process.env.SPELLFUL_MEDIA_TEST_PORT)('media captions through r
   });
   afterAll(async () => { await fixture.pool?.end(); });
 
-  it.each(['post', 'reply'] as const)('rejects both captioned and standalone GIFs for a %s', async target => {
-    for (const body of [caption, '']) {
-      await submit(target, { body, gifUrl: gif }).expect(400);
+  it('keeps the public timeline chronological and separate from forums, including polling', async () => {
+    const timeline = '/posts?filter=public&kind=social';
+    const created = await submit('post', { body: caption, gifUrl: gif }).expect(201);
+    expect(created.body.publiclyVisible).toBe(true);
+    const id = created.body.id;
+    const forum = await submit('post', { body: 'Forum only', categoryId: 1 }).expect(201);
+    await submit('post', { body: 'Friends only', audience: 'coven' }).expect(201);
+    const visitor = await request(app).get(timeline).expect(200);
+    const member = await request(app).get(timeline).set('x-test-member', other).expect(200);
+    for (const result of [visitor, member]) {
+      expect(result.body.posts.map((post: { id: number }) => post.id)).toEqual([id, 100]);
+      expect(result.body.newestId).toBe(id);
     }
+    expect((await request(app).get(timeline + '&afterId=' + id).expect(200)).body.hasNewPosts).toBe(false);
+    const threads = await request(app).get('/posts?filter=forums').expect(200);
+    expect(threads.body.posts.map((post: { id: number }) => post.id)).toEqual([forum.body.id]);
+  });
+
+  it('reports when profile privacy prevents public visibility', async () => {
+    await fixture.pool!.query("UPDATE user SET profile_visibility='private' WHERE id=?", [owner]);
+    const post = await submit('post', { body: caption }).expect(201);
+    expect(post.body.publiclyVisible).toBe(false);
+    const visitor = await request(app).get('/posts?filter=public&kind=social').expect(200);
+    expect(visitor.body.posts).toEqual([]);
+  });
+
+  it.each(['post', 'reply'] as const)('creates and retrieves a %s with a GIF and its exact caption', async target => {
+    const result = await submit(target, { body: caption, gifUrl: gif }).expect(201);
+    expect(await read(target, result.body.id)).toMatchObject({
+      body: escaped, [target === 'post' ? 'imageUrl' : 'gifUrl']: gif,
+      ...(target === 'post' ? { title: caption } : {}),
+    });
+  });
+
+  it('creates a GIF-only post, adds text, and clears text while retaining the GIF', async () => {
+    const created = await submit('post', { body: '', gifUrl: gif }).expect(201);
+    expect(await read('post', created.body.id)).toMatchObject({ title: '', body: '', imageUrl: gif });
+    await request(app).put(`/posts/${created.body.id}`).set('x-test-member', owner).send({ title: caption }).expect(200);
+    expect(await read('post', created.body.id)).toMatchObject({ title: caption, body: escaped, imageUrl: gif });
+    await request(app).put(`/posts/${created.body.id}`).set('x-test-member', owner).send({ title: '' }).expect(200);
+    expect(await read('post', created.body.id)).toMatchObject({ title: '', body: '', imageUrl: gif });
+  });
+
+  it('creates and retrieves a GIF-only reply', async () => {
+    const result = await submit('reply', { body: '', gifUrl: gif }).expect(201);
+    expect(await read('reply', result.body.id)).toMatchObject({ body: '', gifUrl: gif });
   });
 
   describe.each(['post', 'reply'] as const)('%s upload association', target => {
@@ -134,8 +178,8 @@ describe.skipIf(!process.env.SPELLFUL_MEDIA_TEST_PORT)('media captions through r
     });
   });
 
-  it('keeps a Coven-only post and its video reply inaccessible to unrelated members', async () => {
-    const created = await submit('post', { body: caption, audience: 'coven' }).expect(201);
+  it('keeps a Coven-only GIF post and its video reply inaccessible to unrelated members', async () => {
+    const created = await submit('post', { body: caption, gifUrl: gif, audience: 'coven' }).expect(201);
     const video = await draft('video');
     await request(app).post(`/posts/${created.body.id}/replies`).set('x-test-member', owner)
       .send({ body: caption, mediaIds: [video], draftToken: randomUUID() }).expect(201);

@@ -1,17 +1,22 @@
 /**
  * GET /api/coven/suggestions
  * Returns up to 10 member suggestions for the current user.
- * Excludes: self, existing connections (any status), blocked users.
+ * Excludes: internal QA, private/Coven-only or non-discoverable profiles,
+ * self, existing connections (any status), blocked and non-invitable users.
  * Prioritizes members with overlapping interest_tags.
  */
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import { user, covenConnections } from '@/server/db/schema.js';
-import { eq, and, or, ne, notInArray, isNotNull } from 'drizzle-orm';
+import { eq, and, or, ne, notInArray } from 'drizzle-orm';
+import { covenSuggestionEligible } from '@/server/lib/people-suggestions.js';
+import { authorVisible } from '@/server/lib/community-post-access.js';
+import { SPELLFUL_TEAM_ID } from '@/server/lib/welcome-message.js';
 import { getBlockedUserIds } from '@/server/lib/block-check.js';
 
 export default async function handler(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
   const session = await getAuthSession(req);
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
   if (!db) return res.status(503).json({ error: 'Database unavailable' });
@@ -58,9 +63,11 @@ export default async function handler(req: Request, res: Response) {
   })
     .from(user)
     .where(
-      excludeIds.length
-        ? and(isNotNull(user.username), ne(user.profileVisibility, 'private'), notInArray(user.id, excludeIds))
-        : and(isNotNull(user.username), ne(user.profileVisibility, 'private')),
+      and(
+        covenSuggestionEligible(),
+        authorVisible(user.id, myId), ne(user.id, SPELLFUL_TEAM_ID),
+        notInArray(user.id, excludeIds),
+      ),
     )
     .limit(50);
 

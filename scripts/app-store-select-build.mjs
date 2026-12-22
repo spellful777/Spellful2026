@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Select only the verified build 12 for Spellful's existing iOS 1.0 draft.
+// Select only the verified build 18 for Spellful's existing iOS 1.0 draft.
 // This helper cannot submit a review, release an app or change availability.
 import { sign } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { createAppStoreClient } from './app-store-status.mjs';
 
 const ORIGIN = 'https://api.appstoreconnect.apple.com';
-const BUNDLE_ID = 'com.spellful.app', BUILD_NUMBER = '12', VERSION = '1.0';
+const BUNDLE_ID = 'com.spellful.app', BUILD_NUMBER = '18', VERSION = '1.0';
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9-]{1,150}$/.test(value);
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 class SelectionGuardError extends Error {}
@@ -40,7 +40,7 @@ async function readDraftSelection(get, versionId, buildId) {
 }
 
 export async function readBuildSelectionPlan(get, buildNumber = BUILD_NUMBER) {
-  requireCondition(buildNumber === BUILD_NUMBER, 'This helper is restricted to candidate build 12.');
+  requireCondition(buildNumber === BUILD_NUMBER, 'This helper is restricted to candidate build 18.');
   const app = unique(await get('/v1/apps', {
     'filter[bundleId]': BUNDLE_ID, 'fields[apps]': 'bundleId', limit: 2,
   }), 'apps', 'Spellful');
@@ -59,15 +59,15 @@ export async function readBuildSelectionPlan(get, buildNumber = BUILD_NUMBER) {
   ]);
   const version = unique(versions, 'appStoreVersions', 'iOS 1.0 app version');
   requireCondition(version.attributes?.versionString === VERSION && version.attributes.platform === 'IOS', 'The app version is not iOS 1.0.');
-  const build = unique(builds, 'builds', 'Candidate build 12');
+  const build = unique(builds, 'builds', 'Candidate build 18');
   const attributes = build.attributes;
   requireCondition(attributes?.version === BUILD_NUMBER && attributes.processingState === 'VALID'
     && attributes.expired === false && attributes.buildAudienceType === 'APP_STORE_ELIGIBLE'
-    && attributes.usesNonExemptEncryption === false, 'Build 12 is not valid, unexpired, App Store eligible and export-compliance complete.');
+    && attributes.usesNonExemptEncryption === false, 'Build 18 is not valid, unexpired, App Store eligible and export-compliance complete.');
   const preLink = build.relationships?.preReleaseVersion?.data;
   const pre = builds.included?.filter(row => row.type === 'preReleaseVersions' && row.id === preLink?.id) ?? [];
   requireCondition(preLink?.type === 'preReleaseVersions' && validId(preLink.id) && pre.length === 1
-    && pre[0].attributes?.version === VERSION && pre[0].attributes.platform === 'IOS', 'Build 12 does not belong to the iOS 1.0 prerelease version.');
+    && pre[0].attributes?.version === VERSION && pre[0].attributes.platform === 'IOS', 'Build 18 does not belong to the iOS 1.0 prerelease version.');
   const selection = await readDraftSelection(get, version.id, build.id);
   return { mode: 'READ_ONLY', bundleId: BUNDLE_ID, appId: app.id,
     version: VERSION, platform: 'IOS', versionResourceId: version.id,
@@ -101,7 +101,11 @@ export function createBuildSelectionWriter(env = process.env, fetchImpl = fetch)
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(operation.body),
     });
-    if (!response.ok) throw new SelectionGuardError(`Apple rejected the draft build selection (HTTP ${response.status}).`);
+    if (!response.ok) {
+      const details = await response.json().catch(() => ({}));
+      const codes = (details.errors ?? []).map(error => error.code).filter(code => /^[A-Z_0-9.]+$/.test(code));
+      throw new SelectionGuardError(`Apple rejected the draft build selection (HTTP ${response.status}). ${codes.join(', ')}`);
+    }
   };
 }
 
@@ -126,7 +130,7 @@ export async function applyBuildSelection(get, write, buildNumber = BUILD_NUMBER
 async function main() {
   const [number, flag, extra] = process.argv.slice(2);
   requireCondition(number === BUILD_NUMBER && (flag === undefined || flag === '--apply') && extra === undefined,
-    'Usage: node scripts/app-store-select-build.mjs 12 [--apply]');
+    'Usage: node scripts/app-store-select-build.mjs 18 [--apply]');
   const get = createAppStoreClient();
   const report = flag === '--apply'
     ? await applyBuildSelection(get, createBuildSelectionWriter(), number)

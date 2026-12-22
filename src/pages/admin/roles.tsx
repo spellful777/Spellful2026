@@ -24,6 +24,8 @@ interface Member {
   platformRole: string | null;
   accountType: string | null;
   isAdmin: boolean | null;
+  isInternalQa?: boolean;
+  profileVisibility?: string | null;
   createdAt: string | null;
 }
 
@@ -512,6 +514,12 @@ export default function AdminRolesPage() {
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
                           <RoleBadge role={m.platformRole ?? (m.isAdmin ? 'admin' : 'member')} />
                           <AccountTypeBadge type={m.accountType ?? 'community_member'} />
+                          {m.isInternalQa && (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                              <Shield className="w-3 h-3" />
+                              QA · {m.profileVisibility === 'private' ? 'Private' : 'Privacy check needed'}
+                            </span>
+                          )}
                           {m.createdAt && (
                             <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
                               Joined {formatDistanceToNow(new Date(m.createdAt), { addSuffix: true })}

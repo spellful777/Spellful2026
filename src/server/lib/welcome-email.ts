@@ -19,14 +19,11 @@ import { buildEmailHtml, buildEmailText } from './email-template.js';
 const EVENT_TYPE = 'welcome';
 const MAX_ATTEMPTS = 3;
 
-const BASE_URL = 'https://spellful.com';
-const FEATURE_LINKS: Record<string, string> = {
-  horoscope: `${BASE_URL}/horoscope`,
-  moon: `${BASE_URL}/moon-calendar`,
-  tarot: `${BASE_URL}/tarot`,
-  grimoire: `${BASE_URL}/grimoire`,
-  community: `${BASE_URL}/community`,
-};
+const WELCOME_CTA = { label: 'Explore the community', url: 'https://spellful.com/community' };
+const WELCOME_COPY = [
+  'Your email is verified and your account is ready. We’re glad you’re here.',
+  'On Home, you can read public posts from other members. Take a look around at your own pace. There’s no need to introduce yourself.',
+];
 
 function escapeHtml(str: string): string {
   return str
@@ -38,40 +35,21 @@ function escapeHtml(str: string): string {
 }
 
 function buildWelcomeHtml(firstName: string): string {
-  const name = escapeHtml(firstName.trim() || 'there');
   return buildEmailHtml({
-    heading: `Welcome to Spellful, ${name}! ✨`,
+    heading: `Welcome to Spellful, ${escapeHtml(firstName.trim() || 'there')}! ✨`,
     paragraphs: [
-      `We're so glad you're here! From all of us in The High Coven, thank you for joining our community. Whether you're exploring astrology, expanding your spiritual practice, or simply discovering a little magic in your everyday life, we're excited to have you with us.`,
-      `Here are some wonderful places to start:`,
-      `<a href="${FEATURE_LINKS.horoscope}" style="color:#D9B85C;text-decoration:underline;">🔮 <strong>Daily Horoscopes</strong></a> — Discover insights for your zodiac sign.`,
-      `<a href="${FEATURE_LINKS.moon}" style="color:#D9B85C;text-decoration:underline;">🌙 <strong>Moon Calendar</strong></a> — Explore moon phases and lunar events.`,
-      `<a href="${FEATURE_LINKS.tarot}" style="color:#D9B85C;text-decoration:underline;">🃏 <strong>Tarot</strong></a> — Explore cards and readings for reflection and inspiration.`,
-      `<a href="${FEATURE_LINKS.grimoire}" style="color:#D9B85C;text-decoration:underline;">📖 <strong>Your Grimoire</strong></a> — Keep your notes, discoveries, and personal magical knowledge together.`,
-      `<a href="${FEATURE_LINKS.community}" style="color:#D9B85C;text-decoration:underline;">🌿 <strong>Community</strong></a> — Meet fellow members, share ideas, and explore discussions.`,
-      `Complete your profile, explore your favorite features, and make Spellful your own. There's no rush — your journey is yours to enjoy.`,
-      `With love, light &amp; a little magic,<br><strong>The High Coven 💜</strong>`,
+      ...WELCOME_COPY.map(escapeHtml),
+      'With love, light &amp; a little magic,<br><strong>The High Coven 💜</strong>',
     ],
-    cta: { label: 'Explore Spellful', url: BASE_URL },
+    cta: WELCOME_CTA,
   });
 }
 
 function buildWelcomePlainText(firstName: string): string {
-  const name = firstName.trim() || 'there';
   return buildEmailText({
-    heading: `Welcome to Spellful, ${name}! ✨`,
-    paragraphs: [
-      `We're so glad you're here! From all of us in The High Coven, thank you for joining our community.`,
-      `Here are some wonderful places to start:`,
-      `🔮 Daily Horoscopes — ${FEATURE_LINKS.horoscope}`,
-      `🌙 Moon Calendar — ${FEATURE_LINKS.moon}`,
-      `🃏 Tarot — ${FEATURE_LINKS.tarot}`,
-      `📖 Your Grimoire — ${FEATURE_LINKS.grimoire}`,
-      `🌿 Community — ${FEATURE_LINKS.community}`,
-      `Complete your profile and make Spellful your own.`,
-      `With love, light & a little magic,\nThe High Coven 💜`,
-    ],
-    cta: { label: 'Explore Spellful', url: BASE_URL },
+    heading: `Welcome to Spellful, ${firstName.trim() || 'there'}! ✨`,
+    paragraphs: [...WELCOME_COPY, 'With love, light & a little magic,\nThe High Coven 💜'],
+    cta: WELCOME_CTA,
   });
 }
 
@@ -96,7 +74,7 @@ async function dispatchWelcome(userId: string) {
   let messageId: string;
   try {
     ({ messageId } = await sendEmail({ to: member.email, fromName: 'The High Coven',
-      subject: "Welcome to Spellful ✨ We're so glad you're here!",
+      subject: 'Welcome to Spellful ✨ Your account is ready',
       html: buildWelcomeHtml(firstName), text: buildWelcomePlainText(firstName), sameDomainFallback: true }));
   } catch (err) {
     const failure = gatewayFailure(err);
