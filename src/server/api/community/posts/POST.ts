@@ -5,6 +5,7 @@ import { claimFirstPost, owlConversation } from '@/server/lib/community-owl.js';
 import { isOwlReport } from '@/lib/spellful-owl';
 import { receiveOwlReport } from '@/server/lib/owl-report.js';
 import { communityWrite, validWriteToken } from '@/server/lib/community-write.js';
+import { localReadingDay } from '@/lib/coven-reading';
 import { generateDailyHoroscope } from '@/lib/horoscope-engine';
 import { findTopic } from '@/lib/spark-topics';
 import { parseSparkReading } from '@/lib/spark-reading';
@@ -75,6 +76,11 @@ export default async function handler(req: Request, res: Response) {
       return res.status(400).json({ error: 'Enter a city or place of up to 80 characters.' });
     }
     const location = typeof postLocation === 'string' ? postLocation.trim() || null : null;
+    const answerDay = req.body.covenAnswerDay;
+    if (answerDay !== undefined && (audience !== 'coven' || answerDay !== localReadingDay(new Date(), req.body.timeZone).day ||
+      typeof body !== 'string' || !body.trim() || countSparkCharacters(body.trim()) > 160)) {
+      return res.status(400).json({ error: 'Refresh today’s question and share up to 160 characters with your Coven.' });
+    }
     const topic = findTopic(sparkTopic);
     let reading = parseSparkReading(sparkReading);
     if ((sparkTopic != null && !topic) || (sparkReading != null && !reading))
@@ -172,6 +178,7 @@ export default async function handler(req: Request, res: Response) {
       const first = await claimFirstPost(tx,session.user.id);
       const [created] = await tx.insert(communityPosts).values({
         userId: session.user.id, categoryId: category.id, forumPost: categoryId !== undefined, type, title: text, body: sparkBodyHtml(text),
+        ...(answerDay ? { tags: `hexley-daily-${answerDay}` } : {}),
         replyPolicy, allowReshares, audience, imageUrl: postImageUrl ?? null, originalSparkId, originalReplyId: quotedReplyId ?? null, postLocation: location, sparkTopic: topic, sparkReading: reading,
         sparkMedia: mediaIds.length ? mediaIds.map((id, i) => descriptions[i] ? { ...byId.get(id)!, description: descriptions[i] } : byId.get(id)!) : null,
       }).$returningId();

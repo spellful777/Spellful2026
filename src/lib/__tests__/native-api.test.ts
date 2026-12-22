@@ -100,3 +100,16 @@ it('uses the sign-in session for member actions and isolates third-party URLs', 
   expect(browser).toHaveBeenCalledTimes(1);
   for (const [req] of nativeRequest.mock.calls) expect(req.url).toMatch(/^https:\/\/spellful\.com\/api\//);
 });
+
+it('routes chart sharing, daily readings and Coven answers through the signed-in iOS connection', async () => {
+  const webFetch = vi.fn();
+  vi.stubGlobal('fetch', webFetch);
+  nativeRequest.mockResolvedValue({ status: 200, headers: { 'content-type': 'application/json' }, data: {} });
+  await import('../native-api');
+  await fetch('/api/coven/chart', { method: 'PUT', body: '{"kind":"sign","sign":"Libra"}' });
+  await fetch('/api/coven/reading?tz=America%2FPhoenix');
+  await fetch('/api/community/posts?from=coven-question', { method: 'POST', body: '{}' });
+  await fetch('/api/coven/chart', { method: 'DELETE' });
+  expect(nativeRequest.mock.calls.map(([r]) => r.method)).toEqual(['PUT', 'GET', 'POST', 'DELETE']);
+  expect(webFetch).not.toHaveBeenCalled();
+});

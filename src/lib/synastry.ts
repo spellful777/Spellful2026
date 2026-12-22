@@ -47,7 +47,7 @@ export interface SynastryResult {
   growthEdges: string[];
 }
 
-const ASPECT_DEFS: { angle: number; name: string; orb: number; harmony: number }[] = [
+export const ASPECT_DEFS: { angle: number; name: string; orb: number; harmony: number }[] = [
   { angle: 0,   name: 'Conjunction', orb: 8, harmony: 1    },
   { angle: 60,  name: 'Sextile',     orb: 6, harmony: 0.7  },
   { angle: 90,  name: 'Square',      orb: 7, harmony: -0.6 },
@@ -178,7 +178,7 @@ function getAspectDescription(p1: string, p2: string, aspectType: string): strin
 
 function norm360(d: number) { return ((d % 360) + 360) % 360; }
 
-function angularDiff(a: number, b: number): number {
+export function angularDiff(a: number, b: number): number {
   const diff = Math.abs(norm360(a) - norm360(b));
   return diff > 180 ? 360 - diff : diff;
 }
