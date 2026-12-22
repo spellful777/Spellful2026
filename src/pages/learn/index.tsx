@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import FolkloreLink from '@/components/FolkloreLink';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -57,6 +58,7 @@ export default function LearnPage() {
 
       <main className="mx-auto max-w-5xl px-4 pb-12 pt-5 sm:px-6 sm:pt-8">
         <h1 className="font-serif text-3xl text-foreground sm:text-5xl">Spellful Academy</h1>
+        <div className="mt-3"><ResourceFeedShare path="/learn" title="Spellful Academy" /></div>
         <p className="mt-1 text-sm text-muted-foreground">{lessonCount} guided lessons across {ACADEMY_TOPICS.length} topics</p>
         <section aria-label="Featured practice" className="relative my-4 overflow-hidden rounded-2xl border border-primary/35 bg-gradient-to-br from-card via-card to-primary/10 p-4 sm:my-6 sm:p-6">
           <div className="flex items-center gap-4 sm:gap-6">

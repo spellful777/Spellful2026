@@ -1,3 +1,4 @@
+import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
@@ -266,7 +267,8 @@ export default function ZodiacSignPage() {
 
         {/* Share */}
         <section className="py-8 px-6 md:px-10 border-t" style={{ borderColor: 'hsl(var(--border))' }}>
-          <div className="max-w-3xl mx-auto flex justify-center">
+          <div className="max-w-3xl mx-auto flex flex-wrap items-center justify-center gap-3">
+            <ResourceFeedShare path={'/astrology/' + sign.slug} title={sign.name + ' · Zodiac guide'} />
             <ShareBar
               text={`♾️ ${sign.name} (${sign.symbol}) — ${sign.keywords.slice(0, 3).join(', ')}. Explore your zodiac sign on Spellful.`}
               url={`${siteUrl}/astrology/${sign.slug}`}

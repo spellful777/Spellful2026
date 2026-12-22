@@ -154,6 +154,12 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     return () => window.removeEventListener('spellful:following-changed', refresh);
   }, [personal, viewer]);
 
+  useEffect(() => {
+    const refresh = () => setEpoch(value => value + 1);
+    window.addEventListener('spellful:feed-post-published', refresh);
+    return () => window.removeEventListener('spellful:feed-post-published', refresh);
+  }, []);
+
   function postDeleted(id: number) {
     setPosts(current => current.filter(post => post.id !== id).map(post =>
       post.originalSparkId === id ? { ...post, originalSpark: null } : post));
