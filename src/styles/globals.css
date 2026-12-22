@@ -821,44 +821,46 @@ html.high-contrast {
   }
 }
 
-/* Spark conversation. Only actual children draw a branch from their parent. */
+/* Post permalinks use the document scroll so the browser can restore anchors
+   and reveal the inline composer when a mobile keyboard opens. */
 .spark-comments {
   --thread-ink: hsl(var(--foreground));
   --thread-muted: hsl(var(--muted-foreground));
   --thread-line: hsl(var(--accent));
   --thread-rule: hsl(var(--border));
   --thread-gold: hsl(var(--primary));
-  --avatar: 2.6rem;
-  --indent: clamp(1.8rem, 8.3vw, 2.8rem);
-  --row-top: .6rem;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  height: calc(100dvh - 5rem);
-  min-height: 0;
-  padding-inline: max(1rem, calc((100% - 42rem) / 2));
   color: var(--thread-ink);
-  background: radial-gradient(ellipse at 18% 0%, hsl(var(--card)), transparent 70%), hsl(var(--background));
+  background: radial-gradient(ellipse 100% 20rem at 0 0, hsl(var(--card) / .6), transparent);
 }
-.spark-comments-header { display: flex; align-items: center; gap: .35rem; padding-block: .25rem; border-bottom: 1px solid var(--thread-rule); }
-.spark-comments-header h1 { font: 700 1.5rem/1.15 var(--font-heading); }
-.spark-comments-header button, .spark-thread-more, .spark-thread-heading button[aria-label="Comment options"] {
+.post-author .follow-control { max-width: 42%; }
+.post-author .follow-capsule {
+  min-height: 34px; padding: .35rem .95rem; font-size: .82rem;
+  color: var(--thread-gold); border-color: hsl(var(--primary) / .55);
+}
+.post-author .follow-capsule:hover { background: hsl(var(--primary) / .1); }
+.post-author .follow-capsule[aria-pressed=true] { color: var(--thread-muted); border-color: var(--thread-rule); }
+.post-author .spark-thread-more {
   display: grid; place-items: center; width: 44px; height: 44px;
+  margin-inline: -.45rem -.7rem; color: var(--thread-muted); flex: none;
 }
-.spark-comments-header button { margin-left: -.6rem; }
-.spark-thread-scroll { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding-bottom: 1rem; }
-.spark-original, .spark-comment-row {
-  position: relative;
-  padding: var(--row-top) 0 .25rem calc(var(--avatar) + .65rem);
-  min-height: calc(var(--avatar) + 2 * var(--row-top));
-  overflow-wrap: anywhere;
+.post-author .spark-thread-more:hover { color: var(--thread-gold); }
+.post-actions {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  align-items: center; justify-items: center; padding-block: .18rem;
+  font-size: .875rem; font-variant-numeric: tabular-nums; color: var(--thread-muted);
 }
-.spark-original { display: flex; flex-direction: column; align-items: stretch; }
-.spark-original > .mb-3:empty, .spark-original-text:empty, .spark-thread-dock:empty { display: none; }
-.spark-original > a { align-self: flex-start; }
-.spark-original-text, .spark-comment-row .prose {
-  margin: .12rem 0 0; color: var(--thread-ink); font: 400 1.07rem/1.34 var(--font-sans); white-space: pre-wrap;
+.post-actions button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding-inline: .25rem; gap: .35rem;
+  border-radius: 999px; transition: color 140ms, background-color 140ms;
 }
-.spark-thread-heading { display: flex; justify-content: space-between; align-items: baseline; }
+.post-actions svg { width: 1.2rem; height: 1.2rem; stroke-width: 1.7; flex: none; }
+.post-actions button:hover:enabled { background: hsl(var(--primary) / .08); color: var(--thread-gold); }
+.post-actions :is([aria-pressed=true], [data-reshared=true]) { color: var(--thread-gold); background: none; }
+.post-actions button:disabled { opacity: .5; }
+.spark-comments article:focus:not(:focus-visible) { outline: none; }
+.spark-comments [id^="reply-"]:target:focus { outline: 2px solid var(--thread-gold); outline-offset: -2px; }
+.spark-comments article + [role=status], .post-actions ~ [role=status] { padding: .5rem 1rem; }
 .spark-thread-byline {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .32rem; padding-right: 2rem;
   font-size: .8rem; line-height: 1.3; color: var(--thread-muted);
@@ -872,36 +874,8 @@ html.high-contrast {
 }
 .spark-thread-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .spark-thread-identity:focus-visible strong { outline: 2px solid var(--thread-gold); }
-.spark-thread-more, .spark-thread-heading > .relative { position: absolute; right: 0; top: 0; color: var(--thread-muted); }
-.spark-thread-heading > .relative { z-index: 2; }
-.spark-thread-more svg, .spark-thread-heading button > svg { width: 1.1rem; }
-.spark-comment-thread > .spark-comment-node { border-top: 1px solid var(--thread-rule); }
-.spark-comment-node { position: relative; scroll-margin-block: .5rem; }
-.spark-comment-node:focus:not(:focus-visible) { outline: 0; }
-.spark-comment-branch { margin-inline-start: calc(var(--avatar) / 2); }
-.spark-comment-branch > .spark-comment-node { padding-inline-start: calc(var(--indent) - var(--avatar) / 2); }
-.spark-comment-branch > .spark-comment-node::after {
-  content: ''; position: absolute; pointer-events: none; top: 0; left: 0;
-  width: calc(var(--indent) - var(--avatar) / 2); height: calc(var(--row-top) + var(--avatar) / 2);
-  border: solid var(--thread-line); border-width: 0 0 2px 2px; border-bottom-left-radius: .68rem;
-}
-.spark-comment-branch > .spark-comment-node:not(:last-child)::before,
-.spark-comment-row:has(+ .spark-comment-branch)::before {
-  content: ''; position: absolute; top: 0; bottom: 0; left: 0; border-left: 2px solid var(--thread-line);
-}
-.spark-comment-row:has(+ .spark-comment-branch)::before { left: calc(var(--avatar) / 2); top: calc(var(--row-top) + var(--avatar)); }
-.spark-comment-branch > .spark-comment-node > .spark-comment-row::after {
-  content: ''; position: absolute; left: -3px; top: calc(var(--row-top) + var(--avatar) / 2 - 3px);
-  width: 6px; height: 6px; background: var(--thread-line); border-radius: 50%;
-}
-.spark-comment-branch-compact { margin-inline-start: 0; }
-.spark-comment-branch-compact > .spark-comment-node { padding-inline-start: 0; }
-.spark-comment-branch-compact > .spark-comment-node::before, .spark-comment-branch-compact > .spark-comment-node::after,
-.spark-comment-branch-compact > .spark-comment-node > .spark-comment-row::after,
-.spark-comment-row:has(+ .spark-comment-branch-compact)::before { display: none; }
-.spark-comment-thread [id^="reply-"]:target:focus { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
 .spark-comment-context { color: var(--thread-muted); font-size: .78rem; line-height: 1.3; margin: .13rem 0; }
-.spark-comments .spark-comment-context a, .spark-thread-dock a { text-decoration: none; }
+.spark-comments .spark-comment-context a { text-decoration: none; }
 .spark-comment-actions { display: flex; flex-wrap: wrap; align-items: center; margin-left: -.65rem; color: var(--thread-muted); }
 .spark-comment-actions button {
   display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
@@ -917,8 +891,6 @@ html.high-contrast {
 .spark-thread-gif figcaption { position: absolute; bottom: .3rem; left: .35rem; border-radius: .25rem; padding: .08rem .3rem; background: hsl(var(--card) / .93); color: white; font-size: .7rem; font-weight: 700; }
 .spark-comment-link { display: flex; gap: .4rem; min-width: 0; margin-block: .3rem; padding: .25rem .45rem; border-left: 2px solid var(--thread-line); font-size: .8rem; color: var(--thread-muted); }
 .spark-comment-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.spark-thread-dock { max-height: min(calc(var(--thread-height, 100dvh) * .52), 24rem); overflow-y: auto; border-top: 1px solid var(--thread-rule); padding: .55rem 0 max(.55rem, env(safe-area-inset-bottom)); }
-.spark-thread-dock > a { display: inline-flex; align-items: center; min-height: 44px; }
 .spark-comment-composer > div:first-child { color: var(--thread-muted); font-size: .83rem; }
 .spark-comment-input {
   display: flex; align-items: center; gap: .35rem; border: 1px solid hsl(var(--input));
@@ -935,16 +907,6 @@ html.high-contrast {
 .spark-comment-input button[aria-label="Choose a GIF"] span { padding: .12rem .25rem; border: 1.5px solid currentColor; border-radius: .3rem; font-size: .8rem; }
 .spark-comment-input button:disabled { opacity: .73; }
 .spark-comment-input button:last-child:not([aria-label]) { min-width: 3.4rem; border-radius: 999px; background: var(--thread-gold); color: hsl(var(--primary-foreground)); font-weight: 700; }
-body:has(.spark-comments) nav[aria-label="Breadcrumb"] { display: none; }
-@media (max-width: 767px) {
-  body:has(.spark-comments) { overflow: hidden; }
-  body:has(.spark-comments) :is(nav[aria-label="Mobile bottom navigation"], .back-to-top-btn) { display: none !important; }
-  body:has(.spark-comments) header.fixed, body:has(.spark-comments) footer { display: none; }
-  .spark-comments { position: fixed; inset: var(--thread-top, 0px) 0 auto; height: var(--thread-height, 100dvh); padding: env(safe-area-inset-top) max(.85rem, env(safe-area-inset-right)) 0 max(.85rem, env(safe-area-inset-left)); }
-}
-@media (max-width: 360px) {
-  .spark-comments { --avatar: 2.2rem; --indent: 1.6rem; }
-}
 
 /* The mobile composer keeps one action bar above its scrollable draft. */
 .spark-draft {

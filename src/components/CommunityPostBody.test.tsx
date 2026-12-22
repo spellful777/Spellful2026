@@ -19,3 +19,23 @@ it('keeps formatted text and safe links without carrying executable markup', () 
   expect(output).toContain('href="/community"');
   expect(output).not.toMatch(/onclick|javascript|bad\(/);
 });
+
+it('renders plain post text literally with newlines, linked tags, mentions and URL fragments', () => {
+  const text = 'First <strong>moon</strong>\n@Moon123 #Lúna https://example.org/@Moon123#cycle.';
+  const output = renderToStaticMarkup(<MemoryRouter><CommunityPostBody text={text} permalink /></MemoryRouter>);
+  expect(output).toContain('First &lt;strong&gt;moon&lt;/strong&gt;\n');
+  expect(output).toContain('whitespace-pre-wrap');
+  expect(output).toContain('href="/u/moon123"');
+  expect(output).toContain('href="/community/search?q=%23L%C3%BAna"');
+  expect(output).toContain('href="https://example.org/@Moon123#cycle"');
+  expect(output.match(/<a /g)).toHaveLength(3);
+});
+
+it('keeps links, code, and reading markup intact when linking rich post text', () => {
+  const html = '<a href="/community">#Coven @Moon123</a><code>#Moon</code><section><details><summary>Reading</summary><p>#Tarot</p></details></section>';
+  const output = renderToStaticMarkup(<MemoryRouter><CommunityPostBody html={html} permalink /></MemoryRouter>);
+  expect(output).toContain('<a href="/community">#Coven @Moon123</a><code>#Moon</code>');
+  expect(output).toContain('<section><details><summary>Reading</summary>');
+  expect(output).toContain('href="/community/search?q=%23Tarot"');
+  expect(output.match(/<a /g)).toHaveLength(2);
+});

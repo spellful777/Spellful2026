@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from 'react';
-import { Navigate, RouteObject } from 'react-router';
+import { Navigate, redirect, RouteObject } from 'react-router';
+import { canonicalSiteOrigin, SITE_URL } from './lib/og-meta';
+import type { publicPostThread } from './server/lib/public-post-thread';
 
 // Lazy-load every page so the preview only fetches the current page's module
 // rather than all 95+ at once (which overwhelmed the dev-server connection limit).
@@ -384,13 +386,23 @@ export const routes: RouteObject[] = [
   { path: '/community/post/:id', element: <Lazy><CommunityPostPage /></Lazy>,
     loader: async ({ params, request, context }) => {
       const id = Number(params.id);
-      const canonical = new URL('/community/post/'+id, request.url).href;
+      if (!/^[1-9]\d*$/.test(params.id ?? '') || !Number.isSafeInteger(id)) return { preview: null };
+      const origin = canonicalSiteOrigin(new URL(request.url).origin);
+      const canonical = (/^https?:/.test(origin) && origin !== 'http://ssr' ? origin : SITE_URL) + '/community/post/' + id;
       try {
-        if (typeof window === 'undefined') return {canonical, preview:await (context as unknown as {publicPostPreview:(id:number)=>Promise<unknown>}).publicPostPreview(id)};
-        const response = await fetch('/api/community/posts/'+id+'/link-preview', {signal:request.signal,cache:'no-store'});
-        if (response.ok) return {canonical, preview:await response.json()};
-      } catch { /* Render the generic brand card when visibility cannot be verified. */ }
-      return {canonical,preview:null};
+        if (typeof window === 'undefined') {
+          const { publicPostThread: load } = context as unknown as { publicPostThread: typeof publicPostThread };
+          const thread = await load(id);
+          if (thread?.redirect) return redirect(thread.redirect);
+          return thread ? { canonical, ...thread } : { preview: null };
+        }
+        const response = await fetch('/api/community/posts/' + id + '/link-preview', { signal: request.signal, cache: 'no-store' });
+        if (response.ok) {
+          const preview = await response.json();
+          if (preview) return { canonical, preview };
+        }
+      } catch { /* Keep private or unavailable content out of the head and hydration data. */ }
+      return { preview: null };
     },
   },
   { path: '/community/help/getting-started', element: <Lazy><CommunityHelpGettingStartedPage /></Lazy> },

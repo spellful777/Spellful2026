@@ -1,3 +1,4 @@
+import type { Request as ExpressRequest } from 'express';
 import { StrictMode, Suspense } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
@@ -49,7 +50,7 @@ const routeTree: RouteObject[] = [
 
 const handler = createStaticHandler(routeTree);
 
-export async function render(url: string, siteOrigin?: string): Promise<RenderResult> {
+export async function render(url: string, siteOrigin?: string, _socialPreviewImage?: string, req?: ExpressRequest): Promise<RenderResult> {
   // createStaticHandler works off a WHATWG Request. We only need the pathname +
   // search; scheme/host don't affect routing. Using a stable sentinel host
   // avoids env-dependent URL parsing.
@@ -57,9 +58,9 @@ export async function render(url: string, siteOrigin?: string): Promise<RenderRe
     requestContext: {publicSpell: async (slug: string) => {
       const { getPublicSpell } = await import('./server/lib/public-spell-seo');
       return getPublicSpell(slug);
-    }, publicPostPreview: async (id:number) => {
-      const { publicPostPreview } = await import('./server/lib/spark-share-meta');
-      return publicPostPreview(id);
+    }, publicPostThread: async (id: number) => {
+      const { publicPostThread } = await import('./server/lib/public-post-thread');
+      return publicPostThread(id, req);
     }},
   });
 

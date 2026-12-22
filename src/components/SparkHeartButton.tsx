@@ -12,10 +12,11 @@ interface SparkHeartButtonProps extends Reaction {
   postId: number;
   onChanged?: (reaction: Reaction) => void;
   regularLike?: boolean;
+  showZero?: boolean;
   picker?: ReactionPicker;
 }
 
-export default function SparkHeartButton({ postId, liked, likeCount, onChanged, picker, regularLike = false }: SparkHeartButtonProps) {
+export default function SparkHeartButton({ postId, liked, likeCount, onChanged, picker, showZero, regularLike = false }: SparkHeartButtonProps) {
   const heart = useRef<SVGSVGElement>(null);
   const { animations } = useSensory();
   const [reaction, setReaction] = useState<Reaction>({ liked, likeCount });
@@ -85,7 +86,7 @@ export default function SparkHeartButton({ postId, liked, likeCount, onChanged, 
         }`}
       >
         <Heart ref={heart} className={`size-4 ${reaction.liked ? 'fill-current' : ''}`} aria-hidden="true" />
-        <span aria-hidden="true">{reaction.likeCount || ''}</span>
+        <span aria-hidden="true">{showZero ? reaction.likeCount : reaction.likeCount || ''}</span>
       </button>
       {picker && <PostReactions picker={picker} liked={reaction.liked} pending={pending} toggle={toggleHeart} />}
       {error && <span role="status" className="text-xs text-foreground">Couldn’t update your heart. Try again.</span>}

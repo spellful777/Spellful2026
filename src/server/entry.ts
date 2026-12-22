@@ -1302,7 +1302,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	// load is unrecoverable at runtime - exiting lets the container
 	// scheduler restart with a clean slate rather than leaving the server
 	// to serve silent 503s indefinitely against a single startup log.
-	let renderFn: ((url: string, siteOrigin?: string, socialPreviewImage?: string) => Promise<SsrRenderResult>) | null = null;
+	let renderFn: typeof import("../entry-server").render | null = null;
 	const SSR_MODULE_LOAD_TIMEOUT_MS = 30_000;
 	const loadTimeout = setTimeout(() => {
 		if (renderFn !== null) return;
@@ -1351,6 +1351,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				req.url,
 				canonicalSiteOrigin(`${req.protocol}://${req.get("host")}`),
 				socialPreviewImage,
+				req,
 			);
 			if (result.redirect) {
 				// Redirect thrown from a loader/action surfaces as a Response.

@@ -29,6 +29,7 @@ export function CommentHandle({ name }: { name: string }) {
 }
 
 type ReplyComposerProps = {
+  permalink?: boolean;
   initialReaction?: string;
   postId: number;
   replyTo: ReplyTarget | null;
@@ -47,6 +48,7 @@ export function ReplyComposer(props: ReplyComposerProps) {
 }
 
 function ReplyDraft({
+  permalink = false,
   initialReaction,
   postId,
   replyTo,
@@ -59,6 +61,7 @@ function ReplyDraft({
   onClose,
 }: ReplyComposerProps) {
   const countId = useId();
+  const optionsId = useId();
   const gifPickerId = useId();
   const gifButton = useRef<HTMLButtonElement>(null);
   const lock = useRef(false);
@@ -135,14 +138,14 @@ function ReplyDraft({
 
   useEffect(() => {
     const input = fieldRef.current;
-    if (!sparkAuthor || !input || CSS.supports('field-sizing', 'content')) return;
+    if ((!sparkAuthor && !permalink) || !input || globalThis.CSS?.supports?.('field-sizing', 'content')) return;
     input.style.height = 'auto';
     input.style.height = input.scrollHeight + 'px';
-  }, [body, sparkAuthor, fieldRef]);
+  }, [body, sparkAuthor, fieldRef, permalink, isLocked]);
 
   if (isLocked) {
     return (
-      <div className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
+      <div className={`flex items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground ${permalink ? '' : 'rounded-xl border border-border bg-card'}`}>
         <Lock className="w-4 h-4" /> {community_post.lockedText}
       </div>
     );
@@ -176,9 +179,11 @@ function ReplyDraft({
             setBody(value.slice(0,start) + value.slice(start + inserted.length));
           } else setBody(value);
         }}
-        placeholder={gifUrl || photos.uploads.length ? 'Add a message (optional)…' : sparkAuthor ? "Write a reply…" : community_post.replyPlaceholder}
-        rows={sparkAuthor ? 1 : 4}
-        className="w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-1 focus:ring-primary"
+        placeholder={gifUrl || photos.uploads.length ? 'Add a message (optional)…' : permalink ? 'Post your reply...' : sparkAuthor ? 'Write a reply…' : community_post.replyPlaceholder}
+        rows={sparkAuthor || permalink ? 1 : 4}
+        className={permalink
+          ? 'min-h-11 max-h-[35dvh] min-w-0 flex-1 resize-none scroll-my-24 bg-transparent py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground [field-sizing:content] focus:outline-none focus-visible:ring-1 focus-visible:ring-primary'
+          : 'w-full bg-muted border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none focus:ring-1 focus:ring-primary'}
       />);
   const gifAction = gifsEnabled && <button ref={gifButton} type="button" aria-label={gifUrl ? 'Change GIF' : 'Choose a GIF'}
     aria-expanded={gifOpen} aria-controls={gifOpen ? gifPickerId : undefined} data-selected={!!gifUrl}
@@ -199,29 +204,53 @@ function ReplyDraft({
   const gifPreview = gifUrl && <div className="mb-2"><ReplyGif url={gifUrl} /><button type="button"
     disabled={submitting} onClick={() => { setGifUrl(null); fieldRef.current?.focus({ preventScroll: true }); }}
     className="min-h-11 text-xs">Remove GIF</button></div>;
-  if (sparkAuthor) return <section className="thread-editor" aria-label="Inline reply">
-    <img className="thread-editor-avatar" src={uploadedMediaUrl(profileAvatar(session?.user.image, (session?.user as {avatarPreset?:string})?.avatarPreset))} alt=""/>
-    <div className="thread-editor-content">
-      <div className="thread-recipient"><span>Replying to <CommentHandle name={replyTo ? handleName(replyTo) : sparkAuthor}/></span>
+  const followUpOption = canFollowUp && !replyTo && (
+    <label className="flex min-h-11 items-center gap-2 text-sm">
+      <input type="checkbox" checked={followUp} onChange={event => setFollowUp(event.target.checked)} />
+      Post an author follow-up
+    </label>
+  );
+  if (sparkAuthor || permalink) return <section
+    className={permalink ? 'flex items-start gap-2.5 px-4 py-3' : 'thread-editor'} aria-label="Inline reply">
+    <img className={permalink ? 'mt-1 size-9 shrink-0 rounded-full object-cover' : 'thread-editor-avatar'}
+      src={uploadedMediaUrl(profileAvatar(session?.user.image, (session?.user as {avatarPreset?:string})?.avatarPreset))} alt=""/>
+    <div className="thread-editor-content flex-1">
+      {(replyTo || (!permalink && sparkAuthor)) && <div className="thread-recipient"><span>Replying to <CommentHandle name={replyTo ? handleName(replyTo) : sparkAuthor ?? ''}/></span>
         {(onClose || replyTo) && <button aria-label="Close reply" disabled={submitting} onClick={onClose || onClear}><X size={15}/></button>}
-      </div>
-      <div className="thread-entry">
-        <button type="button" aria-label="Reply options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(open => !open)}><Plus size={18}/></button>
+      </div>}
+      <div className={permalink ? 'flex items-center' : 'thread-entry'}>
+        {!permalink && <button type="button" aria-label="Reply options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(open => !open)}><Plus size={18}/></button>}
         {input}
-        {gifAction}
-        <button type="button" className="thread-send" aria-label={privateReport ? 'Send private report' : error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
+        {permalink ? <>
+          <button type="button" aria-label="Reply options" aria-controls={optionsId} aria-expanded={optionsOpen}
+            className="grid size-11 shrink-0 place-items-center text-muted-foreground hover:text-primary aria-expanded:text-primary"
+            onClick={() => setOptionsOpen(open => !open)}>
+            {optionsOpen ? <X size={18}/> : <Plus size={18}/>}
+          </button>
+          <Button type="button" size="sm" className="rounded-full font-semibold" disabled={disabled}
+            aria-label={privateReport ? 'Send private report' : error ? 'Retry reply' : followUp ? 'Post follow-up' : 'Reply'} onClick={submit}>
+            {submitting ? community_post.postingLabel : privateReport ? 'Send' : error ? 'Retry' : followUp ? 'Post' : 'Reply'}
+          </Button>
+        </> : <>
+          {gifAction}
+          <button type="button" className="thread-send" aria-label={privateReport ? 'Send private report' : error ? 'Retry reply' : 'Send reply'} disabled={disabled} onClick={submit}><ArrowUp size={18}/></button>
+        </>}
       </div>
-      {/^@(?:hexley|spellbot)(?:\s|$)/i.test(body) && !privateReport && <p className="text-xs text-muted-foreground"><Link to="/community/help/faq#hexley-commands" className="text-primary underline">Hexley’s commands</Link> · Try @hexley blessing</p>}
-      <SparkAttachments attachments={photos} disabled={submitting || !!gifUrl} ariaLabel="Reply attachments" />
-      {mediaHint}
+      {sparkAuthor && /^@(?:hexley|spellbot)(?:\s|$)/i.test(body) && !privateReport && <p className="text-xs text-muted-foreground"><Link to="/community/help/faq#hexley-commands" className="text-primary underline">Hexley’s commands</Link> · Try @hexley blessing</p>}
       {privateReport && <p className="text-sm text-primary" role="status">Only the Spellful team receives this report.</p>}
       {showCount && <small id={countId} aria-invalid={tooLong}>{count} / {SPARK_COMMENT_LIMIT}</small>}
-      {optionsOpen && <div className="thread-extras">
-        <details><summary>Post options</summary><Link to="/community/new?kind=discussion" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: photos.uploads.length || gifUrl ? 'Your attachments stay in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
-      </div>}
+      <div id={optionsId} hidden={permalink && !optionsOpen && !photos.uploads.length && !gifOpen && !gifUrl}
+        className={permalink ? 'text-muted-foreground [&_.spark-draft-media-buttons]:flex-wrap' : undefined}>
+        <SparkAttachments attachments={photos} disabled={submitting || !!gifUrl} ariaLabel="Reply attachments" actions={permalink && gifAction} />
+        {mediaHint}
+        {optionsOpen && sparkAuthor && <div className="thread-extras">
+          <details><summary>Post options</summary><Link to="/community/new?kind=discussion" onClick={() => window.history.replaceState({...window.history.state, replyDraft:{postId,replyTo,viewer:session?.user.id}}, '')} state={{ discussionBody: body, discussionAudience: 'coven', handoff: true, attachmentNote: photos.uploads.length || gifUrl ? 'Your attachments stay in your reply draft.' : '', returnTo: location.pathname + location.search + location.hash }}>Continue in Forums</Link></details>
+        </div>}
+        {gifPicker}
+        {gifPreview}
+      </div>
+      {followUpOption}
       {error && <p role="alert" className="mb-2 text-sm text-destructive">{error}</p>}
-      {gifPicker}
-      {gifPreview}
       {sparkAuthor && activeLink && activeLink !== removedPreview && <CommentLinkPreview text={body} onRemove={() => setRemovedPreview(activeLink)} />}
     </div>
   </section>;
@@ -230,12 +259,7 @@ function ReplyDraft({
     {replyTo && <div className="flex items-center justify-between mb-2 text-xs">
       <span>Replying to <CommentHandle name={handleName(replyTo)}/></span><button onClick={onClear} aria-label="Clear reply target"><X size={16}/></button>
     </div>}
-      {canFollowUp && !replyTo && (
-        <label className="mb-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={followUp} onChange={event => setFollowUp(event.target.checked)} />
-          Post an author follow-up
-        </label>
-      )}
+    {followUpOption}
     {error && <p role="alert">{error}</p>}
     {input}
     <SparkAttachments attachments={photos} disabled={submitting || !!gifUrl} ariaLabel="Reply attachments" actions={gifAction} />

@@ -4,7 +4,7 @@ import type { ReactionPicker } from './PostReactions';
 import { DeletePostDialog } from './DeletePostDialog';
 import { interests, peoplePath } from '@/lib/people-discovery';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, Heart, MessageCircle, MoreHorizontal, Send } from 'lucide-react';
+import { Bookmark, Heart, MessageCircle, MoreHorizontal, Send, Share } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Link, useLocation } from 'react-router';
 import { ReportModal } from './ReportModal';
@@ -28,7 +28,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   post: SparkActionData;
   picker?: ReactionPicker;
   onReply?: () => void;
-  thread?: { locked: boolean; onReply: () => void; onShare: () => void; menu: ReactNode };
+  thread?: { locked: boolean; onReply: () => void; onShare: () => void; bookmark?: ReactNode };
   canInteract?: boolean;
   onFavorite?: (reaction: { liked: boolean; likeCount: number }) => void;
   onSave?: (saved: boolean) => void;
@@ -71,23 +71,37 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
     finally { setWorking(false); }
   }
   const menu = <ReshareMenu postId={original} replyId={sourceReply} allowed={shareable} active={reshare.active}
-    busy={working} signedIn={canInteract} onToggle={toggleReshare} />;
+    busy={working} signedIn={canInteract} onToggle={toggleReshare} count={thread ? reshare.count : undefined} />;
+  const heart = canInteract
+    ? <SparkHeartButton picker={picker} regularLike showZero={!!thread} postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
+    : <button type="button" aria-label={'Like, ' + (post.likeCount ?? 0) + ' total'} onClick={() => setPrompt('like this post')}>
+      <Heart size={18}/> {thread ? post.likeCount : post.likeCount || ''}
+    </button>;
+  const bookmark = thread?.bookmark ?? (
+    <button className="save-to-grimoire" type="button" aria-label={saved ? 'Remove from Grimoire' : 'Save post to Grimoire'} aria-pressed={saved}
+      disabled={pending} onClick={() => canInteract ? void toggle() : setPrompt('save this post')}>
+      <Bookmark size={18} className={saved ? 'fill-current' : ''}/>
+    </button>
+  );
   return <>
     {signInPrompt}
-    {thread && <SparkPostMenu post={post} canInteract={canInteract} threadMenu={thread.menu} />}
-    <div className={thread ? 'spark-comment-actions' : 'spark-actions'}>
-      {canInteract ? <SparkHeartButton picker={picker} regularLike postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
-        : <button type="button" aria-label={'Like, ' + (post.likeCount ?? 0) + ' total'} onClick={() => setPrompt('like this post')}><Heart size={18}/> {post.likeCount || ''}</button>}
-      {(onReply || (canInteract && thread)) ? <button type="button" aria-label="Reply" disabled={thread?.locked} onClick={thread?.onReply ?? onReply}><MessageCircle size={18}/> {post.replyCount || ''}</button>
+    {thread ? <div role="group" aria-label="Post actions" className="post-actions border-y border-border px-4">
+      <button type="button" aria-label={'Reply, ' + post.replyCount + ' total'} disabled={thread.locked} onClick={thread.onReply}>
+        <MessageCircle size={18}/> {post.replyCount}
+      </button>
+      {(shareable || reshare.active) && menu}
+      {heart}
+      {bookmark}
+      <button type="button" aria-label="Share post" onClick={thread.onShare}><Share size={18}/></button>
+    </div> : <div className="spark-actions">
+      {heart}
+      {onReply ? <button type="button" aria-label="Reply" onClick={onReply}><MessageCircle size={18}/> {post.replyCount || ''}</button>
         : <Link to={destination} aria-label={`Comments, ${post.replyCount ?? 0} total`}><MessageCircle size={18}/> {post.replyCount || ''}</Link>}
       {menu}
       {canInteract ? <Link aria-label="Send in a message" to={'/messages?sharePost=' + post.id}><Send size={18}/></Link>
         : <button type="button" aria-label="Send in a message" onClick={() => setPrompt('send this post')}><Send size={18}/></button>}
-      <button className="save-to-grimoire" type="button" aria-label={saved ? 'Remove from Grimoire' : 'Save post to Grimoire'} aria-pressed={saved}
-        disabled={pending} onClick={() => canInteract ? void toggle() : setPrompt('save this post')}>
-        <Bookmark size={18} className={saved ? 'fill-current' : ''}/>
-      </button>
-    </div>
+      {bookmark}
+    </div>}
     {saved && savedNotice && <p role="status" className="text-sm">Saved to your Grimoire · <Link className="underline" to="/grimoire?saved=posts">View</Link></p>}
     {(failed || error) && <p role="status" className="text-sm">{error || 'Couldn’t update your Grimoire. Try again.'}</p>}
   </>;
@@ -135,7 +149,7 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
         {deletion && <DropdownMenuItem className="min-h-11 text-destructive" onSelect={() => { afterMenu.current = 'delete'; }}>
           Delete post
         </DropdownMenuItem>}
-        {threadMenu === undefined && canInteract && !deletion && <DropdownMenuItem onSelect={() => { afterMenu.current = 'report'; }}>Report post</DropdownMenuItem>}
+        {canInteract && !deletion && (threadMenu === undefined || session?.user.id !== post.userId) && <DropdownMenuItem onSelect={() => { afterMenu.current = 'report'; }}>Report post</DropdownMenuItem>}
         {canInteract && post.userId && session?.user.id !== post.userId &&
           <DropdownMenuItem onSelect={() => { afterMenu.current = 'safety'; }}>Hide or block member</DropdownMenuItem>}
       </DropdownMenuContent>
