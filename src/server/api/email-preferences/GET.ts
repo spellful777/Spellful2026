@@ -8,12 +8,11 @@ import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { sql } from 'drizzle-orm';
 import { verifyMomentsToken } from '@/server/lib/moments-tokens.js';
+import { SIGNUP_EMAIL_OPTIONS } from '@/lib/signup-email-consent';
 
 export const MARKETING_CATEGORIES = [
-  { id: 'birthday',      label: 'Birthday Wishes',       desc: 'A personal greeting on your birthday each year.' },
-  { id: 'moon_seasonal', label: 'Moon & Seasonal',        desc: 'New moon, full moon, and Wheel of the Year sabbat emails.' },
-  { id: 'community',     label: 'Community & Events',     desc: 'An occasional Coven conversation starter, up to four a year. Some include a sun-sign horoscope line if you have saved your birthday.' },
-  { id: 'discovery',     label: 'Feature Tips',           desc: 'Discover new Spellful features and resources.' },
+  ...SIGNUP_EMAIL_OPTIONS,
+  { id: 'weekly_digest', label: 'Weekly Coven Digest', desc: 'A Sunday roundup of active public forums, starting after your first week. Up to one a week, separate from other emails. We skip quiet weeks.' },
   { id: 'plus_offers',   label: 'Spellful Plus Offers',   desc: 'Occasional invitations to explore Spellful Plus (free members only).' },
 ] as const;
 

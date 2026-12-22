@@ -1,5 +1,6 @@
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { STARTER_AVATAR } from '@/lib/default-avatars';
+import { signupEmailChoices } from '@/lib/signup-email-consent';
 /**
  * BetterAuth Server Configuration
  *
@@ -227,11 +228,10 @@ function createAuth() {
               await db.update(user).set({ isInternalQa: true, ...qaPrivacy }).where(eq(user.id, createdUser.id));
             }
             await welcomeSpellbotMember(createdUser.id);
-            const consent = ctx?.path === '/sign-up/email' && ctx.body?.marketingConsent;
-            if (consent && typeof consent === 'object') {
-              const choices = ['birthday', 'moon_seasonal', 'community'].filter(key => typeof consent[key] === 'boolean');
+            if (ctx?.path === '/sign-up/email') {
+              const choices = signupEmailChoices(ctx.body?.marketingConsent);
               if (choices.length) {
-                const rows = choices.map(key => sql`(${createdUser.id}, ${key}, ${consent[key]}, 'signup', '1.0')`);
+                const rows = choices.map(({ id, consented }) => sql`(${createdUser.id}, ${id}, ${consented}, 'signup', '1.1')`);
                 await db.execute(sql`INSERT INTO marketing_consent (user_id, category, consented, source, version)
                   VALUES ${sql.join(rows, sql`, `)}`);
               }
