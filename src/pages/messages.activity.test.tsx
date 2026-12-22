@@ -9,7 +9,7 @@ vi.mock('@/hooks/useMessengerSSE', () => ({ useMessengerSSE: () => {} }));
 const readiness = vi.hoisted(() => ({ wait: undefined as Promise<{ publicKeyJwk: object }> | undefined }));
 vi.mock('@/lib/dm-crypto', () => ({ ensureMessagingKeys: async () => readiness.wait ?? ({ publicKeyJwk: {} }), encryptMessage: vi.fn(), decryptMessage: async () => 'Decrypted fixture' }));
 vi.mock('@/components/OnlineDot', () => ({ OnlineDot: () => null }));
-vi.mock('@/components/ActiveNowStrip', () => ({ default: () => null }));
+vi.mock('@/components/NotesRail', () => ({ default: () => null }));
 vi.mock('@/components/InstallSpellful', () => ({ InstallBanner: () => null }));
 vi.mock('@/components/MessagingPrivacyModal', () => ({ default: () => null }));
 vi.mock('@/components/BlockedMembersModal', () => ({ default: () => null }));
@@ -83,6 +83,7 @@ describe('Browser notification opt-in', () => {
       return normalFetch(input, options);
     });
     show('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Message settings' }));
     const button = await screen.findByRole('button', { name: 'Enable push notifications' });
     expect(requestPermission).not.toHaveBeenCalled();
     fireEvent.click(button);
@@ -116,13 +117,13 @@ describe('Activity message links', () => {
     expect(screen.getAllByText('Second notified message').length).toBeGreaterThan(0);
   });
 
-  it('waits for the messaging key setup before opening an encrypted target', async () => {
+  it('opens an Activity target even while messaging key setup is pending', async () => {
     let ready!: (value: { publicKeyJwk: object }) => void;
     readiness.wait = new Promise(resolve => { ready = resolve; });
     show();
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/conversations?'))).toBe(true));
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/messages?target='))).toBe(false);
-    ready({ publicKeyJwk: {} });
+    await screen.findByText('The exact message from Activity.');
+    await act(async () => ready({ publicKeyJwk: {} }));
     await screen.findAllByText('The exact message from Activity.');
   });
 

@@ -4,6 +4,18 @@ on:
     paths:
       - 'src/server/db/**'
       - 'src/pages/messages*.tsx'
+      - 'src/components/InboxRow.tsx'
+      - 'src/components/NotesRail*.tsx'
+      - 'src/components/KeyRecovery.tsx'
+      - 'src/hooks/useInboxIndicators*.ts'
+      - 'src/hooks/useMessagingDevice.ts'
+      - 'src/lib/dm-*.ts'
+      - 'src/lib/__tests__/dm-*.ts'
+      - 'src/lib/messaging-notes.ts'
+      - 'src/server/api/keys/**'
+      - 'src/server/api/messaging/notes/**'
+      - 'src/server/lib/dm-*.ts'
+      - 'src/server/lib/messaging-notes.test.ts'
       - 'src/server/api/conversations/**'
       - 'src/server/api/messages/**'
       - 'src/server/api/groups/**'
@@ -56,7 +68,8 @@ jobs:
       - name: Check messaging, privacy and alerts
         run: |
           node_modules/.bin/vitest run --maxWorkers=2 --testTimeout=60000 --hookTimeout=60000 \
-            src/pages/messages.activity.test.tsx src/lib/__tests__/{dm-recovery,inbox-flag,inbox-groups}.test.ts src/server/db/conversation-state.test.ts src/server/lib/{inbox-safety,inbox-readiness,message-targets,community-notification-groups,push-notify,deletion-purge}.test.ts src/components/NotificationReadSync.test.tsx src/lib/pwa-registration.test.ts src/pages/privacy.test.tsx src/server/api/push/apple/POST.test.ts
+            src/pages/messages*.test.tsx src/components/NotesRail.test.tsx src/hooks/useInboxIndicators.test.ts \
+            src/server/lib/{dm-public-key,messaging-notes}.test.ts src/lib/__tests__/{dm-history,dm-recovery,inbox-flag,inbox-groups}.test.ts src/server/db/conversation-state.test.ts src/server/lib/{inbox-safety,inbox-readiness,message-targets,community-notification-groups,push-notify,deletion-purge}.test.ts src/components/NotificationReadSync.test.tsx src/lib/pwa-registration.test.ts src/pages/privacy.test.tsx src/server/api/push/apple/POST.test.ts
       - name: Package and restore both hosted bundles
         env:
           EXPECTED_SOURCE: ${{ github.event.pull_request.head.sha }}

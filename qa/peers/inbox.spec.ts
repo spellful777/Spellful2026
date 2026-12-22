@@ -202,7 +202,8 @@ test('T08 • DM settings agree and relationship changes apply to first contact 
   expect((await api(b,'/api/account/privacy-settings')).settings.messagePermission).toBe('nobody');
   await trial(false);
   await b.goto('/messages');
-  await b.getByRole('button',{name:'Messaging privacy settings'}).click();
+  await b.getByRole('button',{name:'Message settings'}).click();
+  await b.getByRole('button',{name:'Privacy',exact:true}).click();
   const picker=b.getByRole('combobox',{name:'Who can message me'});
   await expect(picker).toHaveValue('nobody');
   await picker.selectOption('everyone');
@@ -237,6 +238,7 @@ test('T09 • lost acknowledgement does not move a message or overwrite a new dr
     await input(a).fill(first);
     await a.getByRole('button',{name:'Send message',exact:true}).click();
     await expect.poll(()=>committed).toBeGreaterThan(0);
+    await a.getByRole('button',{name:'Back',exact:true}).click();
     await a.locator('[data-conversation-id="'+ab+'"]').click();
     await expect(input(a)).toBeEnabled();
     await input(a).fill(other);

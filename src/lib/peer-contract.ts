@@ -24,6 +24,7 @@ export function validView(data:unknown){
 export function requiresPeerTerms(method:string,path:string,body:Record<string,unknown>={}){
  if(!['POST','PATCH','PUT'].includes(method))return false;
  path=path.toLowerCase().replace(/\/+$/,'');
+ if(path==='/messaging/notes')return body?.text!==null;
  if(/^\/messages\/[^/]+$/.test(path))return body?.status==='sent'||body?.ciphertext!=null;
  if(/^\/conversations\/[^/]+\/messages$/.test(path))return body?.status!=='draft';
  if(path==='/profile'||path==='/account/profile')return Object.keys(body??{}).some(k=>['name','username','bio','location','interestTags','witchPath','socialLinks','image'].includes(k));

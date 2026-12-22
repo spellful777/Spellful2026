@@ -4,6 +4,7 @@ import { db } from '@/server/db/client.js';
 import { messages } from '@/server/db/schema.js';
 import { messageAccess, missing, threadAccess, type DmError } from '@/server/lib/dm-access.js';
 import { deliverDm, validEnvelope } from '@/server/lib/dm-delivery.js';
+import { currentDeliveryKeys, staleKeys } from '@/server/lib/dm-delivery-keys.js';
 import { messagingDenial } from '@/server/lib/messaging-enforcement.js';
 import { fanoutToUser } from '@/server/lib/sse-registry.js';
 import { sql, eq, and, isNull } from 'drizzle-orm';
@@ -41,7 +42,9 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     // This path may only send an actual draft. In particular older clients trying to
     // restore a trash item with status=sent cannot accidentally deliver it.
     if (initial.msg.status !== 'draft') return res.status(409).json({ error: 'Restore to drafts first.' });
-    const result = await deliverDm(me, conversationId, { sendDraft: true, draftId: id });
+    const result = await deliverDm(me, conversationId, {
+      sendDraft: true, draftId: id, senderPublicKey: body.senderPublicKey, recipientPublicKey: body.recipientPublicKey,
+    });
     if ('error' in result) return res.status(result.status).json({ error: result.error });
     return res.json({ ok: true, status: 'sent', ...result });
   }
@@ -71,6 +74,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
       changes = { status: 'trashed' };
     } else if (msg.status === 'sent' && validEnvelope(body.ciphertext, body.iv)) {
       if (ctx.pending || ctx.sendPolicy === 'deny') return missing;
+      if (!await currentDeliveryKeys(tx, me, ctx.peer, body)) return staleKeys;
       action = 'edit';
       changes = { ciphertext: body.ciphertext, iv: body.iv, editedAt: new Date() };
     } else {

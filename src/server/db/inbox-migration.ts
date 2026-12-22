@@ -126,6 +126,11 @@ export async function ensureInboxSchema(conn: Connection) {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       FOREIGN KEY(user_id) REFERENCES user(id) ON DELETE CASCADE
     ) ENGINE=InnoDB`);
+    await conn.execute(`CREATE TABLE IF NOT EXISTS messaging_notes (
+      user_id ${reference('user')} NOT NULL PRIMARY KEY, note_text VARCHAR(60) CHARACTER SET utf8mb4 NOT NULL,
+      expires_at_ms BIGINT NOT NULL, INDEX idx_messaging_note_expiry (expires_at_ms),
+      FOREIGN KEY(user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB`);
     await conn.execute(`CREATE TABLE IF NOT EXISTS message_user_hidden (
       user_id ${reference('user')} NOT NULL, message_id INT NOT NULL,
       PRIMARY KEY(user_id, message_id),
