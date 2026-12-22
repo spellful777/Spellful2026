@@ -43,6 +43,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const origin = canonicalSiteOrigin(useJsonLdSiteUrl());
   const path = pathname.replace(/\/+$/, '') || '/';
   // Public post previews only become canonical when their visibility check succeeds.
+  const isPostThread = /^\/community\/post\/[^/]+$/.test(path);
   const defaultCanonical = !path.startsWith('/community/post/') && /^https?:/.test(origin);
   const viewerId = session?.user.id;
   const socialPresence = pathname === '/community' || pathname === '/messages';
@@ -89,18 +90,20 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       </Helmet>
       <HomepageSameAsJsonLd />
       <ScrollRestoration />
-      <Header hideOnMobile={hasFeedHeader} />
+      {!isPostThread && <Header hideOnMobile={hasFeedHeader} />}
       {/* pt-16 md:pt-20 clears the fixed header (h-16 mobile / h-20 desktop).
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
-      <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
-        {!hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
+      <div className={isPostThread ? undefined : `${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
+        {!isPostThread && !hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
         <NativeSession viewerId={viewerId}>{children}</NativeSession>
       </div>
-      {communityHome || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />}
-      <MobileBottomNav />
-      {!communityHome && !exploreHome && !welcomeHome && <BackToTop />}
-      {!communityHome && !activityInbox && !welcomeHome && <RecentlyVisited />}
+      {!isPostThread && <>
+        {communityHome || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />}
+        <MobileBottomNav />
+        {!communityHome && !exploreHome && !welcomeHome && <BackToTop />}
+        {!communityHome && !activityInbox && !welcomeHome && <RecentlyVisited />}
+      </>}
       {!isPending && viewerId && !['/signup', '/login'].includes(pathname.replace(/\/$/, '')) && (
         <MemberWalkthrough key={viewerId} memberId={viewerId}
           pending={'memberTourPending' in session.user && session.user.memberTourPending === true} />

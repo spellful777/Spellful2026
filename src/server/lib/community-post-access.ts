@@ -47,10 +47,12 @@ export function authorVisible(author: SQLWrapper, viewer?: string | SQLWrapper) 
 }
 
 // Only descend from readable roots. Removing a parent hides its entire branch.
-export function readableReplies(viewer?: string | SQLWrapper) {
+export function readableReplies(viewer?: string | SQLWrapper, postId?: number) {
   const eligible = authorVisible(sql`r.user_id`, viewer);
+  // Single-thread renders need only this post's ancestor tree.
+  const scope = postId === undefined ? sql`` : sql`and r.post_id = ${postId}`;
   return sql`with recursive eligible as (
-    select r.id,r.parent_id,r.post_id from community_replies r where r.is_hidden = false and ${eligible}
+    select r.id,r.parent_id,r.post_id from community_replies r where r.is_hidden = false ${scope} and ${eligible}
   ), tree(id,post_id) as (
     select id,post_id from eligible where parent_id is null
     union all select r.id,r.post_id from eligible r join tree t on r.parent_id=t.id and r.post_id=t.post_id
