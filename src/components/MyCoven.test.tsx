@@ -28,9 +28,9 @@ afterEach(() => {
 it.each([503, 200])('offers Retry for an unavailable or incomplete list (HTTP %i)', async (status) => {
   openCoven(Response.json({}, { status }), Response.json({ connections: [] }));
   const retry = await screen.findByRole('button', { name: 'Retry' });
-  expect(screen.queryByText(/your coven is empty/i)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'All Members (0)' })).toBeNull();
   fireEvent.click(retry);
-  expect(await screen.findByText(/your coven is empty/i)).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'All Members (0)' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
 

@@ -1,3 +1,5 @@
+import { canInvite } from '@/server/lib/group-access.js';
+import { messagingConfig, messagingDenial } from '@/server/lib/messaging-enforcement.js';
 import { selectRows } from '@/server/db/select-rows';
 // POST /api/groups/:id/invite — invite a user to a group
 import type { Request, Response } from 'express';
@@ -10,72 +12,32 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!session?.user?.id) { res.status(401).json({ error: 'Unauthorized' }); return; }
   if (!db) { res.status(503).json({ error: 'Database unavailable' }); return; }
   const userId = session.user.id;
-  const groupId = parseInt(req.params.id, 10);
-  if (isNaN(groupId)) { res.status(400).json({ error: 'Invalid group id' }); return; }
+  const groupId = Number(req.params.id);
+  if (!Number.isSafeInteger(groupId) || groupId <= 0) { res.status(400).json({ error: 'Invalid group id' }); return; }
 
-  const { inviteeId } = req.body as { inviteeId?: string };
-  if (!inviteeId) { res.status(400).json({ error: 'inviteeId is required' }); return; }
-
-  // Verify inviter is a member
-  const [membership] = await db.execute(sql`
-    SELECT 1 FROM group_members WHERE group_id = ${groupId} AND user_id = ${userId} AND left_at IS NULL
-  `);
-  if (!(selectRows<unknown>(membership)).length) { res.status(403).json({ error: 'Not a member of this group' }); return; }
-
-  // Check invitee's group invite permission
-  const [privacyRows] = await db.execute(sql`
-    SELECT group_invite_permission FROM messaging_privacy_settings WHERE user_id = ${inviteeId}
-  `);
-  const invitePermission = (selectRows<{ group_invite_permission: string }>(privacyRows))[0]?.group_invite_permission ?? 'everyone';
-
-  if (invitePermission === 'nobody') {
-    res.status(403).json({ error: 'This member does not accept group invitations' }); return;
+  const inviteeId = req.body?.inviteeId;
+  if (typeof inviteeId !== 'string' || !inviteeId || inviteeId.length > 36 || inviteeId === userId) {
+    res.status(400).json({ error: 'Invalid invitee' }); return;
   }
 
-  if (invitePermission === 'connections') {
-    const [conn] = await db.execute(sql`
-      SELECT 1 FROM coven_connections
-      WHERE status = 'accepted'
-        AND ((requester_id = ${userId} AND receiver_id = ${inviteeId})
-          OR (requester_id = ${inviteeId} AND receiver_id = ${userId}))
-    `);
-    if (!(selectRows<unknown>(conn)).length) {
-      res.status(403).json({ error: 'This member only accepts group invitations from connections' }); return;
-    }
-  }
+  const config = await messagingConfig();
+  const denial = await messagingDenial(userId, 'group', config);
+  if (denial) { res.status(403).json({ error: denial }); return; }
 
-  // Check blocks
-  const [blocks] = await db.execute(sql`
-    SELECT 1 FROM community_blocks
-    WHERE (blocker_id = ${userId} AND blocked_id = ${inviteeId})
-       OR (blocker_id = ${inviteeId} AND blocked_id = ${userId})
-    LIMIT 1
-  `);
-  if ((selectRows<unknown>(blocks)).length) {
-    res.status(403).json({ error: 'Cannot invite this member' }); return;
-  }
-
-  // Check if already a member
-  const [alreadyMember] = await db.execute(sql`
-    SELECT 1 FROM group_members WHERE group_id = ${groupId} AND user_id = ${inviteeId} AND left_at IS NULL
-  `);
-  if ((selectRows<unknown>(alreadyMember)).length) {
-    res.status(409).json({ error: 'User is already a member' }); return;
-  }
-
-  // Check member limit
-  const [countRows] = await db.execute(sql`
-    SELECT COUNT(*) AS cnt FROM group_members WHERE group_id = ${groupId} AND left_at IS NULL
-  `);
-  if (Number((selectRows<{ cnt: number }>(countRows))[0]?.cnt ?? 0) >= 50) {
-    res.status(400).json({ error: 'Group is at maximum capacity (50 members)' }); return;
-  }
-
-  await db.execute(sql`
-    INSERT INTO group_invitations (group_id, inviter_id, invitee_id)
-    VALUES (${groupId}, ${userId}, ${inviteeId})
-    ON DUPLICATE KEY UPDATE status = 'pending', updated_at = NOW()
-  `);
-
+  const result = await db.transaction(async tx => {
+    // Serialize invitations with departures and role transfers. A departing
+    // inviter must not leave a new invitation valid after they have left.
+    await tx.execute(sql`SELECT id FROM group_conversations WHERE id=${groupId} FOR UPDATE`);
+    const [members] = await tx.execute(sql`SELECT user_id FROM group_members
+      WHERE group_id=${groupId} AND left_at IS NULL FOR UPDATE`);
+    const active = selectRows<{user_id: string}>(members);
+    if (!active.some(row => row.user_id === userId) || !await canInvite(tx, userId, [inviteeId])) return 403;
+    if (active.some(row => row.user_id === inviteeId) || active.length >= config.maxGroupSize) return 409;
+    await tx.execute(sql`INSERT INTO group_invitations (group_id, inviter_id, invitee_id)
+      VALUES (${groupId}, ${userId}, ${inviteeId})
+      ON DUPLICATE KEY UPDATE inviter_id=${userId}, status='pending', updated_at=NOW()`);
+    return 201;
+  });
+  if (result !== 201) { res.status(result).json({ error: 'Cannot invite this member' }); return; }
   res.status(201).json({ ok: true });
 }

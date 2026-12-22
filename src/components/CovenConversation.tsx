@@ -78,6 +78,12 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
     if (expanded) field.current?.focus({ preventScroll: true });
   }, [expanded, target]);
 
+  useEffect(() => {
+    const refresh = () => { setTarget(null); void refetch(); };
+    window.addEventListener('spellful:peer-safety', refresh);
+    return () => window.removeEventListener('spellful:peer-safety', refresh);
+  }, [refetch]);
+
   function dismissQuestion() {
     if (!data?.id) return;
     const postId = String(data.id);
@@ -124,7 +130,7 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
       {canReply && data.id && <ReplyComposer postId={data.id} replyTo={target} fieldRef={field}
         onClear={() => setTarget(null)} onClose={() => { setEditing(null); setTarget(null); }}
         isLocked={false} canFollowUp={false} sparkAuthor={data.author}
-        onSubmitted={() => { setTarget(null); thread.reload(); void refetch(); }}/>}
+        onSubmitted={id => { setTarget(null); thread.showReply(id); void refetch(); }}/>}
     </section> : <div className="coven-invitation-actions">
       {inline && data.id && canReply
         ? <button onClick={() => setEditing(data.id)}>Reply</button>

@@ -15,6 +15,10 @@ if (import.meta.env.MODE === 'development') {
   document.head.appendChild(meta);
 }
 
+import {installPeerResponses} from './lib/peer-activity';
+const restoreFetch=installPeerResponses();
+import.meta.hot?.dispose(restoreFetch);
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

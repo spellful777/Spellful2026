@@ -7,7 +7,7 @@ import { sparkCollections } from './lib/spark-collections';
 import replyReshare from './api/community/replies/[id]/reshare/POST';
 import sparkReshare from './api/community/posts/[id]/reshare/POST';
 import { sparkMediaConfig, uploadSparkMedia, deleteSparkMedia, readSparkMedia, startSparkMediaCleanup } from "./lib/spark-media";
-import { selectRows } from '@/server/db/select-rows';
+import { runDeletionPurge } from './lib/deletion-purge';
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -27,6 +27,7 @@ import account__astrology__patch from "./api/account/astrology/PATCH";
 import account__avatar__post from "./api/account/avatar/POST";
 import { readAvatar } from "./lib/avatar-upload";
 import account__avatar__default__post from "./api/account/avatar/default/POST";
+import account__delete__get from "./api/account/delete/GET";
 import account__delete__delete from "./api/account/delete/DELETE";
 import account__delete__post from "./api/account/delete/POST";
 import account__email_consent__get from "./api/account/email-consent/GET";
@@ -114,6 +115,7 @@ import bug_reports__known_issues__get from "./api/bug-reports/known-issues/GET";
 import candles__get from "./api/candles/GET";
 import checkin__today__get from "./api/checkin/today/GET";
 import checkin__today__post from "./api/checkin/today/POST";
+import createCircle from "./api/circles/POST";
 import circles__get from "./api/circles/GET";
 import circles__id__join__post from "./api/circles/[id]/join/POST";
 import community__gif_gallery__get from "./api/community/gif-gallery/GET";
@@ -211,6 +213,7 @@ import grimoire__post from "./api/grimoire/POST";
 import grimoire__id__delete from "./api/grimoire/[id]/DELETE";
 import grimoire__id__get from "./api/grimoire/[id]/GET";
 import grimoire__id__put from "./api/grimoire/[id]/PUT";
+import groups__read from "./api/groups/[id]/read/PATCH";
 import groups__get from "./api/groups/GET";
 import groups__post from "./api/groups/POST";
 import groups__invitations__get from "./api/groups/invitations/GET";
@@ -239,6 +242,8 @@ import messages__id__reactions__get from "./api/messages/[id]/reactions/GET";
 import messages__id__reactions__post from "./api/messages/[id]/reactions/POST";
 import messages__id__report__post from "./api/messages/[id]/report/POST";
 import messaging__drafts__put from "./api/messaging/drafts/PUT";
+import messaging__notes__get from "./api/messaging/notes/GET";
+import messaging__notes__put, { pruneExpiredNotes } from "./api/messaging/notes/PUT";
 import messaging__privacy__get from "./api/messaging/privacy/GET";
 import messaging__privacy__patch from "./api/messaging/privacy/PATCH";
 import messaging__share_options__rituals__get from "./api/messaging/share-options/rituals/GET";
@@ -305,6 +310,7 @@ import profile__username__guestbook__post from "./api/profile/[username]/guestbo
 import profile__username__identity__get from "./api/profile/[username]/identity/GET";
 import profile__username__milestones__get from "./api/profile/[username]/milestones/GET";
 import profile__username__soundscapes__get from "./api/profile/[username]/soundscapes/GET";
+import push__apple__post from "./api/push/apple/POST";
 import push__subscribe__post from "./api/push/subscribe/POST";
 import push__test__post from "./api/push/test/POST";
 import push__vapid_key__get from "./api/push/vapid-key/GET";
@@ -349,17 +355,18 @@ import users__id__get from "./api/users/[id]/GET";
 import welcome_email__post from "./api/welcome-email/POST";
 import welcome_message__post from "./api/welcome-message/POST";
 // </api-imports>
+import { inboxReadiness } from "./lib/inbox-readiness";
 import { runStartupMigration } from "./db/migrate-startup";
 import { startMomentsScheduler } from "./lib/moments-scheduler";
-import { isUtilityPage, publicSitemapRoutes } from "./public-sitemap";
-import { canonicalSiteOrigin } from "../lib/og-meta";
+import { isUtilityRequest, publicSitemapRoutes } from "./public-sitemap";
+import { canonicalSiteOrigin, SITE_URL } from "../lib/og-meta";
 import {
-	loadAdSenseRuntimeConfig,
+	EMPTY_ADSENSE_RUNTIME_CONFIG,
 	resolveAdSenseTextFile,
 	type AdSenseRuntimeConfig,
 } from "./adsense-manifest";
 import { loadIndexNowKey } from "./indexnow-key";
-import { isSystemHost } from "./seo-host";
+import { isSpellfulSeoHost, isSystemHost } from "./seo-host";
 import { llmsTxtHandler } from "./llms-txt";
 
 export interface SsrRenderResult {
@@ -591,7 +598,7 @@ function normalizeCommerceApiBaseUrlEnv() {
 normalizeCommerceApiBaseUrlEnv();
 
 const app = express();
-let databaseReady: Promise<void> = Promise.resolve();
+let databaseReady: Promise<boolean> = Promise.resolve(true);
 
 // Honour x-forwarded-* from the load balancer so req.protocol/req.hostname
 // reflect the public-facing values. Express-maintained parsing respects the
@@ -703,13 +710,28 @@ const apiLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use('/api', apiLimiter);
-app.use('/api', (_req, _res, next) => {
-  databaseReady.then(() => next(), next);
-});
+app.use('/api', inboxReadiness(() => databaseReady));
 
 // ── Body size limits ──────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+// API responses are not search landing pages. Crawlers may still fetch public
+// content required to render a public page; the noindex header does not block JS.
+app.use('/api', (_req, res, next) => { res.set('X-Robots-Tag', 'noindex'); next(); });
+
+import {peerHides} from './lib/peer-safety.js';
+import {peerTerms,peerTermsGuard} from './lib/peer-terms.js';
+import {measurement,metricsSummary,pruneEnrollments} from './lib/peer-metrics.js';
+import {refreshPeerAlerts} from './lib/peer-triage.js';
+app.get('/api/community/hides',peerHides);
+app.put('/api/community/hides',peerHides);
+app.get('/api/community/acceptance',peerTerms);
+app.post('/api/community/acceptance',peerTerms);
+app.put('/api/community/measurement',measurement);
+app.post('/api/community/measurement',rateLimit({windowMs:60000,limit:100,standardHeaders:true,legacyHeaders:false}),measurement);
+app.get('/api/admin/peer-metrics',metricsSummary);
+app.use('/api',peerTermsGuard);
 
 // <api-registrations>
 app.post("/api/academy/metrics", rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false }), academyMetrics);
@@ -722,6 +744,7 @@ app.patch("/api/account/astrology", account__astrology__patch);
 app.post("/api/account/avatar", uploadLimiter, account__avatar__post);
 app.get("/airo-assets/uploads/avatars/:filename", readAvatar);
 app.post("/api/account/avatar/default", account__avatar__default__post);
+app.get("/api/account/delete", account__delete__get);
 app.delete("/api/account/delete", account__delete__delete);
 app.post("/api/account/delete", sensitiveAccountLimiter, account__delete__post);
 app.get("/api/account/email-consent", account__email_consent__get);
@@ -809,12 +832,13 @@ app.get("/api/candles", candles__get);
 app.get("/api/checkin/today", checkin__today__get);
 app.post("/api/checkin/today", checkin__today__post);
 app.get("/api/circles", circles__get);
+app.post("/api/circles", rateLimit({ windowMs: 3600000, limit: 12, standardHeaders: true, legacyHeaders: false }), createCircle);
 app.post("/api/circles/:id/join", circles__id__join__post);
 app.get("/api/community/gif-gallery", community__gif_gallery__get);
 app.get("/api/community/announcements", community__announcements__get);
 app.post("/api/community/appeals", community__appeals__post);
 app.post("/api/community/blocks", community__blocks__post);
-app.get("/api/community/comment-link-preview", uploadLimiter, commentLinkPreview);
+app.get("/api/community/comment-link-preview", rateLimit({windowMs:60000,limit:60,standardHeaders:true,legacyHeaders:false}), commentLinkPreview);
 app.get("/api/community/spark-collections", sparkCollections);
 app.get("/api/community/bookmarks", community__bookmarks__get);
 app.post("/api/community/categories", forumMembership);
@@ -930,7 +954,8 @@ app.post("/api/groups/:id/invite", groups__id__invite__post);
 app.post("/api/groups/:id/leave", groups__id__leave__post);
 app.get("/api/groups/:id/members", groups__id__members__get);
 app.get("/api/groups/:id/messages", groups__id__messages__get);
-app.post("/api/groups/:id/messages", groups__id__messages__post);
+app.patch("/api/groups/:id/read", groups__read);
+app.post("/api/groups/:id/messages", messagingLimiter, groups__id__messages__post);
 app.get("/api/health", health__get);
 app.get("/api/health/db-cols", health__db_cols__get);
 app.get("/api/herbs", herbs__get);
@@ -944,11 +969,13 @@ app.get("/api/message-requests", message_requests__get);
 app.delete("/api/message-requests/:id", message_requests__id__delete);
 app.post("/api/message-requests/:id/accept", message_requests__id__accept__post);
 app.post("/api/message-requests/:id/decline", message_requests__id__decline__post);
-app.patch("/api/messages/:id", messages__id__patch);
+app.patch("/api/messages/:id", (req, res, next) => req.body?.status === "sent" ? messagingLimiter(req, res, next) : next(), messages__id__patch);
 app.get("/api/messages/:id/reactions", messages__id__reactions__get);
 app.post("/api/messages/:id/reactions", messages__id__reactions__post);
-app.post("/api/messages/:id/report", messages__id__report__post);
+app.post("/api/messages/:id/report", reportLimiter, messages__id__report__post);
 app.put("/api/messaging/drafts", messaging__drafts__put);
+app.get("/api/messaging/notes", messaging__notes__get);
+app.put("/api/messaging/notes", messagingLimiter, messaging__notes__put);
 app.get("/api/messaging/privacy", messaging__privacy__get);
 app.patch("/api/messaging/privacy", messaging__privacy__patch);
 app.get("/api/messaging/share-options/rituals", messaging__share_options__rituals__get);
@@ -1015,6 +1042,7 @@ app.post("/api/profile/:username/guestbook", profile__username__guestbook__post)
 app.get("/api/profile/:username/identity", profile__username__identity__get);
 app.get("/api/profile/:username/milestones", profile__username__milestones__get);
 app.get("/api/profile/:username/soundscapes", profile__username__soundscapes__get);
+app.post("/api/push/apple", push__apple__post);
 app.post("/api/push/subscribe", push__subscribe__post);
 app.post("/api/push/test", push__test__post);
 app.get("/api/push/vapid-key", push__vapid_key__get);
@@ -1022,7 +1050,7 @@ app.post("/api/quotes/reserve", quotes__reserve__post);
 app.get("/api/reminders", reminders__get);
 app.put("/api/reminders", reminders__put);
 app.get("/api/sanctuary", sanctuary__get);
-app.post("/api/share", share__post);
+app.post("/api/share", messagingLimiter, share__post);
 app.post("/api/signup-meta", signup_meta__post);
 app.get("/api/spells", spells__get);
 app.post("/api/spells", spells__post);
@@ -1125,20 +1153,20 @@ function escapeXml(s: string): string {
 }
 
 app.get("/robots.txt", (req, res) => {
-	if (isSystemHost(req)) {
+	if (!isSpellfulSeoHost(req)) {
 		res
 			.type("text/plain")
 			.set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host")
 			.send("User-agent: *\nDisallow: /\n");
 		return;
 	}
-	const base = canonicalSiteOrigin(baseUrl(req));
 	const body = [
 		"User-agent: *",
 		"Allow: /",
 		"",
 		"# Auth-only and private pages",
 		"Disallow: /account",
+		"Disallow: /command-center",
 		"Disallow: /sanctuary",
 		"Disallow: /dashboard",
 		"Disallow: /grimoire",
@@ -1155,20 +1183,29 @@ app.get("/robots.txt", (req, res) => {
 		"Disallow: /app-store-screenshots",
 		"Disallow: /app-launch-kit",
 		"",
-		`Sitemap: ${base}/sitemap.xml`,
+		`Sitemap: ${SITE_URL}/sitemap.xml`,
 		"",
 	].join("\n");
 	res.type("text/plain").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(body);
 });
 
 app.get("/sitemap.xml", async (req, res) => {
-	if (isSystemHost(req)) {
+	if (!isSpellfulSeoHost(req)) {
 		const empty = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>\n`;
 		res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(empty);
 		return;
 	}
-	const base = canonicalSiteOrigin(baseUrl(req));
-	const urls = publicSitemapRoutes
+	const base = SITE_URL;
+	// A temporary database outage must not remove the static resource sitemap.
+	let spellRoutes: typeof publicSitemapRoutes = [];
+	try {
+		const { getPublicSpellRoutes } = await import("./lib/public-spell-seo");
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			spellRoutes = await Promise.race([getPublicSpellRoutes(), new Promise<typeof publicSitemapRoutes>(resolve => { timer = setTimeout(() => resolve([]), 1800); })]);
+		} finally { if (timer) clearTimeout(timer); }
+	} catch { /* Keep the public static routes available. */ }
+	const urls = [...publicSitemapRoutes, ...spellRoutes]
 		.map((r) => {
 			const loc = `${base}${r.path}`;
 			const parts = [`    <loc>${escapeXml(loc)}</loc>`];
@@ -1176,10 +1213,11 @@ app.get("/sitemap.xml", async (req, res) => {
 			if (r.changefreq) parts.push(`    <changefreq>${r.changefreq}</changefreq>`);
 			if (r.priority !== undefined)
 				parts.push(`    <priority>${r.priority.toFixed(1)}</priority>`);
+			for (const image of r.images ?? []) parts.push(`    <image:image><image:loc>${escapeXml(base + image)}</image:loc></image:image>`);
 			return `  <url>\n${parts.join("\n")}\n  </url>`;
 		})
 		.join("\n");
-	const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+	const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`;
 	res.type("application/xml").set("Cache-Control", "public, max-age=60, must-revalidate").set("Vary", "Host").send(body);
 });
 
@@ -1202,7 +1240,8 @@ const _isBuiltBundle = import.meta.url.includes("/dist/");
 if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	const __dirname = dirname(fileURLToPath(import.meta.url));
 	const clientDir = join(__dirname, "client");
-	const adSenseRuntimeConfig = loadAdSenseRuntimeConfig(__dirname);
+	// Spellful is ad-free. Do not inject a host-supplied ad script or seller list.
+	const adSenseRuntimeConfig = EMPTY_ADSENSE_RUNTIME_CONFIG;
 	const indexNowKey = loadIndexNowKey(__dirname);
 
 	registerAdSenseTextRoutes(app, adSenseRuntimeConfig);
@@ -1266,7 +1305,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	// load is unrecoverable at runtime - exiting lets the container
 	// scheduler restart with a clean slate rather than leaving the server
 	// to serve silent 503s indefinitely against a single startup log.
-	let renderFn: ((url: string, siteOrigin?: string, socialPreviewImage?: string) => Promise<SsrRenderResult>) | null = null;
+	let renderFn: typeof import("../entry-server").render | null = null;
 	const SSR_MODULE_LOAD_TIMEOUT_MS = 30_000;
 	const loadTimeout = setTimeout(() => {
 		if (renderFn !== null) return;
@@ -1294,6 +1333,8 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 		if (req.method !== "GET") return next();
 		if (req.path.startsWith("/api")) return next();
 		if (extname(req.path)) return next();
+		if (!isSpellfulSeoHost(req)) res.set('X-Robots-Tag', 'noindex, nofollow');
+		else if (isUtilityRequest(req.path, req.url.split('?')[1] ?? '')) res.set('X-Robots-Tag', 'noindex');
 		const sendFallback = () =>
 			res
 				.status(503)
@@ -1313,6 +1354,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				req.url,
 				canonicalSiteOrigin(`${req.protocol}://${req.get("host")}`),
 				socialPreviewImage,
+				req,
 			);
 			if (result.redirect) {
 				// Redirect thrown from a loader/action surfaces as a Response.
@@ -1341,8 +1383,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 				return;
 			}
 			preferredOrigin(req);
-			if (isSystemHost(req)) res.set("X-Robots-Tag", "noindex, nofollow");
-			else if (isUtilityPage(req.path)) res.set("X-Robots-Tag", "noindex");
+			if (result.status >= 400) res.set('X-Robots-Tag', 'noindex');
 
 			// Function replacements disable String.replace's $-special sequences
 			// ($&, $', $`, $$) so user-authored titles / JSON-LD like
@@ -1429,65 +1470,34 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 
 	// Run startup migrations to ensure DB schema matches code (safe to re-run).
 	// Static pages can start immediately. API requests wait for the same migration.
-	databaseReady = runStartupMigration().catch((e: unknown) => {
-		console.error(JSON.stringify({ event: 'startup.migration.uncaught', msg: e instanceof Error ? e.message : String(e) }));
+	databaseReady = runStartupMigration().catch(() => {
+		console.error('startup.migration.uncaught');
+		return false;
 	});
 
-	void databaseReady.then(startSparkMediaCleanup).catch(() => console.error('spark.media.cleanup.failed'));
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		startSparkMediaCleanup();
+	}).catch(() => console.error('spark.media.cleanup.failed'));
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		startMomentsScheduler();
+	}).catch(() => console.error('moments.scheduler.start_failed'));
 
-	void databaseReady.then(startMomentsScheduler).catch(() => console.error('moments.scheduler.start_failed'));
-
-	// ── Account deletion purge job ────────────────────────────────────────────
-	// Runs every 6 hours. Permanently deletes accounts where deletion was
-	// requested more than 30 days ago. Removes: sessions, push subscriptions,
-	// marketing consent, moments sends, and the user row (cascades to all
-	// foreign-key-linked tables). Writes an audit event before deletion.
-	// SECURITY: This is the only path that performs hard deletion. The POST
-	// /api/account/delete endpoint only schedules it; this job executes it.
-	async function runDeletionPurge(): Promise<void> {
-		try {
-			const { db: purgeDb } = await import('./db/client.js');
-			if (!purgeDb) return;
-			const { sql: purgeSQL } = await import('drizzle-orm');
-			const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-			const [rows] = await purgeDb.execute<{ id: string; email: string }>(
-				purgeSQL`SELECT id, email FROM \`user\` WHERE deletion_requested_at IS NOT NULL AND deletion_requested_at <= ${cutoff}`
-			);
-			const users = selectRows<{ id: string; email: string }>(rows);
-			if (users.length === 0) return;
-			for (const u of users) {
-				try {
-					// Revoke sessions
-					await purgeDb.execute(purgeSQL`DELETE FROM session WHERE user_id = ${u.id}`);
-					// Remove push subscriptions
-					await purgeDb.execute(purgeSQL`DELETE FROM push_subscriptions WHERE user_id = ${u.id}`);
-					// Remove marketing consent
-					await purgeDb.execute(purgeSQL`DELETE FROM marketing_consent WHERE user_id = ${u.id}`);
-					// Remove moments email sends
-					await purgeDb.execute(purgeSQL`DELETE FROM moments_email_sends WHERE user_id = ${u.id}`);
-					// Write audit event before deletion (anonymized — no PII in log)
-					await purgeDb.execute(purgeSQL`
-						INSERT INTO audit_events (actor_id, target_id, action, old_value, new_value, reason, ip_address, created_at)
-						VALUES ('system', ${u.id}, 'account.purged', 'active', 'deleted', 'grace_period_expired', '', NOW())
-					`);
-					// Hard delete the user row — FK cascades handle related tables
-					await purgeDb.execute(purgeSQL`DELETE FROM \`user\` WHERE id = ${u.id}`);
-					console.log(JSON.stringify({ event: 'deletion.purge.completed', userId: u.id }));
-				} catch (e) {
-					const msg = e instanceof Error ? e.message : String(e);
-					console.error(JSON.stringify({ event: 'deletion.purge.error', userId: u.id, msg: msg.slice(0, 200) }));
-				}
-			}
-		} catch (e) {
-			const msg = e instanceof Error ? e.message : String(e);
-			console.error(JSON.stringify({ event: 'deletion.purge.uncaught', msg: msg.slice(0, 200) }));
-		}
-	}
-	// Run 60s after boot, then every 6 hours
-	setTimeout(() => {
-		void runDeletionPurge();
-		setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
-	}, 60_000);
+	// Never purge accounts against a partially upgraded inbox.
+	void databaseReady.then(ready => {
+		if (!ready) return;
+		setTimeout(() => {
+			void refreshPeerAlerts();
+			setInterval(()=>void refreshPeerAlerts(),5*60_000).unref();
+			void pruneEnrollments();
+			setInterval(()=>void pruneEnrollments(),3600_000).unref();
+			void pruneExpiredNotes();
+			setInterval(() => void pruneExpiredNotes(), 3600_000).unref();
+			void runDeletionPurge();
+			setInterval(() => { void runDeletionPurge(); }, 6 * 60 * 60 * 1000);
+		}, 60_000);
+	});
 
 	const server = app.listen(port, host, () => {
 		console.log(`Server listening on http://${host}:${port}`);

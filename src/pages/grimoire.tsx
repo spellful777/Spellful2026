@@ -15,12 +15,12 @@ import {
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { GrimoireOnboarding, GrimoireWelcomeFlow } from '@/components/GrimoireOnboarding';
+import { GrimoireOffline, OfflineGuidesLink } from '@/components/GrimoireOffline';
+import { GrimoireReader } from '@/components/GrimoireReader';
 import { GrimoireSparks } from '@/components/GrimoireSparks';
 import { EntryFormDialog, ENTRY_TYPES, type GrimoireEntry } from '@/components/GrimoireEntryForm';
 import {
   GrimoireCard,
-  ReadingDetail,
-  itemTitle,
   unsaveItem,
   type LibraryItem,
 } from '@/components/GrimoireSaved';
@@ -50,10 +50,22 @@ const oldFilters: Record<string, string> = {
 };
 type Batch = { items: LibraryItem[]; hasMore: boolean; collectionName: string | null };
 export default function GrimoirePage() {
+  const [params] = useSearchParams();
+  if (params.get('view') === 'offline') return <GrimoireOffline />;
+  return <OnlineGrimoire />;
+}
+
+function OnlineGrimoire() {
   const { session, isPending } = useSession();
   const [params] = useSearchParams();
-  if (isPending) return <main aria-busy="true">Loading Grimoire…</main>;
-  if (!session) return <GrimoireOnboarding />;
+  if (isPending) return <main className="grim-library">
+    <OfflineGuidesLink />
+    <p role="status">Loading Grimoire…</p>
+  </main>;
+  if (!session) return <>
+    <div className="mx-auto max-w-lg px-6 pt-4"><OfflineGuidesLink /></div>
+    <GrimoireOnboarding />
+  </>;
   if (params.get('sparks') === 'favorite') return <GrimoireSparks key={session.user.id} kind="favorite" />;
   return <Library key={session.user.id} />;
 }
@@ -218,6 +230,7 @@ function Library() {
           New entry
         </Button>
       </header>
+      <OfflineGuidesLink />
       <FolkloreLink description="Find sourced stories and save them to your private Grimoire as journal entries." />
       <div className="grim-toolbar">
         <label className="grim-search">
@@ -406,25 +419,13 @@ function Library() {
         />
       )}
       {openItem && (
-        <Dialog
-          open
-          onOpenChange={(v) => {
-            if (!v) setOpenItem(null);
-          }}
-        >
-          <DialogContent className="grim-dialog">
-            <DialogHeader>
-              <DialogTitle>{itemTitle(openItem)}</DialogTitle>
-              <DialogDescription>{new Date(openItem.savedAt).toLocaleDateString()}</DialogDescription>
-            </DialogHeader>
-            <ReadingDetail item={openItem} />
-            {openItem.kind === 'entry' && (
-              <Button variant="outline" onClick={() => void edit(openItem.id)}>
-                Edit entry
-              </Button>
-            )}
-          </DialogContent>
-        </Dialog>
+        <GrimoireReader
+          item={openItem}
+          items={batch?.items ?? [openItem]}
+          onTurn={setOpenItem}
+          onClose={() => setOpenItem(null)}
+          onEdit={() => void edit(openItem.id)}
+        />
       )}
       {remove && (
         <Dialog

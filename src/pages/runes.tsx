@@ -21,7 +21,9 @@ import { ReadingFeedShare } from '@/components/ReadingFeedShare';
  * - Bindrune magical use: historical evidence exists; many modern designs are new
  */
 
-import { useState, useRef, useCallback } from 'react';
+import { feel, useSensory } from '@/lib/sensory';
+import { useRitualMotion } from '@/hooks/use-ritual-motion';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { useSession } from '@/lib/auth/auth-client';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
@@ -173,6 +175,13 @@ export default function RunesPage() {
   const [drawn, setDrawn] = useState<Array<{ rune: RuneData; reversed: boolean }>>([]);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [isCasting, setIsCasting] = useState(false);
+  const { animations } = useSensory();
+  const castTimer = useRef<number | null>(null);
+  const scrollTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (castTimer.current !== null) window.clearTimeout(castTimer.current);
+    if (scrollTimer.current !== null) window.clearTimeout(scrollTimer.current);
+  }, []);
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const [expandedCards, setExpandedCards] = useState<Set<number>>(new Set());
@@ -227,6 +236,7 @@ export default function RunesPage() {
       });
       if (!res.ok) throw new Error('Failed to save');
       setGrimSaved(true);
+      feel('save');
     } catch {
       setGrimError('Could not save to Grimoire. Please try again.');
     } finally {
@@ -235,24 +245,35 @@ export default function RunesPage() {
   }
 
   const castRunes = useCallback(() => {
+    if (castTimer.current !== null) return;
+    feel('runes');
     setIsCasting(true);
+    setDrawn([]);
     setRevealed(new Set());
     setExpandedCards(new Set());
     setGrimSaved(false);
     setGrimError(null);
-    setTimeout(() => {
+    castTimer.current = window.setTimeout(() => {
+      castTimer.current = null;
       const shuffled = shuffleArray(ALL_RUNES).slice(0, spread.count);
       setDrawn(shuffled.map(r => ({ rune: r, reversed: !r.noReversed && Math.random() > 0.7 })));
       setIsCasting(false);
-      setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
-    }, 700);
-  }, [spread.count]);
+      scrollTimer.current = window.setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: animations ? 'smooth' : 'instant', block: 'start' });
+      }, 100);
+    }, animations ? 700 : 0);
+  }, [spread.count, animations]);
+
+  // An accidental shake must never replace an existing reading.
+  const gesture = useRitualMotion(!isCasting && drawn.length === 0, castRunes);
 
   function revealRune(i: number) {
+    feel('reveal');
     setRevealed(prev => new Set([...prev, i]));
   }
 
   function revealAll() {
+    feel('reveal');
     setRevealed(new Set(drawn.map((_, i) => i)));
   }
 
@@ -363,14 +384,14 @@ export default function RunesPage() {
               style={{ background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}>
 
               {/* Spread selector */}
-              <fieldset>
+              <fieldset disabled={isCasting}>
                 <legend className="text-sm font-medium mb-3" style={{ color: 'hsl(var(--foreground))' }}>
                   Choose your spread
                 </legend>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {SPREADS.map(s => (
                     <button key={s.id}
-                      onClick={() => { setSelectedSpread(s.id); setDrawn([]); setRevealed(new Set()); }}
+                      onClick={() => { feel('select'); setSelectedSpread(s.id); setDrawn([]); setRevealed(new Set()); }}
                       className="rounded-xl border p-4 text-left transition-all"
                       style={{
                         background: selectedSpread === s.id ? 'hsl(var(--primary) / 0.12)' : 'hsl(var(--muted))',
@@ -418,12 +439,33 @@ export default function RunesPage() {
 
               <Button onClick={castRunes} disabled={isCasting} className="w-full" size="lg"
                 style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
-                <Sparkles className="w-4 h-4 mr-2" />
+                {isCasting && animations ? (
+                  <span aria-hidden="true" className="mr-3 inline-flex gap-1">
+                    {['ᚱ', 'ᛟ', 'ᛏ'].map((stone, i) => (
+                      <motion.span key={stone} animate={{ y: [0, -7, 1, 0], rotate: [0, -18, 12, 0] }}
+                        transition={{ duration: 0.43, delay: i * 0.08 }}>{stone}</motion.span>
+                    ))}
+                  </span>
+                ) : <Sparkles className="w-4 h-4 mr-2" />}
                 {isCasting ? 'Casting…' : drawn.length > 0 ? 'Cast Again' : `Cast My Runes`}
               </Button>
+              {drawn.length === 0 && !isCasting && gesture.available && (
+                <div ref={gesture.control} className="mt-3 text-center text-xs text-muted-foreground">
+                  <button type="button" className="min-h-11 px-3 text-primary underline underline-offset-4"
+                    onClick={gesture.toggle} aria-pressed={gesture.active} disabled={gesture.pending}>
+                    {gesture.active ? 'Turn off motion controls' : 'Enable shake to cast'}
+                  </button>
+                  <p role="status">{gesture.notice || (gesture.active
+                    ? 'Shake to cast your first spread.'
+                    : 'Motion stays on this device.')}</p>
+                </div>
+              )}
             </div>
 
             {/* Results */}
+            <p className="sr-only" role="status">
+              {isCasting ? 'Casting runes' : drawn.length ? `${drawn.length} cast. ${revealed.size} revealed.` : ''}
+            </p>
             <div ref={resultsRef}>
               <AnimatePresence mode="wait">
                 {drawn.length > 0 && (
@@ -455,8 +497,8 @@ export default function RunesPage() {
                       {drawn.map((d, i) => {
                         const isRevealed = revealed.has(i);
                         return (
-                          <motion.div key={i} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.12 }}>
+                          <motion.div key={i} initial={animations ? { opacity: 0, y: -12, rotate: i % 2 ? -3 : 3 } : false}
+                            animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ delay: animations ? i * 0.09 : 0 }}>
                             <div className="rounded-2xl border overflow-hidden h-full"
                               style={{ background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }}>
                               <div className="px-4 py-2 border-b"
@@ -477,7 +519,10 @@ export default function RunesPage() {
                                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                                   className="p-5 space-y-3">
                                   <div className="flex flex-col items-center gap-2">
-                                    <RuneStone symbol={d.rune.symbol} size="lg" reversed={d.reversed} />
+                                    <motion.div initial={animations ? { rotateY: 85, scale: 0.88 } : false}
+                                      animate={{ rotateY: 0, scale: 1 }} transition={{ duration: 0.36 }}>
+                                      <RuneStone symbol={d.rune.symbol} size="lg" reversed={d.reversed} />
+                                    </motion.div>
                                     <p className="text-lg font-serif font-bold" style={{ color: 'hsl(var(--foreground))' }}>
                                       {d.rune.name}
                                     </p>

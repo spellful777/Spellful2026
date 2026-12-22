@@ -1,9 +1,14 @@
-import { postAudienceAllows } from './community-post-access.js';
 import type { Request, Response } from 'express';
 import { and, eq } from 'drizzle-orm';
-import { db } from '@/server/db/client.js';
-import { communityPosts } from '@/server/db/schema.js';
+import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
+import { COMMUNITY_DISCARDED_TAGS } from '@/lib/community-mentions';
+import { projectTarot } from '@/lib/shared-reading';
+import { isSparkMediaId, type SparkMedia } from '@/lib/spark-media';
 import { parseSparkReading } from '@/lib/spark-reading';
+import { db } from '@/server/db/client.js';
+import { communityPosts, user } from '@/server/db/schema.js';
+import { getAuthSession } from './auth-session.js';
+import { postAudienceAllows } from './community-post-access.js';
 
 export async function sparkShareMeta(req: Request<{ id: string }>, res: Response) {
   const id = Number(req.params.id);
@@ -17,35 +22,100 @@ export async function sparkShareMeta(req: Request<{ id: string }>, res: Response
   return res.json(reading.type === 'horoscope' ? reading : { type: reading.type });
 }
 
-// This projection is always anonymous, even when a signed-in member requests it.
-export async function publicPostPreview(id:number) {
-  if (!Number.isSafeInteger(id) || id < 1) return null;
-  const [post] = await db.select({title:communityPosts.title,reading:communityPosts.sparkReading,media:communityPosts.sparkMedia})
-    .from(communityPosts).where(and(eq(communityPosts.id,id),eq(communityPosts.isHidden,false),postAudienceAllows())).limit(1);
-  if (!post) return null;
-  const reading = parseSparkReading(post.reading);
-  const names:Record<string,string>={synastry:'Natal compatibility chart',tarot:'Tarot reading',natal:'Astrology reading',horoscope:'Daily horoscope',runes:'Rune reading',numerology:'Numerology reading',astrology:'Astrology reading',planet:'Astrology reading',resource:'Spellful resource'};
-  const text=Array.from((post.title || '').replace(/\s+/g,' ').trim()).slice(0,180).join('');
-  const tarot=reading?.type==='tarot' ? projectTarot(reading)?.[0] : undefined;
-  const photo=post.media?.find(item=>item.kind==='photo' && isSparkMediaId(item.id));
-  const brand='/airo-assets/images/pages/og-image';
-  const approvedArt=tarot?.image && /^\/(?!\/)/.test(tarot.image) ? tarot.image : undefined;
+// A viewer may narrow the public projection (e.g. a mutual block), never expand
+// it. If credentials cannot be verified, leave the thread to the usual API.
+export async function previewViewer(req?: Request) {
+  if (!req?.headers?.authorization && !req?.headers?.cookie?.includes('better-auth')) return undefined;
+  return (await getAuthSession(req))?.user?.id ?? null;
+}
+
+export function publicPostCondition(id: number, viewer?: string) {
+  return and(eq(communityPosts.id, id), eq(communityPosts.isHidden, false), postAudienceAllows(),
+    viewer ? postAudienceAllows(viewer) : undefined);
+}
+
+const brand = '/airo-assets/images/pages/og-image';
+const excerpt = (value: string, limit = 180) =>
+  Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, limit).join('');
+
+function bodyText(html: string): string {
+  function text(node: DefaultTreeAdapterTypes.ChildNode): string {
+    if ('value' in node && node.nodeName === '#text') return node.value;
+    if (!('tagName' in node) || node.namespaceURI !== 'http://www.w3.org/1999/xhtml' ||
+        COMMUNITY_DISCARDED_TAGS.has(node.tagName)) return '';
+    return node.childNodes.map(text).join('') + (/^(br|p|div|li|h[1-6])$/.test(node.tagName) ? ' ' : '');
+  }
+  return excerpt(parseFragment(html).childNodes.map(text).join(''));
+}
+
+function attachmentUrl(raw: string | null) {
+  if (!raw || raw.length > 2048 || /[\\\p{Cc}]/u.test(raw)) return;
+  try {
+    if (/^\/(?:assets|airo-assets|uploads)\//.test(raw)) {
+      const path = new URL(raw, 'https://spellful.com');
+      if (/^\/(?:assets|airo-assets|uploads)\//.test(path.pathname)) return path.pathname;
+    }
+    const url = new URL(raw);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch { /* Invalid legacy attachment. */ }
+}
+
+type PreviewSource = {
+  title: string;
+  body: string;
+  type: string;
+  imageUrl: string | null;
+  sparkReading?: unknown;
+  sparkMedia?: SparkMedia[] | null;
+  authorName: string | null;
+  authorUsername: string | null;
+};
+
+export function previewForPost(post: PreviewSource) {
+  const reading = parseSparkReading(post.sparkReading);
+  const tarot = reading?.type === 'tarot' ? projectTarot(reading)?.[0] : undefined;
+  const names = {
+    synastry: 'Natal compatibility chart', tarot: 'Tarot reading', natal: 'Astrology reading',
+    horoscope: 'Daily horoscope', runes: 'Rune reading', numerology: 'Numerology reading',
+    planet: 'Astrology reading', resource: 'Spellful resource',
+  };
+  const handle = post.authorUsername ? '@' + post.authorUsername : '';
+  const author = excerpt([post.authorName, handle].filter(Boolean).join(' '), 80);
+  const headline = post.type !== 'spark' && post.title ? excerpt(post.title, 90) : '';
+  const subject = headline || tarot?.name || (reading && names[reading.type]);
+  const title = [subject, author].filter(Boolean).join(' · ') || 'A post';
+  const caption = post.type === 'spark' ? excerpt(post.title) : bodyText(post.body);
+  const photo = post.sparkMedia?.find(item => item.kind === 'photo' && isSparkMediaId(item.id));
+  const video = post.sparkMedia?.find(item => item.kind === 'video' && isSparkMediaId(item.id));
   return {
-    title:reading ? (tarot?.name || names[reading.type] || 'Reading')+' on Spellful' : 'A post on Spellful',
-    description:text || (reading?.type==='horoscope' ? Array.from(reading.headline).slice(0,180).join('') : 'Open this conversation on Spellful.'),
-    image: photo ? '/api/community/spark-media/'+photo.id : approvedArt || brand,
+    title: title + ' on Spellful',
+    description: caption || (reading?.type === 'horoscope' ? excerpt(reading.headline) : '')
+      || excerpt(post.title) || subject || 'Open this conversation on Spellful.',
+    image: photo ? '/api/community/spark-media/' + photo.id
+      : video ? '/api/community/spark-media/' + video.id + '/poster'
+      : attachmentUrl(post.imageUrl) || attachmentUrl(tarot?.image ?? null) || brand,
   };
 }
 
-import { projectTarot } from '@/lib/shared-reading';
-import { isSparkMediaId } from '@/lib/spark-media';
-export async function postLinkPreview(req:Request<{id:string}>,res:Response) {
-  res.setHeader('Cache-Control','private, no-store');
-  return res.json(await publicPostPreview(Number(req.params.id)));
+export async function publicPostPreview(id: number, viewer?: string | null) {
+  if (!Number.isSafeInteger(id) || id < 1 || viewer === null) return null;
+  const [post] = await db.select({
+    title: communityPosts.title, body: communityPosts.body, type: communityPosts.type,
+    sparkReading: communityPosts.sparkReading, sparkMedia: communityPosts.sparkMedia, imageUrl: communityPosts.imageUrl,
+    authorName: user.name, authorUsername: user.username,
+  }).from(communityPosts).leftJoin(user, eq(user.id, communityPosts.userId))
+    .where(publicPostCondition(id, viewer)).limit(1);
+  return post ? previewForPost(post) : null;
 }
 
-export async function postLinkImage(req:Request<{id:string}>,res:Response) {
-  res.setHeader('Cache-Control','private, no-store');
-  const card=await publicPostPreview(Number(req.params.id));
-  return res.redirect(302,card?.image || '/airo-assets/images/pages/og-image');
+export async function postLinkPreview(req: Request<{id: string}>, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  return res.json(await publicPostPreview(Number(req.params.id), await previewViewer(req)));
+}
+
+export async function postLinkImage(req: Request<{id: string}>, res: Response) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  const card = await publicPostPreview(Number(req.params.id), await previewViewer(req));
+  // Direct metadata may use an HTTPS image. This redirect stays on our site.
+  return res.redirect(302, card?.image.startsWith('/') ? card.image : brand);
 }

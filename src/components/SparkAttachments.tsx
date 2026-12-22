@@ -14,6 +14,7 @@ type Upload = {
   progress: number;
   error?: string;
   duration?: number;
+  description?: string;
 };
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm'];
@@ -188,10 +189,10 @@ export function useSparkAttachments(enabled: boolean) {
   function restoreReady(value: unknown) {
     if (!Array.isArray(value)) return;
     setUploads(value.filter(item => item && isSparkMediaId(item.id) && ['photo', 'video'].includes(item.kind))
-      .map(item => ({id:item.id,kind:item.kind,file:new File([], String(item.name || 'Attachment')), state:'ready',progress:100})));
+      .map(item => ({id:item.id,kind:item.kind,description:typeof item.description==='string' ? item.description.slice(0,1000) : '',file:new File([], String(item.name || 'Attachment')), state:'ready',progress:100})));
   }
   return {
-    restoreReady, limits, uploads, error, select, discard, retry, busy, checking,
+    restoreReady, limits, uploads, describe: (id: string, description: string) => update(id, { description }), error, select, discard, retry, busy, checking,
     refreshAvailability: () => setConfigRevision(value => value + 1),
     replacement, confirmReplacement, cancelReplacement: () => setReplacement(null),
   };
@@ -257,6 +258,13 @@ export function SparkAttachments({ attachments, disabled, photosOnly = false, ac
       </div>
       {kind === 'photo' && <span className="spark-draft-count">{uploads.length} / {limits?.photos} photos</span>}
     </div>}
+    {uploads.map((upload, index) => <label key={upload.id} className="grid gap-1 text-sm">
+      {upload.kind === 'video' ? 'Video captions or transcript' : 'Alt text for photo ' + (index + 1)}
+      {upload.kind === 'video' && <small>Start each line with seconds, such as [0] Hello or [3] Wind chimes.</small>}
+      <textarea className="w-full rounded border border-border bg-muted p-2 text-base text-foreground"
+        value={upload.description ?? ''} rows={upload.kind === 'video' ? 3 : 1} maxLength={1000}
+        readOnly={disabled} onChange={event => attachments.describe(upload.id, event.target.value)} />
+    </label>)}
     <div className="spark-draft-media-buttons">
       <button type="button" disabled={unavailable || (kind === 'photo' && uploads.length === limits?.photos)}
         data-selected={kind === 'photo'} aria-describedby={labelId + '-limits ' + labelId + '-photos'} onClick={() => photos.current?.click()}>

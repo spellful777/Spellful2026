@@ -1,3 +1,4 @@
+import { threadAccess } from '@/server/lib/dm-access.js';
 /**
  * PUT /api/conversations/:id/wallpaper
  * Upserts the shared wallpaper preference for this conversation.
@@ -7,8 +8,7 @@
 import type { Request, Response } from 'express';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
-import { conversations, covenConnections } from '@/server/db/schema.js';
-import { eq, or, and, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 
 const ALLOWED_THEMES = ['default', 'celestial', 'moonlit', 'botanical', 'amethyst', 'minimalist', 'starfield'];
 
@@ -17,36 +17,14 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
   if (!session?.user?.id) return res.status(401).json({ error: 'Unauthorized' });
   const myId = session.user.id;
 
-  const convId = parseInt(req.params.id);
-  if (isNaN(convId)) return res.status(400).json({ error: 'Invalid id' });
+  const convId = Number(req.params.id);
+  if (!Number.isSafeInteger(convId) || convId <= 0) return res.status(400).json({ error: 'Invalid id' });
 
-  // Verify participant
-  const [conv] = await db
-    .select({ p1: conversations.participant1Id, p2: conversations.participant2Id })
-    .from(conversations)
-    .where(eq(conversations.id, convId))
-    .limit(1);
-  if (!conv) return res.status(404).json({ error: 'Conversation not found' });
-  if (conv.p1 !== myId && conv.p2 !== myId) return res.status(403).json({ error: 'Forbidden' });
-
-  const otherId = conv.p1 === myId ? conv.p2 : conv.p1;
-
-  // Coven friends check — only accepted connections may set shared wallpaper
-  const [covenConn] = await db
-    .select({ id: covenConnections.id })
-    .from(covenConnections)
-    .where(
-      and(
-        or(
-          and(eq(covenConnections.requesterId, myId), eq(covenConnections.receiverId, otherId)),
-          and(eq(covenConnections.requesterId, otherId), eq(covenConnections.receiverId, myId)),
-        ),
-        eq(covenConnections.status, 'accepted'),
-      ),
-    )
-    .limit(1);
-
-  if (!covenConn) {
+  const ctx = await threadAccess(myId, convId, 'owner');
+  if ('error' in ctx) return res.status(ctx.status).json({ error: ctx.error });
+  res.set('Cache-Control', 'private, no-store');
+  if (ctx.pending || ctx.sendPolicy === 'deny') return res.status(403).json({ error: 'Unavailable' });
+  if (!ctx.connected) {
     return res.status(403).json({ error: 'Wallpaper customization is only available between Coven friends.' });
   }
 

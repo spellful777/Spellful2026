@@ -8,7 +8,7 @@
  */
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityPosts, communityReports, communityModActions } from '@/server/db/schema.js';
+import { communityPosts, communityModActions } from '@/server/db/schema.js';
 import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { hasRole, writeAuditEvent } from '@/server/lib/require-role.js';
@@ -33,20 +33,11 @@ export default async function handler(req: Request, res: Response) {
   if (action === 'resolve-report' || action === 'dismiss-report') {
     if (!reportId) return res.status(400).json({ error: 'reportId is required' });
     const newStatus = action === 'resolve-report' ? 'resolved' : 'dismissed';
-    await db.update(communityReports)
-      .set({ status: newStatus, resolvedBy: actorId, resolvedAt: new Date() })
-      .where(eq(communityReports.id, reportId));
+    const {default:decision}=await import('../../community/reports/[id]/PATCH.js');
+    req.params.id=String(reportId);
+    req.body={action:newStatus};
+    return decision(req as Request<{id:string}>,res);
 
-    await db.insert(communityModActions).values({
-      modId: actorId,
-      targetType: 'report',
-      targetId: String(reportId),
-      action: newStatus,
-      reason: null,
-    });
-
-    await writeAuditEvent({ actorId, action, targetId: String(reportId) });
-    return res.json({ ok: true, status: newStatus });
   }
 
   // ── Post actions ────────────────────────────────────────────────────────────

@@ -3,9 +3,9 @@
  * Premium redesign: deep midnight purple, antique gold, lavender.
  * Sections: Hero → Features → Free vs Plus → Pricing → FAQ → Closing invitation.
  */
-import { useState, useEffect } from 'react';
+import { useId, useState, useEffect, useRef } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import { Camera, Check, ChevronDown, ChevronUp, Sparkles, RotateCcw, Lock, ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,7 @@ const pricing = plus.pricing ?? {
   name: 'Spellful Plus',
   primaryCta: 'Subscribe to Plus',
   secondaryCta: 'Maybe later',
-  billingNote: 'Subscription renews automatically; cancel anytime.',
+  billingNote: 'Apple bills your account monthly. Your subscription renews automatically unless you cancel at least 24 hours before the next billing date.',
 };
 
 const meta = (plus as { meta?: { title: string; description: string } }).meta ?? {
@@ -72,6 +72,7 @@ function SupporterBadgeIcon({ size = 20 }: { size?: number }) {
 
 const FEATURE_TABS = [
   { id: 'profile', icon: '✦', label: 'Your Own Photo', headline: 'Put yourself in the picture.', body: 'Upload your own profile photo from your phone or computer with Spellful Plus.', detail: 'Your saved photo appears on your profile and beside your posts, replies and messages. Choose additional curated Spellful banners to complete your look.' },
+  { id: 'banner', icon: '✦', label: 'Profile Banners', headline: 'Choose a backdrop.', body: 'Select a curated Spellful banner in Profile Studio.', detail: 'Try the banner preview below.' },
   { id: 'accent', icon: '✦', label: 'Profile Accents', headline: 'A little color, uniquely yours.', body: 'Choose a curated accent color for your member profile.', detail: 'Preview the available colors below.' },
   { id: 'badge', icon: '✦', label: 'Supporter Badge', headline: 'Support independent spiritual education.', body: 'Choose whether to display your supporter badge.', detail: 'Always optional, never a requirement to participate.' },
 ] as const;
@@ -345,10 +346,18 @@ export function ProfileStudioPreview({ isSubscribed, isSignedIn, membershipLoadi
 
 // ── Purchase CTA block ─────────────────────────────────────────────────────────
 
+const subscriptionsUrl = 'https://apps.apple.com/account/subscriptions';
+
 function PurchaseCta({
+  signedIn, checking, canExplore, onRetry, loadingPrice,
   isSubscribed, isNative, purchasing, restoring, purchaseError,
   displayPrice, onPurchase, onRestore,
 }: {
+  signedIn: boolean;
+  checking: boolean;
+  canExplore: boolean;
+  loadingPrice: boolean;
+  onRetry: () => void;
   isSubscribed: boolean;
   isNative: boolean;
   purchasing: boolean;
@@ -358,6 +367,9 @@ function PurchaseCta({
   onPurchase: () => void;
   onRestore: () => void;
 }) {
+  const navigate = useNavigate();
+  const priceHint = useId();
+  const membershipUnavailable = signedIn && !canExplore;
   if (isSubscribed) {
     return (
       <div className="flex flex-col items-center gap-3">
@@ -368,55 +380,56 @@ function PurchaseCta({
             You're a Plus member
           </span>
         </div>
-        <Link to="/account">
-          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground">
-            Manage subscription
-          </Button>
-        </Link>
+        <a href={subscriptionsUrl} target="_blank" rel="noopener noreferrer"
+          className="inline-flex items-center min-h-11 text-sm text-primary underline underline-offset-4">
+          Manage subscription with Apple
+        </a>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col items-center gap-3">
-      {isNative ? (
+      {!isNative ? (
+        <p className="text-sm text-muted-foreground">Subscriptions are available in the Spellful iOS app.</p>
+      ) : signedIn && checking ? (
+        <p role="status" className="text-sm text-muted-foreground">Checking membership…</p>
+      ) : membershipUnavailable || !displayPrice ? (
+        <div className="text-sm text-muted-foreground">
+          <p role="status">{membershipUnavailable ? 'Could not check your membership.' : loadingPrice ? 'Loading Apple price…' : 'Store price unavailable'}</p>
+          {!loadingPrice && <Button variant="ghost" onClick={onRetry} disabled={restoring}>Try again</Button>}
+        </div>
+      ) : (
         <Button
-          onClick={onPurchase}
-          disabled={purchasing || restoring || !displayPrice}
-          className="px-10 py-3 text-base font-semibold rounded-full"
-          style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
           aria-label="Subscribe to Spellful Plus"
+          aria-describedby={priceHint}
+          onClick={signedIn ? onPurchase : () => navigate('/login?redirect=%2Fplus')}
+          disabled={purchasing || restoring}
+          className="min-h-11 h-auto px-5 py-3 text-base font-semibold rounded-full whitespace-normal"
+          style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
         >
           <Sparkles className="w-4 h-4 mr-2" />
-          {purchasing ? 'Processing…' : displayPrice ? `Subscribe for ${displayPrice ? displayPrice + '/month' : 'Store price unavailable'}` : 'Store price unavailable'}
+          {purchasing ? 'Processing…' : `Subscribe for ${displayPrice}/month`}
         </Button>
-      ) : (
-        <div className="flex flex-col items-center gap-1.5">
-          <Button
-            disabled
-            className="px-10 py-3 text-base font-semibold rounded-full opacity-60 cursor-not-allowed"
-            style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
-            aria-label="Spellful Plus available in the iOS app"
-          >
-            <Sparkles className="w-4 h-4 mr-2" />
-            {pricing.primaryCta}
-          </Button>
-          <span className="text-xs text-muted-foreground">Available in the iOS app</span>
-        </div>
+      )}
+
+      {isNative && (
+        <p id={priceHint} className="text-sm text-muted-foreground max-w-xs">
+          {displayPrice && <span className="sr-only">{displayPrice} per month. </span>}
+          {!signedIn && <Link className="underline underline-offset-4" to="/login?redirect=%2Fplus">Sign in to subscribe or restore purchases</Link>}
+        </p>
       )}
 
       {purchaseError && (
-        <p className="text-xs text-destructive text-center max-w-xs">{purchaseError}</p>
+        <p role="status" className="text-sm text-destructive text-center max-w-xs">{purchaseError}</p>
       )}
 
       <div className="flex flex-col sm:flex-row items-center gap-3 mt-1">
-        <Link to="/">
-          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground text-sm">
-            {pricing.secondaryCta}
-          </Button>
-        </Link>
-        {isNative && (
-          <Button variant="ghost" size="sm" onClick={onRestore} disabled={restoring}
+        <Button asChild variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground text-sm">
+          <Link to="/">{pricing.secondaryCta}</Link>
+        </Button>
+        {isNative && signedIn && (
+          <Button variant="ghost" size="sm" onClick={onRestore} disabled={restoring || purchasing || checking}
             className="text-muted-foreground hover:text-foreground text-sm">
             <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
             {restoring ? 'Restoring…' : 'Restore Purchases'}
@@ -424,7 +437,16 @@ function PurchaseCta({
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground mt-1">{pricing.billingNote}</p>
+      {isNative && (
+        <div className="text-xs text-muted-foreground leading-relaxed max-w-sm">
+          <p>Spellful Plus · Monthly subscription</p>
+          <p>{pricing.billingNote}</p>
+          <div className="mt-2 flex flex-wrap justify-center gap-x-4 underline underline-offset-4">
+            <Link to="/terms">Terms of Use</Link>
+            <Link to="/privacy">Privacy Policy</Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -436,10 +458,13 @@ export default function PlusPage() {
   const { data: entitlement, isLoading: membershipLoading, canExplorePlus, refetch: refetchEntitlement } = useEntitlement();
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
   const [displayPrice, setDisplayPrice] = useState<string>(Capacitor.getPlatform() === 'ios' ? '' : pricing.price);
+  const [loadingPrice, setLoadingPrice] = useState(Capacitor.getPlatform() === 'ios');
+  const [priceAttempt, setPriceAttempt] = useState(0);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [activeFeature, setActiveFeature] = useState<string>('profile');
+  const busy = useRef(false);
   const isNative = Capacitor.getPlatform() === 'ios';
 
   useEffect(() => {
@@ -451,46 +476,80 @@ export default function PlusPage() {
 
   useEffect(() => {
     if (!isNative) return;
+    let cancelled = false;
+    setLoadingPrice(true);
     fetchPlusProduct().then((product) => {
-      if (product?.displayPrice) setDisplayPrice(product.displayPrice);
+      if (cancelled) return;
+      setDisplayPrice(product?.displayPrice ?? '');
+      setLoadingPrice(false);
     });
-  }, [isNative]);
+    return () => { cancelled = true; };
+  }, [isNative, priceAttempt]);
 
   const isSubscribed = entitlement?.isPlus === true;
 
   async function handlePurchase() {
     if (!session?.user?.id) { setPurchaseError('Sign in to subscribe to Spellful Plus.'); return; }
+    if (busy.current || !displayPrice || !canExplorePlus || isSubscribed) return;
+    busy.current = true;
     setPurchasing(true);
     setPurchaseError(null);
     try {
       const result = await purchasePlus(session.user.id);
       if (result.ok && result.isPlus) {
         refetchEntitlement();
-      } else if (result.error && result.error !== 'USER_CANCELLED') {
-        setPurchaseError('Purchase could not be completed. Please try again.');
+      } else if (result.error === 'ACCOUNT_MISMATCH') {
+        setPurchaseError('Sign in to the Spellful account you used for this purchase.');
+      } else if (result.error !== 'USER_CANCELLED') {
+        setPurchaseError('We could not confirm Plus access. If Apple charged you, use Restore Purchases.');
+
       }
     } finally {
+      busy.current = false;
       setPurchasing(false);
     }
   }
 
   async function handleRestore() {
     if (!session?.user?.id) { setPurchaseError('Sign in to restore your purchases.'); return; }
+    if (busy.current) return;
+    busy.current = true;
     setRestoring(true);
     setPurchaseError(null);
     try {
       const result = await restorePurchases();
       if (result.ok && result.isPlus) {
         refetchEntitlement();
-      } else if (result.error === 'NO_TRANSACTIONS') {
+      } else if (result.error === 'ACCOUNT_MISMATCH') {
+        setPurchaseError('Sign in to the Spellful account you used for this purchase.');
+      } else if (result.error === 'NO_TRANSACTIONS' || result.ok) {
         setPurchaseError('No active Spellful Plus subscription was found.');
-      } else if (result.error) {
-        setPurchaseError('Could not restore purchases. Please try again.');
+      } else if (result.error !== 'USER_CANCELLED') {
+        setPurchaseError('Could not restore purchases. Check your Apple Account and try again.');
       }
     } finally {
+      busy.current = false;
       setRestoring(false);
     }
   }
+
+  const purchaseControls = (
+    <PurchaseCta
+      signedIn={!!session?.user?.id}
+      checking={membershipLoading}
+      canExplore={canExplorePlus}
+      loadingPrice={loadingPrice}
+      onRetry={() => { refetchEntitlement(); setPriceAttempt(value => value + 1); }}
+      isSubscribed={isSubscribed}
+      isNative={isNative}
+      purchasing={purchasing}
+      restoring={restoring}
+      purchaseError={purchaseError}
+      displayPrice={displayPrice}
+      onPurchase={handlePurchase}
+      onRestore={handleRestore}
+    />
+  );
 
   const activeTab = FEATURE_TABS.find((t) => t.id === activeFeature) ?? FEATURE_TABS[0];
 
@@ -538,19 +597,10 @@ export default function PlusPage() {
             </h1>
 
             <p className="text-base md:text-lg text-muted-foreground mb-10 max-w-xl mx-auto leading-relaxed">
-              Make your corner of the community your own with a personal profile photo, curated Spellful banners and profile accent colors.
+              Upload a profile photo, choose a Spellful banner and accent color, and decide whether to show a supporter badge.
             </p>
 
-            <PurchaseCta
-              isSubscribed={isSubscribed}
-              isNative={isNative}
-              purchasing={purchasing}
-              restoring={restoring}
-              purchaseError={purchaseError}
-              displayPrice={displayPrice}
-              onPurchase={handlePurchase}
-              onRestore={handleRestore}
-            />
+            {purchaseControls}
           </motion.div>
         </section>
 
@@ -720,22 +770,6 @@ export default function PlusPage() {
           </motion.div>
         </section>
 
-        <section aria-labelledby="plus-roadmap" className="px-4 pb-12 max-w-2xl mx-auto">
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <p className="text-xs uppercase tracking-widest text-primary mb-2">Planned features · not yet available</p>
-            <h2 id="plus-roadmap" className="font-heading text-2xl mb-3">More ways to make it yours</h2>
-            <p className="text-sm text-muted-foreground mb-4">We are working toward additional optional membership benefits. These are not included in the current purchase promise until they launch.</p>
-            <ul className="grid gap-3 sm:grid-cols-2 text-sm text-foreground">
-              {['Alternate app icons', 'Seasonal cosmetic releases', 'Custom private Grimoire collections', 'Early access to selected features', 'Gift Plus to Coven members', 'Annual membership option'].map(label => <li key={label} className="flex gap-2"><span className="text-primary" aria-hidden="true">✦</span>{label}</li>)}
-            </ul>
-          </div>
-          <div className="rounded-2xl border border-border bg-card p-6 mt-4">
-            <h2 className="font-heading text-xl mb-2">Creators belong here, too.</h2>
-            <p className="text-sm text-muted-foreground mb-3">Creator applications are free and require manual approval, regardless of membership. Our planned marketplace will have zero Spellful commissions and zero listing fees.</p>
-            <Link to="/creators" className="text-sm text-primary underline underline-offset-4">Learn about the creator program</Link>
-          </div>
-        </section>
-
         {/* ── Section 4: Pricing ── */}
         <section id="plus-membership" className="scroll-mt-24 py-20 px-4 max-w-sm mx-auto text-center">
           <motion.div
@@ -756,7 +790,7 @@ export default function PlusPage() {
                     {displayPrice}
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground">{pricing.billingNote}</p>
+                <p className="text-sm text-muted-foreground">Spellful Plus · Monthly subscription</p>
               </div>
 
               <CelestialDivider />
@@ -777,16 +811,7 @@ export default function PlusPage() {
               <CelestialDivider />
 
               <div className="mt-6">
-                <PurchaseCta
-                  isSubscribed={isSubscribed}
-                  isNative={isNative}
-                  purchasing={purchasing}
-                  restoring={restoring}
-                  purchaseError={purchaseError}
-                  displayPrice={displayPrice}
-                  onPurchase={handlePurchase}
-                  onRestore={handleRestore}
-                />
+                {purchaseControls}
               </div>
             </div>
           </motion.div>
@@ -859,18 +884,9 @@ export default function PlusPage() {
               Personalize your sanctuary.
             </h2>
             <p className="text-sm md:text-base text-muted-foreground mb-8 leading-relaxed max-w-md mx-auto">
-              Your practice is yours. Plus simply gives you more ways to make it feel that way.
+              Upload a profile photo, choose a banner and accent color, and show an optional supporter badge.
             </p>
-            <PurchaseCta
-              isSubscribed={isSubscribed}
-              isNative={isNative}
-              purchasing={purchasing}
-              restoring={restoring}
-              purchaseError={purchaseError}
-              displayPrice={displayPrice}
-              onPurchase={handlePurchase}
-              onRestore={handleRestore}
-            />
+            {purchaseControls}
           </motion.div>
         </section>
 
@@ -881,17 +897,19 @@ export default function PlusPage() {
             <span aria-hidden="true">·</span>
             <Link to="/terms" className="hover:text-foreground transition-colors">Terms of Use</Link>
             <span aria-hidden="true">·</span>
-            <Link to="/account" className="hover:text-foreground transition-colors">Manage Subscription</Link>
-            {isNative && (
+            <a href={subscriptionsUrl} target="_blank" rel="noopener noreferrer"
+              className="hover:text-foreground transition-colors">Manage Subscription with Apple</a>
+            {isNative && session?.user?.id && (
               <>
                 <span aria-hidden="true">·</span>
-                <button onClick={handleRestore} disabled={restoring}
+                <button onClick={handleRestore} disabled={restoring || purchasing || membershipLoading}
                   className="hover:text-foreground transition-colors disabled:opacity-50">
                   {restoring ? 'Restoring…' : 'Restore Purchases'}
                 </button>
               </>
             )}
           </div>
+          {purchaseError && <p role="status" className="mt-3 text-sm text-destructive">{purchaseError}</p>}
         </div>
 
       </main>

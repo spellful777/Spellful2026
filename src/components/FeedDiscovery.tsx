@@ -34,7 +34,10 @@ export default function FeedDiscovery({ viewer }: { viewer?: string }) {
   const topics = useDiscoveryList<Topic>('/api/community/trending-topics', 'topics');
   const showPeople = suggestions.length > 0 || people.status === 'failed';
   const showTopics = topics.rows.length > 0 || topics.status === 'failed';
-  if (!showPeople && !showTopics) return null;
+  if (!showPeople && !showTopics) return people.status === 'ready' && topics.status === 'ready'
+    ? <aside className="feed-discovery" aria-label="Community discovery">
+      <Link className="inline-flex min-h-11 items-center text-primary underline" to="/community/discover?tab=interests">Find people by interest</Link>
+    </aside> : null;
   return <aside className="feed-discovery" aria-label="Community discovery">
     {showPeople && <section aria-labelledby="suggested-heading">
       <div className="discovery-title"><h2 id="suggested-heading">Suggested people</h2><Link to={viewer ? "/community/discover" : "/login?redirect=%2Fcommunity%2Fdiscover"}>See all</Link></div>

@@ -1,13 +1,13 @@
 import { PlusLink, PlusNote } from '@/components/PlusNote';
-import { HOME_FEED, COMMUNITY_FEED, COMMUNITY_CONNECTIONS } from '@/lib/community-navigation';
-import { useRef, useEffect } from 'react';
-import ZodiacIcon from '@/components/ZodiacIcon';
-import HomeFeatureButton from '@/components/HomeFeatureButton';
-import { recordHomepageMetric } from '@/lib/academy-metrics';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { HOME_FEED, COMMUNITY_FEED, isWelcomeHome } from '@/lib/community-navigation';
+import { useRef } from 'react';
+import PublicHome from '@/components/WelcomePage';
+export { default as PublicHome } from '@/components/WelcomePage';
+import CommunityPage from './community/index';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
-import { Sparkles, BookOpen, Moon, Star, Leaf, Users, ArrowRight, Lock, CloudMoon } from 'lucide-react';
+import { Sparkles, BookOpen, Moon, Star, Leaf, Users, ArrowRight, Lock } from 'lucide-react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import { home } from 'virtual:content';
@@ -15,7 +15,7 @@ import { ContentListContext } from '@airo/content';
 import AstroFeed from '@/components/AstroFeed';
 import CommandCenter from '@/components/CommandCenter';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client.tsx';
-import { useHomeMoon, HomeMoonSummary, MoonCycleStrip } from '@/components/HomeMoonCycle';
+import { useHomeMoon } from '@/components/HomeMoonCycle';
 import { moonGlyph } from '@/lib/moon-phase-engine';
 import { InstallBanner } from '@/components/InstallSpellful';
 
@@ -144,7 +144,16 @@ export default function HomePage() {
   const [params] = useSearchParams();
   const { session, isPending, sessionCheckFailed } = useSession();
   const feed = params.get('feed');
-  if (feed !== 'following' && feed !== 'explore') return <SpellfulHome />;
+  const { pathname, search } = useLocation();
+  if (pathname === '/command-center') {
+    if (isPending) return <p role="status" className="p-5">Loading My Altar…</p>;
+    if (sessionCheckFailed && !session) return <SessionCheckRetry />;
+    return <SpellfulHome />;
+  }
+  // Render the public welcome on the server and before the auth lookup completes.
+  // Explicit feed/composer URLs keep their existing session guards and destinations.
+  if (!session && isWelcomeHome(pathname, search)) return <PublicHome trackView={!isPending} />;
+  if (feed !== 'following' && feed !== 'explore') return <CommunityPage />;
   if (isPending) return <p role="status" className="p-5">Loading Coven…</p>;
   if (!session) {
     if (feed === 'explore') return <Navigate replace to="/community" />;
@@ -154,92 +163,8 @@ export default function HomePage() {
   return <Navigate replace to={feed === 'following' ? '/community?filter=following' : '/community'} />;
 }
 
-export function PublicHome({ moon }: { moon: ReturnType<typeof useHomeMoon> }) {
-  const recorded = useRef(false);
-  useEffect(() => { if (!recorded.current) { recorded.current = recordHomepageMetric('home-view'); } }, []);
-  const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary active:shadow-[0_0_18px_hsl(var(--primary)/0.4)]';
-  return <main className="mx-auto max-w-5xl space-y-7 px-4 pb-8 pt-4 sm:px-6">
-    <section aria-labelledby="guest-hero" className="relative overflow-hidden rounded-2xl border border-primary/25 bg-card px-5 py-10 text-center sm:py-14">
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/10 to-transparent" aria-hidden="true" />
-      <div className="relative">
-        <p className="mb-3 text-xs uppercase tracking-[0.2em] text-primary">Your magic. Your community.</p>
-        <h1 id="guest-hero" className="font-heading text-4xl leading-tight text-foreground sm:text-5xl">Find your magic. Find your people.</h1>
-        <p className="mx-auto my-4 max-w-lg text-sm leading-relaxed text-muted-foreground">Spellful is a free spiritual social network and learning space. Share your practice in Sparks, build your Coven, explore astrology and tarot, and save what inspires you in your Grimoire.</p>
-        <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}><Sparkles size={16} aria-hidden="true" /> Create your free account</Link>
-        <p className="mt-3 text-xs text-muted-foreground">No ads · No credit card required</p>
-        <div className="mt-2 flex flex-wrap justify-center gap-x-4"><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">Explore public Sparks</Link><a href="#explore" className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">Explore free tools</a></div>
-      </div>
-    </section>
-    <Link to="/moon-calendar" className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-card p-4 focus-visible:ring-2 focus-visible:ring-primary">
-      <HomeMoonSummary moon={moon} />
-      <div className="flex flex-col gap-2"><MoonCycleStrip moon={moon} /><span className="text-xs text-primary">Explore the moon calendar →</span></div>
-    </Link>
-    <section aria-labelledby="guest-community" className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[10rem_1fr] sm:items-center">
-      <img src="/airo-assets/images/pages/home/community-banner" alt="" loading="lazy" width={240} height={150} className="h-24 w-full rounded-xl object-cover sm:h-full" />
-      <div><p className="text-xs uppercase tracking-widest text-primary">Spellful Social · Your Coven awaits</p><h2 id="guest-community" className="mt-1 font-heading text-2xl">Find your people. Build your Coven.</h2><p className="my-2 text-sm text-muted-foreground">Share a reading, compare notes on a moon ritual, or ask how someone got started. Follow the people you want to hear from again.</p><div className="flex flex-wrap items-center gap-3"><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action}>Join Spellful Social for free</Link><Link to={COMMUNITY_FEED} className="inline-flex min-h-11 items-center text-sm text-primary">Browse the witch community</Link></div></div>
-    </section>
-    <section id="explore" aria-labelledby="guest-free">
-      <p className="text-xs uppercase tracking-widest text-primary">No account required to explore</p>
-      <h2 id="guest-free" className="mb-3 mt-1 font-heading text-2xl">Discover your magic</h2>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {[
-          {to:'/tarot', label:'Free tarot reading', Icon:Sparkles},
-          {to:'/birth-chart', label:'Birth chart calculator', Icon:Star},
-          {to:'/seo-guides/witchcraft-for-beginners/', label:'Witchcraft for beginners', Icon:BookOpen},
-          {to:'/astrology', label:'Astrology guide', Icon:Star},
-          {to:'/moon-calendar', label:'Moon calendar', Icon:Moon},
-          {to:'/moon-ritual', label:'Moon rituals', Icon:Moon},
-          {to:'/resources', label:'Spiritual resources', Icon:BookOpen},
-          {to:'/folklore', label:'Folklore Library', Icon:BookOpen},
-          {to:'/herbs', label:'Herbs & crystals', Icon:Leaf},
-          {to:'/dream-symbols', label:'Dream symbols', Icon:CloudMoon}
-        ].map(({to,label,Icon}) => (
-          <HomeFeatureButton key={to} to={to} label={label}
-            icon={to === '/astrology' ? <ZodiacIcon sign="Aries" size={20} /> : <Icon />} />
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">Some activities and personalized features require a free account.</p>
-    </section>
-    <section aria-labelledby="guest-member">
-      <p className="text-xs uppercase tracking-widest text-primary">Free with an account</p><h2 id="guest-member" className="mt-1 font-heading text-2xl">Unlock more magic</h2>
-      <p className="mb-3 mt-2 text-sm text-muted-foreground">Make your practice personal. No subscription required for core member features.</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {[
-          {to:'/grimoire', label:'Private Grimoire & saved readings'},
-          {to:'/sanctuary', label:'Personal sanctuary'},
-          {to:'/dream-journal', label:'Dream journaling'},
-          {to:'/shadow-work', label:'Shadow work'},
-          {to:'/learn', label:'Academy lessons & progress'},
-          {to:COMMUNITY_CONNECTIONS, label:'Coven & private messaging'}
-        ].map(({to,label}) => (
-          <Link key={to} to={`/signup?from=homepage&redirect=${encodeURIComponent(to)}`}
-            onClick={() => recordHomepageMetric('home-signup-click')}
-            className="home-social-surface coven-press flex min-h-16 min-w-0 items-center gap-3 rounded-xl border border-border bg-card p-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary">
-            <Lock className="size-5 shrink-0 text-primary" aria-hidden="true" />
-            <span className="min-w-0">{label}<span className="sr-only"> — create a free account</span></span>
-          </Link>
-        ))}
-      </div>
-      <Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action+' mt-4'}>Unlock your free account <ArrowRight size={16} aria-hidden="true"/></Link>
-    </section>
-    <section aria-labelledby="guest-plus" className="rounded-2xl border border-primary/30 bg-card p-5">
-      <p className="text-xs uppercase tracking-widest text-primary">Optional premium membership</p><h2 id="guest-plus" className="mt-1 font-heading text-xl leading-snug sm:text-2xl">Make the magic yours with Spellful&nbsp;Plus</h2>
-      <p className="my-3 text-sm text-muted-foreground">Upload your own profile photo, choose from additional Spellful banners, personalize your profile accent colors and optionally display a supporter badge. Posting, following, private saved content and core spiritual resources remain free.</p>
-      <Link to="/plus" onClick={() => recordHomepageMetric('home-plus-click')} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/40 px-5 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">Explore Spellful Plus <ArrowRight size={16} aria-hidden="true"/></Link>
-    </section>
-    <section aria-labelledby="guest-creators" className="rounded-2xl border border-border bg-card p-5">
-      <h2 id="guest-creators" className="font-heading text-2xl">Share your craft. Grow your community.</h2>
-      <p className="my-3 text-sm text-muted-foreground">Tarot readers, astrologers, artists and spiritual educators can apply for a free creator account. Every application requires manual approval; Plus is never required. Our planned creator marketplace will have no Spellful commissions or listing fees.</p>
-      <Link to="/creators" className="inline-flex min-h-11 items-center text-sm text-primary">Explore the creator program →</Link>
-    </section>
-    <section className="rounded-xl border border-border bg-card p-4 text-center">
-      <h2 className="font-heading text-2xl">The stars are brighter with you here.</h2><Link to="/signup?from=homepage" onClick={() => recordHomepageMetric('home-signup-click')} className={action+' mt-4'}>Join Spellful for free</Link><p className="mt-3 text-xs text-muted-foreground">Already a member? <Link to="/login" className="text-primary underline">Sign in</Link></p>
-    </section>
-  </main>;
-}
-
-const homeTitle = 'Spellful | Free Witchcraft App for Tarot & Astrology';
-const homeDescription = 'Join Spellful, a free spiritual social network. Share Sparks, build your Coven, learn witchcraft, and explore astrology, tarot and your personal Grimoire.';
+const homeTitle = 'My Altar | Spellful';
+const homeDescription = 'Try a free tarot reading, explore your birth chart, and learn witchcraft with Spellful. Join a spiritual community where you can share readings and build your Coven.';
 
 function SpellfulHome() {
   const { session } = useSession();
@@ -261,11 +186,11 @@ function SpellfulHome() {
       <Helmet>
         <title>{homeTitle}</title>
         <meta name="description" content={homeDescription} />
-        <link rel="canonical" href={siteUrl + '/'} />
+        <meta name="robots" content="noindex" />
         <meta property="og:title" content={homeTitle} />
         <meta property="og:description" content={homeDescription} />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content={siteUrl} />
+        <meta property="og:url" content={siteUrl + '/command-center'} />
 
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={homeTitle} />
@@ -305,10 +230,10 @@ function SpellfulHome() {
         }).replace(/</g, '\\u003c')}</script>
       </Helmet>
 
-      {!session ? <PublicHome moon={liveMoon} /> : <main>
+      {!session ? <PublicHome showSeo={false} /> : <main>
 
         {/* ══════════════════════════════════════════════════════════════
-            SIGNED-IN: Command Center shortcut
+            SIGNED-IN: My Altar shortcut
         ══════════════════════════════════════════════════════════════ */}
         {session && (
           <div className="sm:px-6">

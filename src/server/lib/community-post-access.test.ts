@@ -16,6 +16,7 @@ describe('community post and reply audiences', () => {
       create table community_forum_memberships(category_id integer, user_id text);
       create table community_posts(id integer primary key, user_id text, audience text, category_id integer, is_hidden integer default 0);
       create table community_replies(id integer primary key, post_id integer, parent_id integer, user_id text, is_hidden integer);
+      create table peer_hides(viewer_id text, member_id text);
       create table community_blocks(blocker_id text, blocked_id text);
       create table user_follows(follower_id text, following_id text);
       create table coven_connections(requester_id text, receiver_id text, status text);
@@ -136,6 +137,20 @@ describe('community post and reply audiences', () => {
     db.exec("insert into community_forum_memberships values (2,'reader')");
     expect(posts('reader', true)).toEqual([1,3,10]);
     expect(posts()).toEqual([1,6]);
+  });
+
+  it('keeps hidden members and their descendants out of a scoped permalink snapshot', () => {
+    db.exec(`
+      insert into community_replies values (11,1,2,'author',0),(12,2,null,'author',0);
+      insert into peer_hides values ('reader','pending');
+    `);
+    const scoped = (viewer?: string) => values(sql`select id as value from community_replies
+      where id in (${readableReplies(viewer, 1)}) order by id`);
+    expect(scoped()).toEqual([1,2,7,8,11]);
+    expect(scoped('reader')).toEqual([1]);
+    db.exec("insert into peer_hides values ('reader','author')");
+    expect(posts('reader')).not.toContain(1);
+    expect(scoped('reader')).toEqual([]);
   });
 
   it('counts only replies connected to a readable root in the same post', () => {

@@ -4,7 +4,7 @@ import { postAudienceAllows, visibleReplyCount } from '@/server/lib/community-po
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { communityPosts, communityCategories, user } from '@/server/db/schema.js';
-import { eq, and, like, or, desc, sql, type SQL } from 'drizzle-orm';
+import { eq, and, or, desc, sql, type SQL } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
 export default async function handler(req: Request, res: Response) {
@@ -27,14 +27,16 @@ export default async function handler(req: Request, res: Response) {
   ];
   if (req.query.scope === 'forums') conditions.push(sql`(${communityPosts.forumPost} = true or ${communityPosts.type} <> 'spark')`);
   if (q) {
-    conditions.push(or(like(communityPosts.title, `%${q}%`), like(communityPosts.body, `%${q}%`), like(communityPosts.tags, `%${q}%`)));
+    conditions.push(or(...[communityPosts.title, communityPosts.body, communityPosts.tags]
+      .map(field => sql`locate(lower(${q}),lower(${field})) > 0`)));
   }
   if (tag) {
     conditions.push(or(eq(communityPosts.sparkTopic, tag), sql`locate(concat(',', lower(${tag}), ','), concat(',', replace(replace(lower(trim(${communityPosts.tags})), ', ', ','), ' ,', ','), ',')) > 0`));
   }
   if (category) {
     const [cat] = await db.select({ id: communityCategories.id }).from(communityCategories).where(eq(communityCategories.slug, category)).limit(1);
-    if (cat) conditions.push(eq(communityPosts.categoryId, cat.id));
+    if (!cat) return res.json({ posts: [], total: 0, hasMore: false });
+    conditions.push(eq(communityPosts.categoryId, cat.id));
   }
 
   const posts = await db.select({

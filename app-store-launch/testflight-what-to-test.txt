@@ -1,0 +1,17 @@
+Use fictional test accounts. Include your device, OS, build and reproduction steps in feedback. Omit login details and private content.
+
+1. From the signed-out welcome page, choose Browse the public community. Read a Spark, then sign in. In Coven → Find people, follow a test member. Check Home → Following and Friends with a separate accepted Coven connection.
+
+2. Choose Post. Try a photo and select Coven only. Check replies from an accepted Coven connection. Confirm an unrelated account cannot see the post. Save a Spark to your Grimoire and tap View. Try Report post and Block with designated test content. Check Profile → Restricted members.
+
+3. In Coven → Coven Circles, join a circle. Use Host on a public test profile to set up a test gathering, then try Discuss & RSVP from the second account. Try Coven → Messages → Groups → New Group. Keep testing within authorized demo spaces.
+
+4. Choose Profile → Weekly ritual → Light now → Start breathing. Pause and resume. Try Meditate · 5 min. Mark a step, reopen the page and check the total. Jump to the discussion and verify that checking a step did not post a reply.
+
+5. Open Profile → My Grimoire → Offline guides. Save Major Arcana, enable airplane mode and open a card in Saved offline. Verify that private entries and readings are absent. Try Remove and reconnect.
+
+6. From Profile, check My Altar, the daily horoscope, local dates and sharing. Under Sensory experience try sound, haptics, reduced motion, device lock and daily reminders. Test declined permissions as well. Verify dismissal and return to the app.
+
+7. In the Apple sandbox, test a Plus purchase and Restore Purchases with the same Apple and Spellful accounts. Test Profile → Delete account and Cancel deletion only with a disposable account.
+
+If this build includes widgets and Apple Watch, try the daily card and moon widgets, weekly progress, the Lock Screen ritual timer and wrist breathing and reminders on supported devices.
