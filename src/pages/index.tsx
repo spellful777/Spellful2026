@@ -1,5 +1,6 @@
 import { PlusLink, PlusNote } from '@/components/PlusNote';
 import { HOME_FEED, COMMUNITY_FEED, isWelcomeHome } from '@/lib/community-navigation';
+import { getSameAsUrls } from '@/lib/organization-json-ld';
 import { useRef } from 'react';
 import PublicHome from '@/components/WelcomePage';
 export { default as PublicHome } from '@/components/WelcomePage';
@@ -216,7 +217,7 @@ function SpellfulHome() {
               logo: { '@type': 'ImageObject', url: `${siteUrl}/airo-assets/images/logo/horizontal` },
               image: { '@type': 'ImageObject', url: 'https://spellful.com/airo-assets/uploads/pages-og-image-7ff4c824.png', width: 1200, height: 630 },
               contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'hello@spellful.com', url: `${siteUrl}/about` },
-              sameAs: ['https://www.threads.net/@spellful', 'https://bsky.app/profile/spellful.com', 'https://www.facebook.com/spellful', 'https://x.com/spellful'],
+              sameAs: getSameAsUrls(),
             },
             {
               '@type': 'WebPage',
