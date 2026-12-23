@@ -58,9 +58,10 @@ describe('organization-json-ld', () => {
       })
 
       expect(result['@context']).toBe('https://schema.org')
-      expect(result['@type']).toBe('Organization')
-      expect(result.name).toBe('Acme')
-      expect(result.sameAs).toBeUndefined()
+      const organization = (result['@graph'] as Record<string, unknown>[]).find(node => node['@type'] === 'Organization')
+      expect(organization).toBeDefined()
+      expect(organization?.name).toBe('Acme')
+      expect(organization?.sameAs).toBeUndefined()
     })
 
     it('returns Organization JSON-LD with sameAs when urls exist', async function withDocument() {
@@ -72,9 +73,10 @@ describe('organization-json-ld', () => {
       })
 
       expect(result?.['@context']).toBe('https://schema.org')
-      expect(result?.['@type']).toBe('Organization')
-      expect(result?.name).toBe('Acme Corp')
-      expect(result?.sameAs).toEqual(['https://www.linkedin.com/company/acme'])
+      const organization = (result['@graph'] as Record<string, unknown>[]).find(node => node['@type'] === 'Organization')
+      expect(organization).toBeDefined()
+      expect(organization?.name).toBe('Acme Corp')
+      expect(organization?.sameAs).toEqual(['https://www.linkedin.com/company/acme'])
     })
   })
 
