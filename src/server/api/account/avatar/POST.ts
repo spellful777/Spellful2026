@@ -71,8 +71,9 @@ export default async function handler(req: Request, res: Response): Promise<void
     }
   } finally {
     if (watchingDisconnect) res.off('close', disconnect);
+    // A completed save can be replaced while its private temp directory is removed.
+    if (uploadingFor) activeUploads.delete(uploadingFor);
     if (temporary) await rm(temporary, { recursive: true, force: true }).catch(() => {});
     if (savedPath && !saved) await rm(savedPath, { force: true }).catch(() => {});
-    if (uploadingFor) activeUploads.delete(uploadingFor);
   }
 }
