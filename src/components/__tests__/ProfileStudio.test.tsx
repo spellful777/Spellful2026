@@ -103,6 +103,7 @@ it('offers Retry after a failed owner lookup and keeps the editor closed', async
 
 it.each([
   ['changes a frame without changing the photo', 'amethyst', 'Emerald Oracle', 'emerald'],
+  ['saves a free illustrated frame', 'amethyst', 'Lunar Cycle', 'lunar_cycle'],
   ['clears the saved frame', 'amethyst', 'None', ''],
 ])('%s only after the profile save succeeds', async (_name, initialFrame, label, nextFrame) => {
   let finishSave!: (response: Response) => void;
@@ -112,7 +113,9 @@ it.each([
   const disconnect = subscribeAvatarChanged(changed);
   try {
     fireEvent.click(await screen.findByRole('button', { name: 'Avatar Frame' }));
-    fireEvent.click(screen.getByRole('button', { name: label }));
+    const frame = screen.getByRole('button', { name: label });
+    fireEvent.click(frame);
+    expect(frame).toHaveAttribute('aria-pressed', 'true');
     expect(changed).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/profile', expect.objectContaining({
