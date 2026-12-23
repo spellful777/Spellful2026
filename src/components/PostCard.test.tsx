@@ -66,7 +66,7 @@ it('only shows more when a feed body is clipped', () => {
   const preview = document.querySelector('.unified-post-feed-text');
   expect(more.parentElement).toBe(preview);
   expect(more.previousElementSibling).toHaveClass('unified-post-text');
-  expect(more.previousElementSibling?.textContent?.length).toBeGreaterThan(0);
+  expect(more.previousElementSibling?.textContent).toBe('A');
   expect(preview?.querySelector('.unified-post-probe')).toBeNull();
   fireEvent.click(more);
   expect(screen.getByText('/community/post/24')).toBeVisible();

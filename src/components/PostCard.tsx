@@ -80,7 +80,13 @@ function FeedSparkText({ text, destination, fromFeed }: { text: string; destinat
           if (probe.scrollHeight <= probe.clientHeight + 1) low = middle;
           else high = middle - 1;
         }
-        const clipped = characters.slice(0, low).join('').trimEnd();
+        let clipped = characters.slice(0, low).join('').trimEnd();
+        // Prefer a nearby word boundary rather than leaving a word fragment.
+        // Still allow a grapheme-safe split for very long or unspaced words.
+        if (/[\p{L}\p{N}\p{M}]/u.test(characters[low - 1] ?? '') && /[\p{L}\p{N}\p{M}]/u.test(characters[low] ?? '')) {
+          const boundary = clipped.search(/\s+\S*$/u);
+          if (boundary > 0 && clipped.length - boundary <= 16) clipped = clipped.slice(0, boundary);
+        }
         setPreview(previous => previous?.source === compact && previous.text === clipped
           ? previous : { source: compact, text: clipped });
       } finally {
