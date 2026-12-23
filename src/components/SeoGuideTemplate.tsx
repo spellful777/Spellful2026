@@ -1,3 +1,4 @@
+import FooterSocialLinks from '@/components/FooterSocialLinks';
 import { CovenConversation } from '@/components/CovenConversation';
 /**
  * Chrome pieces for the 12 standalone SEO guide pages at /seo-guides/*.
@@ -240,14 +241,19 @@ const GUIDE_STYLES = `
     color: hsl(var(--muted-foreground));
     font-family: var(--font-sans);
   }
-  .spellful-seo-guide__footer a {
+  @media (max-width: 767px) {
+    .spellful-seo-guide__footer {
+      padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    }
+  }
+  .spellful-seo-guide__footer p a {
     color: hsl(var(--primary));
     text-decoration: underline;
     text-underline-offset: 2px;
     margin: 0 0.5rem;
   }
-  .spellful-seo-guide__footer a:hover,
-  .spellful-seo-guide__footer a:focus-visible {
+  .spellful-seo-guide__footer p a:hover,
+  .spellful-seo-guide__footer p a:focus-visible {
     color: hsl(44 54% 70%);
     outline: 2px solid hsl(var(--primary));
     outline-offset: 2px;
@@ -397,6 +403,7 @@ export function SeoGuideShell({ canonicalUrl, slug, children }: SeoGuideShellPro
             <a href="https://spellful.com/terms">Terms of Use</a>
             <a href="https://spellful.com/">Visit Spellful</a>
           </p>
+          <FooterSocialLinks />
           <p style={{ marginTop: '0.5rem' }}>&copy; {new Date().getFullYear()} Spellful. All rights reserved.</p>
         </footer>
       </div>
