@@ -6,6 +6,14 @@ on:
       - 'src/pages/account.tsx'
       - 'src/pages/account-*.test.tsx'
       - 'src/pages/account/**'
+      - 'src/components/AvatarUpload*.tsx'
+      - 'src/components/__tests__/ProfileStudio.test.tsx'
+      - 'src/lib/avatar-upload.ts'
+      - 'src/server/api/account/avatar/**'
+      - 'src/server/lib/avatar-upload*.ts'
+      - 'src/server/lib/member-avatar.test.ts'
+      - 'src/pages/plus*.tsx'
+      - 'src/content/pages/plus.json'
       - '.github/workflows/spellful-account-settings.yml'
 permissions:
   contents: read
@@ -30,3 +38,11 @@ jobs:
       - run: npm run type-check
       - name: Verify navigation, account profile saves, and account deletion
         run: npx vitest run --maxWorkers=2 src/pages/account-avatar.test.tsx src/pages/account-save-feedback.test.tsx src/pages/account/deletion.test.tsx
+      - name: Check free and Plus profile photo uploads
+        run: |
+          npx vitest run --maxWorkers=2 \
+            src/components/AvatarUpload.test.tsx \
+            src/components/__tests__/ProfileStudio.test.tsx \
+            src/pages/plus-avatar-preview.test.tsx \
+            src/server/lib/avatar-upload.test.ts \
+            src/server/lib/member-avatar.test.ts

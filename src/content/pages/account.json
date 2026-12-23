@@ -13,7 +13,7 @@
   },
   "profileTab": {
     "sectionTitle": "Profile Picture",
-    "uploadHint": "Upload a photo from your device with Plus, or choose a free hat below.",
+    "uploadHint": "Upload your own photo or choose a witch hat below. Both are free.",
     "uploadConstraints": "JPG, PNG, WebP or GIF · up to 5 MB · centered to fit your avatar",
     "avatarPickerTitle": "Choose a Witch Hat",
     "publicProfileTitle": "Public Profile",

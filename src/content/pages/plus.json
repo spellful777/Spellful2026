@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Spellful Plus — Make the Magic Yours",
-    "description": "Personalize your member profile with your own photo, curated Spellful banners, profile accents and an optional supporter badge."
+    "description": "Personalize your profile with curated Spellful banners, accent colors and an optional supporter badge."
   },
   "pricing": {
     "price": "$4.99",
@@ -19,6 +19,7 @@
       "All tarot readings and meanings",
       "Moon information and lunar guides",
       "Community forums, groups, and connections",
+      "Upload or change your profile photo",
       "Basic journaling and saving",
       "One practice routine",
       "Creator and organization applications",
@@ -27,7 +28,6 @@
     ],
     "plusItems": [
       "Everything in Free",
-      "Upload your own profile photo from your device",
       "Choose additional Spellful profile banners",
       "Personalize profile accent colors",
       "Optional Supporter badge (opt-in)"
@@ -41,12 +41,12 @@
     {
       "id": "faq-profile-photo",
       "question": "Can I upload my own profile photo?",
-      "answer": "Yes. Spellful Plus members can upload a personal photo from their phone or computer in Account or Profile Studio. Your saved photo appears on your profile, posts, replies and messages. Free members can choose from the nine Spellful avatars."
+      "answer": "Yes. Every member can upload or change a profile photo for free in Account or Profile Studio. You can also choose one of the nine witch hats."
     },
     {
       "id": "faq-1",
       "question": "What is Spellful Plus?",
-      "answer": "Spellful Plus supports free spiritual education and lets you personalize your profile with a photo from your device, curated Spellful banners, profile accent colors and an optional supporter badge."
+      "answer": "Spellful Plus supports free spiritual education and lets you personalize your profile with curated Spellful banners, profile accent colors and an optional supporter badge."
     },
     {
       "id": "faq-2",
@@ -56,7 +56,7 @@
     {
       "id": "faq-3",
       "question": "Will I lose my data if I cancel?",
-      "answer": "Your journal entries, readings and saved content remain in your account. Plus profile options expire at the end of your paid period."
+      "answer": "Your profile photo, journal entries, readings and saved content remain in your account. Plus profile options expire at the end of your paid period."
     },
     {
       "id": "faq-4",

@@ -332,7 +332,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
   }, [location.key, location.hash]);
 
   useEffect(() => {
-    if (location.hash !== '#profile-picture' || loading || isPending || ent.isLoading || activeTab !== 'look'
+    if (location.hash !== '#profile-picture' || loading || isPending || activeTab !== 'look'
       || focusedPhotoLocation.current === location.key) return;
     const frame = requestAnimationFrame(() => {
       const section = document.getElementById('profile-picture');
@@ -342,7 +342,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
       focusedPhotoLocation.current = location.key;
     });
     return () => cancelAnimationFrame(frame);
-  }, [location.key, location.hash, loading, isPending, ent.isLoading, activeTab]);
+  }, [location.key, location.hash, loading, isPending, activeTab]);
 
   // ── Load identity ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -1140,10 +1140,6 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                           key={session?.user.id}
                           image={avatarSrc}
                           name={displayName}
-                          isPlus={isPlus}
-                          membershipLoading={ent.isLoading}
-                          canExplorePlus={ent.canExplorePlus}
-                          onRetryMembership={ent.refetch}
                           onUploaded={handleAvatarUploaded}
                           onBusyChange={setAvatarUploading}
                           disabled={saving || avatarUploading}

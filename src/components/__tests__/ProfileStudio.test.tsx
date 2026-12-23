@@ -14,6 +14,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function mount(identity = false, status = 200, saveResponse = async () => Response.json({ ok: true }), avatarFrame = '') {
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/account/avatar' && init?.method === 'POST') return Response.json({ url: '/airo-assets/uploads/avatars/portrait.png' });
     if (url === '/api/profile/sable') return Response.json({ profile: {
       ...member, bio: 'A private note', bioVisibility: 'private', profileVisibility: 'public',
       coverPreset: 'cosmos', messagePermission: 'coven', invitePermission: 'nobody',
@@ -79,6 +80,23 @@ it('does not announce pending or newer edits as saved', async () => {
   expect(await screen.findByRole('button', { name: 'Save Changes' })).toBeEnabled();
   expect(screen.getByRole('status')).toBeEmptyDOMElement();
   expect(field).toHaveValue('Newer unsaved edit');
+});
+
+it('lets a free member upload a photo in Profile Studio and immediately updates the preview', async () => {
+  const fetcher = mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Profile picture' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Green' }));
+  const changed = vi.fn();
+  const disconnect = subscribeAvatarChanged(changed);
+  try {
+    const file = new File(['photo'], 'portrait.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Select a profile photo from your device'), { target: { files: [file] } });
+    expect(await screen.findByText('Profile photo saved.')).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledWith('/api/account/avatar', expect.objectContaining({ method: 'POST' }));
+    expect(changed).toHaveBeenCalledWith({ userId: member.id, image: '/airo-assets/uploads/avatars/portrait.png' });
+    expect(screen.getByRole('button', { name: 'Green' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('img', { name: "Sable's profile photo" })).toHaveAttribute('src', '/airo-assets/uploads/avatars/portrait.png');
+  } finally { disconnect(); }
 });
 
 it('previews an unsaved free hat and saves its canonical preset without changing other fields', async () => {

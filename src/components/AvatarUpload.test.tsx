@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router';
 import { useState, type ComponentProps } from 'react';
 import AvatarUpload from './AvatarUpload';
 import { AVATAR_MAX_BYTES } from '@/lib/avatar-upload';
@@ -26,15 +25,12 @@ function mount(overrides: Partial<ComponentProps<typeof AvatarUpload>> = {}) {
     return <AvatarUpload
       image={image}
       name="Luna"
-      isPlus
-      membershipLoading={false}
-      canExplorePlus={false}
       onBusyChange={onBusyChange}
       onUploaded={url => { setImage(url); onUploaded(url); }}
       {...overrides}
     />;
   }
-  const view = render(<MemoryRouter><Editor /></MemoryRouter>);
+  const view = render(<Editor />);
   return { ...view, onUploaded, onBusyChange };
 }
 
@@ -91,29 +87,11 @@ it('preserves the old photo on failure and allows the same file to be chosen aga
   expect(onUploaded).toHaveBeenCalledExactlyOnceWith(savedUrl);
 });
 
-it('keeps uploads unavailable for a free member and links to the Plus upgrade', () => {
-  const fetcher = vi.fn();
-  vi.stubGlobal('fetch', fetcher);
-  mount({ isPlus: false, canExplorePlus: true });
-  expect(screen.queryByLabelText('Select a profile photo from your device')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Upload photo' })).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Explore Plus' })).toHaveAttribute('href', '/plus');
-  expect(fetcher).not.toHaveBeenCalled();
-});
-
-it('waits for membership confirmation without showing an upgrade or an upload', () => {
-  mount({ isPlus: true, membershipLoading: true, canExplorePlus: false });
-  expect(screen.getByRole('status')).toHaveTextContent('Checking your Plus membership');
-  expect(screen.queryByRole('link', { name: 'Explore Plus' })).not.toBeInTheDocument();
-  expect(screen.queryByLabelText('Select a profile photo from your device')).not.toBeInTheDocument();
-});
-
-it('lets an unavailable membership check be retried', () => {
-  const retry = vi.fn();
-  mount({ isPlus: false, membershipLoading: false, canExplorePlus: false, onRetryMembership: retry });
-  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-  expect(retry).toHaveBeenCalledOnce();
-  expect(screen.queryByRole('link', { name: 'Explore Plus' })).not.toBeInTheDocument();
+it('disables both controls while the parent editor is saving', () => {
+  mount({ disabled: true });
+  expect(screen.getByRole('button', { name: 'Choose a new profile photo' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Upload photo' })).toBeDisabled();
+  expect(screen.getByLabelText('Select a profile photo from your device')).toBeDisabled();
 });
 
 it('does not submit after the device picker is cancelled', () => {
@@ -142,11 +120,15 @@ it.each([
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-it('reports a server membership rejection without claiming a photo was saved', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ code: 'PLUS_REQUIRED' }, { status: 403 })));
+it.each([
+  [401, 'Your session expired. Sign in again to upload your photo.'],
+  [403, 'Uploads are restricted for this account.'],
+] as const)('reports a %s without claiming the photo was saved or prompting for Plus', async (status, message) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ error: 'Uploads are restricted for this account.' }, { status })));
   const { onUploaded } = mount();
   await userEvent.upload(screen.getByLabelText('Select a profile photo from your device'), photo);
-  expect(await screen.findByRole('alert')).toHaveTextContent('active Spellful Plus membership');
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.queryByText(/Plus/)).not.toBeInTheDocument();
   expect(onUploaded).not.toHaveBeenCalled();
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   expect(screen.getByRole('img')).toHaveAttribute('src', original);

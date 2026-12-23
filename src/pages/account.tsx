@@ -4,7 +4,6 @@ import ProfileSaveFeedback from '@/components/ProfileSaveFeedback';
 import { DEFAULT_AVATARS, profileAvatar } from '@/lib/default-avatars';
 import AvatarUpload from '@/components/AvatarUpload';
 import { notifyAvatarChanged } from '@/lib/profile-avatar-sync';
-import { useEntitlement } from '@/lib/use-plus-entitlement';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
 import { useLocation, useNavigate, Link, Navigate } from 'react-router';
@@ -238,8 +237,6 @@ export default function AccountPage() {
     const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
     return () => cancelAnimationFrame(frame);
   }, [hash, privacyTarget, isPending, session?.user.id]);
-  const entitlement = useEntitlement();
-  const { data: { isPlus } } = entitlement;
 
   // Profile state
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -832,7 +829,7 @@ export default function AccountPage() {
                   <div className="mb-1">
                     <h2 className="font-serif text-lg" style={{ color: 'hsl(var(--foreground))' }}>Choose Your Magical Look</h2>
                     <p className="text-xs mt-1" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      Choose a free witch hat or upload your own photo with Plus.
+                      {account.profileTab.uploadHint}
                     </p>
                   </div>
 
@@ -841,10 +838,6 @@ export default function AccountPage() {
                       key={user.id}
                       image={avatarUrl || profileAvatar(user.image)}
                       name={user.name || 'Your account'}
-                      isPlus={isPlus}
-                      membershipLoading={entitlement.isLoading}
-                      canExplorePlus={entitlement.canExplorePlus}
-                      onRetryMembership={entitlement.refetch}
                       onUploaded={handleAvatarUploaded}
                       onBusyChange={setAvatarLoading}
                       disabled={avatarLoading}
