@@ -15,7 +15,7 @@ vi.mock('@/lib/auth/auth-client', () => ({
   signOut: vi.fn(), authClient: {},
 }));
 vi.mock('@/lib/use-plus-entitlement', () => ({
-  useEntitlement: () => ({ data: { isPlus: true }, isLoading: false, canExplorePlus: false, refetch: vi.fn() }),
+  useEntitlement: () => ({ data: { isPlus: false }, isLoading: false, canExplorePlus: true, refetch: vi.fn() }),
 }));
 vi.mock('@/lib/native-api', () => ({ uploadedMediaUrl: (url: string) => url }));
 vi.mock('@dr.pogodin/react-helmet', () => ({ Helmet: ({ children }: { children: ReactNode }) => children }));
@@ -48,6 +48,8 @@ it.each(['custom photo', 'default avatar'])('preserves unsaved fields through a 
   fireEvent.change(location, { target: { value: 'My unsaved town' } });
 
   if (kind === 'custom photo') {
+    expect(screen.getByRole('button', { name: 'Upload photo' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: 'Explore Plus' })).not.toBeInTheDocument();
     await userEvent.upload(screen.getByLabelText('Select a profile photo from your device'), new File(['photo'], 'portrait.jpg', { type: 'image/jpeg' }));
   } else {
     fireEvent.click(screen.getByRole('button', { name: `${DEFAULT_AVATARS[1].label} witch hat` }));

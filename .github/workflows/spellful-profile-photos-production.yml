@@ -1,0 +1,108 @@
+name: Verify and package free profile photos
+on:
+  pull_request:
+    branches: [codex/godaddy-production-start]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: spellful-profile-photos-release-20261223
+  cancel-in-progress: true
+jobs:
+  verify-and-package:
+    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/free-profile-photos-20261223' && github.event.pull_request.base.sha == '0ab5c7c5c4201870cafca9ee76e8d1e238e21d08'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      CANDIDATE: release/free-profile-photos-20261223
+      PRODUCTION: codex/godaddy-production-start
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 40
+      - name: Confirm exact production base and release candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run type-check
+      - name: Check photos for both tiers, avatar frames and profile saves
+        run: |
+          npx vitest run --maxWorkers=2 \
+            src/components/AvatarUpload.test.tsx \
+            src/pages/plus-avatar-preview.test.tsx \
+            src/server/lib/avatar-upload.test.ts \
+            src/server/lib/member-avatar.test.ts \
+            src/components/__tests__/AvatarArtworkFrames.test.tsx \
+            src/components/__tests__/ProfileStudio.test.tsx \
+            src/components/__tests__/ProfileFrameSync.test.tsx \
+            src/lib/profile-avatar-sync.test.ts \
+            src/pages/account-avatar.test.tsx \
+            src/pages/account-save-feedback.test.tsx
+      - name: Build fresh client and server and package the exact source
+        run: |
+          rm -rf dist
+          npm run pack:hosted
+      - name: Verify archive provenance and restoration
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync, rmSync, existsSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const manifest = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          assert.equal(manifest.sourceRevision, process.env.SOURCE_SHA);
+          const names = manifest.parts ?? ['app.tar.gz'];
+          const archive = Buffer.concat(names.map(name => readFileSync('scripts/hosted-build/' + name)));
+          assert.equal(createHash('sha256').update(archive).digest('hex'), manifest.sha256);
+          rmSync('dist', { recursive: true, force: true });
+          assert.equal(restoreHostedBuild(), true);
+          assert(existsSync('dist/client/index.html'));
+          assert(existsSync('dist/server.bundle.mjs'));
+          assert(existsSync('dist/bin'));
+          for (const key of ['lunar_cycle','solar_eclipse','coven_aura','golden_solstice','astral_orbit','wildwood_bramble','ember_flame','cosmic_prism']) {
+            const name = `assets/avatar-frames/${key}.webp`;
+            assert.equal(createHash('sha256').update(readFileSync(`dist/client/${name}`)).digest('hex'), createHash('sha256').update(readFileSync(`public/${name}`)).digest('hex'));
+          }
+          const marker = JSON.parse(readFileSync('dist/client/spellful-build.json', 'utf8'));
+          assert.equal(marker.revision, process.env.SOURCE_SHA);
+          assert.equal(marker.packageSha256, manifest.sha256);
+          assert.equal(restoreHostedBuild({ complete: true }), true);
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spellful-profile-photos-hosted-package
+          path: scripts/hosted-build/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Attach the verified package to this candidate only
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+          git diff --quiet -- src public export-plugins package.json package-lock.json
+          git add -A -- scripts/hosted-build/
+          test -n "$(git diff --cached --name-only)"
+          test -z "$(git diff --cached --name-only | grep -v '^scripts/hosted-build/' || true)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Package free profile photo uploads for GoDaddy"
+          test "$(git ls-remote origin "refs/heads/$PRODUCTION" | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+          git push origin "HEAD:refs/heads/$CANDIDATE"
+          echo "Verified GoDaddy candidate: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "GoDaddy publication is a separate action." >> "$GITHUB_STEP_SUMMARY"

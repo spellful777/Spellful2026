@@ -27,7 +27,7 @@ const pricing = plus.pricing ?? {
 
 const meta = (plus as { meta?: { title: string; description: string } }).meta ?? {
   title: 'Spellful Plus — Make the Magic Yours',
-  description: 'Personalize your profile with your own photo, curated banners and accent colors.',
+  description: 'Personalize your profile with curated Spellful banners, accent colors and an optional supporter badge.',
 };
 
 const whyFree = (plus as { whyFree?: { heading: string; body: string } }).whyFree ?? {
@@ -71,7 +71,6 @@ function SupporterBadgeIcon({ size = 20 }: { size?: number }) {
 // ── Feature tab data ───────────────────────────────────────────────────────────
 
 const FEATURE_TABS = [
-  { id: 'profile', icon: '✦', label: 'Your Own Photo', headline: 'Put yourself in the picture.', body: 'Upload your own profile photo from your phone or computer with Spellful Plus.', detail: 'Your saved photo appears on your profile and beside your posts, replies and messages. Choose additional curated Spellful banners to complete your look.' },
   { id: 'banner', icon: '✦', label: 'Profile Banners', headline: 'Choose a backdrop.', body: 'Select a curated Spellful banner in Profile Studio.', detail: 'Try the banner preview below.' },
   { id: 'accent', icon: '✦', label: 'Profile Accents', headline: 'A little color, uniquely yours.', body: 'Choose a curated accent color for your member profile.', detail: 'Preview the available colors below.' },
   { id: 'badge', icon: '✦', label: 'Supporter Badge', headline: 'Support independent spiritual education.', body: 'Choose whether to display your supporter badge.', detail: 'Always optional, never a requirement to participate.' },
@@ -98,12 +97,7 @@ const PREVIEW_ACCENTS = [
   { id: 'free',     varName: '--preview-accent-free',     free: true  },
 ] as const;
 
-export function ProfileStudioPreview({ isSubscribed, isSignedIn, membershipLoading = false, canExplorePlus = true }: {
-  isSubscribed: boolean;
-  isSignedIn: boolean;
-  membershipLoading?: boolean;
-  canExplorePlus?: boolean;
-}) {
+export function ProfileStudioPreview({ isSignedIn }: { isSignedIn: boolean }) {
   const [banner, setBanner] = useState<string>('spellful-default');
   const [accentId, setAccentId] = useState<string>('free');
   const [activeTab, setActiveTab] = useState<'photo' | 'banner' | 'accent'>('photo');
@@ -114,7 +108,8 @@ export function ProfileStudioPreview({ isSubscribed, isSignedIn, membershipLoadi
   const accentCss = `hsl(var(${currentAccent.varName}))`;
   const accentAlpha = (opacity: number) => `hsl(var(${currentAccent.varName}) / ${opacity})`;
 
-  const isPlus = activeTab === 'photo' || !currentBanner.free || !currentAccent.free;
+  const isPlus = (activeTab === 'banner' && !currentBanner.free) || (activeTab === 'accent' && !currentAccent.free);
+  const photoEditor = '/account/profile#profile-picture';
 
   return (
     <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid hsl(var(--primary) / 0.25)', background: 'hsl(var(--card))' }}>
@@ -244,35 +239,17 @@ export function ProfileStudioPreview({ isSubscribed, isSignedIn, membershipLoadi
             <div className="flex items-center gap-2">
               <Camera className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
               <h3 className="text-base font-semibold">Your own profile photo</h3>
-              <span className="ml-auto rounded-full bg-primary/15 px-2 py-1 text-xs font-medium text-primary">Plus</span>
+              <span className="ml-auto rounded-full bg-primary/15 px-2 py-1 text-xs font-medium text-primary">Free</span>
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Choose a photo from your phone or computer. Your saved avatar follows you across your profile, posts, replies and messages.
+              Upload a photo or choose a witch hat. It appears on your profile and beside your posts, replies and messages.
             </p>
-            {membershipLoading ? (
-              <Button type="button" disabled className="min-h-11 w-full">Checking membership…</Button>
-            ) : isSubscribed ? (
-              <Button asChild className="min-h-11 w-full">
-                <Link to="/account/profile#profile-picture"><Camera className="mr-2 h-4 w-4" aria-hidden="true" />Upload your photo</Link>
-              </Button>
-            ) : isSignedIn && !canExplorePlus ? (
-              <>
-                <p role="status" className="text-sm text-muted-foreground">Your membership could not be checked. Open Profile Studio to try again.</p>
-                <Button asChild className="min-h-11 w-full"><Link to="/account/profile#profile-picture">Open Profile Studio</Link></Button>
-              </>
-            ) : (
-              <>
-                <Button asChild className="min-h-11 w-full">
-                  <a href="#plus-membership"><Lock className="mr-2 h-4 w-4" aria-hidden="true" />Unlock photo uploads</a>
-                </Button>
-                {!isSignedIn && (
-                  <Link className="flex min-h-11 items-center justify-center text-center text-sm text-primary underline underline-offset-4" to="/login?redirect=%2Faccount%2Fprofile%23profile-picture">
-                    Already a Plus member? Sign in
-                  </Link>
-                )}
-              </>
-            )}
-            <p className="text-sm leading-relaxed text-muted-foreground">Free members can choose from all nine Spellful avatars.</p>
+            <Button asChild className="min-h-11 w-full">
+              <Link to={isSignedIn ? photoEditor : '/login?redirect=' + encodeURIComponent(photoEditor)}>
+                <Camera className="mr-2 h-4 w-4" aria-hidden="true" />
+                {isSignedIn ? 'Upload your photo' : 'Sign in to upload your photo'}
+              </Link>
+            </Button>
           </div>
         )}
 
@@ -470,7 +447,7 @@ export default function PlusPage() {
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
-  const [activeFeature, setActiveFeature] = useState<string>('profile');
+  const [activeFeature, setActiveFeature] = useState<string>(FEATURE_TABS[0].id);
   const busy = useRef(false);
 
   useEffect(() => {
@@ -606,7 +583,7 @@ export default function PlusPage() {
             </h1>
 
             <p className="text-base md:text-lg text-muted-foreground mb-10 max-w-xl mx-auto leading-relaxed">
-              Upload a profile photo, choose a Spellful banner and accent color, and decide whether to show a supporter badge.
+              Choose a Spellful banner and accent color, and decide whether to show a supporter badge.
             </p>
 
             {purchaseControls}
@@ -695,14 +672,14 @@ export default function PlusPage() {
               Your Profile, Your Way
             </h2>
             <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-              Your own profile photo, curated Spellful banners and accent colors. Make your profile feel like you.
+              Profile photos are free for everyone. Preview extra banners and accent colors with Plus.
             </p>
           </motion.div>
           <motion.div
             initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }} transition={{ duration: 0.5, delay: 0.1, ease: 'easeOut' as const }}
           >
-            <ProfileStudioPreview isSubscribed={isSubscribed} isSignedIn={!!session?.user?.id} membershipLoading={membershipLoading} canExplorePlus={canExplorePlus} />
+            <ProfileStudioPreview isSignedIn={!!session?.user?.id} />
           </motion.div>
         </section>
 
@@ -893,7 +870,7 @@ export default function PlusPage() {
               Personalize your sanctuary.
             </h2>
             <p className="text-sm md:text-base text-muted-foreground mb-8 leading-relaxed max-w-md mx-auto">
-              Upload a profile photo, choose a banner and accent color, and show an optional supporter badge.
+              Add a curated banner, choose an accent color and show an optional supporter badge.
             </p>
             {purchaseControls}
           </motion.div>

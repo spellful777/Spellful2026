@@ -199,7 +199,7 @@ function createAuth() {
     hooks: {
       before: createAuthMiddleware(async ctx => {
         if (ctx.path === '/update-user' && ctx.body?.image !== undefined) {
-          throw new APIError('BAD_REQUEST', { message: 'Choose a witch hat or upload a Plus photo in your profile.' });
+          throw new APIError('BAD_REQUEST', { message: 'Choose a witch hat or upload a photo in your profile.' });
         }
       }),
     },
