@@ -1,0 +1,32 @@
+name: Spellful account settings checks
+on:
+  pull_request:
+    branches: [main, codex/godaddy-production-start]
+    paths:
+      - 'src/pages/account.tsx'
+      - 'src/pages/account-*.test.tsx'
+      - 'src/pages/account/**'
+      - '.github/workflows/spellful-account-settings.yml'
+permissions:
+  contents: read
+concurrency:
+  group: spellful-account-settings-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  account-settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run type-check
+      - name: Verify navigation, account profile saves, and account deletion
+        run: npx vitest run --maxWorkers=2 src/pages/account-avatar.test.tsx src/pages/account-save-feedback.test.tsx src/pages/account/deletion.test.tsx

@@ -1,5 +1,5 @@
 import { renderToString } from 'react-dom/server';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
@@ -90,4 +90,42 @@ it('applies accessibility choices even if storage is restricted', async () => {
   await userEvent.click(option);
   expect(document.documentElement).toHaveClass('font-size-larger');
   document.documentElement.classList.remove('font-size-larger');
+});
+
+it('organizes account actions into their tabs and keeps practice links collapsed at the bottom', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ applications: [], categories: [], badges: [], accountType: 'community_member', blocks: [] })));
+  const { container } = render(<MemoryRouter><AccountPage /></MemoryRouter>);
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Luna' })).toBeInTheDocument();
+  expect(screen.getByText('Account & Settings')).toBeInTheDocument();
+  expect(container.querySelector('header img')).toHaveAttribute('src', '/hat.png');
+  expect(screen.getByRole('button', { name: 'Sign Out' })).toBeInTheDocument();
+  expect(container.querySelector('header')?.nextElementSibling?.firstElementChild).toBe(screen.getByRole('tablist', { name: 'Account settings' }));
+
+  const profile = screen.getByRole('tabpanel', { name: 'Profile' });
+  expect(within(profile).getByRole('link', { name: 'View my profile' })).toHaveAttribute('href', '/u/luna');
+  expect(within(profile).getByRole('link', { name: 'Customize Profile' })).toHaveAttribute('href', '/account/profile');
+  expect(screen.queryByRole('link', { name: /delete account/i })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Security' }));
+  const security = screen.getByRole('tabpanel', { name: 'Security' });
+  expect(within(security).getByRole('link', { name: /delete account/i })).toHaveAttribute('href', '/account/security?manage=deletion');
+  expect(security.lastElementChild).toHaveAttribute('aria-label', 'Account deletion');
+  expect(screen.queryByRole('link', { name: 'Customize Profile' })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('tab', { name: 'Privacy' }));
+  const privacy = screen.getByRole('tabpanel', { name: 'Privacy' });
+  expect(within(privacy).getByRole('heading', { name: 'Restricted Members' })).toBeInTheDocument();
+  expect(container.querySelector('#restricted-members')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /delete account/i })).not.toBeInTheDocument();
+
+  const quickLinks = screen.getByText('Quick links').closest('details')!;
+  expect(quickLinks).not.toHaveAttribute('open');
+  await userEvent.click(screen.getByText('Quick links'));
+  expect(quickLinks).toHaveAttribute('open');
+  expect(within(quickLinks).getByRole('link', { name: 'My Grimoire' })).toHaveAttribute('href', '/grimoire');
+  const tour = screen.getByRole('link', { name: 'Take the Spellful tour' });
+  expect(tour).toHaveAttribute('href', '/account?tour=welcome');
+  expect(quickLinks.nextElementSibling).toBe(tour);
+  expect(tour.nextElementSibling).toBeNull();
 });
