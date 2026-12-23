@@ -82,7 +82,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const exploreHome = pathname === '/explore';
   const messageInbox = path === '/messages';
   const activityInbox = path === '/community/notifications' || path.startsWith('/community/notifications/');
-  const hasFeedHeader = exploreHome || communityHome || pathname === '/circles';
+  const hasFeedHeader = exploreHome || communityHome || isPostThread || pathname === '/circles';
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
     <SensoryProvider viewerId={viewerId}>
@@ -104,20 +104,20 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       </Helmet>
       <HomepageSameAsJsonLd />
       <ScrollRestoration />
-      {!isPostThread && <Header hideOnMobile={hasFeedHeader} />}
+      <Header hideOnMobile={hasFeedHeader} />
       {/* pt-16 md:pt-20 clears the fixed header (h-16 mobile / h-20 desktop).
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
-      <div className={isPostThread ? undefined : `${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
+      <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
         {!isPostThread && !messageInbox && !hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
         <NativeSession viewerId={viewerId}>{children}</NativeSession>
       </div>
-      {!isPostThread && <>
-        {!messageInbox && (communityHome || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />)}
+      <>
+        {!messageInbox && (communityHome || isPostThread || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />)}
         <MobileBottomNav />
-        {!messageInbox && !communityHome && !exploreHome && !welcomeHome && <BackToTop />}
-        {!messageInbox && !communityHome && !activityInbox && !welcomeHome && <RecentlyVisited />}
-      </>}
+        {!messageInbox && !isPostThread && !communityHome && !exploreHome && !welcomeHome && <BackToTop />}
+        {!messageInbox && !isPostThread && !communityHome && !activityInbox && !welcomeHome && <RecentlyVisited />}
+      </>
       {!isPending && viewerId && !['/signup', '/login'].includes(pathname.replace(/\/$/, '')) && (
         <MemberWalkthrough key={viewerId} memberId={viewerId}
           pending={'memberTourPending' in session.user && session.user.memberTourPending === true} />

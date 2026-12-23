@@ -24,9 +24,11 @@ type SparkActionData = {
   likeCount: number; replyCount: number; liked: boolean; bookmarked: boolean;
   reshared?: boolean; reshareCount?: number;
 };
-export function SparkActions({ post, canInteract = true, onReply, onFavorite, onSave, picker, thread }: {
+export function SparkActions({ post, canInteract = true, onReply, onFavorite, onSave, picker, thread, unified = false, onReshare }: {
   post: SparkActionData;
   picker?: ReactionPicker;
+  unified?: boolean;
+  onReshare?: (result: { reshared: boolean; reshareCount: number }) => void;
   onReply?: () => void;
   thread?: { locked: boolean; onReply: () => void; onShare: () => void; bookmark?: ReactNode };
   canInteract?: boolean;
@@ -50,6 +52,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   const destination = '/community/post/' + post.id;
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  const [shared, setShared] = useState(false);
   const original = post.reshareOf ?? (post.replyReshare ? post.originalSparkId : null) ?? post.id;
   const sourceReply = post.replyReshare ? post.originalReplyId ?? undefined : undefined;
   const shareable = post.type !== 'discussion' && post.type !== 'question' && (post.allowReshares ?? post.audience === 'public') && (!post.originalSparkId || Boolean((post.replyReshare || post.reshareOf) && post.originalSpark));
@@ -67,15 +70,16 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
       if (!response.ok) throw Error();
       const result = await response.json();
       setReshare({ active: result.reshared, count: result.reshareCount });
+      onReshare?.({ reshared: result.reshared, reshareCount: result.reshareCount });
     } catch { setError('Couldn’t update your reshare. Try again.'); }
     finally { setWorking(false); }
   }
   const menu = <ReshareMenu postId={original} replyId={sourceReply} allowed={shareable} active={reshare.active}
-    busy={working} signedIn={canInteract} onToggle={toggleReshare} count={thread ? reshare.count : undefined} />;
+    busy={working} signedIn={canInteract} onToggle={toggleReshare} count={thread || unified ? reshare.count : undefined} />;
   const heart = canInteract
-    ? <SparkHeartButton picker={picker} regularLike showZero={!!thread} postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
+    ? <SparkHeartButton picker={picker} regularLike showZero={!!thread || unified} postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
     : <button type="button" aria-label={'Like, ' + (post.likeCount ?? 0) + ' total'} onClick={() => setPrompt('like this post')}>
-      <Heart size={18}/> {thread ? post.likeCount : post.likeCount || ''}
+      <Heart size={18}/> {thread || unified ? post.likeCount : post.likeCount || ''}
     </button>;
   const bookmark = thread?.bookmark ?? (
     <button className="save-to-grimoire" type="button" aria-label={saved ? 'Remove from Grimoire' : 'Save post to Grimoire'} aria-pressed={saved}
@@ -85,7 +89,25 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   );
   return <>
     {signInPrompt}
-    {thread ? <div role="group" aria-label="Post actions" className="post-actions border-y border-border px-4">
+    {unified ? <div role="group" aria-label="Post actions" className="unified-post-actions">
+      {thread ? <button type="button" aria-label={'Reply, ' + post.replyCount + ' total'} disabled={thread.locked} onClick={thread.onReply}>
+        <MessageCircle size={18} /> {post.replyCount}
+      </button> : <button type="button" aria-label={'Comments, ' + post.replyCount + ' total'} onClick={onReply}><MessageCircle size={18} /> {post.replyCount}</button>}
+      {(shareable || reshare.active) ? menu : <span aria-hidden="true" />}
+      {heart}
+      {thread ? <button type="button" aria-label="Share post" onClick={thread.onShare}><Share size={18}/></button>
+        : <button type="button" aria-label="Share post" onClick={async () => {
+          try {
+            const result = await shareContent({ title: 'Spellful post', url: publicShareUrl(new URL(destination, window.location.href).href) });
+            if (result.method === 'clipboard') setShared(true);
+            if (canInteract) void fetch(destination.replace('/community/post/', '/api/community/posts/') + '/share', {
+              method: 'POST', credentials: 'include',
+            }).catch(() => {});
+          }
+          catch { setError('Couldn’t share. Use the post menu to copy the link.'); }
+        }}><Share size={18}/></button>}
+      {bookmark}
+    </div> : thread ? <div role="group" aria-label="Post actions" className="post-actions border-y border-border px-4">
       <button type="button" aria-label={'Reply, ' + post.replyCount + ' total'} disabled={thread.locked} onClick={thread.onReply}>
         <MessageCircle size={18}/> {post.replyCount}
       </button>
@@ -102,6 +124,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
         : <button type="button" aria-label="Send in a message" onClick={() => setPrompt('send this post')}><Send size={18}/></button>}
       {bookmark}
     </div>}
+    {shared && <p role="status" className="text-xs">Link copied</p>}
     {saved && savedNotice && <p role="status" className="text-sm">Saved to your Grimoire · <Link className="underline" to="/grimoire?saved=posts">View</Link></p>}
     {(failed || error) && <p role="status" className="text-sm">{error || 'Couldn’t update your Grimoire. Try again.'}</p>}
   </>;
@@ -142,7 +165,10 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
         else setConfirmDelete(true);
       }}>
         {peopleTopic && <DropdownMenuItem asChild><Link to={peoplePath(peopleTopic)}>Find people into {peopleTopic}</Link></DropdownMenuItem>}
-        {threadMenu === undefined && <DropdownMenuItem asChild><Link to={destination}>View Post</Link></DropdownMenuItem>}
+        {threadMenu === undefined && <>
+          <DropdownMenuItem asChild><Link to={destination}>View Post</Link></DropdownMenuItem>
+          <DropdownMenuItem asChild><Link to={canInteract ? '/messages?sharePost=' + post.id : '/login?redirect=' + encodeURIComponent('/messages?sharePost=' + post.id)}>Send in a message</Link></DropdownMenuItem>
+        </>}
         {onReact && <DropdownMenuItem onSelect={() => { afterMenu.current = 'react'; }}>Magical reactions</DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => { afterMenu.current = 'share'; }}>Share post or copy link</DropdownMenuItem>
         {threadMenu}
