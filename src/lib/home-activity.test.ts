@@ -10,7 +10,7 @@ describe('Home mobile navigation', () => {
     ['/', '', 'Home'], ['/', '?feed=following', 'Home'], ['/', '?feed=explore', 'Home'],
     ['/explore', '', 'Discover'], ['/community', '?view=groups', 'Coven'],
     ['/explore/topics/astrology', '', 'Discover'], ['/spells/candle-ritual', '', 'Discover'],
-    ['/community/discover', '', 'Discover'], ['/community/post/17', '', 'Coven'],
+    ['/community/discover', '', 'Discover'], ['/community/post/17', '', 'Home'],
     ['/community', '?view=coven&tab=requests', 'Coven'], ['/messages', '', 'Coven'],
     ['/dream-journal', '', 'Profile'], ['/grimoire', '?sparks=favorite', 'Profile'],
     ['/account/profile', '', 'Profile'], ['/u/member', '?tab=about', 'Profile'],
