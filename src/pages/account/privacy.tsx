@@ -78,7 +78,8 @@ export default function PrivacySanctuaryPage() {
   const [settings, setSettings] = useState<PrivacySettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
-  const [dirty, setDirty] = useState(false);
+  const [changes, setChanges] = useState<Partial<PrivacySettings>>({});
+  const dirty = Object.keys(changes).length > 0;
 
   const load = useCallback(() => {
     setLoading(true);
@@ -94,21 +95,31 @@ export default function PrivacySanctuaryPage() {
 
   function update<K extends keyof PrivacySettings>(key: K, value: PrivacySettings[K]) {
     setSettings((prev) => prev ? { ...prev, [key]: value } : prev);
-    setDirty(true);
+    setChanges(previous => ({ ...previous, [key]: value }));
   }
 
   async function handleSave() {
-    if (!settings || !dirty) return;
+    if (!settings || !dirty || saveStatus === 'saving') return;
+    const submitted = changes;
     setSaveStatus('saving');
     try {
       const res = await fetch('/api/account/privacy-settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(settings),
+        body: JSON.stringify(submitted),
       });
-      if (res.ok) { setSaveStatus('saved'); setDirty(false); setTimeout(() => setSaveStatus('idle'), 2500); }
-      else setSaveStatus('error');
+      if (res.ok) {
+        setChanges(previous => {
+          const remaining = { ...previous };
+          for (const key of Object.keys(submitted) as (keyof PrivacySettings)[]) {
+            if (remaining[key] === submitted[key]) delete remaining[key];
+          }
+          return remaining;
+        });
+        setSaveStatus('saved');
+        setTimeout(() => setSaveStatus(current => current === 'saved' ? 'idle' : current), 2500);
+      } else setSaveStatus('error');
     } catch { setSaveStatus('error'); }
   }
 
