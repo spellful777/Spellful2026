@@ -24,6 +24,7 @@ function openPage(path: string) {
         <Route path="/command-center" element={<HomePage />} />
         <Route path="/" element={<HomePage />} />
         <Route path="/community" element={<CommunityPage />} />
+        <Route path="/community/post/:id" element={null} />
         <Route path="/login" element={<p>Sign in</p>} />
       </Routes>
     </MemoryRouter></HelmetProvider></QueryClientProvider>,
@@ -78,11 +79,9 @@ it.each([
     expect(screen.getByRole('link', { name: 'Search public posts' })).toHaveAttribute('href', '/community/search');
     expect(screen.getByRole('link', { name: 'A new moon reading' })).toHaveAttribute('href', '/community/post/4');
     expect(screen.getByRole('link', { name: /Juniper/i })).toHaveAttribute('href', '/u/juniper');
-    fireEvent.click(screen.getByRole('button', { name: 'Comments, 0 total' }));
-    expect(await screen.findByRole('heading', { name: 'Replies' })).toBeVisible();
-    expect(await screen.findByRole('link', { name: 'Sign in to reply' })).toHaveAttribute('href', '/login?redirect=%2Fcommunity%2Fpost%2F4');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('button', { name: 'More actions for Juniper’s Post' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Comments, 0 total' }));
+    expect(await screen.findByText('/community/post/4', { selector: 'output' })).toBeVisible();
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/account/'))).toBe(false);
   }
 });
