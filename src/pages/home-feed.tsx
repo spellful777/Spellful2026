@@ -134,7 +134,7 @@ export default function HomeFeed({ username, visitor = false }: { username?: str
         <Link to={COMMUNITY_GROUPS} className="home-feed-link coven-press">Community</Link>
       </nav>
       {newPosts && <Button onClick={refresh} size="sm">New posts</Button>}
-      <div ref={list} className="space-y-2" aria-busy={loading}>
+      <div ref={list} className="space-y-2 home-feed-list" aria-busy={loading}>
         {error ? (
           <div role="status" className="rounded-xl border border-border p-4">
             <p>Couldn’t load your feed.</p>

@@ -31,10 +31,10 @@ function Thread() {
   const location = useLocation();
   return <><output>{location.pathname}</output><PostCard variant="detail" post={detail} menu={null} onReply={() => {}} onShare={() => {}} /></>;
 }
-function mount() {
+function mount(feedPost = post) {
   return render(<MemoryRouter initialEntries={['/']}>
     <Routes>
-      <Route path="/" element={<PostCard variant="feed" post={post} />} />
+      <Route path="/" element={<PostCard variant="feed" post={feedPost} />} />
       <Route path="/community/post/:id" element={<Thread />} />
     </Routes>
   </MemoryRouter>);
@@ -57,11 +57,34 @@ it('navigates from the comment action instead of opening an inline reply sheet',
   expect(screen.getByText('/community/post/24')).toBeVisible();
 });
 it('only shows more when a feed body is clipped', () => {
-  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(150);
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('unified-post-probe') && (this.textContent?.length ?? 0) > 14 ? 150 : 50;
+  });
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(50);
   mount();
-  fireEvent.click(screen.getByRole('link', { name: '… more' }));
+  const more = screen.getByRole('link', { name: '… more' });
+  const preview = document.querySelector('.unified-post-feed-text');
+  expect(more.parentElement).toBe(preview);
+  expect(more.previousElementSibling).toHaveClass('unified-post-text');
+  expect(more.previousElementSibling?.textContent).toBe('A');
+  expect(preview?.querySelector('.unified-post-probe')).toBeNull();
+  fireEvent.click(more);
   expect(screen.getByText('/community/post/24')).toBeVisible();
   expect(screen.queryByRole('link', { name: '… more' })).toBeNull();
   expect(screen.getByText(post.title)).toBeVisible();
+});
+
+
+it('keeps a single paragraph break in the feed and does not show more for short text', () => {
+  mount({ ...post, title: 'Welcome to Spellful!\n\n  \nShare your magic.' });
+  expect(document.querySelector('.unified-post-feed-text .unified-post-text')?.textContent)
+    .toBe('Welcome to Spellful!\nShare your magic.');
+  expect(screen.queryByRole('link', { name: '… more' })).toBeNull();
+});
+
+it('keeps complete original text in the post detail', () => {
+  const title = 'A moonlit message\n\nWith breathing room.';
+  render(<MemoryRouter><PostCard variant="detail" post={{ ...detail, title }} menu={null} onReply={() => {}} onShare={() => {}} /></MemoryRouter>);
+  expect(document.querySelector('.unified-post-body')?.textContent).toBe(title);
+  expect(screen.queryByRole('link', { name: '… more' })).toBeNull();
 });
