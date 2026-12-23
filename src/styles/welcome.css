@@ -92,3 +92,20 @@
   .welcome-social-intro .welcome-button, .welcome-access-action .welcome-button { width: 100%; }
 }
 @media (max-width: 340px) { .welcome-tool-grid, .welcome-personal-grid { grid-template-columns: 1fr; } }
+
+/* Compact guest paths and concrete proof immediately beneath the hero CTA. */
+.welcome-proof { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem .8rem; margin: 1rem 0 0; padding: 0; list-style: none; font-size: .82rem; color: var(--welcome-muted); }
+.welcome-proof li { border-inline-start: 2px solid hsl(var(--primary) / .6); padding-inline-start: .55rem; }
+.welcome-proof a:hover { color: hsl(var(--primary)); text-decoration: underline; }
+.welcome-tool-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.welcome-tool-links { display: grid; width: 100%; }
+.welcome-tool-links a { min-height: 44px; justify-content: space-between; border-top: 1px solid hsl(var(--border)); }
+.welcome-tool-links a:hover { text-decoration: underline; }
+.welcome-creator { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; padding: clamp(1rem,3vw,2rem); border: 1px solid var(--welcome-line); border-radius: .85rem; background: var(--welcome-surface); }
+.welcome-creator p { margin-top: .6rem; max-width: 64ch; }
+.welcome-creator .welcome-button { flex-shrink: 0; }
+.welcome-plan-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; margin-top: 1rem; }
+.welcome-plan-grid h3 { font-size: 1rem; font-weight: 650; }
+@media (max-width: 950px) { .welcome-tool-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 640px) { .welcome-creator { align-items: stretch; flex-direction: column; } .welcome-plan-grid { grid-template-columns: 1fr; } }
+@media (max-width: 340px) { .welcome-tool-grid, .welcome-proof { grid-template-columns: 1fr; } }

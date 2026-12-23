@@ -1,0 +1,37 @@
+name: Spellful unified UX
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/**'
+      - 'src/pages/**'
+      - 'src/layouts/**'
+      - 'src/styles/**'
+      - 'src/server/lib/spark-share-meta.ts'
+      - '.github/workflows/spellful-unified-ux.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: spellful-unified-ux-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run type-check
+      - name: Verify unified posts, settings, discovery, share controls and server-rendered previews
+        run: npx vitest run --maxWorkers=2 src/components/PostCard.test.tsx src/components/CommunityThreadReply.test.tsx src/components/WelcomePage.test.tsx src/pages/explore/explore-layout.test.tsx src/pages/account-avatar.test.tsx src/pages/account-save-feedback.test.tsx src/pages/herbs.test.tsx src/components/SparkComposer.test.tsx src/lib/spark-reading-draft.test.ts src/server/lib/spark-sharing.test.ts src/entry-server-post.test.tsx src/lib/auth/social-session-routes.test.tsx
+      - name: Compile client and server from source
+        run: npm run pack:hosted

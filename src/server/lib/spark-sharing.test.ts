@@ -98,8 +98,8 @@ describe('outbound conversation previews', () => {
       sparkMedia: null, sparkReading: null, imageUrl: 'https://example.test/moon.png',
     };
     expect(previewForPost(source)).toEqual({
-      title: 'When is the full moon? · Ivy @ivy123 on Spellful',
-      description: 'Before or after midnight? Thanks & blessings.',
+      title: 'Ivy (@ivy123) on Spellful',
+      description: 'When is the full moon? — Before or after midnight? Thanks & blessings.',
       image: source.imageUrl,
     });
     for (const imageUrl of ['//example.test/post', '/assets/../login', 'javascript:bad()', 'https://user:pw@example.test/']) {
