@@ -1,3 +1,4 @@
+import { ARTWORK_AVATAR_APERTURE, ARTWORK_FRAME_DEFS, artworkFrameSrc, type ArtworkFrameKey } from '@/lib/avatar-frames';
 import { profileAvatar } from '@/lib/default-avatars';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { useEffect, useState } from 'react';
@@ -5,11 +6,8 @@ import { subscribeAvatarChanged, type AvatarChange } from '@/lib/profile-avatar-
 /**
  * AvatarWithFrame — shared component used by Profile Studio AND the live
  * /u/[username] public profile. Renders a circular avatar with an optional
- * CSS-generated color frame ring.
- *
- * Frames are pure CSS — no images, no Plus gating. Each frame is a named
- * color option rendered as a layered border/shadow ring around the avatar.
- * Colors are defined as CSS variables in src/styles/globals.css.
+ * color frame or a transparent illustrated overlay. All frames are free.
+ * Existing color rings use CSS variables in src/styles/globals.css.
  *
  * Props:
  *   src          — uploaded avatar URL (takes priority over preset)
@@ -21,10 +19,11 @@ import { subscribeAvatarChanged, type AvatarChange } from '@/lib/profile-avatar-
  */
 
 // ─── Frame catalogue ──────────────────────────────────────────────────────────
-// 15 color options, all rendered with CSS variables. No images, no Plus gating.
+// Keep saved color-frame keys and add the eight illustrated frames.
 // Keys are stored in user.avatarFrame in the DB.
 
 export type FrameKey =
+  | ArtworkFrameKey
   | ''
   | 'obsidian'
   | 'amethyst'
@@ -45,13 +44,19 @@ export type FrameKey =
 export type FrameDef = {
   key: FrameKey;
   label: string;
+  artworkSrc?: never;
   /** CSS variable name for the primary ring color (without --) */
   cssVar: string;
   /** CSS variable name for the inner highlight color (without --) */
   highlightVar: string;
+} | {
+  key: ArtworkFrameKey;
+  label: string;
+  artworkSrc: string;
 };
 
 export const FRAME_DEFS: FrameDef[] = [
+  ...ARTWORK_FRAME_DEFS.map(frame => ({ ...frame, artworkSrc: artworkFrameSrc(frame.key) })),
   { key: 'obsidian',    label: 'Midnight Obsidian',  cssVar: 'frame-obsidian',    highlightVar: 'frame-obsidian-hi'    },
   { key: 'amethyst',    label: 'Amethyst Veil',      cssVar: 'frame-amethyst',    highlightVar: 'frame-amethyst-hi'    },
   { key: 'lunar',       label: 'Lunar Mist',         cssVar: 'frame-lunar',       highlightVar: 'frame-lunar-hi'       },
@@ -100,6 +105,7 @@ export default function AvatarWithFrame({
   alt = 'Avatar',
   className = '',
 }: AvatarWithFrameProps) {
+  const [failedArtwork, setFailedArtwork] = useState<string | null>(null);
   const [savedAppearance, setSavedAppearance] = useState<AvatarChange | null>(null);
   // A fresh server response takes precedence over an earlier local save.
   useEffect(() => { setSavedAppearance(null); }, [userId, src, avatarPreset, frameKey]);
@@ -118,13 +124,17 @@ export default function AvatarWithFrame({
 
   // Resolve frame def
   const frameDef = FRAME_DEFS.find(f => f.key === currentFrame) ?? null;
+  const artwork = frameDef && 'artworkSrc' in frameDef ? frameDef.artworkSrc : undefined;
+  const showArtwork = artwork && failedArtwork !== artwork;
+  const colorFrame = frameDef && 'cssVar' in frameDef ? frameDef : null;
 
   // Ring thickness and gap scale with avatar size
   const ringThickness = fitContainer ? 2 : Math.max(3, Math.round(size * 0.055));
   const gap = fitContainer ? 1 : Math.max(2, Math.round(size * 0.03));
   const outerSize = size + (ringThickness + gap) * 2;
   const glowPx = Math.round(size * 0.12);
-  const imageSize = fitContainer ? `calc(100% - ${frameDef ? (ringThickness + gap) * 2 : 0}px)` : size;
+  const imageSize = showArtwork ? ARTWORK_AVATAR_APERTURE
+    : fitContainer ? `calc(100% - ${colorFrame ? (ringThickness + gap) * 2 : 0}px)` : size;
 
   return (
     <div
@@ -132,18 +142,18 @@ export default function AvatarWithFrame({
       style={{ width: fitContainer ? '100%' : outerSize, height: fitContainer ? '100%' : outerSize }}
     >
       {/* Frame ring — CSS border + box-shadow for depth */}
-      {frameDef && (
+      {colorFrame && (
         <div
           aria-hidden="true"
           style={{
             position: 'absolute',
             inset: 0,
             borderRadius: '50%',
-            border: `${ringThickness}px solid hsl(var(--${frameDef.cssVar}))`,
+            border: `${ringThickness}px solid hsl(var(--${colorFrame.cssVar}))`,
             boxShadow: [
-              `inset 0 0 0 1px hsl(var(--${frameDef.highlightVar}) / 0.38)`,
-              `0 0 0 1px hsl(var(--${frameDef.highlightVar}) / 0.18)`,
-              `0 2px ${glowPx}px hsl(var(--${frameDef.cssVar}) / 0.5)`,
+              `inset 0 0 0 1px hsl(var(--${colorFrame.highlightVar}) / 0.38)`,
+              `0 0 0 1px hsl(var(--${colorFrame.highlightVar}) / 0.18)`,
+              `0 2px ${glowPx}px hsl(var(--${colorFrame.cssVar}) / 0.5)`,
             ].join(', '),
             pointerEvents: 'none',
           }}
@@ -174,6 +184,20 @@ export default function AvatarWithFrame({
           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
         />
       </div>
+
+      {/* Shared artwork overlays are decorative, centered and click-through. */}
+      {showArtwork && (
+        <img
+          src={artwork}
+          onError={() => setFailedArtwork(artwork)}
+          aria-hidden="true"
+          alt=""
+          draggable={false}
+          decoding="async"
+          loading="lazy"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }}
+        />
+      )}
     </div>
   );
 }

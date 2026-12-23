@@ -1038,6 +1038,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
                               else { setPreviewFrame(null); set('avatarFrame', f.key); }
                             }}
                             aria-label={`${f.label}${locked ? ' (Plus only)' : ''}`}
+                            aria-pressed={isSelected}
                             className="relative flex flex-col items-center gap-1 rounded-xl p-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed"
                             style={{
                               background: isSelected ? `${accent}18` : 'hsl(var(--muted)/0.5)',
