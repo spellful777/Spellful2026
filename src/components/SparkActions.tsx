@@ -1,3 +1,4 @@
+import { sharePostImage } from '@/lib/share-post-image';
 import { PeerSafety } from '@/components/PeerSafety';
 import { useSession } from '@/lib/auth/auth-client';
 import type { ReactionPicker } from './PostReactions';
@@ -13,7 +14,7 @@ import { useSparkFavorite } from '@/components/SparkFavoriteButton';
 import { ReshareMenu } from './ReshareMenu';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { publicShareUrl, shareContent } from '@/lib/share-studio';
+import { isShareCancellation, publicShareUrl, shareContent } from '@/lib/share-studio';
 
 type SparkActionData = {
   userId?: string;
@@ -99,6 +100,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
         : <button type="button" aria-label="Share post" onClick={async () => {
           try {
             const result = await shareContent({ title: 'Spellful post', url: publicShareUrl(new URL(destination, window.location.href).href) });
+            if (result.method === 'cancelled') return;
             if (result.method === 'clipboard') setShared(true);
             if (canInteract) void fetch(destination.replace('/community/post/', '/api/community/posts/') + '/share', {
               method: 'POST', credentials: 'include',
@@ -146,6 +148,7 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
   const destination = '/community/post/' + post.id;
   const [shareOpen, setShareOpen] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
+  const [sharingImage, setSharingImage] = useState(false);
   const shareUrl = shareOpen ? publicShareUrl(new URL('/community/post/' + post.id, window.location.href).href) : '';
   const [report, setReport] = useState(false);
   const peopleTopic = post.audience === 'public' && post.sparkReading && interests.find(topic => topic.toLowerCase() === post.sparkTopic?.replaceAll('-', ' ').toLowerCase());
@@ -199,6 +202,18 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
           try { const result = await shareContent({ title: 'Spellful post', url: shareUrl }); if (result.method === 'clipboard') setCopyStatus('Link copied.'); }
           catch { setCopyStatus('Select and copy the link above.'); }
         }}>Share externally</button>
+        {post.audience === 'public' && (
+          <button type="button" className="min-h-11" disabled={sharingImage} onClick={async () => {
+            setSharingImage(true);
+            setCopyStatus('');
+            try { setCopyStatus(await sharePostImage(post.id)); }
+            catch (error) {
+              if (!isShareCancellation(error)) {
+                setCopyStatus('Could not create a public image for this post.');
+              }
+            } finally { setSharingImage(false); }
+          }}>{sharingImage ? 'Preparing image…' : 'Share an image for Instagram'}</button>
+        )}
         {copyStatus && <p role="status">{copyStatus}</p>}
       </DialogContent>
     </Dialog>

@@ -66,6 +66,8 @@ interface DreamEntry {
   title: string;
   content: string;
   tags: string;
+  notes?: string;
+  category?: string;
   moonPhase: string;
   entryDate: string;
   createdAt: string;
@@ -415,27 +417,28 @@ function MigrationDialog({ open, onClose, plaintextEntries, onComplete }: Migrat
     setRunning(true);
     setError('');
     try {
-      for (let i = 0; i < plaintextEntries.length; i++) {
+      for (let i = progress; i < plaintextEntries.length; i++) {
         const entry = plaintextEntries[i]!;
         const { metadata, title: sentinelTitle, content: sentinelContent, tags: sentinelTags } =
           await encryptDreamEntry(
             entry.title,
-            entry.content,
+            [entry.content, entry.notes && 'Notes: ' + entry.notes, entry.category && 'Category: ' + entry.category].filter(Boolean).join('\n\n'),
             entry.tags ?? '',
-            '',
-            '',
+            typeof entry.metadata?.dreamType === 'string' ? entry.metadata.dreamType : '',
+            typeof entry.metadata?.mood === 'string' ? entry.metadata.mood : '',
             vaultKey,
           );
-        await fetch(`/api/grimoire/${entry.id}`, {
+        const response = await fetch(`/api/grimoire/${entry.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             title: sentinelTitle,
             content: sentinelContent,
-            tags: sentinelTags,
+            tags: sentinelTags, notes: '', category: '',
             metadata,
           }),
         });
+        if (!response.ok) throw Error('Dream migration failed');
         setProgress(i + 1);
       }
       setDone(true);
@@ -988,7 +991,7 @@ function DreamJournalInner() {
   // Decrypt entries when vault is unlocked
   useEffect(() => {
     if (!vaultKey || rawDreams.length === 0) {
-      if (status !== 'unlocked') setDreams([]);
+      setDreams([]);
       return;
     }
 
@@ -998,6 +1001,7 @@ function DreamJournalInner() {
       setShowMigration(true);
     }
 
+    let active = true;
     void (async () => {
       const decrypted = await Promise.all(
         rawDreams.map(async (entry): Promise<DecryptedDream> => {
@@ -1025,8 +1029,9 @@ function DreamJournalInner() {
           };
         })
       );
-      setDreams(decrypted);
+      if (active) setDreams(decrypted);
     })();
+    return () => { active = false; };
   }, [vaultKey, rawDreams, status]);
 
   // Client-side search filter
@@ -1326,7 +1331,7 @@ function DreamJournalInner() {
       <VaultSetupDialog open={showSetup} onClose={() => setShowSetup(false)} />
       <VaultUnlockDialog open={showUnlock} onClose={() => setShowUnlock(false)} />
       <PrivacyDrawer open={showPrivacy} onClose={() => setShowPrivacy(false)} />
-      <MigrationDialog
+      <MigrationDialog key={plaintextEntries.map(e => e.id).join(',')}
         open={showMigration}
         onClose={() => setShowMigration(false)}
         plaintextEntries={plaintextEntries}

@@ -138,7 +138,7 @@ export function DreamVaultProvider({ children }: { children: ReactNode }) {
   async function changePassphrase(oldPassphrase: string, newPassphrase: string) {
     if (!wrappedVault) throw new Error('No vault configured');
     // Verify old passphrase first
-    const key = await unwrapVaultKey(wrappedVault, oldPassphrase);
+    const key = await unwrapVaultKey(wrappedVault, oldPassphrase, true);
     // Re-wrap with new passphrase
     const newWrapped = await wrapVaultKey(key, newPassphrase);
 
@@ -155,7 +155,7 @@ export function DreamVaultProvider({ children }: { children: ReactNode }) {
     if (!updated.ok) throw Error('Could not update your passphrase.');
 
     setWrappedVault(newWrapped);
-    setVaultKey(key);
+    setVaultKey(await unwrapVaultKey(newWrapped, newPassphrase));
     setStatus('unlocked');
   }
 

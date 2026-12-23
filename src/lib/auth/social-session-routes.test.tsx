@@ -24,6 +24,7 @@ function openPage(path: string) {
         <Route path="/command-center" element={<HomePage />} />
         <Route path="/" element={<HomePage />} />
         <Route path="/community" element={<CommunityPage />} />
+        <Route path="/community/post/:id" element={null} />
         <Route path="/login" element={<p>Sign in</p>} />
       </Routes>
     </MemoryRouter></HelmetProvider></QueryClientProvider>,
@@ -55,7 +56,7 @@ it.each([
   lookup.mockReturnValue({ data: member ? { user: { id: 'reader', username: 'reader' } } : null, isPending: false });
   vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} unobserve() {} });
   const fetch = vi.fn(async (path: string) => Response.json(path.startsWith('/api/community/posts?') ? {
-    posts: [{ id: 4, type: 'spark', title: 'A new moon reading', audience: 'public',
+    posts: [{ id: 4, type: 'spark', title: 'A new moon reading', audience: 'public', replyCount: 0,
       authorName: 'Juniper', authorUsername: 'juniper', createdAt: '2026-11-25T13:00:00Z' }], pages: 1,
   } : { pendingRequests: 0 }));
   vi.stubGlobal('fetch', fetch);
@@ -78,10 +79,9 @@ it.each([
     expect(screen.getByRole('link', { name: 'Search public posts' })).toHaveAttribute('href', '/community/search');
     expect(screen.getByRole('link', { name: 'A new moon reading' })).toHaveAttribute('href', '/community/post/4');
     expect(screen.getByRole('link', { name: /Juniper/i })).toHaveAttribute('href', '/u/juniper');
-    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
-    expect(await screen.findByRole('link', { name: 'Sign in to reply' })).toHaveAttribute('href', '/login?redirect=%2Fcommunity%2Fpost%2F4');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('button', { name: 'More actions for Juniper’s Post' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Comments, 0 total' }));
+    expect(await screen.findByText('/community/post/4', { selector: 'output' })).toBeVisible();
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/account/'))).toBe(false);
   }
 });

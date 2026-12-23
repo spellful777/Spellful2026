@@ -24,9 +24,17 @@ export interface SharePayload {
 
 export type ShareResult =
   | { method: 'native' }
+  | { method: 'cancelled' }
   | { method: 'web-share-api' }
   | { method: 'clipboard'; copied: string }
-  | { method: 'fallback-open'; platform: 'twitter' | 'facebook' };
+  | { method: 'manual' };
+
+export function isShareCancellation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (
+    ('name' in error && error.name === 'AbortError') ||
+    ('message' in error && typeof error.message === 'string' && /cancel|abort/i.test(error.message))
+  );
+}
 
 /**
  * Returns true when running inside a Capacitor native container.
@@ -48,10 +56,11 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
   if (hasNativeShare()) {
     try {
       const { Share } = await import('@capacitor/share');
-      await Share.share({ title, text, url, dialogTitle: title });
+      await Share.share({ title, text, url, files: payload.files, dialogTitle: title });
       return { method: 'native' };
-    } catch {
-      // User cancelled or share failed — fall through to web methods
+    } catch (error) {
+      if (isShareCancellation(error)) return { method: 'cancelled' };
+      if (payload.files?.length) throw error;
     }
   }
 
@@ -60,8 +69,8 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
     try {
       await navigator.share({ title, text, url });
       return { method: 'web-share-api' };
-    } catch {
-      // User cancelled — fall through
+    } catch (error) {
+      if (isShareCancellation(error)) return { method: 'cancelled' };
     }
   }
 
@@ -76,11 +85,8 @@ export async function shareContent(payload: SharePayload): Promise<ShareResult> 
     }
   }
 
-  // ── Last resort: open Twitter intent ─────────────────────────────────────
-  const twitterUrl =
-    `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}&via=spellful`;
-  window.open(twitterUrl, '_blank', 'noopener,noreferrer');
-  return { method: 'fallback-open', platform: 'twitter' };
+  if (typeof window !== 'undefined') window.prompt('Copy this link to share it', url);
+  return { method: 'manual' };
 }
 
 /** Translate a bundled app route into a link recipients can open. */
