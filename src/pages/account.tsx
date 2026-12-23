@@ -9,8 +9,7 @@ import { uploadedMediaUrl } from '@/lib/native-api';
 import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
 import { useLocation, useNavigate, Link, Navigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import accountWordmark from '@/assets/my-spellful-account.png';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useSession, signOut, authClient } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -19,10 +18,10 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TwoFactorDisable, TwoFactorSetup } from '@/components/TwoFactorSettings';
 import {
-  User, Star, LogOut, Sparkles, Eye, EyeOff,
+  User, LogOut, Sparkles, Eye, EyeOff,
   ShieldCheck, ShieldOff, Shield, Key, Check,
   Globe, Lock, Users, Monitor, Trash2, Activity, Bell, MessageSquare as MessageSquareIcon,
-  Download, AlertTriangle, Sliders, Type, Contrast, Wand2, CheckCircle2, Award, Crown, ChevronRight,
+  Download, AlertTriangle, Sliders, Type, Contrast, Wand2, CheckCircle2, Award, Crown, ChevronRight, ChevronDown,
 } from 'lucide-react';
 import { account } from 'virtual:content';
 
@@ -44,21 +43,6 @@ function AppleIcon() {
     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
       <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
     </svg>
-  );
-}
-
-// ── Twinkling star (header accent) ───────────────────────────────────────────
-function TwinkleStar({ x, y, delay }: { x: string; y: string; delay: number }) {
-  const reduced = useReducedMotion();
-  if (reduced) return null;
-  return (
-    <motion.span
-      aria-hidden="true"
-      className="absolute pointer-events-none select-none text-primary"
-      style={{ left: x, top: y, fontSize: '10px', opacity: 0 }}
-      animate={{ opacity: [0, 0.8, 0], scale: [0.6, 1.2, 0.6] }}
-      transition={{ duration: 2.4, delay, repeat: Infinity, repeatDelay: 3 + delay }}
-    >✦</motion.span>
   );
 }
 
@@ -595,7 +579,7 @@ export default function AccountPage() {
   if (!session) return <Navigate to="/login" replace />;
 
   const user = session.user;
-  const initials = user.name?.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2) ?? '?';
+  const headerAvatar = avatarUrl || profileAvatar(user.image);
 
   return (
     <>
@@ -619,174 +603,82 @@ export default function AccountPage() {
         />
       )}
 
-      <main className="min-h-screen px-4 py-10 sm:py-14" style={{ background: 'hsl(var(--background))' }}>
+      <main className="min-h-screen px-4 py-5 sm:py-8" style={{ background: 'hsl(var(--background))' }}>
         <div className="max-w-xl mx-auto">
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
 
-            {/* ── Page Header ── */}
-            <div className="relative mb-8 rounded-2xl px-5 py-5 overflow-hidden"
-              style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              {/* Subtle twinkling stars — header only */}
-              <TwinkleStar x="8%" y="18%" delay={0} />
-              <TwinkleStar x="88%" y="12%" delay={1.1} />
-              <TwinkleStar x="94%" y="72%" delay={2.3} />
-              <TwinkleStar x="4%" y="80%" delay={0.7} />
-
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-                  {/* Avatar */}
-                  <div className="relative flex-shrink-0">
-                    <div className="w-14 h-14 rounded-full overflow-hidden flex items-center justify-center"
-                      style={{
-                        background: 'hsl(var(--muted))',
-                        boxShadow: '0 0 0 2px hsl(var(--primary) / 0.5), 0 0 0 4px hsl(var(--background))',
-                      }}>
-                      {avatarUrl ? (
-                        <img src={uploadedMediaUrl(avatarUrl)} alt={user.name ?? 'Avatar'} className="w-full h-full object-cover" />
-                      ) : (
-                        <span className="text-lg font-serif" style={{ color: 'hsl(var(--primary))' }}>{initials}</span>
-                      )}
-                      {avatarLoading && (
-                        <div className="absolute inset-0 flex items-center justify-center rounded-full"
-                          style={{ background: 'hsl(var(--background) / 0.7)' }}>
-                          <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                            className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full" />
-                        </div>
-                      )}
-                    </div>
+            {/* ── Account header ── */}
+            <header className="mb-3 flex items-center gap-3 rounded-xl border border-border bg-card p-4">
+              <div className="relative size-14 shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-primary/30">
+                <img
+                  src={uploadedMediaUrl(headerAvatar)}
+                  alt=""
+                  className="size-full object-cover"
+                />
+                {avatarLoading && (
+                  <div role="status" aria-label="Updating profile photo"
+                    className="absolute inset-0 flex items-center justify-center rounded-full bg-background/70">
+                    <motion.div animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
+                      className="size-4 rounded-full border-2 border-primary border-t-transparent" />
                   </div>
-
-                  <div className="min-w-0 flex-1">
-                    <h1>
-                      <img
-                        src={accountWordmark}
-                        alt="My Spellful Account"
-                        width={960}
-                        height={170}
-                        className="block h-auto w-full max-w-[17rem]"
-                      />
-                    </h1>
-                    <p className="text-xs mt-0.5 truncate" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                      {user.name && <span className="font-medium" style={{ color: 'hsl(var(--accent))' }}>{user.name}</span>}
-                      {user.name && ' · '}
-                      Your magic. Your space.
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleSignOut}
-                  className="flex-shrink-0 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">{account.header.signOutButton}</span>
-                </Button>
+                )}
               </div>
-            </div>
-
-            <nav aria-label="Profile and practice" className="mb-6 grid grid-cols-2 gap-2 text-sm">
-              {[
-                ['View my profile', '/u/' + encodeURIComponent(username || '~' + user.id)],
-                ['My Altar', '/command-center'],
-                ['Daily horoscope', '/horoscope'],
-                ['My Grimoire', '/grimoire'],
-                ['Weekly ritual', '/circles?view=practice'],
-                ['Sensory experience', '/account/sensory'],
-                ['Restricted members', '/account#restricted-members'],
-                ['Delete account', '/account/security?manage=deletion'],
-              ].map(([label, path]) =>
-                <Link key={path} to={path} className="flex min-h-12 items-center justify-center rounded-xl border border-primary/25 bg-card px-2 text-center text-primary hover:border-primary">{label}</Link>)}
-            </nav>
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate font-serif text-xl leading-tight text-foreground">{user.name || 'Your account'}</h1>
+                <p className="mt-1 text-sm text-muted-foreground">Account &amp; Settings</p>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                type="button"
+                aria-label={account.header.signOutButton}
+                title={account.header.signOutButton}
+                onClick={handleSignOut}
+                className="size-11 shrink-0 text-muted-foreground hover:text-foreground"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+              </Button>
+            </header>
 
             {/* ── Tabs ── */}
             <Tabs key={hash} defaultValue={privacyTarget ? 'privacy' : 'profile'}>
-              <div className="mb-6 rounded-xl border border-border bg-muted p-1">
-                <TabsList aria-label="Account settings" className="flex h-auto w-full justify-start gap-0.5 overflow-x-auto rounded-lg p-0.5">
-                  {([
-                    { value: 'profile', icon: User, label: account.tabs.profile },
-                    { value: 'security', icon: ShieldCheck, label: account.tabs.security },
-                    { value: 'astro', icon: Star, label: account.tabs.astrology },
-                    { value: 'privacy', icon: ShieldOff, label: 'Privacy' },
-                    { value: 'accessibility', icon: Sliders, label: 'Accessibility' },
-                  ] as const).map(({ value, icon: Icon, label }) => (
-                    <TabsTrigger
-                      key={value}
-                      value={value}
-                      className="min-h-11 flex-auto shrink-0 gap-1.5 px-0.5 py-2 text-[0.8125rem] font-medium rounded-lg transition-colors sm:px-2 sm:text-sm
-                        data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm
-                        data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
-                    >
-                      <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />
-                      <span>{label}</span>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                {/* Profile Studio is a destination outside the settings tabs. */}
-                <Link
-                  to="/account/profile"
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs sm:text-sm font-medium rounded-lg transition-all min-h-11 mt-1"
-                  style={{
-                    background: 'linear-gradient(135deg, hsl(var(--primary) / 0.18) 0%, hsl(var(--accent) / 0.18) 100%)',
-                    border: '1px solid hsl(var(--primary) / 0.45)',
-                    color: 'hsl(var(--primary))',
-                    boxShadow: '0 0 12px hsl(var(--primary) / 0.15)',
-                  }}
-                >
-                  <Sparkles className="w-4 h-4 flex-shrink-0" />
-                  <span>Customize Profile</span>
-                </Link>
-              </div>
+              <TabsList aria-label="Account settings"
+                className="mb-4 flex h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
+                {([
+                  { value: 'profile', label: account.tabs.profile },
+                  { value: 'security', label: account.tabs.security },
+                  { value: 'astro', label: account.tabs.astrology },
+                  { value: 'privacy', label: 'Privacy' },
+                  { value: 'accessibility', label: 'Accessibility' },
+                ] as const).map(({ value, label }) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    className="min-h-11 flex-1 shrink-0 rounded-none border-b-2 border-transparent px-2 py-2 text-xs font-medium sm:text-sm
+                      focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent
+                      data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-foreground"
+                  >
+                    {label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
 
               {/* ── Profile Tab ── */}
               <TabsContent value="profile" className="space-y-4">
-
-                <Link to="/account?tour=welcome" preventScrollReset
-                  className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground hover:border-primary focus-visible:outline-primary">
-                  <img src={OWL_AVATAR} alt="" width={32} height={32} className="size-8 rounded-full" />
-                  Take the Spellful tour
-                  <ChevronRight aria-hidden="true" className="ml-auto size-4 text-primary" />
-                </Link>
-
-                {/* ── Profile Studio CTA ── */}
-                <Link
-                  to="/account/profile"
-                  className="block rounded-2xl p-5 transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  style={{
-                    background: 'linear-gradient(135deg, hsl(var(--primary) / 0.15) 0%, hsl(var(--accent) / 0.2) 50%, hsl(var(--primary) / 0.1) 100%)',
-                    border: '1px solid hsl(var(--primary) / 0.5)',
-                    boxShadow: '0 0 24px hsl(var(--primary) / 0.12), inset 0 1px 0 hsl(var(--primary) / 0.15)',
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                        style={{ background: 'hsl(var(--primary) / 0.2)', border: '1px solid hsl(var(--primary) / 0.4)' }}
-                      >
-                        <Sparkles className="w-5 h-5" style={{ color: 'hsl(var(--primary))' }} />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold font-serif" style={{ color: 'hsl(var(--primary))' }}>
-                          Customize Your Profile
-                        </p>
-                        <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))' }}>
-                          Themes, layouts, sections, soundscapes, guestbook &amp; more
-                        </p>
-                      </div>
-                    </div>
-                    <div
-                      className="text-xs px-3 py-1.5 rounded-full font-medium flex-shrink-0"
-                      style={{
-                        background: 'hsl(var(--primary))',
-                        color: 'hsl(var(--primary-foreground))',
-                      }}
-                    >
-                      Open Studio →
-                    </div>
-                  </div>
-                </Link>
+                <nav aria-label="Profile actions" className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                  <Link to={'/u/' + encodeURIComponent(username || '~' + user.id)}
+                    className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+                    <User aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                    View my profile
+                    <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                  <Link to="/account/profile"
+                    className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+                    <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                    Customize Profile
+                    <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </nav>
 
                 {/* Avatar section */}
                 <SettingsCard>
@@ -1052,12 +944,6 @@ export default function AccountPage() {
                             ? <span className="flex items-center gap-2"><Check className="w-4 h-4" />{account.profileTab.savedButton}</span>
                             : account.profileTab.saveButton}
                       </Button>
-                      {username && (
-                        <Link to={`/u/${username}`}
-                          className="text-xs hover:underline" style={{ color: 'hsl(var(--primary))' }}>
-                          {account.profileTab.viewProfileLink}
-                        </Link>
-                      )}
                     </div>
                   </div>
                 </SettingsCard>
@@ -1515,6 +1401,18 @@ export default function AccountPage() {
                     ))}
                   </div>
                 </SettingsCard>
+
+                <section aria-label="Account deletion" className="border-t border-border pt-3">
+                  <Link to="/account/security?manage=deletion"
+                    className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-destructive/80 hover:bg-destructive/5 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive">
+                    <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      Delete account
+                      <span className="block text-xs font-normal text-muted-foreground">Request deletion or cancel a scheduled deletion</span>
+                    </span>
+                    <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
+                  </Link>
+                </section>
               </TabsContent>
 
               {/* ── Astrology Tab ── */}
@@ -1727,13 +1625,6 @@ export default function AccountPage() {
                   </Button>
                 </SettingsCard>
 
-                <SettingsCard>
-                  <CardHeading icon={AlertTriangle}>Delete account</CardHeading>
-                  <Link to="/account/security?manage=deletion" className="inline-flex min-h-11 items-center text-sm text-primary underline">
-                    Request deletion or cancel a scheduled deletion
-                  </Link>
-                </SettingsCard>
-
                 <div id="restricted-members" className="scroll-mt-24" />
                 {/* Restricted Members */}
                 <SettingsCard>
@@ -1900,6 +1791,35 @@ export default function AccountPage() {
               </TabsContent>
 
             </Tabs>
+
+            <details className="group mt-6 overflow-hidden rounded-xl border border-border bg-card">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+                Quick links
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+              </summary>
+              <nav aria-label="Quick links" className="divide-y divide-border border-t border-border">
+                {[
+                  ['My Altar', '/command-center'],
+                  ['Daily horoscope', '/horoscope'],
+                  ['My Grimoire', '/grimoire'],
+                  ['Weekly ritual', '/circles?view=practice'],
+                  ['Sensory experience', '/account/sensory'],
+                ].map(([label, path]) => (
+                  <Link key={path} to={path}
+                    className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+                    {label}
+                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                ))}
+              </nav>
+            </details>
+
+            <Link to="/account?tour=welcome" preventScrollReset
+              className="mt-4 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <img src={OWL_AVATAR} alt="" width={24} height={24} className="size-6 rounded-full" />
+              Take the Spellful tour
+              <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0" />
+            </Link>
           </motion.div>
         </div>
       </main>
