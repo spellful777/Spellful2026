@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import {
-  User, Star, LogOut, Sparkles, Eye, EyeOff,
+  User, LogOut, Sparkles, Eye, EyeOff,
   ShieldCheck, ShieldOff, Shield, Smartphone, Key, Check, X, QrCode,
   Globe, Lock, Users, Monitor, Trash2, Activity, Bell, MessageSquare as MessageSquareIcon,
   Download, AlertTriangle, Sliders, Type, Contrast, Wand2, CheckCircle2, Award, Crown, ChevronRight, ChevronDown,
