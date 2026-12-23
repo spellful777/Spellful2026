@@ -15,7 +15,7 @@ type Props = {
 
 export default function CommunityShell({ viewer, username, image, mainRef, children, thread = false, className = '', ...attributes }: Props) {
   return <main {...attributes} ref={mainRef} className={'home-feed community-social mx-auto min-h-screen w-full max-w-2xl space-y-2 px-3 pt-2 ' + className}>
-    <HomeSocialMenu community hideCommunityHeading={thread} visitor={!viewer} username={username} memberId={viewer} image={image} />
+    <HomeSocialMenu community compactHeader={thread} hideCommunityHeading={thread} visitor={!viewer} username={username} memberId={viewer} image={image} />
     {children}
   </main>;
 }

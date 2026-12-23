@@ -157,7 +157,6 @@ function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?:
                 <p className="text-base mt-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                   {lesson.subtitle}
                 </p>
-                <div className="mt-3"><ResourceFeedShare path={'/learn/' + topic.slug + '/' + lesson.slug} title={lesson.title} /></div>
               </div>
 
               <button
@@ -377,6 +376,7 @@ function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?:
               </div>
             )}
 
+            <div className="mt-3 border-t border-border pt-3"><ResourceFeedShare path={'/learn/' + topic.slug + '/' + lesson.slug} title={lesson.title} label="Share lesson to feed" /></div>
             <CovenConversation source={'lesson:' + topic.slug + ':' + lesson.slug} label="Lesson discussion" />
             {/* Prev / Next navigation */}
             <div className="flex items-center justify-between gap-4 pt-4" style={{ borderTop: '1px solid hsl(var(--border))' }}>

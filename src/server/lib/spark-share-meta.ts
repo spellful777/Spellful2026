@@ -80,16 +80,17 @@ export function previewForPost(post: PreviewSource) {
     planet: 'Astrology reading', resource: 'Spellful resource',
   };
   const handle = post.authorUsername ? '@' + post.authorUsername : '';
-  const author = excerpt([post.authorName, handle].filter(Boolean).join(' '), 80);
+  const name = excerpt(post.authorName ?? '', 60);
+  const author = name && handle ? name + ' (' + handle + ')' : name || handle;
   const headline = post.type !== 'spark' && post.title ? excerpt(post.title, 90) : '';
   const subject = headline || tarot?.name || (reading && names[reading.type]);
-  const title = [subject, author].filter(Boolean).join(' · ') || 'A post';
+  const title = author || subject || 'A post';
   const caption = post.type === 'spark' ? excerpt(post.title) : bodyText(post.body);
   const photo = post.sparkMedia?.find(item => item.kind === 'photo' && isSparkMediaId(item.id));
   const video = post.sparkMedia?.find(item => item.kind === 'video' && isSparkMediaId(item.id));
   return {
     title: title + ' on Spellful',
-    description: caption || (reading?.type === 'horoscope' ? excerpt(reading.headline) : '')
+    description: excerpt([headline, caption].filter(Boolean).join(' — ')) || (reading?.type === 'horoscope' ? excerpt(reading.headline) : '')
       || excerpt(post.title) || subject || 'Open this conversation on Spellful.',
     image: photo ? '/api/community/spark-media/' + photo.id
       : video ? '/api/community/spark-media/' + video.id + '/poster'

@@ -408,7 +408,6 @@ function HerbDetailModal({ herb, onClose, onSpellTypeClick }: {
                 <SourceBadge label={herb.sourceLabel || 'TRADITIONAL CORRESPONDENCE'} />
               </div>
               <h2 className="text-4xl mt-2 mb-1" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{herb.name}</h2>
-              <div className="my-3"><ResourceFeedShare path={'/herbs?' + new URLSearchParams({tab:'herbs',q:herb.name})} title={herb.name + ' · Herb library'} /></div>
               {herb.aliases && <p className="text-sm italic" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{herb.aliases}</p>}
             </div>
 
@@ -556,6 +555,8 @@ function HerbDetailModal({ herb, onClose, onSpellTypeClick }: {
                 <p className="text-sm leading-relaxed italic" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>{herb.notes}</p>
               </div>
             )}
+
+            <div className="mt-4 border-t border-border pt-3"><ResourceFeedShare path={'/herbs?' + new URLSearchParams({tab:'herbs',q:herb.name})} title={herb.name + ' · Herb library'} label="Share herb to feed" /></div>
 
             {/* Report error */}
             <button onClick={() => setShowReport(true)}
