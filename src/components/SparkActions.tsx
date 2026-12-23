@@ -50,7 +50,6 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   </Dialog>;
   const destination = '/community/post/' + post.id;
   const [working, setWorking] = useState(false);
-  const [sharingImage, setSharingImage] = useState(false);
   const [error, setError] = useState('');
   const original = post.reshareOf ?? (post.replyReshare ? post.originalSparkId : null) ?? post.id;
   const sourceReply = post.replyReshare ? post.originalReplyId ?? undefined : undefined;
@@ -125,6 +124,7 @@ export function SparkPostMenu({ post, canInteract, cardAuthor, threadMenu, delet
   const destination = '/community/post/' + post.id;
   const [shareOpen, setShareOpen] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
+  const [sharingImage, setSharingImage] = useState(false);
   const shareUrl = shareOpen ? publicShareUrl(new URL('/community/post/' + post.id, window.location.href).href) : '';
   const [report, setReport] = useState(false);
   const peopleTopic = post.audience === 'public' && post.sparkReading && interests.find(topic => topic.toLowerCase() === post.sparkTopic?.replaceAll('-', ' ').toLowerCase());
