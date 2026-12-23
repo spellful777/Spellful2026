@@ -60,8 +60,8 @@ function Photo({ media, label }: {media: SparkMedia; label: string}) {
     </a>;
 }
 
-export function PermalinkPhoto({ src, description, index = 0, count = 1, reply = false }: {
-  src: string; description?: string; index?: number; count?: number; reply?: boolean;
+export function PermalinkPhoto({ src, description, index = 0, count = 1, reply = false, lazy = false }: {
+  src: string; description?: string; index?: number; count?: number; reply?: boolean; lazy?: boolean;
 }) {
   const label = `${reply ? 'Reply' : 'Post'} photo ${index + 1}`;
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export function PermalinkPhoto({ src, description, index = 0, count = 1, reply =
   return <Dialog>
     <DialogTrigger aria-label={'Open ' + label + (description ? '. ' + description : '')}
       className={`block w-full min-w-0 overflow-hidden bg-black/20 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-primary ${frame}`}>
-      <img src={src} alt={description || ''} loading={reply ? 'lazy' : 'eager'} referrerPolicy="no-referrer"
+      <img src={src} alt={description || ''} loading={reply || lazy ? 'lazy' : 'eager'} referrerPolicy="no-referrer"
         decoding="async" onError={() => setFailedSrc(src)}
         className={`w-full ${tile ? 'h-full object-cover' : reply ? 'max-h-72 object-contain' : 'max-h-[68dvh] object-contain'}`} />
     </DialogTrigger>
@@ -85,14 +85,14 @@ export function PermalinkPhoto({ src, description, index = 0, count = 1, reply =
   </Dialog>;
 }
 
-export function SparkMediaGallery({ media, reply = false, permalink = false }: {
-  media?: SparkMedia[] | null; reply?: boolean; permalink?: boolean;
+export function SparkMediaGallery({ media, reply = false, permalink = false, lazy = false }: {
+  media?: SparkMedia[] | null; reply?: boolean; permalink?: boolean; lazy?: boolean;
 }) {
   if (!media?.length) return null;
   if (media[0].kind === 'video') return <SparkVideo key={media[0].id} {...media[0]} permalink={permalink} />;
   if (permalink) {
     const photos = media.map(({ id, description }, index) =>
-      <PermalinkPhoto key={id} src={mediaSource(id)} description={description} index={index} count={media.length} reply={reply} />);
+      <PermalinkPhoto key={id} src={mediaSource(id)} description={description} index={index} count={media.length} reply={reply} lazy={lazy} />);
     if (media.length === 1) return photos[0];
     const shape = media.length === 2 ? 'aspect-[2/1] grid-rows-1' : 'aspect-[4/3] grid-rows-2';
     return <div className={`mt-2 grid grid-cols-2 gap-0.5 overflow-hidden rounded-2xl border border-border/70 ${shape}`}>{photos}</div>;

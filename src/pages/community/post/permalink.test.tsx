@@ -8,6 +8,7 @@ import { getMoonPhase } from '@/lib/moon-phase-engine';
 
 const auth = vi.hoisted(() => ({ session: null as { user: { id: string } } | null, isPending: false }));
 vi.mock('@/lib/auth/auth-client', () => ({ useSession: () => auth }));
+vi.mock('@/components/HomeSocialMenu', () => ({ default: () => <header>Spellful Social</header> }));
 vi.mock('@/components/BlockUserSheet', () => ({ BlockUserSheet: () => null }));
 vi.mock('@/components/ReportModal', () => ({ ReportModal: () => null }));
 vi.mock('@/components/AppealModal', () => ({ default: () => null }));
@@ -59,6 +60,8 @@ it('shows the public snapshot to guests while loading and discards it on denied 
   vi.stubGlobal('fetch', vi.fn((url: string) => url.includes('/replies') ? Promise.resolve(Response.json([reply])) : pending));
   openThread({ canonical, preview, post, replies: [reply] });
   expect(await screen.findByText(post.title)).toBeVisible();
+  expect(screen.getByText('Spellful Social')).toBeVisible();
+  expect(document.querySelector('[data-post-variant=detail]')).toHaveClass('unified-post-row');
   expect(screen.getByText(reply.body)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?redirect=%2Fcommunity%2Fpost%2F17');
   expect(screen.queryByRole('textbox')).toBeNull();

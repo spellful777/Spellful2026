@@ -23,30 +23,31 @@ export function shortSparkAge(date: Date, relative = false) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 }
 
-export function SparkThreadAuthor({ author, edited, permalinkReply }: { author: Author; edited?: boolean; permalinkReply?: boolean }) {
+export function SparkThreadAuthor({ author, edited, permalinkReply, postRow }: { author: Author; edited?: boolean; permalinkReply?: boolean; postRow?: boolean }) {
   const name = author.authorName || author.authorUsername || 'Member';
   const slug = author.authorUsername || (author.userId && '~' + author.userId);
   const date = new Date(author.createdAt);
-  const profileClass = permalinkReply ? 'flex min-w-0 items-center gap-1.5 text-left hover:underline' : 'spark-thread-identity';
+  const unified = permalinkReply || postRow;
+  const profileClass = unified ? 'flex min-w-0 items-center gap-1.5 text-left hover:underline' : 'spark-thread-identity';
   const identity = <>
-    <div aria-hidden="true" className={permalinkReply ? 'absolute left-4 top-3 size-9' : 'spark-thread-avatar'}>
+    <div aria-hidden="true" className={unified ? (postRow ? 'unified-post-avatar' : 'absolute left-4 top-3 size-9') : 'spark-thread-avatar'}>
       <AvatarWithFrame userId={author.userId} src={author.authorImage} avatarPreset={author.authorPreset ?? undefined}
-        frameKey={author.authorFrame ?? ''} fitContainer size={28} alt="" />
+        frameKey={author.authorFrame ?? ''} fitContainer size={postRow ? 40 : 36} alt="" />
     </div>
-    <span className={permalinkReply ? 'flex min-w-0 items-center text-sm text-foreground [&>strong]:truncate' : 'spark-author-name'}>
+    <span className={unified ? 'spark-author-name text-sm text-foreground [&>strong]:truncate' : 'spark-author-name'}>
       <strong>{name}</strong>
       <OfficialAccountBadge official={author.authorOfficial} />
     </span>
-    {author.authorUsername && <span className={permalinkReply ? 'truncate' : 'spark-thread-handle'}>@{author.authorUsername}</span>}
+    {author.authorUsername && <span className={unified ? 'min-w-0 truncate font-normal text-muted-foreground' : 'spark-thread-handle'}>@{author.authorUsername}</span>}
   </>;
-  return <div className={permalinkReply ? 'flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-muted-foreground' : 'spark-thread-byline'}>
+  return <div className={unified ? 'unified-author-line flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-muted-foreground' : 'spark-thread-byline'}>
     {slug
       ? <FeedProfilePreview className={profileClass} slug={slug} name={name} official={author.authorOfficial}>{identity}</FeedProfilePreview>
       : <span className={profileClass}>{identity}</span>}
     {Number.isFinite(date.getTime()) && <>
       <span aria-hidden="true">·</span>
-      <time suppressHydrationWarning={permalinkReply} dateTime={author.createdAt} title={date.toLocaleString()}>
-        {shortSparkAge(date, permalinkReply)}
+      <time suppressHydrationWarning={unified} dateTime={author.createdAt} title={date.toLocaleString()}>
+        {shortSparkAge(date)}
       </time>
     </>}
     {edited && <span>· edited</span>}

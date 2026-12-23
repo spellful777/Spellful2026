@@ -11,7 +11,7 @@ vi.mock('./HomeSocialMenu', () => ({ default: () => null }));
 vi.mock('./CovenConversation', () => ({ CovenConversation: () => null }));
 vi.mock('./FeedDiscovery', () => ({ default: () => null }));
 vi.mock('./ForumDirectory', () => ({ ForumDirectory: () => null }));
-vi.mock('./SparkCard', () => ({
+vi.mock('./PostCard', () => ({
   default: ({ post }: { post: { id: number; title: string } }) =>
     <article data-feed-post-id={post.id}><h2>{post.title}</h2></article>,
 }));

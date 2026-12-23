@@ -23,7 +23,7 @@ export function usePostReactions(enabled: boolean) {
     cancel();
     suppress.current = false;
     if (!e.isPrimary || e.button !== 0 || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) ||
-        e.target.closest('button,a:not(.spark-text):not([data-post-photo]),input,select,textarea,video,[role="button"],[contenteditable],.feed-thread-reply')) return;
+        e.target.closest('button,a:not(.spark-text):not(.unified-post-text):not([data-post-photo]),input,select,textarea,video,[role="button"],[contenteditable],.feed-thread-reply')) return;
     hold.current = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: window.setTimeout(() => {
       hold.current = null;
       if (document.hidden || window.getSelection()?.toString()) return;

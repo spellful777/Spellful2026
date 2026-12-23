@@ -1,35 +1,29 @@
 import { feel } from '@/lib/sensory';
-import { PermalinkAuthor, PermalinkMetadata } from '@/components/PermalinkAuthor';
+import PostCard from '@/components/PostCard';
+import CommunityShell from '@/components/CommunityShell';
 import { ReplyCard } from '@/components/CommunityThreadReply';
 import { EditConversation } from '@/components/ConversationSettings';
 import { replyPolicyLabel } from '@/lib/conversation-settings';
 import { commentGifUrl, sparkReplyPath } from '@/lib/spark-comments';
 import { ReplyComposer, handleName, type ReplyTarget } from '@/components/CommunityReplyComposer';
 import { hasNativeShare, publicShareUrl, shareContent } from '@/lib/share-studio';
-import { uploadedMediaUrl } from '@/lib/native-api';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { SparkReadingAttachment } from '@/components/SparkReadingAttachment';
 import { DeletePostDialog } from '@/components/DeletePostDialog';
-import { SparkActions, SparkPostMenu } from '@/components/SparkActions';
-import { ReplyGif } from '@/components/ReplyGif';
-import { OriginalSparkCard, PermalinkPhoto, SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { SPARK_LIMIT, countSparkCharacters } from '@/lib/sparks';
 import { useState, useRef, useEffect } from 'react';
 import { Link, Navigate, useParams, useNavigate, useLocation, useLoaderData } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  ArrowLeft, Bookmark, HelpCircle, Pin, Lock, CheckCircle2, Share, Sparkles, MapPin,
+  ArrowLeft, Bookmark, CheckCircle2, Share, Sparkles,
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
-import { CommunityPostBody } from '@/components/CommunityPostBody';
 import { ReplyPageButton, ReplyPageFooter } from '@/components/ReplyPageButton';
 import AppealModal from '@/components/AppealModal';
 import { groupReplies, usePostDetail, useReplies, type CommunityPostDetail, type CommunityReply } from '@/hooks/useCommunityPost';
 import { community_post } from 'virtual:content';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 
 interface ThreadLoaderData {
@@ -138,6 +132,7 @@ export default function PostThreadPage() {
   const [sort, setSort] = useState<'chrono' | 'liked'>('chrono');
   const location = useLocation();
   const { hash, pathname } = location;
+  const fromFeed = typeof location.state?.fromFeed === 'string' && /^\/(?:community)?(?:\?[^#]*)?$/.test(location.state.fromFeed) ? location.state.fromFeed : null;
   const fromCircles = typeof location.state?.fromCircles === 'string' && /^\/circles(?:\?q=[^#&]*)?$/.test(location.state.fromCircles) ? location.state.fromCircles : null;
   const anchor = /^#reply-([1-9]\d*)$/.exec(hash);
   const thread = useReplies(postId, sort, session?.user.id, anchor && Number.isSafeInteger(+anchor[1]) ? +anchor[1] : undefined);
@@ -197,6 +192,11 @@ export default function PostThreadPage() {
     else navigate('/community/notifications', { replace: true });
   };
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  const reactionConsumed = useRef(false);
+  const requestedReaction = !reactionConsumed.current && !replyTo && session
+    && location.state?.reactionViewer === session.user.id
+    && ['🌙', '✨', '🕯️'].includes(location.state?.reaction)
+    ? location.state.reaction as string : undefined;
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const focusComposer = useRef(false);
   function focusReply(target: ReplyTarget | null) {
@@ -218,13 +218,23 @@ export default function PostThreadPage() {
   useEffect(() => {
     const draft = window.history.state?.replyDraft;
     setReplyTo(draft?.postId === postId && draft.viewer === session?.user.id ? draft.replyTo : null);
-    focusComposer.current = draft?.postId === postId && draft.viewer === session?.user.id;
+    focusComposer.current = (draft?.postId === postId && draft.viewer === session?.user.id)
+      || (!!session && location.state?.reactionViewer === session.user.id && ['🌙', '✨', '🕯️'].includes(location.state?.reaction));
     postedReply.current = null;
   }, [postId, session?.user.id]);
   useEffect(() => {
     if (focusComposer.current && fieldRef.current) {
       focusComposer.current = false;
       revealComposer();
+      if (requestedReaction) {
+        reactionConsumed.current = true;
+        // The composer has already restored its scoped draft. Do not append
+        // the same symbol again after returning from a nested reply or reload.
+        const state = window.history.state;
+        if (state?.usr?.reactionViewer === session?.user.id) {
+          window.history.replaceState({ ...state, usr: { ...state.usr, reaction: undefined, reactionViewer: undefined } }, '');
+        }
+      }
     }
   }, [replyTo, post?.id, session?.user.id]);
   const [shareToast, setShareToast] = useState('');
@@ -406,7 +416,6 @@ export default function PostThreadPage() {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
-  const tags = post?.tags ? post.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
   const preview = error ? null : loader?.preview;
   const pageTitle = preview?.title ?? 'Spellful';
   const description = preview?.description ?? 'Open in Spellful.';
@@ -427,6 +436,7 @@ export default function PostThreadPage() {
     {session && (
       <ReplyComposer
         permalink
+        initialReaction={requestedReaction}
         key={post.id}
         fieldRef={fieldRef}
         sparkAuthor={spark ? sparkAuthor : undefined}
@@ -465,10 +475,10 @@ export default function PostThreadPage() {
         <meta name="robots" content="noindex" />
       </Helmet>
 
-      <main ref={threadRef} className="spark-comments mx-auto min-h-dvh w-full max-w-[600px] border-border sm:border-x">
-        <div className="spark-comments-header sticky top-0 z-30 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+      <CommunityShell thread viewer={session?.user.id} username={(session?.user as {username?: string})?.username} image={session?.user.image} mainRef={threadRef} className="spark-comments">
+        <div className="spark-comments-header sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md md:top-20">
           <div className="flex h-14 items-center justify-between px-4">
-            <Link to="/community" aria-label="Back to Community" className="-ml-2 flex min-h-11 items-center gap-3 px-2 hover:text-primary">
+            <Link to={fromFeed ?? "/community"} onClick={event => { if (fromFeed && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); navigate(-1); } }} aria-label="Back to Community" className="-ml-2 flex min-h-11 items-center gap-3 px-2 hover:text-primary">
               <ArrowLeft size={20} aria-hidden="true" /><h1 className="font-heading text-2xl font-bold">Post</h1>
             </Link>
             {fromActivity ? <button type="button" className="min-h-11 text-sm text-primary" onClick={returnToActivity}>Back to Activity</button>
@@ -477,7 +487,7 @@ export default function PostThreadPage() {
                 aria-label="Share link"><Share size={18} /></button>}
           </div>
         </div>
-        {shareToast && <p role="status" className="fixed inset-x-0 bottom-8 z-50 mx-auto w-fit rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground">{shareToast}</p>}
+        {shareToast && <p role="status" className="fixed inset-x-0 bottom-20 z-50 mx-auto w-fit rounded-full border border-border bg-card px-4 py-2 text-sm text-foreground">{shareToast}</p>}
 
         <div className="pb-12">
           {postLoading && !post ? (
@@ -495,10 +505,8 @@ export default function PostThreadPage() {
                 : <Button asChild variant="outline" size="sm" className="mt-4"><Link to="/community">{community_post.backToCommunityLabel}</Link></Button>}
             </div>
           ) : post ? (
-            <article id={`post-${post.id}`} tabIndex={-1} className="scroll-mt-16 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-              <div className="space-y-3 px-4 py-4 [overflow-wrap:anywhere]">
-                <PermalinkAuthor post={post}>
-                  <SparkPostMenu post={post} canInteract={!!session} threadMenu={<>
+            <PostCard key={post.id} variant="detail" post={post} canInteract={!!session}
+              menu={<>
                     {spark && <DropdownMenuItem asChild>
                       <Link to={session ? '/messages?sharePost=' + post.id : signInPath}>Send in a message</Link>
                     </DropdownMenuItem>}
@@ -519,63 +527,24 @@ export default function PostThreadPage() {
                       <DropdownMenuItem onSelect={() => setPostConfirmDelete(true)}>Delete Post</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setAppealOpen(true)}>Appeal moderation decision</DropdownMenuItem>
                     </> : !session && <DropdownMenuItem asChild><Link to={signInPath}>Sign in to report</Link></DropdownMenuItem>}
-                  </>} />
-                </PermalinkAuthor>
-                <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                  {post.type === 'question' && (
-                    <Badge variant="outline" className="gap-1 text-accent border-accent/40 text-xs">
-                      <HelpCircle className="w-3 h-3" /> Question
-                    </Badge>
-                  )}
-                  {post.acceptedReplyId && (
-                    <Badge variant="outline" className="gap-1 text-[hsl(var(--success))] border-[hsl(var(--success))]/40 text-xs">
-                      <CheckCircle2 className="w-3 h-3" /> Solved
-                    </Badge>
-                  )}
-                  {post.isPinned && <Badge variant="outline" className="gap-1 text-primary border-primary/40 text-xs"><Pin className="w-3 h-3" /> Pinned</Badge>}
-                  {post.isLocked && <Badge variant="outline" className="gap-1 text-muted-foreground text-xs"><Lock className="w-3 h-3" /> Locked</Badge>}
-                </div>
-
-                {spark ? (post.title && <CommunityPostBody text={post.title} permalink />) : <>
-                  <h2 className="whitespace-pre-wrap font-heading text-2xl font-bold leading-tight">{post.title}</h2>
-                  {post.body && <CommunityPostBody html={post.body} permalink />}
-                </>}
-                {spark && post.sparkReading && <div className="[&_figure]:rounded-2xl [&_figure]:border-border/70">
-                  <SparkReadingAttachment reading={post.sparkReading} postId={post.id} />
-                </div>}
-                {post.sparkMedia?.length ? <SparkMediaGallery media={post.sparkMedia} permalink />
-                  : post.imageUrl && (commentGifUrl(post.imageUrl)
-                    ? <ReplyGif url={post.imageUrl} className="post-gif" />
-                    : <PermalinkPhoto src={uploadedMediaUrl(post.imageUrl)} />)}
-                {spark && livePost && post.originalSparkId && <OriginalSparkCard spark={post.originalSpark} permalink />}
-                {post.poll && <PollBlock poll={post.poll} postId={post.id} onVoted={reloadPost} />}
-                {!spark && tags.length > 0 && <div className="flex flex-wrap gap-x-2 text-sm text-primary">
-                  {tags.map(tag => <Link key={tag} className="hover:underline" to={'/community/search?tag=' + encodeURIComponent(tag)}>#{tag}</Link>)}
-                </div>}
-                {post.postLocation && <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin size={13} className="shrink-0" aria-label="Post location" />{post.postLocation}
-                </p>}
-                <PermalinkMetadata post={post} />
-                {!spark && !!post.likedBy?.length && <p className="text-xs text-muted-foreground">
-                  Liked by {post.likedBy.join(', ')}{post.likeCount > post.likedBy.length ? ' and ' + (post.likeCount - post.likedBy.length) + ' others' : ''}
-                </p>}
+                  </>}
+              poll={post.poll && <PollBlock poll={post.poll} postId={post.id} onVoted={reloadPost} />}
+              extra={<>
                 {muteStatus && <p role="status" className="text-xs text-muted-foreground">{muteStatus}</p>}
                 {editingSettings && <EditConversation post={post} onDone={() => { setEditingSettings(false); reloadPost(); }} />}
                 {pinStatus && <p role="status">{pinStatus}</p>}
-              </div>
-              <SparkActions key={post.id} post={post} canInteract={!!session} thread={{
-                locked,
-                onReply: () => focusReply(null),
-                onShare: sharePost,
-                bookmark: spark ? undefined : (
-                  <button type="button" disabled={bookmarkPending} aria-pressed={post.bookmarked}
-                    aria-label={post.bookmarked ? 'Remove from Grimoire' : 'Save post to Grimoire'} onClick={toggleBookmark}>
-                    <Bookmark size={18} className={post.bookmarked ? 'fill-current' : ''} />
-                  </button>
-                ),
-              }} />
-              {bookmarkError && <p className="px-4 py-2 text-sm" role="alert">Couldn’t update your Grimoire. Try again.</p>}
-            </article>
+
+                {bookmarkError && <p role="alert" className="text-sm">Couldn’t update your Grimoire. Try again.</p>}
+              </>}
+              onReply={() => focusReply(null)} onShare={sharePost}
+              bookmark={spark ? undefined : <button type="button" disabled={bookmarkPending} aria-pressed={post.bookmarked}
+                aria-label={post.bookmarked ? 'Remove from Grimoire' : 'Save post to Grimoire'} onClick={toggleBookmark}>
+                <Bookmark size={18} className={post.bookmarked ? 'fill-current' : ''} />
+              </button>}
+              onFavorite={reaction => setPost(current => current?.id === post.id ? { ...current, ...reaction } : current)}
+              onSave={bookmarked => setPost(current => current?.id === post.id ? { ...current, bookmarked } : current)}
+              onReshare={result => setPost(current => current?.id === post.id ? { ...current, ...result } : current)}
+            />
           ) : null}
 
           {composer}
@@ -699,7 +668,7 @@ export default function PostThreadPage() {
             </Link>
           )}
         </div>
-      </main>
+      </CommunityShell>
     </>
   );
 }
