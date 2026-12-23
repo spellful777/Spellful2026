@@ -4,6 +4,8 @@ import { feel } from '@/lib/sensory';
 import FeedRefresh from './FeedRefresh';
 import { usePostReactions } from './PostReactions';
 import SparkHeartButton from './SparkHeartButton';
+import { MemoryRouter } from 'react-router';
+import { ReshareMenu } from './ReshareMenu';
 
 vi.mock('@/lib/sensory', () => ({ feel: vi.fn(), useSensory: () => ({ animations: false }) }));
 
@@ -79,4 +81,15 @@ it('ignores nested controls, scrolling and canceled presses', () => {
   expect(screen.getByText('Open')).toBeTruthy();
   expect(feel).toHaveBeenCalledTimes(1);
   expect(feel).toHaveBeenCalledWith('select');
+});
+
+
+it('hides only the visual zero repost count while retaining the accessible count', () => {
+  const props = { postId: 4, allowed: true, active: false, busy: false, signedIn: true, onToggle: vi.fn() };
+  const { rerender } = render(<MemoryRouter><ReshareMenu {...props} count={0} hideZeroCount /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Reshare options, 0 total' })).not.toHaveTextContent('0');
+  rerender(<MemoryRouter><ReshareMenu {...props} count={3} hideZeroCount /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Reshare options, 3 total' })).toHaveTextContent('3');
+  rerender(<MemoryRouter><ReshareMenu {...props} count={0} /></MemoryRouter>);
+  expect(screen.getByRole('button', { name: 'Reshare options, 0 total' })).toHaveTextContent('0');
 });
