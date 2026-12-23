@@ -4,6 +4,7 @@ import { HelmetProvider, type HelmetServerState } from '@dr.pogodin/react-helmet
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import WelcomePage, { welcomeDescription, welcomeTitle } from './WelcomePage';
+import { ACADEMY_TOPICS } from '@/lib/academy-data';
 import { isWelcomeHome } from '@/lib/community-navigation';
 
 describe('public welcome page', () => {
@@ -20,6 +21,11 @@ describe('public welcome page', () => {
     expect(html).toContain('href="/moon-calendar"');
     expect(html).toContain('href="/learn"');
     expect(html).toContain('/assets/media/welcome-altar.webp');
+    expect(html).toContain(ACADEMY_TOPICS.reduce((count, topic) => count + topic.lessons.length, 0) + ' free Academy lessons');
+    expect(html).toContain('Source-labeled herb library');
+    expect(html).toContain('Founding Creator Program');
+    expect(html).toContain('Cosmetic profile customization only');
+    expect(html.match(/class="welcome-tool-card"/g)).toHaveLength(4);
     expect(context.helmet?.title.toString()).toContain(welcomeTitle.replace('&', '&amp;'));
     expect(context.helmet?.meta.toString()).toContain(welcomeDescription);
   });

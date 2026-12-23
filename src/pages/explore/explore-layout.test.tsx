@@ -41,6 +41,17 @@ describe('Explore discovery landing', () => {
     expect(moon).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('provides three guided entry points and hides them while searching', () => {
+    render(mount());
+    const start = within(screen.getByRole('region', {name: 'New to Spellful? Start here'}));
+    expect(start.getAllByRole('link')).toHaveLength(3);
+    expect(start.getByRole('link', {name: 'First reading'})).toHaveAttribute('href','/learn/tarot/first-reading');
+    expect(start.getByRole('link', {name: 'Weekly ritual'})).toHaveAttribute('href','/circles?view=practice');
+    expect(start.getByRole('link', {name: 'Find your Coven'})).toHaveAttribute('href','/community/discover');
+    fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'tarot'}});
+    expect(screen.queryByRole('region', {name: 'New to Spellful? Start here'})).not.toBeInTheDocument();
+  });
+
   it('keeps search and the daily folklore destination functional', () => {
     render(mount());
     expect(within(screen.getByRole('region', { name: 'Folklore of the day' })).getByRole('link')).toHaveAttribute('href', expect.stringContaining('/folklore/'));

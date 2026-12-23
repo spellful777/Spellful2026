@@ -391,6 +391,19 @@ export default function ExplorePage() {
           </div>
         </div>
 
+        {!isSearching && <section className="mx-auto max-w-2xl border-b border-border px-4 py-3" aria-labelledby="explore-start-title">
+          <h2 id="explore-start-title" className="mb-2 text-sm font-semibold text-foreground">New to Spellful? Start here</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { href: '/learn/tarot/first-reading', icon: Star, title: 'First reading' },
+              { href: '/circles?view=practice', icon: Moon, title: 'Weekly ritual' },
+              { href: '/community/discover', icon: Heart, title: 'Find your Coven' },
+            ].map(({href, icon: Icon, title}) => <Link key={href} to={href} onClick={() => handleNavigate(href)}
+              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-card px-1 py-2 text-center text-xs font-medium text-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary">
+              <Icon size={18} className="text-primary" aria-hidden="true"/>{title}
+            </Link>)}
+          </div>
+        </section>}
         {!isSearching && <nav aria-label="Discover community" className="mx-auto flex max-w-2xl flex-wrap justify-center gap-x-5 px-3 text-sm font-medium text-primary">
           <Link className="inline-flex min-h-11 items-center" to="/community/discover">People</Link>
           {viewer && <Link className="inline-flex min-h-11 items-center" to="/community/discover?settings=interests">Interests</Link>}

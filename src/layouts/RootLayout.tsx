@@ -17,6 +17,7 @@ import HomepageSameAsJsonLd from '@/components/HomepageSameAsJsonLd';
 import Footer from '@/layouts/parts/Footer';
 import Header from '@/layouts/parts/Header';
 import MobileBottomNav from '@/components/MobileBottomNav';
+import HomeSocialMenu from '@/components/HomeSocialMenu';
 import Website from '@/layouts/Website';
 import Breadcrumbs from '@/components/Breadcrumbs';
 import BackToTop from '@/components/BackToTop';
@@ -94,7 +95,8 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const exploreHome = pathname === '/explore';
   const messageInbox = path === '/messages';
   const activityInbox = path === '/community/notifications' || path.startsWith('/community/notifications/');
-  const hasFeedHeader = exploreHome || communityHome || isPostThread || pathname === '/circles';
+  const compactAppHeader = /^\/(?:explore|learn|herbs|numerology|account)(?:\/|$)/.test(path);
+  const hasFeedHeader = compactAppHeader || communityHome || isPostThread || pathname === '/circles';
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
     <SensoryProvider viewerId={viewerId}>
@@ -120,15 +122,19 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       {/* pt-16 md:pt-20 clears the fixed header (h-16 mobile / h-20 desktop).
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
-      <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-16 md:pb-0`}>
+      <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0`}>
         {!isPostThread && !messageInbox && !hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
+        {compactAppHeader && <div className="mx-auto max-w-2xl px-3 pt-2 md:hidden">
+          <HomeSocialMenu community compactHeader hideCommunityHeading visitor={!viewerId} memberId={viewerId}
+            username={(session?.user as {username?: string} | undefined)?.username} image={session?.user.image} />
+        </div>}
         <NativeSession viewerId={viewerId}>{children}</NativeSession>
       </div>
       <>
-        {!messageInbox && (communityHome || isPostThread || activityInbox ? <div className="hidden md:block"><Footer /></div> : <Footer />)}
+        {!messageInbox && (communityHome || isPostThread || activityInbox || compactAppHeader ? <div className="hidden md:block"><Footer /></div> : <Footer />)}
         <MobileBottomNav />
-        {!messageInbox && !isPostThread && !communityHome && !exploreHome && !welcomeHome && <BackToTop />}
-        {!messageInbox && !isPostThread && !communityHome && !activityInbox && !welcomeHome && <RecentlyVisited />}
+        {!messageInbox && !isPostThread && !communityHome && !exploreHome && !compactAppHeader && !welcomeHome && <BackToTop />}
+        {!messageInbox && !isPostThread && !communityHome && !activityInbox && !compactAppHeader && !welcomeHome && <RecentlyVisited />}
       </>
       {!isPending && viewerId && !['/signup', '/login'].includes(pathname.replace(/\/$/, '')) && (
         <MemberWalkthrough key={viewerId} memberId={viewerId}

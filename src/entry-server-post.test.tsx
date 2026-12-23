@@ -46,7 +46,7 @@ describe('public permalink server render', () => {
     for (const text of ['Luna Grove', 'My first moon altar', 'Sage Woods', 'Where did you find those candles?']) {
       expect(visible).toContain(text);
     }
-    expect(head).toContain('property="og:title" content="Luna Grove @LunaG on Spellful"');
+    expect(head).toContain('property="og:title" content="Luna Grove (@LunaG) on Spellful"');
     expect(head).toContain('property="og:description" content="My first moon altar"');
     expect(head).toContain('property="og:image" content="' + site + '/api/community/spark-media/' + mediaId + '"');
     expect(head).toContain('name="twitter:card" content="summary_large_image"');

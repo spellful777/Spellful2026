@@ -56,4 +56,5 @@ it('retains filters when collapsed, clears them, and opens an ingredient from re
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Rosemary' }));
   expect(screen.getByRole('heading', { name: 'Rosemary', level: 2 })).toBeInTheDocument();
+  expect(screen.getByRole('button', {name:'Share herb to feed'})).toBeInTheDocument();
 });

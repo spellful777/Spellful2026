@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { ArrowDown, ArrowRight, BookOpen, Compass, Heart, Leaf, LockKeyhole, MessageCircle, Moon, Sparkles, Star, Users } from 'lucide-react';
+import { ArrowDown, ArrowRight, BookOpen, Heart, Leaf, LockKeyhole, MessageCircle, Moon, Sparkles, Users } from 'lucide-react';
 import socialLogo from '@/assets/spellful-social.webp';
 import { recordHomepageMetric } from '@/lib/academy-metrics';
 import { COMMUNITY_FEED } from '@/lib/community-navigation';
@@ -16,12 +16,10 @@ const signup = '/signup?from=homepage';
 const signupClick = () => recordHomepageMetric('home-signup-click');
 
 const tools = [
-  { href: '/tarot', icon: Sparkles, name: 'Free tarot reading', description: 'Draw cards, discover their meanings and reflect on your readings.', action: 'Draw your cards' },
-  { href: '/birth-chart', icon: Star, name: 'Astrology & birth charts', description: 'Explore your natal chart, signs, houses and cosmic connections.', action: 'Create a birth chart' },
-  { href: '/moon-calendar', icon: Moon, name: 'Moon calendar & rituals', description: 'Follow the lunar cycle and discover rituals for each phase.', action: 'Explore the moon' },
-  { href: '/spells', icon: Compass, name: 'Spells & witchcraft', description: 'Discover spellcraft, intentions and practical ways to explore the craft.', action: 'Explore spells' },
-  { href: '/herbs', icon: Leaf, name: 'Herbs & magical ingredients', description: 'Explore herbal correspondences and spiritual resources for your practice.', action: 'Explore the library' },
-  { href: '/learn', icon: BookOpen, name: 'Witchcraft Academy', description: 'Build your knowledge with guided lessons at your own pace.', action: 'Explore lessons' },
+  { icon: Sparkles, name: 'Tarot & divination', description: 'Draw a card and explore your intuition.', links: [{ href: '/tarot', title: 'Free tarot reading' }, { href: '/runes', title: 'Rune readings' }] },
+  { icon: Moon, name: 'Moon & astrology', description: 'Follow lunar rhythms and explore your natal chart.', links: [{ href: '/moon-calendar', title: 'Moon calendar & rituals' }, { href: '/birth-chart', title: 'Astrology & birth charts' }] },
+  { icon: Leaf, name: 'Spellcraft & herbs', description: 'Discover spells and source-labeled herbal correspondences.', links: [{ href: '/spells', title: 'Spell library' }, { href: '/herbs', title: 'Herbs & magical ingredients' }] },
+  { icon: BookOpen, name: 'Learn the craft', description: 'Build your knowledge at your own pace.', links: [{ href: '/learn', title: 'Witchcraft Academy' }, { href: '/folklore', title: 'Folklore library' }] },
 ] as const;
 
 const socialFeatures = [
@@ -80,7 +78,12 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
             <Link className="welcome-button welcome-button-secondary" to={COMMUNITY_FEED}>Browse the public community</Link>
           </div>
           <Link className="welcome-text-link" to="/circles?view=practice">Try this week’s ritual <ArrowRight aria-hidden="true" /></Link>
-          <p className="welcome-note">No ads. No credit card required.</p>
+          <ul className="welcome-proof" aria-label="Free resources and commitments">
+            <li><Link to="/learn">25 free Academy lessons</Link></li>
+            <li><Link to="/herbs">Source-labeled herb library</Link></li>
+            <li><Link to="/moon-calendar">Daily moon &amp; tarot</Link></li>
+            <li>No ads · No credit card</li>
+          </ul>
           <a className="welcome-text-link" href="#explore">Explore free tools <ArrowDown aria-hidden="true" /></a>
         </div>
         <div className="welcome-hero-art">
@@ -111,20 +114,22 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
           <p>Discover the spiritual tools that speak to you. Start exploring without an account; some personalized features require a free account.</p>
         </div>
         <div className="welcome-tool-grid">
-          {tools.map(({href, icon: Icon, name, description, action}) => (
-            <Link className="welcome-tool-card" key={href} to={href}>
+          {tools.map(({icon: Icon, name, description, links}) => (
+            <article className="welcome-tool-card" key={name}>
               <span className="welcome-icon"><Icon aria-hidden="true" /></span>
               <h3>{name}</h3>
               <p>{description}</p>
-              <span className="welcome-tool-action">{action} <ArrowRight aria-hidden="true" /></span>
-            </Link>
+              <div className="welcome-tool-links">{links.map(({href, title}) =>
+                <Link className="welcome-tool-action" key={href} to={href}>{title} <ArrowRight aria-hidden="true" /></Link>
+              )}</div>
+            </article>
           ))}
         </div>
         <Link className="welcome-text-link mt-3" to="/seo-guides">Read our free witchcraft, tarot &amp; astrology guides <ArrowRight aria-hidden="true" /></Link>
         <div className="welcome-more-tools" aria-label="More spiritual resources">
           {[
-            ['/folklore', 'Folklore'], ['/resources', 'Crystals & resources'], ['/numerology', 'Numerology'],
-            ['/runes', 'Runes'], ['/dream-symbols', 'Dream symbols'], ['/horoscope', 'Horoscopes'],
+            ['/resources', 'Crystals & resources'], ['/numerology', 'Numerology'],
+            ['/dream-symbols', 'Dream symbols'], ['/horoscope', 'Horoscopes'],
           ].map(([href, label]) => <Link key={href} to={href}>{label} <ArrowRight aria-hidden="true" /></Link>)}
         </div>
       </section>
@@ -146,12 +151,22 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
         </div>
       </section>
 
+      <section className="welcome-creator" aria-labelledby="welcome-creator-title">
+        <div>
+          <h2 id="welcome-creator-title">Founding Creator Program</h2>
+          <p>Help shape our growing spiritual community. Share your original work, connect with other practitioners and apply for a free creator account.</p>
+        </div>
+        <Link className="welcome-button welcome-button-secondary" to="/creators">Explore the creator program <ArrowRight aria-hidden="true" /></Link>
+      </section>
+
       <section className="welcome-access" aria-labelledby="welcome-access-title">
         <div>
           <h2 id="welcome-access-title">For every stage of your journey.</h2>
-          <p>Core spiritual resources and social features are free. Creators can apply for a free creator account, and Spellful Plus offers optional profile customization.</p>
+          <div className="welcome-plan-grid">
+            <div><h3>Free, always</h3><p>Core tools, Academy lessons, community and personal resources. No ads.</p></div>
+            <div><h3>Optional Spellful Plus</h3><p>Cosmetic profile customization only. No exclusive spiritual tools or social access.</p></div>
+          </div>
           <div className="welcome-access-links">
-            <Link className="welcome-text-link" to="/creators">Creator program <ArrowRight aria-hidden="true" /></Link>
             <Link className="welcome-text-link" to="/plus" onClick={() => recordHomepageMetric('home-plus-click')}>About Spellful Plus <ArrowRight aria-hidden="true" /></Link>
           </div>
         </div>

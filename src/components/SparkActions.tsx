@@ -91,9 +91,9 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   return <>
     {signInPrompt}
     {unified ? <div role="group" aria-label="Post actions" className="unified-post-actions">
-      {thread ? <button type="button" aria-label={'Reply, ' + post.replyCount + ' total'} disabled={thread.locked} onClick={thread.onReply}>
+      {thread ? <button type="button" aria-label={'Reply, ' + (post.replyCount ?? 0) + ' total'} disabled={thread.locked} onClick={thread.onReply}>
         <MessageCircle size={18} /> {post.replyCount}
-      </button> : <button type="button" aria-label={'Comments, ' + post.replyCount + ' total'} onClick={onReply}><MessageCircle size={18} /> {post.replyCount}</button>}
+      </button> : <button type="button" aria-label={'Comments, ' + (post.replyCount ?? 0) + ' total'} onClick={onReply}><MessageCircle size={18} /> {post.replyCount ?? 0}</button>}
       {(shareable || reshare.active) ? menu : <span aria-hidden="true" />}
       {heart}
       {thread ? <button type="button" aria-label="Share post" onClick={thread.onShare}><Share size={18}/></button>
@@ -110,7 +110,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
         }}><Share size={18}/></button>}
       {bookmark}
     </div> : thread ? <div role="group" aria-label="Post actions" className="post-actions border-y border-border px-4">
-      <button type="button" aria-label={'Reply, ' + post.replyCount + ' total'} disabled={thread.locked} onClick={thread.onReply}>
+      <button type="button" aria-label={'Reply, ' + (post.replyCount ?? 0) + ' total'} disabled={thread.locked} onClick={thread.onReply}>
         <MessageCircle size={18}/> {post.replyCount}
       </button>
       {(shareable || reshare.active) && menu}
