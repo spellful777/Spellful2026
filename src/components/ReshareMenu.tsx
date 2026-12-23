@@ -5,9 +5,9 @@ import { Repeat2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { SPARK_COMPOSE } from '@/lib/community-navigation';
 
-export function ReshareMenu({ postId, replyId, allowed, active, busy, onToggle, signedIn, onQuote, count }: {
+export function ReshareMenu({ postId, replyId, allowed, active, busy, onToggle, signedIn, onQuote, count, hideZeroCount = false }: {
   postId: number; replyId?: number; allowed: boolean; active: boolean; busy: boolean; signedIn: boolean; onToggle: () => void;
-  onQuote?: () => void; count?: number;
+  onQuote?: () => void; count?: number; hideZeroCount?: boolean;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -15,7 +15,7 @@ export function ReshareMenu({ postId, replyId, allowed, active, busy, onToggle, 
   const quoting = useRef(false);
   const quote = SPARK_COMPOSE + '&quote=' + postId + (replyId ? '&quoteReply=' + replyId : '');
   return <DropdownMenu>
-    <DropdownMenuTrigger asChild><button type="button" aria-label={count === undefined ? 'Reshare options' : 'Reshare options, ' + count + ' total'} data-reshared={active || undefined} disabled={busy}><Repeat2 size={18} />{count}</button></DropdownMenuTrigger>
+    <DropdownMenuTrigger asChild><button type="button" aria-label={count === undefined ? 'Reshare options' : 'Reshare options, ' + count + ' total'} data-reshared={active || undefined} disabled={busy}><Repeat2 size={18} />{hideZeroCount && count === 0 ? null : count}</button></DropdownMenuTrigger>
     <DropdownMenuContent align="end" onCloseAutoFocus={event => {
       if (!quoting.current) return;
       event.preventDefault();

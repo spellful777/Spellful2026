@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { MapPin } from 'lucide-react';
 import type { CommunityPost } from '@/hooks/useCommunity';
@@ -40,6 +40,70 @@ type DetailProps = {
 };
 type FeedProps = { variant?: 'feed'; post: CommunityPost };
 
+// Measure with the real feed font and width, reserving space for the inline link.
+const feedCharacters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+function FeedSparkText({ text, destination, fromFeed }: { text: string; destination: string; fromFeed: { fromFeed: string } }) {
+  const compact = text.replace(/\r\n?/g, '\n').replace(/\n[\t ]*(?:\n[\t ]*)+/g, '\n').trim();
+  const body = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<{ source: string; text: string } | null>(null);
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (!element) return;
+    let disposed = false;
+    let width = element.clientWidth;
+
+    function measure() {
+      if (disposed || !element) return;
+      width = element.clientWidth;
+      const probe = document.createElement('div');
+      probe.className = 'unified-post-probe';
+      probe.setAttribute('aria-hidden', 'true');
+      element.appendChild(probe);
+      try {
+        probe.textContent = compact;
+        if (probe.scrollHeight <= probe.clientHeight + 1) {
+          setPreview(null);
+          return;
+        }
+
+        const characters = Array.from(feedCharacters.segment(compact), entry => entry.segment);
+        const suffix = document.createElement('span');
+        suffix.className = 'unified-post-inline-more';
+        suffix.textContent = '… more';
+        // Find the longest prefix that fits alongside the actual link. Never split an emoji.
+        let low = 0;
+        let high = characters.length - 1;
+        while (low < high) {
+          const middle = Math.ceil((low + high) / 2);
+          probe.replaceChildren(document.createTextNode(characters.slice(0, middle).join('').trimEnd() + ' '), suffix);
+          if (probe.scrollHeight <= probe.clientHeight + 1) low = middle;
+          else high = middle - 1;
+        }
+        const clipped = characters.slice(0, low).join('').trimEnd();
+        setPreview(previous => previous?.source === compact && previous.text === clipped
+          ? previous : { source: compact, text: clipped });
+      } finally {
+        probe.remove();
+      }
+    }
+
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      if (element.clientWidth !== width) measure();
+    });
+    observer?.observe(element);
+    void document.fonts?.ready.then(measure);
+    return () => { disposed = true; observer?.disconnect(); };
+  }, [compact]);
+
+  const clipped = preview?.source === compact ? preview : null;
+  return <div ref={body} className="unified-post-body unified-post-feed-text">
+    {(!clipped || clipped.text) && <Link to={destination} state={fromFeed} className="unified-post-text">{clipped ? clipped.text : compact}</Link>}
+    {clipped && <> <Link className="unified-post-inline-more" to={destination} state={fromFeed}>… more</Link></>}
+  </div>;
+}
+
 export default function PostCard(props: SharedProps & (FeedProps | DetailProps)) {
   const { post, canInteract = true, onFavorite, onSave, onDeleted, onReshare } = props;
   const detail = props.variant === 'detail';
@@ -67,18 +131,18 @@ export default function PostCard(props: SharedProps & (FeedProps | DetailProps))
   const excerpt = props.variant === 'detail' ? props.post.body : feedPost?.preview;
   useEffect(() => {
     const element = captionRef.current;
-    if (detail || !element) return;
+    if (detail || post.type === 'spark' || !element) return;
     const measure = () => setOverflow(element.scrollHeight > element.clientHeight + 1);
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [detail, post.title, excerpt]);
+  }, [detail, post.type, post.title, excerpt]);
 
   if (deleted) return null;
   const content = post.type === 'spark'
-    ? detail ? <CommunityPostBody text={post.title} permalink /> : <Link to={destination} state={fromFeed} className="unified-post-text">{post.title}</Link>
+    ? <CommunityPostBody text={post.title} permalink />
     : <>
       <h2 className="font-semibold">{detail ? post.title : <Link to={destination} state={fromFeed}>{post.title}</Link>}</h2>
       {excerpt && <CommunityPostBody html={excerpt} permalink />}
@@ -108,7 +172,7 @@ export default function PostCard(props: SharedProps & (FeedProps | DetailProps))
       {(post.isPinned || post.isLocked || post.acceptedReplyId || post.type === 'question') && <p className="text-xs text-muted-foreground">
         {[post.type === 'question' && 'Question', post.acceptedReplyId && 'Solved', post.isPinned && 'Pinned', post.isLocked && 'Locked'].filter(Boolean).join(' · ')}
       </p>}
-      {post.title || excerpt ? <>
+      {post.title || excerpt ? !detail && post.type === 'spark' ? <FeedSparkText text={post.title} destination={destination} fromFeed={fromFeed} /> : <>
         <div ref={captionRef} className={'unified-post-body' + (!detail ? ' unified-post-clamp' : '')}>{content}</div>
         {!detail && (overflow || (post.type !== 'spark' && (excerpt?.length ?? 0) >= 280)) &&
           <Link className="unified-post-more" to={destination} state={fromFeed}>… more</Link>}
@@ -156,7 +220,7 @@ export default function PostCard(props: SharedProps & (FeedProps | DetailProps))
           onReply={detail ? undefined : () => openThread()}
           picker={reactions.show ? { open: reactions.open, close: reactions.close, reply: locked ? undefined : symbol => openThread(symbol) } : undefined}
           thread={detail ? { locked, onReply: props.onReply, onShare: props.onShare, bookmark: props.bookmark } : undefined} />}
-      {!detail && count > 0 && <Link className="unified-post-more" to={destination} state={fromFeed}>View {count === 1 ? '1 reply' : 'all ' + count + ' replies'}</Link>}
+      {!detail && count > 0 && <Link className="unified-post-more unified-post-replies-link" to={destination} state={fromFeed}>View {count === 1 ? '1 reply' : 'all ' + count + ' replies'}</Link>}
     </div>
   </article>;
 }

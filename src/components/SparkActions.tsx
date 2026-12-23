@@ -75,7 +75,7 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
     finally { setWorking(false); }
   }
   const menu = <ReshareMenu postId={original} replyId={sourceReply} allowed={shareable} active={reshare.active}
-    busy={working} signedIn={canInteract} onToggle={toggleReshare} count={thread || unified ? reshare.count : undefined} />;
+    busy={working} signedIn={canInteract} onToggle={toggleReshare} count={thread || unified ? reshare.count : undefined} hideZeroCount={unified && !thread} />;
   const heart = canInteract
     ? <SparkHeartButton picker={picker} regularLike showZero={!!thread || unified} postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
     : <button type="button" aria-label={'Like, ' + (post.likeCount ?? 0) + ' total'} onClick={() => setPrompt('like this post')}>
