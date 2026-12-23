@@ -195,7 +195,8 @@ export async function verifyReplyLink(origin, account, postId, replyId) {
     await page.waitForURL((url) => url.pathname !== '/login');
     await page.goto(origin + '/community/notifications');
     const path = '/community/post/' + postId + '#reply-' + replyId;
-    await page.locator('a[href="' + path + '"]').click();
+    await page.getByRole('link', { name: 'View reply', exact: true })
+      .and(page.locator('a[href="' + path + '"]')).click();
     await page.waitForURL(origin + path);
     await page
       .locator('#reply-' + replyId)

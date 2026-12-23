@@ -10,6 +10,7 @@ import {
 import { useSession } from '@/lib/auth/auth-client';
 import { usePostDetail } from '@/hooks/useCommunityPost';
 import { useCommunityCategories } from '@/hooks/useCommunity';
+import SparkComposer from '@/components/SparkComposer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -244,6 +245,11 @@ function PostPreview({
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function NewPostPage() {
+  const [params] = useSearchParams();
+  return params.get('kind') === 'spark' ? <SparkComposer /> : <DiscussionComposer />;
+}
+
+function DiscussionComposer() {
   const { session, isPending } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -257,7 +263,7 @@ export default function NewPostPage() {
   const quotedPostId = Number.isSafeInteger(quote) && quote > 0 ? quote : undefined;
   const followUp = Number(params.get('followUp'));
   const followUpPostId = Number.isSafeInteger(followUp) && followUp > 0 ? followUp : null;
-  const { post: originalPost, loading: originalLoading } = usePostDetail(followUpPostId);
+  const { post: originalPost, loading: originalLoading } = usePostDetail(followUpPostId, session?.user.id);
   const destination = followUpPostId ? `/community/post/${followUpPostId}` : '/community';
   const canPostFollowUp = originalPost?.id === followUpPostId && originalPost?.userId === session?.user?.id && !originalPost?.isLocked;
   const { categories, loading: catsLoading } = useCommunityCategories();
@@ -274,9 +280,9 @@ export default function NewPostPage() {
   const [postType, setPostType] = useState<PostType>('discussion');
   const [categoryId, setCategoryId] = useState<number | ''>('');
   const [title, setTitle] = useState(reading ? `My ${reading.type} reading` : '');
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(() => typeof location.state?.discussionBody === 'string' ? location.state.discussionBody : '');
   const [tags, setTags] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState(() => typeof location.state?.discussionImage === 'string' ? location.state.discussionImage : '');
   const [audience, setAudience] = useState<'public' | 'coven'>('public');
   const [showPoll, setShowPoll] = useState(false);
   const [poll, setPoll] = useState<PollDraft>({ question: '', choices: ['', ''], closesAt: '' });
@@ -683,7 +689,7 @@ export default function NewPostPage() {
                     disabled={submitting || (groupRequired && !selectedCircle) || (followUpPostId !== null && !canPostFollowUp)}
                     className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
                   >
-                    <Sparkles className="w-4 h-4" />
+                    <Sparkles className="size-4" />
                     {submitting ? community_new.submittingLabel : followUpPostId ? 'Post follow-up' : community_new.submitLabel}
                   </Button>
                   <Link to={destination}>

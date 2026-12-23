@@ -16,7 +16,7 @@ interface CircleSettings {
 function CirclePosts({ circleId }: { circleId: number }) {
   const [filter, setFilter] = useState<'chronological' | 'active'>('chronological');
   const [page, setPage] = useState(1);
-  const { posts, loading, error, reload, pages } = useCommunityPosts(filter, undefined, page, undefined, circleId);
+  const { posts, loading, error, reload, pages } = useCommunityPosts(filter, undefined, page, undefined, true, 'discussion', circleId);
   const [settings, setSettings] = useState<CircleSettings | null>(null);
   const [settingsError, setSettingsError] = useState('');
   const [editingRules, setEditingRules] = useState(false);

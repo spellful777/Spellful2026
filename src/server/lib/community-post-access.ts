@@ -17,6 +17,13 @@ export function postForumAllows(viewer?: string | SQLWrapper) {
   return sql`exists(select 1 from ${communityCategories} where ${communityCategories.id} = ${communityPosts.categoryId} and ${forumAllows(viewer)})`;
 }
 
+export function publicSparkAudienceAllows() {
+  return sql`(${communityPosts.audience} = 'public' and ${postForumAllows()}
+    and ${communityPosts.circleId} is null and ${communityPosts.originalSparkId} is null
+    and exists (select 1 from user author where author.id = ${communityPosts.userId}
+      and author.profile_visibility = 'public'))`;
+}
+
 // The caller separately decides whether a moderated post can be viewed by its author.
 export function postAudienceAllows(viewer?: string | SQLWrapper) {
   const publicPost = sql`${communityPosts.audience} = 'public'`;

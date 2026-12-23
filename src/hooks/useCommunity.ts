@@ -1,3 +1,5 @@
+import type { SparkReading } from '@/lib/spark-reading';
+import type { SparkMedia, OriginalSpark } from '@/lib/spark-media';
 /**
  * useCommunity — shared data hook for community pages.
  * Fetches categories, posts (with filter/page), and notification count.
@@ -17,9 +19,18 @@ export interface CommunityCategory {
 
 export interface CommunityPost {
   id: number;
-  type: 'discussion' | 'question';
+  type: 'discussion' | 'question' | 'spark';
   title: string;
   preview?: string;
+  audience?: string | null;
+  sparkTopic?: string | null;
+  sparkReading?: SparkReading | null;
+  sparkMedia?: SparkMedia[] | null;
+  reshareOf?: number | null;
+  reshareCount?: number;
+  reshared?: boolean;
+  originalSparkId?: number | null;
+  originalSpark?: OriginalSpark | null;
   imageUrl?: string | null;
   circleId?: number | null;
   circleName?: string | null;
@@ -38,6 +49,7 @@ export interface CommunityPost {
   authorUsername: string | null;
   categoryName: string | null;
   categorySlug: string | null;
+  likedBy?: string[];
   liked: boolean;
   bookmarked: boolean;
 }
@@ -67,7 +79,7 @@ export function useCommunityCategories() {
   return { categories, loading };
 }
 
-export function useCommunityPosts(filter: PostFilter, category?: string, page = 1, order?: 'newest', circleId?: number) {
+export function useCommunityPosts(filter: PostFilter, category?: string, page = 1, order?: 'newest', enabled = true, kind?: 'spark' | 'discussion', circleId?: number) {
   const [result, setResult] = useState<PostsResult>({ posts: [], total: 0, page: 1, pages: 0 });
   const [loading, setLoading] = useState(true);
 
@@ -84,6 +96,7 @@ export function useCommunityPosts(filter: PostFilter, category?: string, page = 
     if (category) params.set('category', category);
     if (order) params.set('order', order);
     if (circleId) params.set('circle', String(circleId));
+    if (kind) params.set('kind', kind);
     const empty: PostsResult = { posts: [], total: 0, page, pages: 0 };
 
     fetch(`/api/community/posts?${params}`, { signal: controller.signal })
@@ -104,12 +117,13 @@ export function useCommunityPosts(filter: PostFilter, category?: string, page = 
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
-  }, [filter, category, page, order, circleId]);
+  }, [filter, category, page, order, kind, circleId]);
 
   useEffect(() => {
+    if (!enabled) return;
     load();
     return () => pending.current?.abort();
-  }, [load]);
+  }, [enabled, load]);
 
   return { ...result, loading, error, reload: load };
 }

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
-import { communityNotifications, user } from '@/server/db/schema.js';
-import { and, eq, desc, count } from 'drizzle-orm';
+import { communityMutes, communityNotifications, user } from '@/server/db/schema.js';
+import { and, eq, desc, count, countDistinct, inArray, sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { visibleCommunityNotification } from '@/server/lib/community-notification-access.js';
 
@@ -14,6 +14,19 @@ export default async function handler(req: Request, res: Response) {
   const offset = (page - 1) * limit;
 
   const visible = visibleCommunityNotification(session.user.id);
+
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (req.query.summary === '1') {
+    const event = communityNotifications;
+    const viewer = session.user.id;
+    const [result] = await db.select({ unreadReplies: countDistinct(event.replyId) }).from(event)
+      .where(and(visible, eq(event.isRead, false), inArray(event.type, ['reply', 'direct_reply']),
+        sql`not exists (select 1 from ${communityMutes}
+          where ${communityMutes.userId} = ${viewer} and ${communityMutes.postId} = ${event.postId})`,
+        sql`not exists (select 1 from ${user} where ${user.id} = ${viewer}
+          and json_unquote(json_extract(${user.notificationPreferences}, '$.communityReplies')) = 'false')`));
+    return res.json({ unreadReplies: result?.unreadReplies ?? 0 });
+  }
 
   const [notifications, [{ unread }]] = await Promise.all([
     db.select({

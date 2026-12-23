@@ -24,6 +24,8 @@ interface PrivacySettings {
   discoverable: boolean;
   searchIndexed: boolean;
   hideOnlineStatus: boolean;
+  shareLikesWithCoven: boolean;
+  shareFollowing: boolean;
   messagePermission: 'everyone' | 'coven' | 'nobody';
   birthdayVisibility: 'public' | 'coven' | 'private';
   shareBirthdayInFeed: boolean;
@@ -76,7 +78,8 @@ export default function PrivacySanctuaryPage() {
   const [settings, setSettings] = useState<PrivacySettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
-  const [dirty, setDirty] = useState(false);
+  const [changes, setChanges] = useState<Partial<PrivacySettings>>({});
+  const dirty = Object.keys(changes).length > 0;
 
   const load = useCallback(() => {
     setLoading(true);
@@ -92,21 +95,31 @@ export default function PrivacySanctuaryPage() {
 
   function update<K extends keyof PrivacySettings>(key: K, value: PrivacySettings[K]) {
     setSettings((prev) => prev ? { ...prev, [key]: value } : prev);
-    setDirty(true);
+    setChanges(previous => ({ ...previous, [key]: value }));
   }
 
   async function handleSave() {
-    if (!settings || !dirty) return;
+    if (!settings || !dirty || saveStatus === 'saving') return;
+    const submitted = changes;
     setSaveStatus('saving');
     try {
       const res = await fetch('/api/account/privacy-settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(settings),
+        body: JSON.stringify(submitted),
       });
-      if (res.ok) { setSaveStatus('saved'); setDirty(false); setTimeout(() => setSaveStatus('idle'), 2500); }
-      else setSaveStatus('error');
+      if (res.ok) {
+        setChanges(previous => {
+          const remaining = { ...previous };
+          for (const key of Object.keys(submitted) as (keyof PrivacySettings)[]) {
+            if (remaining[key] === submitted[key]) delete remaining[key];
+          }
+          return remaining;
+        });
+        setSaveStatus('saved');
+        setTimeout(() => setSaveStatus(current => current === 'saved' ? 'idle' : current), 2500);
+      } else setSaveStatus('error');
     } catch { setSaveStatus('error'); }
   }
 
@@ -215,6 +228,27 @@ export default function PrivacySanctuaryPage() {
                     <p className="mt-1 text-xs text-muted-foreground">Signed-in members who can view your profile can open your follower list.</p>
                   </div>
                   <Switch id="share-followers" checked={settings.shareFollowers ?? false} onCheckedChange={value => update('shareFollowers', value)} />
+                </div>
+                <Separator className="bg-border" />
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="share-following">Share who I follow</Label>
+                    <p id="share-following-description" className="mt-1 text-xs text-muted-foreground">
+                      People who can see your profile can open your Following list.
+                    </p>
+                  </div>
+                  <Switch
+                    id="share-following"
+                    aria-describedby="share-following-description"
+                    checked={settings.shareFollowing}
+                    onCheckedChange={(value) => update('shareFollowing', value)}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 py-2">
+                  <div><Label htmlFor="share-likes-coven">Show my likes to mutual Coven connections</Label>
+                    <p className="text-xs text-muted-foreground">Applies to regular post and reply likes. Spark Favorites stay private.</p></div>
+                  <Switch id="share-likes-coven" checked={!!settings.shareLikesWithCoven}
+                    onCheckedChange={value => update('shareLikesWithCoven', value)} />
                 </div>
                 <div className="pt-1">
                   <Link to={`/u/${username}?preview=guest`} className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
