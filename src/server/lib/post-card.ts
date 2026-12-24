@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Font } from 'opentype.js';
-import { activeCardLook, cardLookVersion, cardWordings, type CardLook } from '@/lib/card-look';
+import { activeCardLooks, cardLookVersion, cardWordings, type CardLook } from '@/lib/card-look';
 import { cardStyles, type Lettering } from './card-lettering.js';
 
 export type PostCard = { text: string; name: string; handle: string };
@@ -17,7 +17,7 @@ const emoji = /[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indica
 export const cardText = (value: string) => value.replace(emoji, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
 
 // Social networks cache by address, so new wording or a new name needs a new one.
-export const postCardVersion = (card: PostCard, look: CardLook = activeCardLook) =>
+export const postCardVersion = (card: PostCard, look: CardLook = activeCardLooks.post) =>
   createHash('sha256').update(JSON.stringify([cardLookVersion(look) || 1, card.text, card.name, card.handle])).digest('hex').slice(0, 12);
 
 export const xml = (value: string) => value.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
@@ -126,7 +126,7 @@ const cache = new Map<string, Buffer>();
 const cacheLimit = 60;
 
 /** Null when the text cannot be drawn. */
-export async function renderPostCard(card: PostCard, look: CardLook = activeCardLook): Promise<Buffer | null> {
+export async function renderPostCard(card: PostCard, look: CardLook = activeCardLooks.post): Promise<Buffer | null> {
   const key = postCardVersion(card, look);
   const known = cache.get(key);
   if (known) return known;

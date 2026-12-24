@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { bigThreeImage } from '@/lib/big-three-share';
+import { horoscopeImage } from '@/lib/horoscope-share';
 import { cardWordings, withCardLook, type CardLook, type CardStyleName, type CardWordingName } from '@/lib/card-look';
 import { cardStyles } from './card-lettering';
 import { loadLettering, postCardVersion, renderPostCard } from './post-card';
@@ -16,6 +18,14 @@ it('keeps shared addresses for the original look and changes them for any other'
   expect(withCardLook('https://spellful.com/a', { style: 'site', wording: 'magic' })).toBe('https://spellful.com/a?v=site-magic');
   const versions = styles.flatMap(style => wordings.map(wording => postCardVersion(post, { style, wording })));
   expect(new Set(versions).size).toBe(versions.length);
+});
+it('gives birth charts the engraved look and other cards the site look, at new addresses', async () => {
+  const signs = { sun: 'Leo', moon: 'Pisces' } as const;
+  expect(bigThreeImage(signs)).toBe('https://spellful.com/api/birth-chart/og-image?sun=Leo&moon=Pisces&v=engraved-current');
+  expect(horoscopeImage('Leo')).toBe('https://spellful.com/api/horoscope/og-image?sign=Leo&v=site-current');
+  expect((await renderHoroscopeCard('Leo')).equals(await renderHoroscopeCard('Leo', { style: 'site', wording: 'current' }))).toBe(true);
+  expect(postCardVersion(post)).toBe(postCardVersion(post, { style: 'site', wording: 'current' }));
+  expect((await renderBigThree(signs)).equals(await renderBigThree(signs, { style: 'engraved', wording: 'current' }))).toBe(true);
 });
 it('fits every wording beside the logo in every style', async () => {
   for (const style of styles) for (const wording of wordings) {

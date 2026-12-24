@@ -1,12 +1,15 @@
 /**
  * The lettering and wording of the preview cards the server draws (Big Three, horoscope, tarot and posts).
- * To switch every card, change `activeCardLook`. Image addresses carry the choice, so social networks fetch the new card.
+ * To switch a kind of card, change its entry in `activeCardLooks`. Image addresses carry the choice, so social networks fetch the new card.
  */
 export type CardStyleName = 'classic' | 'site' | 'romantic' | 'engraved' | 'gothic';
 export type CardWordingName = 'current' | 'magic' | 'curious' | 'simple';
 export type CardLook = { style: CardStyleName; wording: CardWordingName };
 
-export const activeCardLook: CardLook = { style: 'classic', wording: 'current' };
+const siteMatch: CardLook = { style: 'site', wording: 'current' };
+export const activeCardLooks: Record<'bigThree' | 'horoscope' | 'tarot' | 'post', CardLook> = {
+  bigThree: { style: 'engraved', wording: 'current' }, horoscope: siteMatch, tarot: siteMatch, post: siteMatch,
+};
 
 export type Wording = {
   /** `heading` is "Big Three", or "Sun and Moon" when the birth time is unknown. */
@@ -38,10 +41,10 @@ export const cardWordings: Record<CardWordingName, Wording> = {
 };
 
 /** Empty for the original look, so addresses already shared stay the same. */
-export const cardLookVersion = ({ style, wording }: CardLook = activeCardLook) =>
+export const cardLookVersion = ({ style, wording }: CardLook) =>
   style === 'classic' && wording === 'current' ? '' : `${style}-${wording}`;
 /** Adds the look to an image address. */
-export const withCardLook = (url: string, look: CardLook = activeCardLook) => {
+export const withCardLook = (url: string, look: CardLook) => {
   const version = cardLookVersion(look);
   return version ? url + (url.includes('?') ? '&' : '?') + 'v=' + version : url;
 };

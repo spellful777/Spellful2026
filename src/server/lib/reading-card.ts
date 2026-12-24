@@ -1,6 +1,6 @@
 import { embeddedZodiacIcon } from '@/lib/embedded-zodiac-icon';
 import { bigThreeHeading, type BigThree, type ZodiacSign } from '@/lib/big-three-share';
-import { activeCardLook, type CardLook } from '@/lib/card-look';
+import { activeCardLooks, type CardLook } from '@/lib/card-look';
 import { cardText, covers, drawCard, loadLettering, postCardSize, wrapText } from './post-card.js';
 
 export type SharedCard = { cardId: string; reversed?: boolean; displayOrder?: number };
@@ -35,7 +35,7 @@ export function savedCards<T extends SharedCard>(value: unknown): T[] {
 }
 
 /** Null when none of the cards has artwork. */
-export async function renderTarotCard(title: string, saved: SharedCard[], look: CardLook = activeCardLook): Promise<Buffer | null> {
+export async function renderTarotCard(title: string, saved: SharedCard[], look: CardLook = activeCardLooks.tarot): Promise<Buffer | null> {
   const cards = [...saved].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
     .filter(card => art[`../assets/tarot-cards/${card.cardId}.jpg`]);
   if (!cards.length) return null;
@@ -70,7 +70,7 @@ const signColors: Record<ZodiacSign, string> = {
   Libra: '#D4A8D4', Scorpio: '#D07A9E', Sagittarius: '#E87A4A', Capricorn: '#A9BC98', Aquarius: '#7DB8D4', Pisces: '#9B8BD4',
 };
 
-export function renderBigThree(signs: BigThree, look: CardLook = activeCardLook): Promise<Buffer> {
+export function renderBigThree(signs: BigThree, look: CardLook = activeCardLooks.bigThree): Promise<Buffer> {
   return remember(JSON.stringify(['big-three', look.style, look.wording, signs.sun, signs.moon, signs.rising ?? null]), async () => {
     const { style, wording, logo, faces, write } = await loadLettering(look);
     const entries: [string, ZodiacSign][] = [['Sun', signs.sun], ['Moon', signs.moon]];
@@ -90,7 +90,7 @@ ${write(wording.bigThreeInvite, style.invite, 80, 546, 28)}
   });
 }
 
-export function renderHoroscopeCard(sign: ZodiacSign, look: CardLook = activeCardLook): Promise<Buffer> {
+export function renderHoroscopeCard(sign: ZodiacSign, look: CardLook = activeCardLooks.horoscope): Promise<Buffer> {
   return remember(JSON.stringify(['horoscope', look.style, look.wording, sign]), async () => {
     const { style, wording, logo, faces, write } = await loadLettering(look);
     return drawCard(frame(`<image x="110" y="150" width="300" height="300" xlink:href="${embeddedZodiacIcon(sign)}"/>
