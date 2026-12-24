@@ -1,5 +1,5 @@
 /**
- * The lettering and wording of the preview cards the server draws (Big Three, horoscope, tarot and posts).
+ * The lettering and wording of the preview cards the server draws (Big Three, horoscope, tarot, posts and profiles).
  * To switch a kind of card, change its entry in `activeCardLooks`. Image addresses carry the choice, so social networks fetch the new card.
  */
 export type CardStyleName = 'classic' | 'site' | 'romantic' | 'engraved' | 'gothic';
@@ -7,8 +7,8 @@ export type CardWordingName = 'current' | 'magic' | 'curious' | 'simple';
 export type CardLook = { style: CardStyleName; wording: CardWordingName };
 
 const siteMatch: CardLook = { style: 'site', wording: 'current' };
-export const activeCardLooks: Record<'bigThree' | 'horoscope' | 'tarot' | 'post', CardLook> = {
-  bigThree: { style: 'engraved', wording: 'current' }, horoscope: siteMatch, tarot: siteMatch, post: siteMatch,
+export const activeCardLooks: Record<'bigThree' | 'horoscope' | 'tarot' | 'post' | 'profile', CardLook> = {
+  bigThree: { style: 'engraved', wording: 'current' }, horoscope: siteMatch, tarot: siteMatch, post: siteMatch, profile: siteMatch,
 };
 
 export type Wording = {

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { eq, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
+import { activeCardLooks } from '@/lib/card-look';
 import { user } from '@/server/db/schema.js';
 import { isBlocked } from './block-check.js';
 import { cardText, postCardVersion } from './post-card.js';
@@ -31,7 +32,7 @@ export async function publicProfilePreview(raw: string, req?: Request) {
   const handle = '@' + profile.username;
   const name = Array.from(cardText(profile.name ?? '')).slice(0, 60).join('') || profile.username;
   return { name, username: profile.username, image: `/api/profile/${encodeURIComponent(profile.username)}/link-card.png?v=`
-    + postCardVersion({ text: 'profile', name, handle }) };
+    + postCardVersion({ text: 'profile', name, handle }, activeCardLooks.profile) };
 }
 
 export async function profileLinkCard(req: Request<{ username: string }>, res: Response) {
