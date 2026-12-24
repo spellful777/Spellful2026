@@ -19,9 +19,9 @@
   "sourceLabel": "TRADITIONAL CORRESPONDENCE",
   "traditionAttribution": "European folk magic, Hoodoo, Ayurvedic tradition (Tulsi)",
   "correspondenceProvenance": "Mars/Fire attribution documented in Culpeper's Complete Herbal (1653) and Cunningham's Encyclopedia of Magical Herbs (1985).",
-  "safetyNotes": "Generally safe as a culinary herb. Essential oil is concentrated and should not be ingested undiluted. Pets: Toxic to cats and dogs in large quantities.",
+  "safetyNotes": "Generally safe as a culinary herb. Essential oil is concentrated and should not be ingested undiluted. Pets: The ASPCA lists basil as non-toxic to cats and dogs. Eating a lot of any plant can upset their stomachs.",
   "pregnancyCaution": false,
-  "petToxicity": true,
+  "petToxicity": false,
   "ingestionWarning": "Culinary use is safe. Do not ingest essential oil.",
   "status": "approved"
  },
@@ -1022,9 +1022,9 @@
   "sourceLabel": "TRADITIONAL CORRESPONDENCE",
   "traditionAttribution": "European folk magic, Hoodoo",
   "correspondenceProvenance": "Venus attribution from Cunningham (1985). Love and happiness uses documented in European folk tradition.",
-  "safetyNotes": "Safe for humans as tea. Causes euphoric response in cats — safe but may cause vomiting in large amounts.",
+  "safetyNotes": "Safe for humans as tea. Pets: The ASPCA lists catnip as toxic to cats. Eating it can cause vomiting and diarrhea, and cats may become sleepy or overexcited.",
   "pregnancyCaution": true,
-  "petToxicity": false,
+  "petToxicity": true,
   "ingestionWarning": "Safe as tea. Avoid medicinal doses during pregnancy.",
   "status": "approved"
  },

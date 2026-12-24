@@ -35,7 +35,7 @@
         "title": "Astrology & Birth Charts",
         "icon": "astrology",
         "what": "Your birth date, time, and location",
-        "how": "Planetary positions are calculated using a truncated VSOP87 series — the same mathematical model used by professional astrology software — accurate to within about one degree for dates between 1900 and 2100. House cusps use the equal house system.",
+        "how": "Planet positions are calculated as seen from Earth with the open-source Astronomy Engine library, which is based on the VSOP87 planetary theory. The Sun and Moon are accurate to within about a quarter of a degree for dates between 1900 and 2100, and the planets are closer still. House cusps use the equal house system.",
         "means": "The resulting chart shows where each planet was in the sky at your birth, expressed as a zodiac sign and degree. Interpretations of what those placements mean are symbolic and traditional, not astronomical facts.",
         "limits": "Birth time is required for an accurate Ascendant (Rising sign) and house placements. Without it, those positions cannot be reliably calculated. The chart is a symbolic map, not a prediction.",
         "route": "/birth-chart",
@@ -181,7 +181,7 @@
           {
             "id": "faq-ca1",
             "question": "How are birth charts calculated?",
-            "answer": "Planetary positions are calculated using a truncated VSOP87 series, accurate to within about one degree for 1900–2100. The Ascendant and house cusps use the equal house system. Interpretations of what those placements mean are symbolic and traditional, not astronomical facts."
+            "answer": "Planet positions are calculated as seen from Earth with the open-source Astronomy Engine library, which is based on the VSOP87 planetary theory. The Sun and Moon are accurate to within about a quarter of a degree for 1900–2100, and the planets are closer still. The Ascendant and house cusps use the equal house system. Interpretations of what those placements mean are symbolic and traditional, not astronomical facts."
           },
           {
             "id": "faq-ca2",

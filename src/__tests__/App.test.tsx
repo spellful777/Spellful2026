@@ -40,24 +40,30 @@ vi.mock('../../export-plugins/AiroErrorBoundary', () => ({
 }));
 vi.mock('@/components/CookieBanner', () => ({ default: () => null }));
 
+// Page counts need a stored choice, and cover only the listed public pages.
+async function visit(path: string) {
+  window.history.replaceState({}, '', path);
+  await act(async () => { await testRouter.navigate(path); });
+}
+
 type DataLayerEntry = { schema: string; version: string; data: { virtualPath: string } };
 
 beforeEach(() => {
   vi.resetModules();
   window._signalsDataLayer = [];
   window._allowCT = true;
+  window.history.replaceState({}, '', '/');
+  localStorage.setItem('spellful-web-analytics-v3', JSON.stringify({ analytics: true, timestamp: Date.now() }));
 });
 
 it('pushes add_virtual_page_view with the new pathname when the route changes', async () => {
   const { default: App } = await import('../App');
   render(<App />);
 
-  await act(async () => {
-    await testRouter.navigate('/contact');
-  });
+  await visit('/explore');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
-    (e) => e.schema === 'add_virtual_page_view',
+    (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath !== '/',
   );
   // Length assertion also covers the non-idle guard: without it, the subscriber
   // fires twice per navigation (once while loading, once when idle).
@@ -65,7 +71,7 @@ it('pushes add_virtual_page_view with the new pathname when the route changes', 
   expect(views[0]).toEqual({
     schema: 'add_virtual_page_view',
     version: 'v1',
-    data: { virtualPath: '/contact' },
+    data: { virtualPath: '/explore' },
   });
 });
 
@@ -74,12 +80,10 @@ it('does not push when analytics consent is not given', async () => {
   const { default: App } = await import('../App');
   render(<App />);
 
-  await act(async () => {
-    await testRouter.navigate('/contact');
-  });
+  await visit('/explore');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
-    (e) => e.schema === 'add_virtual_page_view',
+    (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath !== '/',
   );
   expect(views).toHaveLength(0);
 });
@@ -88,36 +92,39 @@ it('stops pushing after consent is revoked', async () => {
   const { default: App } = await import('../App');
   render(<App />);
 
-  await act(async () => {
-    await testRouter.navigate('/contact');
-  });
+  await visit('/explore');
 
   window._allowCT = false;
 
-  await act(async () => {
-    await testRouter.navigate('/about');
-  });
+  await visit('/about');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
-    (e) => e.schema === 'add_virtual_page_view',
+    (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath !== '/',
   );
   expect(views).toHaveLength(1);
-  expect(views[0]).toMatchObject({ data: { virtualPath: '/contact' } });
+  expect(views[0]).toMatchObject({ data: { virtualPath: '/explore' } });
 });
 
 it('does not push a duplicate when navigating to the same pathname twice', async () => {
   const { default: App } = await import('../App');
   render(<App />);
 
-  await act(async () => {
-    await testRouter.navigate('/about');
-  });
-  await act(async () => {
-    await testRouter.navigate('/about');
-  });
+  await visit('/about');
+  await visit('/about');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
     (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath === '/about',
   );
   expect(views).toHaveLength(1);
+});
+
+it('never reports private pages or addresses carrying search text', async () => {
+  const { default: App } = await import('../App');
+  render(<App />);
+  await visit('/messages');
+  await visit('/explore?q=private+words');
+  const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
+    (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath !== '/',
+  );
+  expect(views).toHaveLength(0);
 });

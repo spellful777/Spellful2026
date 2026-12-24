@@ -11,7 +11,7 @@ const lineHeight = 1.16;
 const sizes = [92, 80, 70, 60, 52];
 
 // Emoji have no outline in the text fonts. Leave them out instead of drawing empty boxes.
-const emoji = /[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200B-\u200D\uFE0E\uFE0F\u{E0020}-\u{E007F}]/gu;
+const emoji = /[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\u200B-\u200D\u{E0020}-\u{E007F}]|[\uFE0E\uFE0F]/gu;
 export const cardText = (value: string) => value.replace(emoji, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
 
 // Social networks cache by address, so new wording or a new name needs a new one.

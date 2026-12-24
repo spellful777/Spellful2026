@@ -15,7 +15,7 @@
     "start": "node scripts/ensure-production-build.mjs && node dist/server.bundle.mjs",
     "preview": "vite preview",
     "test": "vitest",
-    "test:all": "vitest run && node --test scripts/app-store-select-build.test.mjs scripts/app-store-status.test.mjs scripts/ios-release-manifest.test.mjs",
+    "test:all": "vitest run && node --test scripts/app-store-select-build.test.mjs scripts/app-store-status.test.mjs scripts/ios-release-manifest.test.mjs scripts/database-tls-preflight.test.mjs",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
     "audit": "better-npm-audit audit --level high --registry=https://registry.npmjs.org",

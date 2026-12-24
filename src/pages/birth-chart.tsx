@@ -10,7 +10,7 @@ import ZodiacIcon from '@/components/ZodiacIcon';
 import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { zodiacIconUrl } from '@/lib/zodiac-icon';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import natalChartWordmark from '@/assets/natal-chart-wordmark.png';
@@ -41,6 +41,10 @@ interface SavedPartner {
   partnerName: string;
   birthDate: string;
   birthCity: string;
+  birthTime?: string | null;
+  lat?: string;
+  lon?: string;
+  utcOffset?: string | null;
   scores: { love: number; stability: number; sexual: number; communication: number; longterm: number; overall: number };
   summary: string;
   createdAt: string;
@@ -205,12 +209,21 @@ function PlanetRow({ label, symbol, pos }: { label: string; symbol: string; pos:
       <span className="text-lg w-6 text-center" style={{ color: 'hsl(var(--primary))' }}>{symbol}</span>
       <span className="text-sm w-20 shrink-0" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{label}</span>
       <span className="text-sm font-medium flex-1" style={{ color: signColor, fontFamily: 'var(--font-sans)' }}>
-        {pos.degree}\u00b0 {pos.sign} {pos.minute > 0 ? `${pos.minute}'` : ''}
-        {pos.retrograde && <span className="ml-1 text-xs" style={{ color: 'hsl(var(--accent))' }}>\u211e</span>}
+        {pos.degree}° {pos.sign} {pos.minute > 0 ? `${pos.minute}'` : ''}
+        {pos.retrograde && <span className="ml-1 text-xs" style={{ color: 'hsl(var(--accent))' }}>℞</span>}
       </span>
       <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>H{pos.house}</span>
     </div>
   );
+}
+
+/** Scores saved before the planet positions were corrected are worked out again from the saved birth details. */
+function currentReading(chart: ChartData | null, partner: SavedPartner): Pick<SavedPartner, 'scores' | 'summary'> {
+  const [year, month, day] = partner.birthDate.split('-').map(Number);
+  const [hour, minute] = (partner.birthTime || '12:00').split(':').map(Number);
+  const lat = Number(partner.lat); const lon = Number(partner.lon);
+  if (!chart || !partner.lat || !partner.lon || ![year, month, day, hour, minute, lat, lon].every(Number.isFinite)) return partner;
+  return calculateSynastry(chart, calculateChart(year, month, day, hour, minute, lat, lon, Number(partner.utcOffset ?? 0)));
 }
 
 export default function BirthChartPage() {
@@ -245,6 +258,10 @@ export default function BirthChartPage() {
   const resuming = params.get('resume') === '1';
   const [keeping, setKeeping] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [savedPartners, setSavedPartners] = useState<SavedPartner[]>([]);
+  const currentPartners = useMemo(() => savedPartners.map(saved => {
+    const { scores, summary } = currentReading(chart, saved);
+    return { ...saved, scores, summary };
+  }), [chart, savedPartners]);
   const [savingPartner, setSavingPartner] = useState(false);
   const [partnerSaved, setPartnerSaved] = useState(false);
   const [showSavedPartners, setShowSavedPartners] = useState(false);
@@ -321,6 +338,10 @@ export default function BirthChartPage() {
           partnerName: body.partnerName,
           birthDate: body.birthDate,
           birthCity: body.birthCity,
+          birthTime: body.birthTime,
+          lat: body.lat,
+          lon: body.lon,
+          utcOffset: body.utcOffset,
           scores: synastry.scores,
           summary: synastry.summary,
           createdAt: new Date().toISOString(),
@@ -455,14 +476,15 @@ export default function BirthChartPage() {
     }
   }
 
-  /** Saves the Big Three only. The birth date, time and city are left out of the entry. */
+  /** Saves sign placements only. The birth date, time and city are left out of the entry. */
   const keepChart = useCallback(async (cast: ChartData, timeUnknown: boolean) => {
     setKeeping('saving');
     const big = { sunSign: cast.sun.sign, moonSign: cast.moon.sign, ...(timeUnknown ? {} : { risingSign: cast.ascendant.sign }) };
     try {
       const response = await fetch('/api/grimoire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
         body: JSON.stringify({ type: 'journal', title: 'My birth chart', tags: 'astrology, birth chart',
-          content: [`☉ Sun in ${big.sunSign}`, `☽ Moon in ${big.moonSign}`, ...(big.risingSign ? [`↑ ${big.risingSign} rising`] : [])].join('\n') }) });
+          content: [`☉ Sun in ${big.sunSign}`, `☽ Moon in ${big.moonSign}`, ...(big.risingSign ? [`↑ ${big.risingSign} rising`] : []), '',
+            ...PLANET_KEYS.filter(key => key !== 'sun' && key !== 'moon').map(key => `${key[0].toUpperCase()}${key.slice(1)} in ${cast[key].sign}`)].join('\n') }) });
       if (!response.ok) throw Error();
       setKeeping('saved');
       queueNudge({ kind: 'signs', signs: big });
@@ -929,7 +951,7 @@ export default function BirthChartPage() {
                       // eslint-disable-next-line security/detect-object-injection
                       chart[k] as PlanetPosition} />;
                   })}
-                  <PlanetRow label="Ascendant" symbol="\u2191" pos={chart.ascendant} />
+                  <PlanetRow label="Ascendant" symbol="↑" pos={chart.ascendant} />
                   <PlanetRow label="Midheaven" symbol="MC" pos={chart.midheaven} />
                 </div>
               </div>
@@ -1555,9 +1577,10 @@ export default function BirthChartPage() {
                           <div className="rounded-2xl overflow-hidden border border-border">
                             <div className="px-5 py-4 border-b border-border" style={{ background: 'hsl(var(--muted))' }}>
                               <p className="text-sm font-medium text-foreground" style={{ fontFamily: 'var(--font-heading)' }}>Saved Compatibility Readings</p>
+                              <p className="text-xs text-muted-foreground mt-1" style={{ fontFamily: 'var(--font-sans)' }}>Scored against the chart shown on this page.</p>
                             </div>
                             <div className="divide-y divide-border">
-                              {savedPartners.map(partner => (
+                              {currentPartners.map(partner => (
                                 <div key={partner.id} className="px-5 py-4 flex flex-wrap items-start gap-4" style={{ background: 'hsl(var(--background))' }}>
                                   <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium text-foreground truncate" style={{ fontFamily: 'var(--font-sans)' }}>{partner.partnerName}</p>

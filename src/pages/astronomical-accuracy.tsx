@@ -43,7 +43,7 @@ const SECTIONS = [
     id: 'birth-chart',
     icon: Star,
     title: 'Birth Chart & Planetary Positions',
-    content: 'Birth charts on Spellful are calculated using the VSOP87 (Variations Séculaires des Orbites Planétaires) analytical theory — the same planetary theory used by professional astronomical software. We compute positions for 10 celestial bodies: the Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, and Pluto, plus the Ascendant (Rising sign) and Midheaven (MC). Planetary longitudes are converted to the tropical zodiac, and house cusps are calculated using the Placidus house system. Aspects between planets are detected using standard orb tolerances (conjunction ±8°, opposition ±8°, trine ±6°, square ±6°, sextile ±4°). All calculations require your birth date, time, and timezone offset.',
+    content: 'Planet positions on Spellful are calculated as seen from Earth with the open-source Astronomy Engine library, which is based on the VSOP87 planetary theory (Variations Séculaires des Orbites Planétaires). We compute positions for 10 celestial bodies: the Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, and Pluto, plus the Ascendant (Rising sign) and Midheaven (MC). Planetary longitudes are converted to the tropical zodiac, and houses use the Equal House system: twelve 30° houses counted from the Ascendant. Aspects between planets are detected using set orb tolerances (conjunction, opposition, trine and square ±8°, sextile ±6°, quincunx ±3°). All calculations require your birth date, time, and timezone offset.',
   },
   {
     id: 'verification',

@@ -710,8 +710,8 @@ function ComparePanel({ ids, onClose }: { ids: number[]; onClose: () => void }) 
                   <td className="py-2 pr-4 text-xs align-top" style={{ color: 'hsl(var(--muted-foreground))', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Pregnancy caution</td>
                   {compareHerbs.map((h) => (
                     <td key={h.id} className="py-2 px-2 align-top text-sm"
-                      style={{ color: h.pregnancyCaution ? 'hsl(var(--herb-warning))' : 'hsl(var(--herb-verified))' }}>
-                      {h.pregnancyCaution ? '⚠ Yes' : '✓ No'}
+                      style={{ color: h.pregnancyCaution ? 'hsl(var(--herb-warning))' : 'hsl(var(--muted-foreground))' }}>
+                      {h.pregnancyCaution ? '⚠ Yes' : 'No warning recorded'}
                     </td>
                   ))}
                 </tr>
@@ -719,8 +719,8 @@ function ComparePanel({ ids, onClose }: { ids: number[]; onClose: () => void }) 
                   <td className="py-2 pr-4 text-xs align-top" style={{ color: 'hsl(var(--muted-foreground))', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Pet toxicity</td>
                   {compareHerbs.map((h) => (
                     <td key={h.id} className="py-2 px-2 align-top text-sm"
-                      style={{ color: h.petToxicity ? 'hsl(var(--herb-warning))' : 'hsl(var(--herb-verified))' }}>
-                      {h.petToxicity ? '⚠ Yes' : '✓ No'}
+                      style={{ color: h.petToxicity ? 'hsl(var(--herb-warning))' : 'hsl(var(--muted-foreground))' }}>
+                      {h.petToxicity ? '⚠ Yes' : 'No warning recorded'}
                     </td>
                   ))}
                 </tr>

@@ -1,399 +1,139 @@
 /**
  * @vitest-environment jsdom
  */
-import { act, render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import CookieBanner from '../CookieBanner'
-
-const CONSENT_KEY = 'c2_analytics_consent'
-
-describe('CookieBanner', () => {
-  beforeEach(() => {
-    localStorage.clear()
-    sessionStorage.clear()
-    vi.clearAllMocks()
-    delete window.__SCC_INIT__
-    delete window._allowCT
-    delete window._trfd
-    window._signalsDataLayer = []
-    document.head.querySelectorAll('script[src*="scc-c2"]').forEach(s => s.remove())
-  })
-
-  afterEach(() => {
-    localStorage.clear()
-    sessionStorage.clear()
-  })
-
-  describe('standalone context (window.parent === window)', () => {
-    it('renders banner when no consent is stored', () => {
-      render(<CookieBanner />)
-      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
-      expect(screen.getByText(/Cookie Consent/)).toBeInTheDocument()
-    })
-
-    it('saves consent and fires event on accept', async () => {
-      const user = userEvent.setup()
-      const eventListener = vi.fn()
-      window.addEventListener('cookie-consent-changed', eventListener)
-
-      render(<CookieBanner />)
-      const acceptButton = screen.getByRole('button', { name: /Accept/ })
-
-      await act(async () => {
-        await user.click(acceptButton)
-      })
-
-      const storedConsent = JSON.parse(localStorage.getItem(CONSENT_KEY) || '{}')
-      expect(storedConsent.analytics).toBe(true)
-      expect(storedConsent.timestamp).toBeDefined()
-      expect(eventListener).toHaveBeenCalledWith(
-        expect.objectContaining({
-          detail: { consented: true },
-        })
-      )
-
-      window.removeEventListener('cookie-consent-changed', eventListener)
-    })
-
-    it('saves non-consent and fires event on decline', async () => {
-      const user = userEvent.setup()
-      const eventListener = vi.fn()
-      window.addEventListener('cookie-consent-changed', eventListener)
-
-      render(<CookieBanner />)
-      const declineButton = screen.getByRole('button', { name: /Decline/ })
-
-      await act(async () => {
-        await user.click(declineButton)
-      })
-
-      const storedConsent = JSON.parse(localStorage.getItem(CONSENT_KEY) || '{}')
-      expect(storedConsent.analytics).toBe(false)
-      expect(storedConsent.timestamp).toBeDefined()
-      expect(eventListener).toHaveBeenCalledWith(
-        expect.objectContaining({
-          detail: { consented: false },
-        })
-      )
-
-      window.removeEventListener('cookie-consent-changed', eventListener)
-    })
-
-    it('does not show banner when valid consent already stored', () => {
-      localStorage.setItem(CONSENT_KEY, JSON.stringify({ analytics: true, timestamp: Date.now() }))
-      render(<CookieBanner />)
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('embedded context (window.parent !== window)', () => {
-    let mockParent: MessageEventSource
-
-    beforeEach(() => {
-      mockParent = {} as MessageEventSource
-      Object.defineProperty(window, 'parent', {
-        value: mockParent,
-        configurable: true,
-      })
-    })
-
-    afterEach(() => {
-      Object.defineProperty(window, 'parent', {
-        value: window,
-        configurable: true,
-      })
-    })
-
-    it('banner starts hidden (no consent, no reset message)', () => {
-      render(<CookieBanner />)
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    })
-
-    it('banner shows after receiving RESET_INITIAL_BUILD_HIDE from parent', () => {
-      render(<CookieBanner />)
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-
-      act(() => {
-        const event = new MessageEvent('message', {
-          data: { type: 'RESET_INITIAL_BUILD_HIDE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(event)
-      })
-
-      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
-    })
-
-    it('ignores RESET_INITIAL_BUILD_HIDE from non-parent source', () => {
-      render(<CookieBanner />)
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-
-      act(() => {
-        const event = new MessageEvent('message', {
-          data: { type: 'RESET_INITIAL_BUILD_HIDE' },
-          source: window, // Wrong source
-        })
-        window.dispatchEvent(event)
-      })
-
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    })
-
-    it('ignores other message types', () => {
-      render(<CookieBanner />)
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-
-      act(() => {
-        const event = new MessageEvent('message', {
-          data: { type: 'SOME_OTHER_MESSAGE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(event)
-      })
-
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    })
-
-    it('stays visible across a remount after RESET_INITIAL_BUILD_HIDE (survives iframe remount)', () => {
-      const { unmount } = render(<CookieBanner />)
-
-      act(() => {
-        const event = new MessageEvent('message', {
-          data: { type: 'RESET_INITIAL_BUILD_HIDE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(event)
-      })
-      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
-
-      unmount()
-      render(<CookieBanner />)
-
-      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
-    })
-
-    it('starts hidden on a fresh mount after INITIAL_BUILD_COMPLETE, even across a remount', () => {
-      const { unmount } = render(<CookieBanner />)
-
-      act(() => {
-        const resetEvent = new MessageEvent('message', {
-          data: { type: 'RESET_INITIAL_BUILD_HIDE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(resetEvent)
-      })
-      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
-
-      act(() => {
-        const completeEvent = new MessageEvent('message', {
-          data: { type: 'INITIAL_BUILD_COMPLETE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(completeEvent)
-      })
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-
-      unmount()
-      render(<CookieBanner />)
-
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    })
-
-    it('grants analytics consent when INITIAL_BUILD_COMPLETE hides the banner', () => {
-      const eventListener = vi.fn()
-      window.addEventListener('cookie-consent-changed', eventListener)
-
-      render(<CookieBanner />)
-
-      act(() => {
-        const resetEvent = new MessageEvent('message', {
-          data: { type: 'RESET_INITIAL_BUILD_HIDE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(resetEvent)
-      })
-
-      act(() => {
-        const completeEvent = new MessageEvent('message', {
-          data: { type: 'INITIAL_BUILD_COMPLETE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(completeEvent)
-      })
-
-      const storedConsent = JSON.parse(localStorage.getItem(CONSENT_KEY) || '{}')
-      expect(storedConsent.analytics).toBe(true)
-      expect(eventListener).toHaveBeenCalledWith(
-        expect.objectContaining({ detail: { consented: true } })
-      )
-
-      window.removeEventListener('cookie-consent-changed', eventListener)
-    })
-
-    it('consent persists across remounts so consent-gated widgets load without the banner', () => {
-      const { unmount } = render(<CookieBanner />)
-
-      act(() => {
-        const resetEvent = new MessageEvent('message', {
-          data: { type: 'RESET_INITIAL_BUILD_HIDE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(resetEvent)
-      })
-
-      act(() => {
-        const completeEvent = new MessageEvent('message', {
-          data: { type: 'INITIAL_BUILD_COMPLETE' },
-          source: mockParent,
-        })
-        window.dispatchEvent(completeEvent)
-      })
-
-      unmount()
-      render(<CookieBanner />)
-
-      const storedConsent = JSON.parse(localStorage.getItem(CONSENT_KEY) || '{}')
-      expect(storedConsent.analytics).toBe(true)
-    })
-  })
-
-  describe('initTracking', () => {
-    it('appends SCC script to document.head on first mount', () => {
-      render(<CookieBanner />)
-      const scripts = document.head.querySelectorAll('script[src*="scc-c2"]')
-      expect(scripts.length).toBe(1)
-    })
-
-    it('initializes _trfd with ap property', () => {
-      render(<CookieBanner />)
-      expect(window._trfd).toBeDefined()
-      expect((window._trfd as Array<{ ap: string }>)[0]).toMatchObject({ ap: 'airo-app-builder' })
-    })
-
-    it('includes websiteId in _trfd push when SITE_ID env var is set', () => {
-      vi.stubEnv('SITE_ID', 'test-site-abc123')
-      try {
-        render(<CookieBanner />)
-        const push: Record<string, unknown> = (window._trfd as Array<Record<string, unknown>>)[0]
-        expect(push).toHaveProperty('ap', 'airo-app-builder')
-        expect(push).toHaveProperty('websiteId', 'test-site-abc123')
-      } finally {
-        vi.unstubAllEnvs()
-      }
-    })
-
-    it('omits websiteId from _trfd push when SITE_ID env var is not set', () => {
-      render(<CookieBanner />)
-      const push: Record<string, unknown> = (window._trfd as Array<Record<string, unknown>>)[0]
-      expect(push).toHaveProperty('ap', 'airo-app-builder')
-      expect(push).not.toHaveProperty('websiteId')
-    })
-
-    it('does not append a second script when __SCC_INIT__ is already set', () => {
-      window.__SCC_INIT__ = true
-      render(<CookieBanner />)
-      const scripts = document.head.querySelectorAll('script[src*="scc-c2"]')
-      expect(scripts.length).toBe(0)
-    })
-
-    it('initializes _signalsDataLayer if not already present', () => {
-      delete (window as Partial<Window>)._signalsDataLayer
-      render(<CookieBanner />)
-      expect(Array.isArray(window._signalsDataLayer)).toBe(true)
-    })
-  })
-
-  describe('_allowCT flag management', () => {
-    it('restores _allowCT = true from stored consent with analytics: true on mount', async () => {
-      localStorage.setItem(CONSENT_KEY, JSON.stringify({ analytics: true, timestamp: Date.now() }))
-      await act(async () => { render(<CookieBanner />) })
-      expect(window._allowCT).toBe(true)
-    })
-
-    it('restores _allowCT = false from stored consent with analytics: false on mount', async () => {
-      localStorage.setItem(CONSENT_KEY, JSON.stringify({ analytics: false, timestamp: Date.now() }))
-      await act(async () => { render(<CookieBanner />) })
-      expect(window._allowCT).toBe(false)
-    })
-
-    it('does not set _allowCT when stored consent is expired', async () => {
-      const expired = Date.now() - 366 * 24 * 60 * 60 * 1000
-      localStorage.setItem(CONSENT_KEY, JSON.stringify({ analytics: true, timestamp: expired }))
-      await act(async () => { render(<CookieBanner />) })
-      expect(window._allowCT).toBeUndefined()
-    })
-
-    it('sets _allowCT = true when accept is clicked', async () => {
-      const user = userEvent.setup()
-      render(<CookieBanner />)
-      await act(async () => { await user.click(screen.getByRole('button', { name: /Accept/ })) })
-      expect(window._allowCT).toBe(true)
-    })
-
-    it('sets _allowCT = false when decline is clicked', async () => {
-      const user = userEvent.setup()
-      render(<CookieBanner />)
-      await act(async () => { await user.click(screen.getByRole('button', { name: /Decline/ })) })
-      expect(window._allowCT).toBe(false)
-    })
-
-    it('sets _allowCT = false when consent is revoked', () => {
-      window._allowCT = true
-      render(<CookieBanner />)
-      act(() => { window.revokeAnalyticsConsent?.() })
-      expect(window._allowCT).toBe(false)
-    })
-  })
-
-  describe('click tracking', () => {
-    it('pushes airo.website.click event when _allowCT is true', () => {
-      window._allowCT = true
-      render(<CookieBanner />)
-
-      const btn = document.createElement('button')
-      btn.textContent = 'Test'
-      document.body.appendChild(btn)
-      act(() => { btn.click() })
-      document.body.removeChild(btn)
-
-      const events = (window._signalsDataLayer as Array<{ data: { eid: string } }>)
-        .filter(e => e?.data?.eid === 'airo.website.click')
-      expect(events.length).toBeGreaterThan(0)
-    })
-
-    it('does not push events when _allowCT is false', () => {
-      window._allowCT = false
-      render(<CookieBanner />)
-
-      const btn = document.createElement('button')
-      btn.textContent = 'Test'
-      document.body.appendChild(btn)
-      act(() => { btn.click() })
-      document.body.removeChild(btn)
-
-      const events = (window._signalsDataLayer as Array<{ data: { eid: string } }>)
-        .filter(e => e?.data?.eid === 'airo.website.click')
-      expect(events.length).toBe(0)
-    })
-
-    it('uses hardcoded airo.website.click EID regardless of element location', () => {
-      window._allowCT = true
-      render(<CookieBanner />)
-
-      const main = document.createElement('main')
-      const btn = document.createElement('button')
-      btn.textContent = 'Nav CTA'
-      main.appendChild(btn)
-      document.body.appendChild(main)
-      act(() => { btn.click() })
-      document.body.removeChild(main)
-
-      const eids = (window._signalsDataLayer as Array<{ data: { eid: string } }>)
-        .map(e => e?.data?.eid)
-        .filter(Boolean)
-      expect(eids.every(id => id === 'airo.website.click')).toBe(true)
-    })
-  })
-})
+import { act, cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const key = 'spellful-web-analytics-v3';
+const day = 86_400_000;
+const banner = () => screen.queryByRole('region', { name: 'Website analytics' });
+const scripts = () => document.head.querySelectorAll('script[src*="scc-c2"]');
+const stored = () => JSON.parse(localStorage.getItem(key) ?? 'null');
+const store = (analytics: boolean, timestamp = Date.now()) => localStorage.setItem(key, JSON.stringify({ analytics, timestamp }));
+const views = () => (window._signalsDataLayer ?? []) as { schema: string }[];
+
+// The last reported page is remembered by the module, so every test starts from a fresh one.
+async function mount() {
+  const { default: CookieBanner } = await import('../CookieBanner');
+  return render(<CookieBanner />);
+}
+const click = (name: string) => act(async () => { await userEvent.setup().click(screen.getByRole('button', { name })); });
+
+beforeEach(() => {
+  vi.resetModules();
+  localStorage.clear();
+  window.history.replaceState({}, '', '/');
+  delete window.__SCC_INIT__; delete window._allowCT; delete window._trfd;
+  window._signalsDataLayer = [];
+  scripts().forEach(script => script.remove());
+});
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllEnvs(); });
+
+describe('asking for a choice', () => {
+  it('asks when nothing is stored, and loads no tracking first', async () => {
+    await mount();
+    expect(banner()).toBeVisible();
+    expect(window._allowCT).toBe(false);
+    expect(scripts()).toHaveLength(0);
+    expect(window._trfd).toBeUndefined();
+  });
+
+  it.each([['Allow analytics', true], ['Decline', false]] as const)('stores and announces "%s"', async (name, consented) => {
+    const changed = vi.fn();
+    await mount();
+    window.addEventListener('cookie-consent-changed', changed);
+    await click(name);
+    window.removeEventListener('cookie-consent-changed', changed);
+    expect(stored()).toEqual({ analytics: consented, timestamp: expect.any(Number) });
+    expect(changed).toHaveBeenCalledWith(expect.objectContaining({ detail: { consented } }));
+    expect(window._allowCT).toBe(consented);
+    expect(scripts()).toHaveLength(consented ? 1 : 0);
+    expect(banner()).toBeNull();
+  });
+
+  it.each([true, false])('restores a stored choice of %s without asking again', async choice => {
+    store(choice);
+    await mount();
+    expect(banner()).toBeNull();
+    expect(window._allowCT).toBe(choice);
+    expect(scripts()).toHaveLength(choice ? 1 : 0);
+  });
+
+  it('asks again after a year', async () => {
+    store(true, Date.now() - 366 * day);
+    await mount();
+    expect(banner()).toBeVisible();
+    expect(window._allowCT).toBe(false);
+    expect(scripts()).toHaveLength(0);
+  });
+
+  it('does not carry over consent from the previous banner', async () => {
+    localStorage.setItem('c2_analytics_consent', JSON.stringify({ analytics: true, timestamp: Date.now() }));
+    await mount();
+    expect(banner()).toBeVisible();
+    expect(window._allowCT).toBe(false);
+  });
+
+  it('stops and asks again when consent is revoked', async () => {
+    store(true);
+    await mount();
+    act(() => window.revokeAnalyticsConsent?.());
+    expect(window._allowCT).toBe(false);
+    expect(views()).toEqual([]);
+    expect(stored()).toBeNull();
+    expect(banner()).toBeVisible();
+  });
+});
+
+describe('inside a preview frame', () => {
+  const parent = {} as MessageEventSource;
+  beforeEach(() => { Object.defineProperty(window, 'parent', { value: parent, configurable: true }); });
+  afterEach(() => { Object.defineProperty(window, 'parent', { value: window, configurable: true }); });
+
+  it.each(['RESET_INITIAL_BUILD_HIDE', 'INITIAL_BUILD_COMPLETE', 'SOME_OTHER_MESSAGE'])('never shows or grants consent after %s, even across a remount', async type => {
+    const { unmount } = await mount();
+    const send = () => act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type }, source: parent })); });
+    send();
+    unmount();
+    await mount();
+    send();
+    expect(banner()).toBeNull();
+    expect(stored()).toBeNull();
+    expect(window._allowCT).not.toBe(true);
+    expect(scripts()).toHaveLength(0);
+  });
+
+  it('ignores even a stored choice', async () => {
+    store(true);
+    await mount();
+    expect(window._allowCT).not.toBe(true);
+    expect(scripts()).toHaveLength(0);
+  });
+});
+
+describe('after consent', () => {
+  it.each([['test-site-abc123', { ap: 'airo-app-builder', websiteId: 'test-site-abc123' }], ['', { ap: 'airo-app-builder' }]])('identifies the site when SITE_ID is "%s"', async (id, expected) => {
+    vi.stubEnv('SITE_ID', id);
+    store(true);
+    await mount();
+    expect(window._trfd).toEqual([expected]);
+  });
+
+  it('does not load the script twice', async () => {
+    window.__SCC_INIT__ = true;
+    store(true);
+    await mount();
+    expect(scripts()).toHaveLength(0);
+  });
+
+  it('reports the public page but never button clicks', async () => {
+    store(true);
+    await mount();
+    const button = document.body.appendChild(document.createElement('button'));
+    button.textContent = 'Private words';
+    act(() => button.click());
+    button.remove();
+    expect(views()).toEqual([{ schema: 'add_virtual_page_view', version: 'v1', data: { virtualPath: '/' } }]);
+  });
+});

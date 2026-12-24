@@ -60,18 +60,20 @@ beforeEach(() => {
       user_id text references user(id), parent_id integer, body text, is_hidden integer, created_at text);
     insert into community_categories values (1,1,0);
   `);
-  mocks.query.mockImplementation(async (config: { sql: string; rowsAsArray?: boolean }, params: SQLInputValue[]) => {
+  mocks.query.mockImplementation(async (config: { sql: string; rowsAsArray?: boolean }, params: (SQLInputValue | boolean)[]) => {
     if (/^insert into `user`/i.test(config.sql) && beforeInsert) {
       const insert = beforeInsert;
       beforeInsert = undefined;
       insert();
     }
+    // MySQL accepts booleans. This SQLite fixture stores them as 0 and 1.
+    const bound = params.map(value => typeof value === 'boolean' ? Number(value) : value);
     const statement = fixture.prepare(sqliteInsert(config.sql));
     if (/^select /i.test(config.sql)) {
-      const rows = statement.all(...params);
+      const rows = statement.all(...bound);
       return [config.rowsAsArray ? rows.map(Object.values) : rows, []];
     }
-    const result = statement.run(...params);
+    const result = statement.run(...bound);
     return [{ affectedRows: Number(result.changes), insertId: Number(result.lastInsertRowid) }, []];
   });
 });
