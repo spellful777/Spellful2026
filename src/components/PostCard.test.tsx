@@ -88,3 +88,14 @@ it('keeps complete original text in the post detail', () => {
   expect(document.querySelector('.unified-post-body')?.textContent).toBe(title);
   expect(screen.queryByRole('link', { name: '… more' })).toBeNull();
 });
+
+it('marks a post as edited only when its author edited it', () => {
+  const show = (change: Partial<CommunityPostDetail>) => <MemoryRouter>
+    <PostCard variant="detail" post={{ ...detail, ...change }} menu={null} onReply={() => {}} onShare={() => {}} />
+  </MemoryRouter>;
+  // Likes, replies and views also move updatedAt.
+  const { rerender } = render(show({ updatedAt: '2026-12-05T00:00:00Z', editedAt: null }));
+  expect(screen.queryByText('· Edited')).toBeNull();
+  rerender(show({ editedAt: '2026-12-05T00:00:00Z' }));
+  expect(screen.getByText('· Edited')).toBeVisible();
+});

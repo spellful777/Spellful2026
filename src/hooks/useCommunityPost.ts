@@ -73,6 +73,7 @@ export interface CommunityPostDetail {
   viewCount: number;
   createdAt: string;
   updatedAt: string;
+  editedAt?: string | null;
   userId: string;
   categoryId: number;
   authorName: string | null;

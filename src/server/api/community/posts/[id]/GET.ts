@@ -38,6 +38,7 @@ export default async function handler(req: Request<{ id: string }>, res: Respons
     viewCount: communityPosts.viewCount,
     createdAt: communityPosts.createdAt,
     updatedAt: communityPosts.updatedAt,
+    editedAt: communityPosts.editedAt,
     userId: communityPosts.userId,
     categoryId: communityPosts.categoryId,
     authorName: user.name, authorOfficial,

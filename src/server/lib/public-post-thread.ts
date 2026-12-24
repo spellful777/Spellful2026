@@ -55,7 +55,7 @@ export async function publicPostThread(id: number, req?: Request) {
     reshareOf: posts.reshareOf, replyReshare: posts.replyReshare,
     isPinned: posts.isPinned, isLocked: posts.isLocked, replyPolicy: posts.replyPolicy,
     canReply: replyPermission(), allowReshares: redistributionAllowed(), acceptedReplyId: posts.acceptedReplyId,
-    likeCount: posts.likeCount, viewCount: posts.viewCount, createdAt: posts.createdAt, updatedAt: posts.updatedAt,
+    likeCount: posts.likeCount, viewCount: posts.viewCount, createdAt: posts.createdAt, updatedAt: posts.updatedAt, editedAt: posts.editedAt,
   }).from(posts)
     .innerJoin(user, eq(user.id, posts.userId))
     .innerJoin(communityCategories, eq(communityCategories.id, posts.categoryId))
@@ -72,7 +72,7 @@ export async function publicPostThread(id: number, req?: Request) {
   const rows = await firstReplies(id, viewer).catch(() => undefined);
   const post: CommunityPostDetail = {
     ...row, type: row.type, audience: 'public', isHidden: false, isPinned: !!row.isPinned, isLocked: !!row.isLocked,
-    authorLocation: null, createdAt: row.createdAt.toISOString(), updatedAt: (row.updatedAt ?? row.createdAt).toISOString(),
+    authorLocation: null, createdAt: row.createdAt.toISOString(), updatedAt: (row.updatedAt ?? row.createdAt).toISOString(), editedAt: row.editedAt?.toISOString() ?? null,
     sparkReading: parseSparkReading(row.sparkReading), likeCount: row.likeCount ?? 0,
     viewCount: row.viewCount ?? 0, replyCount: rows?.[0]?.total ?? 0,
     poll: null, liked: false, bookmarked: false, muted: false,

@@ -59,7 +59,7 @@ export function PermalinkMetadata({ post }: { post: CommunityPostDetail }) {
         <span aria-hidden="true">·</span>
         <Link to={destination} className="text-accent hover:underline">#{topic.replace(/[\s#]+/g, '')}</Link>
       </>}
-      {post.updatedAt !== post.createdAt && <span>· Edited</span>}
+      {post.editedAt && <span>· Edited</span>}
     </div>
   );
 }
