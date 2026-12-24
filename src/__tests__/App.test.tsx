@@ -4,7 +4,8 @@
 import { act, render } from '@testing-library/react';
 import React from 'react';
 import { type RouteObject } from 'react-router';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { analyticsKey } from '@/lib/web-analytics';
 
 // Swap createBrowserRouter for createMemoryRouter so we can navigate in tests.
 // The capture happens when App.tsx is imported (module-level router init).
@@ -46,15 +47,28 @@ beforeEach(() => {
   vi.resetModules();
   window._signalsDataLayer = [];
   window._allowCT = true;
+  localStorage.setItem(analyticsKey, JSON.stringify({ analytics: true, timestamp: Date.now() }));
 });
+afterEach(() => {
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  document.querySelector('script[src*="scc-c2"]')?.remove();
+  delete window.__SCC_INIT__;
+});
+
+// Only listed public pages are counted, and only when the address bar agrees.
+async function visit(path: string) {
+  await act(async () => {
+    window.history.replaceState(null, '', path);
+    await testRouter.navigate(path);
+  });
+}
 
 it('pushes add_virtual_page_view with the new pathname when the route changes', async () => {
   const { default: App } = await import('../App');
   render(<App />);
 
-  await act(async () => {
-    await testRouter.navigate('/contact');
-  });
+  await visit('/explore');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
     (e) => e.schema === 'add_virtual_page_view',
@@ -65,7 +79,7 @@ it('pushes add_virtual_page_view with the new pathname when the route changes', 
   expect(views[0]).toEqual({
     schema: 'add_virtual_page_view',
     version: 'v1',
-    data: { virtualPath: '/contact' },
+    data: { virtualPath: '/explore' },
   });
 });
 
@@ -74,9 +88,7 @@ it('does not push when analytics consent is not given', async () => {
   const { default: App } = await import('../App');
   render(<App />);
 
-  await act(async () => {
-    await testRouter.navigate('/contact');
-  });
+  await visit('/explore');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
     (e) => e.schema === 'add_virtual_page_view',
@@ -88,36 +100,35 @@ it('stops pushing after consent is revoked', async () => {
   const { default: App } = await import('../App');
   render(<App />);
 
-  await act(async () => {
-    await testRouter.navigate('/contact');
-  });
+  await visit('/explore');
 
   window._allowCT = false;
 
-  await act(async () => {
-    await testRouter.navigate('/about');
-  });
+  await visit('/about');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
     (e) => e.schema === 'add_virtual_page_view',
   );
   expect(views).toHaveLength(1);
-  expect(views[0]).toMatchObject({ data: { virtualPath: '/contact' } });
+  expect(views[0]).toMatchObject({ data: { virtualPath: '/explore' } });
 });
 
 it('does not push a duplicate when navigating to the same pathname twice', async () => {
   const { default: App } = await import('../App');
   render(<App />);
 
-  await act(async () => {
-    await testRouter.navigate('/about');
-  });
-  await act(async () => {
-    await testRouter.navigate('/about');
-  });
+  await visit('/about');
+  await visit('/about');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
     (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath === '/about',
   );
   expect(views).toHaveLength(1);
+});
+
+it('does not count pages outside the public list', async () => {
+  const { default: App } = await import('../App');
+  render(<App />);
+  await visit('/messages');
+  expect((window._signalsDataLayer as DataLayerEntry[]).filter(e => e.schema === 'add_virtual_page_view')).toHaveLength(0);
 });

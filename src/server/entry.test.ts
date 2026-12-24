@@ -45,7 +45,7 @@ async function withServer<T>(
 }
 
 describe("entry AdSense text routes", () => {
-	it("serves enabled ads.txt as text/plain with no-cache", async () => {
+	it("never serves ads.txt, even if hosting supplies one", async () => {
 		const app = express();
 		registerAdSenseTextRoutes(app, {
 			publisherId: null,
@@ -57,14 +57,14 @@ describe("entry AdSense text routes", () => {
 		await withServer(app, async (baseUrl) => {
 			const response = await fetch(`${baseUrl}/ads.txt`);
 
-			expect(response.status).toBe(200);
+			expect(response.status).toBe(404);
 			expect(response.headers.get("content-type")).toContain("text/plain");
 			expect(response.headers.get("cache-control")).toBe("no-cache");
-			expect(await response.text()).toBe("google.com, pub-123, DIRECT, f08c47fec0942fa0");
+			expect(await response.text()).not.toContain("google.com");
 		});
 	});
 
-	it("serves enabled app-ads.txt as text/plain with no-cache", async () => {
+	it("never serves app-ads.txt, even if hosting supplies one", async () => {
 		const app = express();
 		registerAdSenseTextRoutes(app, {
 			publisherId: null,
@@ -76,10 +76,10 @@ describe("entry AdSense text routes", () => {
 		await withServer(app, async (baseUrl) => {
 			const response = await fetch(`${baseUrl}/app-ads.txt`);
 
-			expect(response.status).toBe(200);
+			expect(response.status).toBe(404);
 			expect(response.headers.get("content-type")).toContain("text/plain");
 			expect(response.headers.get("cache-control")).toBe("no-cache");
-			expect(await response.text()).toBe("google.com, pub-456, DIRECT, f08c47fec0942fa0");
+			expect(await response.text()).not.toContain("google.com");
 		});
 	});
 

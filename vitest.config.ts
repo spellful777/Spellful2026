@@ -13,9 +13,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    // These three files use node:test. Run them with the Node runner in test:all.
+    // These four files use node:test. Run them with the Node runner in test:all.
     exclude: [...configDefaults.exclude, 'qa/peers/**', 'scripts/app-store-select-build.test.mjs',
-      'scripts/app-store-status.test.mjs', 'scripts/ios-release-manifest.test.mjs'],
+      'scripts/app-store-status.test.mjs', 'scripts/ios-release-manifest.test.mjs', 'scripts/database-tls-preflight.test.mjs'],
     setupFiles: './src/test/setup.ts',
     // Use forks pool to isolate memory per test file (prevents OOM)
     pool: 'forks',

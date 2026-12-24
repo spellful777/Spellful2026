@@ -1,5 +1,5 @@
 import { embeddedZodiacIcon } from '@/lib/embedded-zodiac-icon';
-import type { BigThree, ZodiacSign } from '@/lib/big-three-share';
+import { bigThreeHeading, type BigThree, type ZodiacSign } from '@/lib/big-three-share';
 import { cardText, covers, drawCard, loadCardFonts, postCardSize, wrapText, xml } from './post-card.js';
 
 export type SharedCard = { cardId: string; reversed?: boolean; displayOrder?: number };
@@ -70,16 +70,19 @@ const signColors: Record<ZodiacSign, string> = {
 };
 
 export function renderBigThree(signs: BigThree): Promise<Buffer> {
-  return remember(JSON.stringify(['big-three', signs.sun, signs.moon, signs.rising]), async () => {
+  return remember(JSON.stringify(['big-three', signs.sun, signs.moon, signs.rising ?? null]), async () => {
     const { serif, sans, logo } = await loadCardFonts();
-    const panels = ([['Sun', signs.sun], ['Moon', signs.moon], ['Rising', signs.rising]] as const).map(([label, sign], index) => {
-      const x = 80 + index * 360, center = x + 160;
+    const entries: [string, ZodiacSign][] = [['Sun', signs.sun], ['Moon', signs.moon]];
+    if (signs.rising) entries.push(['Rising', signs.rising]);
+    const start = (width - entries.length * 360 + 40) / 2;
+    const panels = entries.map(([label, sign], index) => {
+      const x = start + index * 360, center = x + 160;
       return `<rect x="${x}" y="140" width="320" height="320" rx="20" fill="#1A1530" stroke="${signColors[sign]}" stroke-opacity=".7" stroke-width="2"/>
 <image x="${center - 64}" y="164" width="128" height="128" xlink:href="${embeddedZodiacIcon(sign)}"/>
 <text x="${center}" y="345" font-family="${sans.family}" font-size="26" fill="#C8BFE8">${label}</text>
 <text x="${center}" y="412" font-family="${serif.family}" font-size="58" fill="${signColors[sign]}">${sign}</text>`;
     }).join('');
-    return drawCard(frame(`<g font-weight="600" text-anchor="middle"><text x="600" y="104" font-family="${serif.family}" font-size="62" fill="#FFFFFF">My Big Three</text>
+    return drawCard(frame(`<g font-weight="600" text-anchor="middle"><text x="600" y="104" font-family="${serif.family}" font-size="62" fill="#FFFFFF">My ${bigThreeHeading(signs)}</text>
 ${panels}</g>
 <text x="80" y="546" font-family="${sans.family}" font-weight="600" font-size="28" fill="#D9B95B">Cast your free birth chart on Spellful</text>
 <image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`));
