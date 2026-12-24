@@ -65,12 +65,14 @@ it('shows the public snapshot to guests while loading and discards it on denied 
   expect(screen.getByText(reply.body)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?redirect=%2Fcommunity%2Fpost%2F17');
   expect(screen.getByRole('link', { name: 'Join the conversation' })).toHaveAttribute('href', '/signup?redirect=%2Fcommunity%2Fpost%2F17');
-  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getByRole('textbox', { name: 'Your answer' })).toBeVisible();
+  expect(screen.queryByRole('group', { name: 'Quick answers' })).toBeNull();
   expect(screen.getByText('#MoonMagic')).toHaveAttribute('href', '/explore/topics/moon-magic');
   expect(screen.getByText(getMoonPhase(new Date(createdAt)).phase, { exact: false })).toBeVisible();
   deny(new Response(null, { status: 403 }));
   await waitFor(() => expect(screen.queryByText(post.title)).toBeNull());
   expect(screen.queryByText(reply.body)).toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
 });
 
 it('focuses one inline composer for top-level and nested replies and keeps separate drafts', async () => {

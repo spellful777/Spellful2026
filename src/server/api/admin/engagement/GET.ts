@@ -1,3 +1,4 @@
+import { OWL_ID } from '@/lib/owl-identity.js';
 import type { Request, Response } from 'express';
 import { db } from '../../../db/client.js';
 import { SPELLFUL_TEAM_ID } from '../../../lib/welcome-message.js';
@@ -188,13 +189,29 @@ export default async function handler(req: Request, res: Response): Promise<void
     const toPct = (num: number, den: number) =>
       den === 0 ? null : Math.round((num / den) * 1000) / 10; // one decimal
 
-    const [academyProgress, academyEvents] = await Promise.all([
+    const activity = sql`(
+      SELECT user_id AS uid, created_at FROM community_posts UNION ALL SELECT user_id, created_at FROM community_replies
+      UNION ALL SELECT user_id, created_at FROM daily_checkins UNION ALL SELECT user_id, created_at FROM grimoire_entries
+      UNION ALL SELECT user_id, created_at FROM tarot_readings)`;
+    const cohort = sql`COALESCE(u.platform_role,'member')='member' AND COALESCE(u.is_internal_qa,0)=0
+      AND u.id NOT IN (${SPELLFUL_TEAM_ID},${OWL_ID})`;
+    const [academyProgress, academyEvents, firstContribution, weekReturn] = await Promise.all([
       db.execute(sql`SELECT topic_slug, lesson_slug, COUNT(*) AS starts, SUM(completed = 1) AS completions
         FROM academy_lesson_progress GROUP BY topic_slug, lesson_slug ORDER BY starts DESC`),
       db.execute(sql`SELECT metric, SUM(total) AS n FROM academy_daily_counts
         WHERE day >= UTC_DATE() - INTERVAL 29 DAY GROUP BY metric ORDER BY n DESC`),
+      // Only members whose whole window has passed are counted.
+      db.execute(sql`SELECT COUNT(*) AS cohort, SUM(EXISTS(SELECT 1 FROM (
+          SELECT user_id AS uid, created_at FROM community_posts UNION ALL SELECT user_id, created_at FROM community_replies) a
+          WHERE a.uid=u.id AND a.created_at < u.created_at + INTERVAL 1 DAY)) AS n
+        FROM user u WHERE ${cohort} AND u.created_at >= NOW() - INTERVAL 31 DAY AND u.created_at < NOW() - INTERVAL 1 DAY`),
+      db.execute(sql`SELECT COUNT(*) AS cohort, SUM(EXISTS(SELECT 1 FROM ${activity} a
+          WHERE a.uid=u.id AND DATE(a.created_at) > DATE(u.created_at) AND a.created_at < u.created_at + INTERVAL 7 DAY)) AS n
+        FROM user u WHERE ${cohort} AND u.created_at >= NOW() - INTERVAL 37 DAY AND u.created_at < NOW() - INTERVAL 7 DAY`),
     ]);
+    const counted = (r: unknown) => ({ cohort: toNum(row0(r).cohort), n: toNum(row0(r).n) });
     res.json({
+      growth: { firstContribution: counted(firstContribution), weekReturn: counted(weekReturn) },
       academy: {
         lessons: rows(academyProgress).map(r => ({ topic: String(r.topic_slug), lesson: String(r.lesson_slug), starts: toNum(r.starts), completed: toNum(r.completions) })),
         events: rows(academyEvents).map(r => ({ metric: String(r.metric), n: toNum(r.n) })),

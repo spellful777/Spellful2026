@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import FeedRefresh, { tabFeedback } from './FeedRefresh';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -401,7 +402,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     {published && published !== dismissedReceipt && <PostPublishedNotice postId={published}
       audience={location.state?.audience} onDismiss={() => setDismissedReceipt(published)} />}
     {forums ? <ForumDirectory viewer={viewer} /> : guestFollowing ? <section className="feed-status">
-      <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent('/community?view=' + (friends ? 'friends' : 'following'))}>Sign in to see your {friends ? 'friends' : 'following'} feed</Link>
+      <Link className="social-primary" to={joinPath('/community?view=' + (friends ? 'friends' : 'following'))}>Join free to see your {friends ? 'friends' : 'following'} feed</Link>
       <p><Link to="/community">Browse public posts</Link></p>
     </section> : <>
       <FeedRefresh disabled={busy || !!draft || keyboard} onRefresh={refreshFeed} />

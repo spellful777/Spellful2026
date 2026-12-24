@@ -93,7 +93,7 @@ export default function LoginPage({ onSignedIn, returnTo }: { onSignedIn?: () =>
   const { session, isPending, refetch } = useSession();
   const [checkedSignIn, setCheckedSignIn] = useState(false);
 
-  const requestedPath = toSafeInternalPath(returnTo ?? searchParams.get('redirect'));
+  const requestedPath = toSafeInternalPath(returnTo ?? searchParams.get('redirect') ?? searchParams.get('return'));
   const destination = requestedPath && !['/account', '/account/profile'].includes(requestedPath)
     ? requestedPath
     : '/';

@@ -1,3 +1,4 @@
+import { seedEmptyLibraries } from './library-seed.js';
 import { ensurePeerSchema } from './peer-migration.js';
 import { ensureInboxSchema } from './inbox-migration.js';
 import { ensureConversationStateKey } from './conversation-state.js';
@@ -2063,6 +2064,18 @@ export async function runStartupMigration(): Promise<boolean> {
         [OWL_ID, OWL_NAME, OWL_HANDLE, OWL_HANDLE, OWL_AVATAR, OWL_BIO]);
     }
 
+    step = 'post-reactions';
+    await conn.execute(`CREATE TABLE IF NOT EXISTS community_post_reactions (
+      post_id INT NOT NULL, user_id ${accountIdType} NOT NULL, kind VARCHAR(12) NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (post_id, user_id), INDEX idx_reaction_member (user_id),
+      FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB`);
+
+    step = 'empty-libraries';
+    // A missing library is a gap in the site, not a reason to hold back everything else.
+    await seedEmptyLibraries(conn).catch(() => console.error('startup.library_fill.failed'));
 
   } catch (e) {
     // Never log raw SQL values. Only a completed inbox upgrade may serve messages.

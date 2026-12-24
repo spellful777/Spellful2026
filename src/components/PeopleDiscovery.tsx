@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import '@/styles/people-discovery.css';
 import discoverySettingsLogo from '@/assets/discovery-settings.png';
 import { useRef, useState } from 'react';
@@ -127,6 +128,6 @@ export function SettingsButton({open}:{open:()=>void}) {
 }
 export function MemberSignIn() {
   const location=useLocation();
-  return <Link className="people-link" to={'/login?redirect='+encodeURIComponent(location.pathname+location.search)}>Sign in to personalize discovery</Link>;
+  return <Link className="people-link" to={joinPath(location.pathname+location.search)}>Join free to personalize discovery</Link>;
 }
 export function AreaHelp(){return <p className="people-help"><MapPin size={15}/> Browse this area without listing your profile.</p>;}

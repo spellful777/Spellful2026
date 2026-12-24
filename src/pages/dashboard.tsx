@@ -984,7 +984,7 @@ function SignInGate() {
                 <Moon className="w-4 h-4" /> Sign In
               </Button>
             </Link>
-            <Link to="/signup">
+            <Link to="/signup?redirect=%2Fdashboard">
               <Button size="lg" variant="outline" className="gap-2 w-full sm:w-auto">
                 <Sparkles className="w-4 h-4" /> Create Account
               </Button>

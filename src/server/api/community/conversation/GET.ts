@@ -1,31 +1,18 @@
 import type { Request, Response } from 'express';
 import { and, desc, eq, like, ne, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
-import { communityCategories as forums, communityPosts as posts, communityReplies as replies, conversationSources as sources, user } from '@/server/db/schema.js';
+import { communityPosts as posts, communityReplies as replies, conversationSources as sources, user } from '@/server/db/schema.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { postAudienceAllows, readableReplies } from '@/server/lib/community-post-access.js';
 import { replyPermission, redistributionAllowed } from '@/server/lib/conversation-settings.js';
 import { conversationSource } from '@/server/lib/conversation-source.js';
 import { weeklyPractice } from '@/lib/weekly-practice.js';
 import { dailyCovenQuestion } from '@/server/lib/daily-coven-question.js';
-import { ensureTeamUser, SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/server/lib/welcome-message.js';
+import { officialThread } from '@/server/lib/official-thread.js';
+import { SPELLFUL_TEAM_ID, SPELLFUL_TEAM_NAME } from '@/server/lib/welcome-message.js';
 
-async function officialThread(key: string, title: string, forum: string, body: string) {
-  await ensureTeamUser();
-  return db.transaction(async tx => {
-    // Concurrent first visits share this lock. A removed thread keeps its key.
-    await tx.insert(sources).values({ key }).onDuplicateKeyUpdate({ set: { key } });
-    const [source] = await tx.select().from(sources).where(eq(sources.key, key)).for('update');
-    if (source.published) return source.postId;
-    const [category] = await tx.select({ id: forums.id }).from(forums)
-      .where(and(eq(forums.slug, forum), eq(forums.isActive, true), eq(forums.membersOnly, false))).limit(1);
-    if (!category) return null;
-    const [row] = await tx.insert(posts).values({ userId: SPELLFUL_TEAM_ID, categoryId: category.id,
-      title, body, type: 'question', forumPost: true, audience: 'public' });
-    await tx.update(sources).set({ postId: row.insertId, published: true }).where(eq(sources.key, key));
-    return row.insertId;
-  });
-}
+// One busy room beats eight quiet ones: every new official thread opens in the Lounge.
+const LOUNGE = 'witches-lounge';
 
 export default async function conversation(req: Request, res: Response) {
   res.set('Cache-Control', 'private, no-store');
@@ -55,7 +42,7 @@ export default async function conversation(req: Request, res: Response) {
     id = memberQuestion?.id;
   }
   if (!id && !mapping?.published && (daily || req.method === 'POST')) {
-    id = await officialThread(sourceKey, spec.title, spec.forum, ritual ? practice.intro : daily?.prompt ?? '');
+    id = await officialThread(sourceKey, spec.title, LOUNGE, ritual ? practice.intro : daily?.prompt ?? '');
   }
   if (!id) {
     if (mapping?.published || daily || req.method === 'POST') return res.sendStatus(404);

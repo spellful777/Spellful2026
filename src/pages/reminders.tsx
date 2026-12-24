@@ -114,7 +114,7 @@ export default function RemindersPage() {
           <p className="mb-6 text-sm" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
             {remindersContent.labels.signin_body}
           </p>
-          <Link to="/signup" className="inline-block px-6 py-3 rounded-full font-medium" style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}>
+          <Link to="/signup?redirect=%2Freminders" className="inline-block px-6 py-3 rounded-full font-medium" style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}>
             {remindersContent.labels.signin_cta}
           </Link>
         </div>

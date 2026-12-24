@@ -9,17 +9,16 @@ export default function MobileBottomNav() {
   const { session, isPending } = useSession();
   const { pathname, search } = useLocation();
   const summary = useSocialSummary(Boolean(session));
-  const active = mobileDestination(pathname, search);
+  const active = mobileDestination(pathname, search, isPending || Boolean(session));
 
   return <nav onClick={tabFeedback} aria-label="Mobile bottom navigation" aria-hidden={isPending || undefined}
     data-home-palette={active === 'Home' || undefined}
     className="fixed inset-x-0 bottom-0 z-50 grid min-h-14 grid-cols-5 border-t border-primary/20 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-    {!isPending && MEMBER_TABS.map(({ label, href, Icon, private: authRequired }) => {
-      const destination = href;
+    {!isPending && MEMBER_TABS.map(({ label, href, guest, Icon }) => {
       const selected = active === label;
       const badge = label === 'Coven' && session ? (summary?.pendingRequests ?? 0) : 0;
       return <div key={label} className="relative min-w-0">
-      <Link to={authRequired && !session ? '/login?redirect=' + encodeURIComponent(href) : destination}
+      <Link to={session ? href : guest}
         aria-current={selected ? 'page' : undefined} aria-label={label}
         className={`relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 focus-visible:outline focus-visible:outline-primary ${selected ? 'text-primary' : 'text-accent'}`}>
         {selected && <span className="absolute left-1/2 top-0 h-0.5 w-8 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true" />}

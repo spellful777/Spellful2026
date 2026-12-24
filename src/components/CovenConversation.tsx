@@ -7,6 +7,14 @@ import { useReplies } from '@/hooks/useCommunityPost';
 import { CommunityPostBody } from './CommunityPostBody';
 import { ReplyComposer, type ReplyTarget } from './CommunityReplyComposer';
 import InlineReplyList from './InlineReplyList';
+import { AnswerBox } from './AnswerBox';
+import { QuickReactions } from './QuickReactions';
+import { LoungeNorms } from './LoungeNorms';
+import { CommunityVoices } from './CommunityVoices';
+import { ShareCardButton } from './ShareCardButton';
+import { MoonPoll } from './MoonPoll';
+import { questionChips } from '@/lib/question-chips';
+import { joinPath } from '@/lib/join-path';
 
 interface Invitation {
   id: number | null;
@@ -40,13 +48,15 @@ function savedDismissal(key: string) {
   catch { return null; }
 }
 
-export function CovenConversation({ source, label = 'Discuss in Coven', inline = false }: {
+export function CovenConversation({ source, label = 'Discuss in Coven', inline = false, answering = false }: {
   source: string; label?: string; inline?: boolean;
+  /** Show the guest answer box straight away. */
+  answering?: boolean;
 }) {
   const { session, isPending } = useSession();
   const viewer = session?.user.id;
   const daily = source === 'daily';
-  const dismissible = daily && inline;
+  const dismissible = daily && inline && !answering;
   const dismissalKey = 'spellful:daily-question:dismissed:' + (viewer ? 'user:' + viewer : 'guest');
   const [dismissals, setDismissals] = useState<Record<string, string>>({});
   const [day, setDay] = useState(questionDay);
@@ -54,6 +64,7 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
   const [target, setTarget] = useState<ReplyTarget | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const navigate = useNavigate();
+  const [chip, setChip] = useState<string>();
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
   const { data, isError, refetch } = useQuery({
@@ -124,22 +135,26 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
       <strong>{data.preview.name || 'Member'}</strong>
       {data.preview.body ? <div className="line-clamp-2"><CommunityPostBody html={data.preview.body} /></div> : <span>Shared a reply</span>}
     </div>}
+    {data.id && !daily && !expanded && <QuickReactions postId={data.id} viewer={viewer} />}
+    {daily && data.id && !viewer && (answering || inline) && <AnswerBox key={data.id} postId={data.id} question={data.title} />}
+    {daily && data.id && canReply && !expanded && <div role="group" aria-label="Quick answers" className="mb-2 flex flex-wrap gap-2">{questionChips(data.title).map(text =>
+      <button key={text} type="button" className="min-h-11 rounded-full border border-primary/40 px-4 text-sm text-foreground" onClick={() => { setChip(text); setEditing(data.id); }}>{text}</button>)}</div>}
     {expanded ? <section className="explore-replies" aria-label="Daily question replies">
       <InlineReplyList thread={thread} post={{ audience: data.audience ?? null, allowReshares: data.allowReshares ?? false, canReply: data.canReply }}
         viewer={viewer} onReply={canReply ? setTarget : undefined} onQuote={() => { setEditing(null); setTarget(null); }}/>
-      {canReply && data.id && <ReplyComposer postId={data.id} replyTo={target} fieldRef={field}
+      {canReply && data.id && <ReplyComposer key={chip ?? ''} initialReaction={chip} postId={data.id} replyTo={target} fieldRef={field}
         onClear={() => setTarget(null)} onClose={() => { setEditing(null); setTarget(null); }}
         isLocked={false} canFollowUp={false} sparkAuthor={data.author}
         onSubmitted={id => { setTarget(null); thread.showReply(id); void refetch(); }}/>}
     </section> : <div className="coven-invitation-actions">
       {inline && data.id && canReply
-        ? <button onClick={() => setEditing(data.id)}>Reply</button>
+        ? <button onClick={() => { setChip(undefined); setEditing(data.id); }}>Reply</button>
         : data.id ? <Link to={path}>{viewer ? 'Join the discussion' : 'Read discussion'}</Link>
         : viewer ? <button disabled={opening} onClick={() => void openNew()}>{opening ? 'Opening…' : 'Join the discussion'}</button>
-        : <Link to={'/login?redirect=' + encodeURIComponent(path)}>Sign in to discuss</Link>}
+        : <Link to={joinPath(path)}>Join free to discuss</Link>}
       {inline && data.id && canReply && <Link to={path}>View thread</Link>}
-      {inline && data.id && !viewer && <Link to={'/login?redirect=' + encodeURIComponent(path)}>Sign in to reply</Link>}
     </div>}
+    {daily && data.id && <ShareCardButton card={{ kind: 'question', question: data.title }} label="Share this question" />}
     {failed && <p role="alert">Couldn’t open the discussion. Try again.</p>}
   </article>;
 }
@@ -147,5 +162,6 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
 export default function DiscussionPage() {
   const { source = '' } = useParams();
   return <main className="mx-auto max-w-2xl space-y-3 px-4 py-6"><Link to="/community" className="text-sm text-primary">Coven</Link>
-    <CovenConversation key={source} source={source} /></main>;
+    <CovenConversation key={source} source={source} label={source === 'daily' ? 'Daily question' : undefined} inline={source === 'daily'} answering />
+    {source === 'daily' && <><MoonPoll /><CommunityVoices /><LoungeNorms /></>}</main>;
 }

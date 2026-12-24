@@ -24,6 +24,8 @@ export default async function handler(req: Request, res: Response) {
       sunSign: user.sunSign,
       moonSign: user.moonSign,
       risingSign: user.risingSign,
+      interestTags: user.interestTags,
+      image: user.image,
     })
     .from(user)
     .where(eq(user.id, session.user.id))
@@ -42,6 +44,8 @@ export default async function handler(req: Request, res: Response) {
       sunSign: row.sunSign ?? '',
       moonSign: row.moonSign ?? '',
       risingSign: row.risingSign ?? '',
+      interestTags: row.interestTags ?? [],
+      image: row.image ?? '',
     },
   });
 }

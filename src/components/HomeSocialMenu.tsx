@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import type { Ref } from 'react';
 import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
@@ -74,7 +75,7 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
       {!hideCommunityHeading && <h1 className="sr-only">Community</h1>}
       <div className="community-header-controls">
         <Link to={visitor ? '/community/search' : '/community/discover'} aria-label={visitor ? 'Search public posts' : 'Search people'}><Search size={17} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Search</span></Link>
-        {visitor ? <Link className="social-primary" aria-label="Sign in to Spellful" to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)}>Sign in</Link> : <>
+        {visitor ? <Link className="social-primary" to={joinPath(location.pathname + location.search)}>Join free</Link> : <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><button type="button" aria-label={pendingRequests ? `Activity, ${pendingRequests} pending Coven requests` : 'Activity'}>
               <Bell size={19} aria-hidden="true" /><span className="sr-only">Activity</span>

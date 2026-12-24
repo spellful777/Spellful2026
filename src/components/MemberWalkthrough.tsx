@@ -13,9 +13,9 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
     text: `I’m ${OWL_NAME}, your resident owl. Browse Sparks, follow members and reply to a conversation on Home.`,
     tip: 'Open Friends to catch up with your Coven. A gold dot marks new posts since you last opened Friends on this device.',
   },
-  Discover: {
-    title: 'Meet other practitioners',
-    text: 'Choose interests for private suggestions. Visit a member’s profile to follow them, or ask to become Coven friends.',
+  Tools: {
+    title: 'Find tools and people',
+    text: 'Open tarot, birth charts and the libraries here. Choose interests for private suggestions. Visit a member’s profile to follow them, or ask to become Coven friends.',
     tip: 'Try a topic like Moon Magic or Herbalism. You can edit these choices whenever you like.',
   },
   Post: {
@@ -28,7 +28,7 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
     text: 'See friend requests, open Messages or join a Coven Circle. Try the community ritual and share a reflection when you’re ready.',
     tip: `Tag me as ${OWL_TAG} or @spellful in a post or reply. Try “${OWL_TAG} where can I learn tarot?”`,
   },
-  Profile: {
+  You: {
     title: 'Make yourself at home',
     text: 'Edit your profile and privacy settings, revisit saved posts in your Grimoire or open My Altar for your daily guidance.',
     tip: 'To take this tour again, choose “Take the Spellful tour” in your account.',
@@ -107,7 +107,7 @@ function TourDialog({ onExit, onCloseForNow }: TourDialogProps) {
         </div>}
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
           {step > 0 && <Button variant="ghost" disabled={saving} className="mr-auto min-h-11" onClick={() => setStep(step - 1)}>Back</Button>}
-          {label === 'Discover' && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave('/community/discover?settings=interests')}>Choose interests</Button>}
+          {label === 'Tools' && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave('/community/discover?settings=interests')}>Choose interests</Button>}
           {label === 'Post' && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave('/community/new?kind=spark')}>Start a Spark</Button>}
           {last && <Button variant="outline" disabled={saving} className="min-h-11" onClick={() => void leave(COMMUNITY_CONNECTIONS)}>Visit Coven</Button>}
           <Button disabled={saving} className="min-h-11" onClick={() => last ? void leave() : setStep(step + 1)}>{saving ? 'Saving…' : last ? 'Finish tour' : 'Next'}</Button>
@@ -123,8 +123,8 @@ export default function MemberWalkthrough({ memberId, pending }: { memberId: str
   const location = useLocation();
   const navigate = useNavigate();
   const replay = location.pathname === '/account' && params.get('tour') === 'welcome';
-  // Someone who joined from a shared post came to reply. Wait until they leave it.
-  const reading = location.pathname.startsWith('/community/post/');
+  // Someone who joined from a post, a reading or a library entry came back for it. Wait until they leave it.
+  const reading = /^\/(?:community\/(?:post|discuss|new)|tarot|birth-chart|moon-calendar|herbs|spells)(?:\/|$)/.test(location.pathname);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;

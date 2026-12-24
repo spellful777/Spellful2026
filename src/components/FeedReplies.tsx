@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import { ReplyPageButton, ReplyPageFooter } from './ReplyPageButton';
 import { SparkMediaGallery } from '@/components/SparkMediaGallery';
 import { useEffect, useRef, useState } from 'react';
@@ -91,7 +92,7 @@ export default function FeedReplies({post, viewer, target, setTarget, close, foc
         : replies.length ? <ul>{groups.get(0)?.map(item => row(item))}</ul> : <p>No replies yet.</p>}
         {!loading && !error && <ReplyPageFooter thread={thread}/>}</div>
       <footer>{closed || (viewer && locked) ? <p>Replies are closed for this post.</p>
-        : !viewer ? <Link to={'/login?redirect=' + encodeURIComponent('/community/post/' + post.id)}>Sign in to reply</Link>
+        : !viewer ? <Link to={joinPath('/community/post/' + post.id)}>Join free to reply</Link>
         : <ReplyComposer initialReaction={reaction} postId={post.id} replyTo={target} onClear={() => setTarget(null)}
             fieldRef={field} canFollowUp={false} isLocked={locked} sparkAuthor={post.authorUsername ? '@' + post.authorUsername : post.authorName || 'Member'}
             onSubmitted={(_id, created) => {

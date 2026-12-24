@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { DatabaseSync } from 'node:sqlite';
 import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +18,7 @@ vi.mock('@/server/db/client.js', async () => {
     // MySQL TIMESTAMP compares zero fractional seconds equally; SQLite stores
     // these fixture dates as text, so normalize Drizzle's .000 suffix.
     const bindings = params.map(value => typeof value === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.000$/.test(value)
-      ? value.slice(0, -4) : value);
+      ? value.slice(0, -4) : typeof value === 'boolean' ? Number(value) : value);
     if (method === 'all') return { rows: statement.all(...bindings).map(Object.values) };
     const result = statement.run(...bindings);
     const afterWrite = state.afterWrite;

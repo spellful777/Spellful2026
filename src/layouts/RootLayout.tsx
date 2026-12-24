@@ -24,6 +24,9 @@ import BackToTop from '@/components/BackToTop';
 import RecentlyVisited, { useRecentPages } from '@/components/RecentlyVisited';
 import MemberWalkthrough from '@/components/MemberWalkthrough';
 import CovenAlertToast from '@/components/CovenAlertToast';
+import HeldIntent from '@/components/HeldIntent';
+import ProfileNudge from '@/components/ProfileNudge';
+import { countVisit } from '@/lib/funnel';
 
 /**
  * Root layout component that wraps all pages with consistent header and footer.
@@ -53,6 +56,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const viewerId = session?.user.id;
   useEffect(()=>viewerId ? connectMeasurement() : undefined,[viewerId]);
   useEffect(()=>viewDiscovery(path),[path]);
+  useEffect(countVisit,[path]);
   useEffect(()=>viewerId ? connectPeerSafety(viewerId) : undefined,[viewerId]);
   // Register once after sign-in, even if the recipient never opens Messages.
   // The inbox surfaces any storage or device linking problem with a retry.
@@ -96,7 +100,11 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const messageInbox = path === '/messages';
   const activityInbox = path === '/community/notifications' || path.startsWith('/community/notifications/');
   const compactAppHeader = /^\/(?:explore|learn|herbs|numerology|account)(?:\/|$)/.test(path);
-  const hasFeedHeader = compactAppHeader || communityHome || isPostThread || pathname === '/circles';
+  // Tools share the community header on phones, and keep their breadcrumbs and footer.
+  const toolPage = /^\/(?:tarot|birth-chart|moon-calendar|spells|runes|witchtok|horoscope|dream-symbols|folklore|resources|community\/discuss)(?:\/|$)/.test(path)
+    // A forum: any single name under /community that isn’t one of its own pages.
+    || /^\/community\/(?!(?:new|bookmarks|notifications|discover|search|post|help|announcements|suggestions)$)[^/]+$/.test(path);
+  const hasFeedHeader = compactAppHeader || toolPage || communityHome || isPostThread || pathname === '/circles';
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
     <SensoryProvider viewerId={viewerId}>
@@ -123,11 +131,11 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
       <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0`}>
-        {!isPostThread && !messageInbox && !hasFeedHeader && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
-        {compactAppHeader && <div className="mx-auto max-w-2xl px-3 pt-2 md:hidden">
+        {(compactAppHeader || toolPage) && <div className="mx-auto max-w-2xl px-3 pt-2 md:hidden">
           <HomeSocialMenu community compactHeader hideCommunityHeading visitor={!viewerId} memberId={viewerId}
             username={(session?.user as {username?: string} | undefined)?.username} image={session?.user.image} />
         </div>}
+        {!isPostThread && !messageInbox && (!hasFeedHeader || toolPage) && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
         <NativeSession viewerId={viewerId}>{children}</NativeSession>
       </div>
       <>
@@ -140,6 +148,8 @@ function RootLayoutInner({ children }: RootLayoutProps) {
         <MemberWalkthrough key={viewerId} memberId={viewerId}
           pending={'memberTourPending' in session.user && session.user.memberTourPending === true} />
       )}
+      {!isPending && !['/signup', '/login'].includes(path) && <HeldIntent viewerId={viewerId} />}
+      {!isPending && viewerId && !['/signup', '/login'].includes(path) && <ProfileNudge key={'nudge-' + viewerId} viewerId={viewerId} />}
       <CovenAlertToast />
     </Website>
     </SensoryProvider>

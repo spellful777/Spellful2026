@@ -128,13 +128,13 @@ it('does not offer redistribution when the conversation disallows it', async () 
   expect(request).not.toHaveBeenCalled();
 });
 
-it('offers signed-out readers a sign-in link without sending a reshare request', async () => {
+it('offers signed-out readers a join link without sending a reshare request', async () => {
   const request = vi.fn();
   vi.stubGlobal('fetch', request);
   mountActions({ canInteract: false });
   await openReshareMenu();
-  expect(screen.getByRole('menuitem', { name: 'Sign in to reshare' })).toHaveAttribute(
-    'href', '/login?redirect=%2Fcommunity%3Fview%3Dfollowing');
+  expect(screen.getByRole('menuitem', { name: 'Join free to reshare' })).toHaveAttribute(
+    'href', '/signup?redirect=%2Fcommunity%3Fview%3Dfollowing');
   expect(screen.queryByRole('menuitem', { name: 'Quote with a comment' })).not.toBeInTheDocument();
   expect(request).not.toHaveBeenCalled();
 });

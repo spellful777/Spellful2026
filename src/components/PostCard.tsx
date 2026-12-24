@@ -199,12 +199,13 @@ export default function PostCard(props: SharedProps & (FeedProps | DetailProps))
       {detail && <>
         {props.poll}
         <PermalinkMetadata post={props.post} />
-        <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground" aria-label="Engagement statistics">
-          <span>{count} {count === 1 ? 'reply' : 'replies'}</span>
-          <span>{post.reshareCount ?? 0} reposts</span>
-          <span>{post.likeCount ?? 0} likes</span>
-          {post.viewCount !== undefined && <span>{post.viewCount} views</span>}
-        </p>
+        {/* A row of zeros makes a new conversation look abandoned, so only what has happened is counted. */}
+        {(count > 0 || !!post.reshareCount || !!post.likeCount || !!post.viewCount) && <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground" aria-label="Engagement statistics">
+          {count > 0 && <span>{count} {count === 1 ? 'reply' : 'replies'}</span>}
+          {!!post.reshareCount && <span>{post.reshareCount} {post.reshareCount === 1 ? 'repost' : 'reposts'}</span>}
+          {!!post.likeCount && <span>{post.likeCount} {post.likeCount === 1 ? 'like' : 'likes'}</span>}
+          {!!post.viewCount && <span>{post.viewCount} {post.viewCount === 1 ? 'view' : 'views'}</span>}
+        </p>}
         {props.extra}
       </>}
       {post.type !== 'spark' && !!post.likedBy?.length && <p className="text-xs text-muted-foreground">

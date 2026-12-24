@@ -25,7 +25,7 @@ it('keeps a guest on the same item when they dismiss the follow prompt', () => {
   buttons();
   const trigger = screen.getAllByRole('button', {name:'Follow'})[0];
   fireEvent.click(trigger);
-  expect(screen.getByRole('dialog', {name:'Sign in to follow Test author.'})).toBeVisible();
+  expect(screen.getByRole('dialog', {name:'Join free to follow Test author.'})).toBeVisible();
   fireEvent.click(screen.getByRole('button', {name:'Keep browsing'}));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getAllByRole('button', {name:'Follow'})[0]).toBe(trigger);

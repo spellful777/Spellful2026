@@ -1,8 +1,16 @@
+import { useNavigate, useSearchParams } from 'react-router';
+import { ToolBridge, bridgePrimary } from '@/components/ToolBridge';
+import { ShareCardButton } from '@/components/ShareCardButton';
+import { CommunityVoices } from '@/components/CommunityVoices';
+import { dropIntent, holdIntent, peekIntent } from '@/lib/guest-intent';
+import { joinPath } from '@/lib/join-path';
+import { countTool } from '@/lib/funnel';
+import { queueNudge } from '@/lib/profile-nudge';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { zodiacIconUrl } from '@/lib/zodiac-icon';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
-import { useState, useRef, useEffect } from 'react';
+import { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import natalChartWordmark from '@/assets/natal-chart-wordmark.png';
@@ -26,8 +34,6 @@ import CompatibilityScoreCards from '@/components/synastry/CompatibilityScoreCar
 import SynastryNarrative from '@/components/synastry/SynastryNarrative';
 import { useSession } from '@/lib/auth/auth-client';
 import ShareBar from '@/components/ShareBar';
-import { useSearchParams } from 'react-router';
-import { GuestJoinPrompt } from '@/components/GuestJoinPrompt';
 import { bigThreeHeading, bigThreeImage, bigThreeLink, bigThreeList, parseBigThree } from '@/lib/big-three-share';
 
 interface SavedPartner {
@@ -35,6 +41,10 @@ interface SavedPartner {
   partnerName: string;
   birthDate: string;
   birthCity: string;
+  birthTime?: string | null;
+  lat?: string;
+  lon?: string;
+  utcOffset?: string | null;
   scores: { love: number; stability: number; sexual: number; communication: number; longterm: number; overall: number };
   summary: string;
   createdAt: string;
@@ -207,6 +217,15 @@ function PlanetRow({ label, symbol, pos }: { label: string; symbol: string; pos:
   );
 }
 
+/** Scores saved before the planet positions were corrected are worked out again from the saved birth details. */
+function currentReading(chart: ChartData | null, partner: SavedPartner): Pick<SavedPartner, 'scores' | 'summary'> {
+  const [year, month, day] = partner.birthDate.split('-').map(Number);
+  const [hour, minute] = (partner.birthTime || '12:00').split(':').map(Number);
+  const lat = Number(partner.lat); const lon = Number(partner.lon);
+  if (!chart || !partner.lat || !partner.lon || ![year, month, day, hour, minute, lat, lon].every(Number.isFinite)) return partner;
+  return calculateSynastry(chart, calculateChart(year, month, day, hour, minute, lat, lon, Number(partner.utcOffset ?? 0)));
+}
+
 export default function BirthChartPage() {
   const [form, setForm] = useState({
     name: '', year: '', month: '', day: '',
@@ -234,7 +253,15 @@ export default function BirthChartPage() {
 
   // Saved partners
   const { isAuthenticated } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const resuming = params.get('resume') === '1';
+  const [keeping, setKeeping] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [savedPartners, setSavedPartners] = useState<SavedPartner[]>([]);
+  const currentPartners = useMemo(() => savedPartners.map(saved => {
+    const { scores, summary } = currentReading(chart, saved);
+    return { ...saved, scores, summary };
+  }), [chart, savedPartners]);
   const [savingPartner, setSavingPartner] = useState(false);
   const [partnerSaved, setPartnerSaved] = useState(false);
   const [showSavedPartners, setShowSavedPartners] = useState(false);
@@ -311,6 +338,10 @@ export default function BirthChartPage() {
           partnerName: body.partnerName,
           birthDate: body.birthDate,
           birthCity: body.birthCity,
+          birthTime: body.birthTime,
+          lat: body.lat,
+          lon: body.lon,
+          utcOffset: body.utcOffset,
           scores: synastry.scores,
           summary: synastry.summary,
           createdAt: new Date().toISOString(),
@@ -330,7 +361,6 @@ export default function BirthChartPage() {
   const chartSigns = chart && parseBigThree(key =>
     ({ sun: chart.sun.sign, moon: chart.moon.sign, ...(!unknownTime && { rising: chart.ascendant.sign }) } as Record<string, string>)[key]);
   // A shared chart link carries its three signs, so its preview can show them.
-  const [params] = useSearchParams();
   const shared = parseBigThree(key => params.get(key));
   const preview = shared
     ? { title: `My ${bigThreeHeading(shared)}: ${bigThreeList(shared)}`, image: bigThreeImage(shared),
@@ -437,6 +467,8 @@ export default function BirthChartPage() {
     try {
       const result = calculateChart(year, month, day, hour, minute, lat, lon, Number(form.utcOffset));
       setChart(result);
+      setKeeping('idle');
+      countTool('chart');
       setActiveTab('planets');
       setExpandedPlanet(null);
       setTimeout(() => { chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100);
@@ -444,6 +476,43 @@ export default function BirthChartPage() {
       setError('Could not calculate chart. Please check your inputs.');
     }
   }
+
+  /** Saves sign placements only. The birth date, time and city are left out of the entry. */
+  const keepChart = useCallback(async (cast: ChartData, timeUnknown: boolean) => {
+    setKeeping('saving');
+    const big = { sunSign: cast.sun.sign, moonSign: cast.moon.sign, ...(timeUnknown ? {} : { risingSign: cast.ascendant.sign }) };
+    try {
+      const response = await fetch('/api/grimoire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ type: 'journal', title: 'My birth chart', tags: 'astrology, birth chart',
+          content: [`☉ Sun in ${big.sunSign}`, `☽ Moon in ${big.moonSign}`, ...(big.risingSign ? [`↑ ${big.risingSign} rising`] : []), '',
+            ...PLANET_KEYS.filter(key => key !== 'sun' && key !== 'moon').map(key => `${key[0].toUpperCase()}${key.slice(1)} in ${cast[key].sign}`)].join('\n') }) });
+      if (!response.ok) throw Error();
+      setKeeping('saved');
+      queueNudge({ kind: 'signs', signs: big });
+    } catch { setKeeping('failed'); }
+  }, []);
+  function keep() {
+    if (!chart) return;
+    if (isAuthenticated) { void keepChart(chart, unknownTime); return; }
+    holdIntent({ kind: 'chart', unknownTime, form });
+    navigate(joinPath('/birth-chart?resume=1', 'chart'));
+  }
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!resuming || !isAuthenticated || resumed.current) return;
+    const held = peekIntent('chart');
+    if (!held) return;
+    resumed.current = true;
+    dropIntent('chart');
+    const values = held.form;
+    try {
+      const cast = calculateChart(Number(values.year), Number(values.month), Number(values.day), held.unknownTime ? 12 : Number(values.hour),
+        held.unknownTime ? 0 : Number(values.minute), Number(values.lat), Number(values.lon), Number(values.utcOffset));
+      setForm(values); setUnknownTime(held.unknownTime); setChart(cast);
+      setTimeout(() => chartRef.current?.scrollIntoView({ block: 'start' }), 100);
+      void keepChart(cast, held.unknownTime);
+    } catch { setError('We couldn’t reopen your chart. Please enter your details again.'); }
+  }, [resuming, isAuthenticated, keepChart]);
 
   function getElementCounts() {
     if (!chart) return {} as Record<string, number>;
@@ -796,6 +865,16 @@ export default function BirthChartPage() {
                 >
                   How we calculate this →
                 </a>
+                <div className="mx-auto mb-6 max-w-xl space-y-4">
+                  <ToolBridge title={<>☉ {chart.sun.sign} · ☽ {chart.moon.sign}{!unknownTime && <> · ↑ {chart.ascendant.sign}</>}</>}
+                    note="Your birth details stay private. You choose what to share.">
+                    <button type="button" className={bridgePrimary} disabled={keeping === 'saving' || keeping === 'saved'} onClick={keep}>
+                      {keeping === 'saved' ? 'Saved to your Grimoire' : keeping === 'saving' ? 'Saving…' : 'Keep my chart'}</button>
+                    <ShareCardButton card={{ kind: 'chart', sun: chart.sun.sign, moon: chart.moon.sign, rising: unknownTime ? undefined : chart.ascendant.sign }} />
+                    {keeping === 'failed' && <p role="alert" className="w-full text-sm">Couldn’t save your chart. Try again.</p>}
+                  </ToolBridge>
+                  <CommunityVoices />
+                </div>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <ReadingFeedShare reading={{type:'natal',ascendant:normalizeAngle(chart.ascendant.longitude),houses:chart.houses.map(normalizeAngle),
                     planets:PLANET_KEYS.map(key => normalizeAngle(chart[key].longitude))}}/>
@@ -803,7 +882,7 @@ export default function BirthChartPage() {
                     style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--primary) / 0.4)', color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 0 16px hsl(var(--primary) / 0.25)'; }}
                     onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = 'none'; }}>
-                    Download Full Chart
+                    Download as text
                   </button>
                   <button onClick={() => setShowShareModal(true)} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs tracking-widest uppercase transition-all duration-300"
                     style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--background))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em', border: 'none' }}
@@ -894,7 +973,6 @@ export default function BirthChartPage() {
               </div>
 
               <div className="mb-8">
-                <GuestJoinPrompt heading="Find people who share your stars" body="Create a free account to post your chart and talk it over with other witches." />
               </div>
 
               {/* ── Chapter Nav ── */}
@@ -1509,9 +1587,10 @@ export default function BirthChartPage() {
                           <div className="rounded-2xl overflow-hidden border border-border">
                             <div className="px-5 py-4 border-b border-border" style={{ background: 'hsl(var(--muted))' }}>
                               <p className="text-sm font-medium text-foreground" style={{ fontFamily: 'var(--font-heading)' }}>Saved Compatibility Readings</p>
+                              <p className="text-xs text-muted-foreground mt-1" style={{ fontFamily: 'var(--font-sans)' }}>Scored against the chart shown on this page.</p>
                             </div>
                             <div className="divide-y divide-border">
-                              {savedPartners.map(partner => (
+                              {currentPartners.map(partner => (
                                 <div key={partner.id} className="px-5 py-4 flex flex-wrap items-start gap-4" style={{ background: 'hsl(var(--background))' }}>
                                   <div className="flex-1 min-w-0">
                                     <p className="text-sm font-medium text-foreground truncate" style={{ fontFamily: 'var(--font-sans)' }}>{partner.partnerName}</p>

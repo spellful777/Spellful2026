@@ -17,12 +17,12 @@ function Location() {
 
 it.each([
   { member: true, destination: COMMUNITY_CONNECTIONS },
-  { member: false, destination: "/login?redirect=" + encodeURIComponent(COMMUNITY_CONNECTIONS) },
-])('opens the connections destination from Coven for member=$member', ({ member, destination }) => {
+  { member: false, destination: '/community' },
+])('opens connections for members and the public community for guests (member=$member)', ({ member, destination }) => {
   lookup.mockReturnValue({ session: member ? { user: { id: 'reader' } } : null, isPending: false });
   render(<MemoryRouter initialEntries={['/']}><MobileBottomNav /><Location /></MemoryRouter>);
   const nav = within(screen.getByRole('navigation', { name: 'Mobile bottom navigation' }));
-  expect(nav.getAllByRole('link').map(link => link.textContent)).toEqual(['Home', 'Discover', 'Post', 'Coven', 'Profile']);
+  expect(nav.getAllByRole('link').map(link => link.textContent)).toEqual(['Home', 'Tools', 'Post', 'Coven', 'You']);
   const coven = nav.getByRole('link', { name: 'Coven' });
   const home = nav.getByRole('link', { name: 'Home' });
   fireEvent.click(coven);
@@ -33,13 +33,13 @@ it.each([
   expect(home).toHaveAttribute('aria-current', 'page');
 });
 
-it.each([true, false])('opens the public-feed composer from Post (signed in: %s)', member => {
+it.each([true, false])('opens the composer for members and today’s question for guests (signed in: %s)', member => {
   lookup.mockReturnValue({ session: member ? { user: { id: 'reader' } } : null, isPending: false });
   render(<MemoryRouter initialEntries={['/community?view=following']}><MobileBottomNav /><Location /></MemoryRouter>);
   const post = screen.getByRole('link', { name: 'Post' });
   fireEvent.click(post);
-  expect(screen.getByText(member ? PUBLIC_COMPOSE : '/login?redirect=' + encodeURIComponent(PUBLIC_COMPOSE))).toBeInTheDocument();
-  if (member) expect(post).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByText(member ? PUBLIC_COMPOSE : '/community/discuss/daily')).toBeInTheDocument();
+  expect(post).toHaveAttribute('aria-current', 'page');
 });
 
 
@@ -47,6 +47,6 @@ it('keeps Home active on a post thread and preserves all five destinations', () 
   lookup.mockReturnValue({ session: null, isPending: false });
   render(<MemoryRouter initialEntries={['/community/post/24']}><MobileBottomNav /></MemoryRouter>);
   const nav = within(screen.getByRole('navigation', { name: 'Mobile bottom navigation' }));
-  expect(nav.getAllByRole('link').map(link => link.textContent)).toEqual(['Home', 'Discover', 'Post', 'Coven', 'Profile']);
+  expect(nav.getAllByRole('link').map(link => link.textContent)).toEqual(['Home', 'Tools', 'Post', 'Coven', 'You']);
   expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
 });

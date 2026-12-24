@@ -13,6 +13,8 @@
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+import { isRetrograde, planetLongitude, type PlanetKey } from './planet-position';
+
 function toRad(d: number) { return d * Math.PI / 180; }
 function norm360(d: number) { return ((d % 360) + 360) % 360; }
 function norm180(d: number) { const n = norm360(d); return n > 180 ? n - 360 : n; }
@@ -158,59 +160,11 @@ function lunarNode(jd: number): number {
   return norm360(125.0445479 - 1934.1362608 * t + 0.0020754 * t * t + t * t * t / 467441 - t * t * t * t / 60616000);
 }
 
-// ── Planet longitudes (simplified) ───────────────────────────────────────────
-
-function mercuryLon(jd: number): number {
-  const t = T(jd);
-  const L = norm360(252.2509 + 149472.6746 * t);
-  const M = norm360(174.7948 + 149472.5153 * t);
-  const Mr = toRad(M);
-  return norm360(L + 23.44 * Math.sin(Mr) + 2.98 * Math.sin(2 * Mr) + 0.53 * Math.sin(3 * Mr));
-}
-
-function venusLon(jd: number): number {
-  const t = T(jd);
-  const L = norm360(181.9798 + 58517.8156 * t);
-  const M = norm360(212.2606 + 58517.8039 * t);
-  const Mr = toRad(M);
-  return norm360(L + 0.7758 * Math.sin(Mr) + 0.0033 * Math.sin(2 * Mr));
-}
-
-function marsLon(jd: number): number {
-  const t = T(jd);
-  const L = norm360(355.4330 + 19140.2993 * t);
-  const M = norm360(19.3730 + 19140.3023 * t);
-  const Mr = toRad(M);
-  return norm360(L + 10.6912 * Math.sin(Mr) + 0.6228 * Math.sin(2 * Mr) + 0.0503 * Math.sin(3 * Mr));
-}
-
-function jupiterLon(jd: number): number {
-  const t = T(jd);
-  const L = norm360(34.3515 + 3034.9057 * t);
-  const M = norm360(20.9 + 3034.906 * t);
-  const Mr = toRad(M);
-  return norm360(L + 5.5549 * Math.sin(Mr) + 0.1683 * Math.sin(2 * Mr));
-}
-
-function saturnLon(jd: number): number {
-  const t = T(jd);
-  const L = norm360(50.0774 + 1222.1138 * t);
-  const M = norm360(317.02 + 1222.114 * t);
-  const Mr = toRad(M);
-  return norm360(L + 6.3585 * Math.sin(Mr) + 0.2204 * Math.sin(2 * Mr));
-}
-
 // ── Signs ─────────────────────────────────────────────────────────────────────
 
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 
 function signOf(lon: number): string { return SIGNS[Math.floor(norm360(lon) / 30)]; }
-
-// ── Retrograde detection ──────────────────────────────────────────────────────
-
-function isRetro(lonFn: (jd: number) => number, jd: number): boolean {
-  return norm180(lonFn(jd) - lonFn(jd - 1)) < 0;
-}
 
 // ── Event types ───────────────────────────────────────────────────────────────
 
@@ -491,36 +445,36 @@ function sunIngressEvents(fromJd: number, count: number): AstroEvent[] {
 
 interface PlanetDef {
   name: string;
-  lonFn: (jd: number) => number;
+  key: PlanetKey;
   retroKind: EventKind;
   directKind: EventKind;
   glyph: string;
 }
 
 const PLANETS: PlanetDef[] = [
-  { name: 'Mercury', lonFn: mercuryLon, retroKind: 'mercury_retro', directKind: 'mercury_direct', glyph: '☿' },
-  { name: 'Venus',   lonFn: venusLon,   retroKind: 'venus_retro',   directKind: 'venus_direct',   glyph: '♀' },
-  { name: 'Mars',    lonFn: marsLon,    retroKind: 'mars_retro',    directKind: 'mars_direct',    glyph: '♂' },
-  { name: 'Jupiter', lonFn: jupiterLon, retroKind: 'jupiter_retro', directKind: 'jupiter_direct', glyph: '♃' },
-  { name: 'Saturn',  lonFn: saturnLon,  retroKind: 'saturn_retro',  directKind: 'saturn_direct',  glyph: '♄' },
+  { name: 'Mercury', key: 'mercury', retroKind: 'mercury_retro', directKind: 'mercury_direct', glyph: '☿' },
+  { name: 'Venus',   key: 'venus',   retroKind: 'venus_retro',   directKind: 'venus_direct',   glyph: '♀' },
+  { name: 'Mars',    key: 'mars',    retroKind: 'mars_retro',    directKind: 'mars_direct',    glyph: '♂' },
+  { name: 'Jupiter', key: 'jupiter', retroKind: 'jupiter_retro', directKind: 'jupiter_direct', glyph: '♃' },
+  { name: 'Saturn',  key: 'saturn',  retroKind: 'saturn_retro',  directKind: 'saturn_direct',  glyph: '♄' },
 ];
 
 function retrogradeEvents(fromJd: number, days: number): AstroEvent[] {
   const events: AstroEvent[] = [];
 
   for (const planet of PLANETS) {
-    let wasRetro = isRetro(planet.lonFn, fromJd);
+    let wasRetro = isRetrograde(planet.key, fromJd);
     for (let jd = fromJd + 1; jd < fromJd + days; jd += 1) {
-      const retro = isRetro(planet.lonFn, jd);
+      const retro = isRetrograde(planet.key, jd);
       if (retro !== wasRetro) {
         // Bisect
         let lo = jd - 1; let hi = jd;
         for (let b = 0; b < 15; b++) {
           const mid = (lo + hi) / 2;
-          if (isRetro(planet.lonFn, mid) === wasRetro) lo = mid; else hi = mid;
+          if (isRetrograde(planet.key, mid) === wasRetro) lo = mid; else hi = mid;
         }
         const stationJd = (lo + hi) / 2;
-        const sign = signOf(planet.lonFn(stationJd));
+        const sign = signOf(planetLongitude(planet.key, stationJd));
         const retroKind = retro ? planet.retroKind : planet.directKind;
         events.push({
           date: jdToDate(stationJd),

@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { covenHearthQotd } from '@/server/db/schema.js';
 
-const QOTD_BANK: { question: string; prompt?: string; emoji: string }[] = [
+export const QOTD_BANK: { question: string; prompt?: string; emoji: string }[] = [
   { question: 'What drew you to the craft?', prompt: 'Share your origin story - a moment, a feeling, a sign.', emoji: '🌙' },
   { question: 'Which element do you feel most connected to right now?', prompt: 'Fire, water, earth, or air - and why today?', emoji: '🔥' },
   { question: 'What ritual or practice have you been neglecting?', prompt: 'No judgment - just honest reflection.', emoji: '🕯' },
@@ -67,17 +67,22 @@ const QOTD_BANK: { question: string; prompt?: string; emoji: string }[] = [
   { question: 'What is one word that describes your practice right now?', prompt: 'Just one - trust the first one that comes.', emoji: '✨' },
 ];
 
+/** A question stays up for three days, so replies can gather before the next one. */
+export function questionStart(arizonaDate: string) {
+  const day = Math.floor(Date.parse(arizonaDate) / 86400000);
+  return { date: new Date((day - day % 3) * 86400000).toISOString().slice(0, 10), turn: Math.floor(day / 3) };
+}
+
 export async function dailyCovenQuestion(now = new Date()) {
   // Use the community's Arizona calendar day, not UTC midnight.
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Phoenix', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
   const part = (type: string) => parts.find(p => p.type === type)?.value;
-  const date = `${part('year')}-${part('month')}-${part('day')}`;
+  const { date, turn } = questionStart(`${part('year')}-${part('month')}-${part('day')}`);
   const fields = { question: covenHearthQotd.question, prompt: covenHearthQotd.prompt, emoji: covenHearthQotd.emoji };
   const load = () => db.select(fields).from(covenHearthQotd).where(eq(covenHearthQotd.date, date)).limit(1);
   let [row] = await load();
   if (!row) {
-    const day = Math.floor((Date.parse(date) - Date.UTC(Number(date.slice(0, 4)), 0, 0)) / 86400000);
-    await db.insert(covenHearthQotd).values({ date, ...QOTD_BANK[day % QOTD_BANK.length] })
+    await db.insert(covenHearthQotd).values({ date, ...QOTD_BANK[turn % QOTD_BANK.length] })
       .onDuplicateKeyUpdate({ set: { date: sql`date` } });
     [row] = await load();
   }

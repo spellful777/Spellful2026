@@ -1,7 +1,7 @@
 import { getAnalyticsConsent } from './analytics-consent';
 import { academySearchTopics, type academySampleEvents, type homepageEvents } from './academy-metric-keys';
 
-function count(metric: string) {
+export function count(metric: string) {
   try {
     if (!getAnalyticsConsent()) return false;
     void fetch('/api/academy/metrics', {

@@ -1,5 +1,7 @@
 // Pure JS Swiss Ephemeris-style planetary position calculator
-// Uses VSOP87 truncated series for accuracy within ~1 degree for 1900-2100
+// Sun, Moon and angles are calculated here. Planets come from planet-position.ts.
+
+import { isRetrograde, planetLongitude, type PlanetKey } from './planet-position';
 
 export interface PlanetPosition {
   longitude: number; // 0-360 ecliptic longitude
@@ -99,126 +101,8 @@ function moonLongitude(jd: number): number {
   return norm360(lon);
 }
 
-// Mercury position
-function mercuryLongitude(jd: number): { lon: number; retro: boolean } {
-  const t = T(jd);
-  const L = norm360(252.2509 + 149472.6746 * t);
-  const M = norm360(174.7948 + 149472.5153 * t);
-  const Mr = toRad(M);
-  const lon = norm360(L + 23.4400 * Math.sin(Mr) + 2.9818 * Math.sin(2*Mr) + 0.5255 * Math.sin(3*Mr) + 0.1058 * Math.sin(4*Mr));
-  // Check retrograde by comparing with previous day
-  const t2 = T(jd - 1);
-  const L2 = norm360(252.2509 + 149472.6746 * t2);
-  const M2 = norm360(174.7948 + 149472.5153 * t2);
-  const M2r = toRad(M2);
-  const lon2 = norm360(L2 + 23.4400 * Math.sin(M2r) + 2.9818 * Math.sin(2*M2r) + 0.5255 * Math.sin(3*M2r) + 0.1058 * Math.sin(4*M2r));
-  const diff = norm180(lon - lon2);
-  return { lon, retro: diff < 0 };
-}
-
-// Venus position
-function venusLongitude(jd: number): { lon: number; retro: boolean } {
-  const t = T(jd);
-  const L = norm360(181.9798 + 58517.8156 * t);
-  const M = norm360(212.2606 + 58517.8039 * t);
-  const Mr = toRad(M);
-  const lon = norm360(L + 0.7758 * Math.sin(Mr) + 0.0033 * Math.sin(2*Mr));
-  const t2 = T(jd - 1);
-  const L2 = norm360(181.9798 + 58517.8156 * t2);
-  const M2 = norm360(212.2606 + 58517.8039 * t2);
-  const M2r = toRad(M2);
-  const lon2 = norm360(L2 + 0.7758 * Math.sin(M2r) + 0.0033 * Math.sin(2*M2r));
-  const diff = norm180(lon - lon2);
-  return { lon, retro: diff < 0 };
-}
-
-// Mars position
-function marsLongitude(jd: number): { lon: number; retro: boolean } {
-  const t = T(jd);
-  const L = norm360(355.4333 + 19140.2993 * t);
-  const M = norm360(19.3730 + 19140.3023 * t);
-  const Mr = toRad(M);
-  const lon = norm360(L + 10.6912 * Math.sin(Mr) + 0.6228 * Math.sin(2*Mr) + 0.0503 * Math.sin(3*Mr));
-  const t2 = T(jd - 1);
-  const L2 = norm360(355.4333 + 19140.2993 * t2);
-  const M2 = norm360(19.3730 + 19140.3023 * t2);
-  const M2r = toRad(M2);
-  const lon2 = norm360(L2 + 10.6912 * Math.sin(M2r) + 0.6228 * Math.sin(2*M2r) + 0.0503 * Math.sin(3*M2r));
-  const diff = norm180(lon - lon2);
-  return { lon, retro: diff < 0 };
-}
-
-// Jupiter position
-function jupiterLongitude(jd: number): { lon: number; retro: boolean } {
-  const t = T(jd);
-  const L = norm360(34.3515 + 3034.9057 * t);
-  const M = norm360(20.9 + 3034.906 * t);
-  const Mr = toRad(M);
-  const lon = norm360(L + 5.5549 * Math.sin(Mr) + 0.1683 * Math.sin(2*Mr));
-  const t2 = T(jd - 1);
-  const L2 = norm360(34.3515 + 3034.9057 * t2);
-  const M2 = norm360(20.9 + 3034.906 * t2);
-  const M2r = toRad(M2);
-  const lon2 = norm360(L2 + 5.5549 * Math.sin(M2r) + 0.1683 * Math.sin(2*M2r));
-  const diff = norm180(lon - lon2);
-  return { lon, retro: diff < 0 };
-}
-
-// Saturn position
-function saturnLongitude(jd: number): { lon: number; retro: boolean } {
-  const t = T(jd);
-  const L = norm360(50.0774 + 1222.1138 * t);
-  const M = norm360(317.0 + 1222.114 * t);
-  const Mr = toRad(M);
-  const lon = norm360(L + 6.3585 * Math.sin(Mr) + 0.2204 * Math.sin(2*Mr));
-  const t2 = T(jd - 1);
-  const L2 = norm360(50.0774 + 1222.1138 * t2);
-  const M2 = norm360(317.0 + 1222.114 * t2);
-  const M2r = toRad(M2);
-  const lon2 = norm360(L2 + 6.3585 * Math.sin(M2r) + 0.2204 * Math.sin(2*M2r));
-  const diff = norm180(lon - lon2);
-  return { lon, retro: diff < 0 };
-}
-
-// Uranus position
-function uranusLongitude(jd: number): { lon: number; retro: boolean } {
-  const t = T(jd);
-  const L = norm360(314.0550 + 428.4882 * t);
-  const M = norm360(142.5905 + 428.4882 * t);
-  const Mr = toRad(M);
-  const lon = norm360(L + 5.3042 * Math.sin(Mr) + 0.1534 * Math.sin(2*Mr));
-  const t2 = T(jd - 1);
-  const L2 = norm360(314.0550 + 428.4882 * t2);
-  const M2 = norm360(142.5905 + 428.4882 * t2);
-  const M2r = toRad(M2);
-  const lon2 = norm360(L2 + 5.3042 * Math.sin(M2r) + 0.1534 * Math.sin(2*M2r));
-  const diff = norm180(lon - lon2);
-  return { lon, retro: diff < 0 };
-}
-
-// Neptune position
-function neptuneLongitude(jd: number): { lon: number; retro: boolean } {
-  const t = T(jd);
-  const L = norm360(304.3487 + 218.4862 * t);
-  const M = norm360(259.8 + 218.486 * t);
-  const Mr = toRad(M);
-  const lon = norm360(L + 1.0169 * Math.sin(Mr));
-  const t2 = T(jd - 1);
-  const L2 = norm360(304.3487 + 218.4862 * t2);
-  const M2 = norm360(259.8 + 218.486 * t2);
-  const M2r = toRad(M2);
-  const lon2 = norm360(L2 + 1.0169 * Math.sin(M2r));
-  const diff = norm180(lon - lon2);
-  return { lon, retro: diff < 0 };
-}
-
-// Pluto position (simplified)
-function plutoLongitude(jd: number): { lon: number; retro: boolean } {
-  const t = T(jd);
-  const lon = norm360(238.9508 + 144.9600 * t);
-  const lon2 = norm360(238.9508 + 144.9600 * T(jd - 1));
-  const diff = norm180(lon - lon2);
-  return { lon, retro: diff < 0 };
+function planet(key: PlanetKey, jd: number): { lon: number; retro: boolean } {
+  return { lon: planetLongitude(key, jd), retro: isRetrograde(key, jd) };
 }
 
 // Sidereal time at Greenwich
@@ -261,15 +145,10 @@ function calcMidheaven(jd: number, lon: number): number {
   return norm360(toDeg(mc));
 }
 
-// Placidus house cusps (simplified equal house fallback)
-function calcHouses(asc: number, mc: number): number[] {
-  const houses: number[] = [];
-  for (let i = 0; i < 12; i++) {
-    houses.push(norm360(asc + i * 30));
-  }
-  // Set MC as 10th house
-  houses[9] = mc;
-  return houses;
+// Equal House cusps: twelve 30° houses counted from the Ascendant.
+// The Midheaven is reported as its own point. It rarely falls on the tenth cusp.
+function calcHouses(asc: number): number[] {
+  return Array.from({ length: 12 }, (_, i) => norm360(asc + i * 30));
 }
 
 function getHouseForPlanet(lon: number, houses: number[]): number {
@@ -348,18 +227,18 @@ export function calculateChart(
 
   const sunData = sunLongitude(jd);
   const moonLon = moonLongitude(jd);
-  const mercData = mercuryLongitude(jd);
-  const venData = venusLongitude(jd);
-  const marData = marsLongitude(jd);
-  const jupData = jupiterLongitude(jd);
-  const satData = saturnLongitude(jd);
-  const uraData = uranusLongitude(jd);
-  const nepData = neptuneLongitude(jd);
-  const pluData = plutoLongitude(jd);
+  const mercData = planet('mercury', jd);
+  const venData = planet('venus', jd);
+  const marData = planet('mars', jd);
+  const jupData = planet('jupiter', jd);
+  const satData = planet('saturn', jd);
+  const uraData = planet('uranus', jd);
+  const nepData = planet('neptune', jd);
+  const pluData = planet('pluto', jd);
 
   const ascLon = calcAscendant(jd, lat, lon);
   const mcLon = calcMidheaven(jd, lon);
-  const houses = calcHouses(ascLon, mcLon);
+  const houses = calcHouses(ascLon);
 
   const sunPos = toLonPosition(sunData.lon, false);
   const moonPos = toLonPosition(moonLon, false);

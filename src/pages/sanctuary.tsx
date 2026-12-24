@@ -229,7 +229,7 @@ function GuestSanctuary({ returnTo }: { returnTo: string }) {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="flex flex-col sm:flex-row gap-3 w-full max-w-xs"
           >
-            <Link to={`/login?return=${encodeURIComponent(returnTo)}`} className="flex-1">
+            <Link to={`/login?redirect=${encodeURIComponent(returnTo)}`} className="flex-1">
               <Button
                 className="w-full gap-2"
                 style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}
@@ -238,7 +238,7 @@ function GuestSanctuary({ returnTo }: { returnTo: string }) {
                 {sanctuary.guest.signIn}
               </Button>
             </Link>
-            <Link to={`/signup?return=${encodeURIComponent(returnTo)}`} className="flex-1">
+            <Link to={`/signup?redirect=${encodeURIComponent(returnTo)}`} className="flex-1">
               <Button variant="outline" className="w-full gap-2">
                 {sanctuary.guest.createAccount}
               </Button>

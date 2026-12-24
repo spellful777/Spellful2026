@@ -26,6 +26,9 @@ import {
   ChevronLeft, ChevronRight, X, ChevronDown, ChevronUp,
   BookOpen, Sparkles, Clock, Leaf, Globe, Moon,
 } from 'lucide-react';
+import { CovenConversation } from '@/components/CovenConversation';
+import { MoonPoll } from '@/components/MoonPoll';
+import { CommunityVoices } from '@/components/CommunityVoices';
 import { getMoonPhase, getUpcomingPhaseDates } from '@/lib/moon-phase-engine';
 import { getUpcomingFullMoons } from '@/lib/full-moon-feed';
 import { useSession } from '@/lib/auth/auth-client';
@@ -612,6 +615,8 @@ export default function MoonCalendarPage() {
             </AnimatePresence>
           </div>
         </section>
+
+        <div className="mx-auto max-w-2xl space-y-4 px-4 py-6"><MoonPoll /><CovenConversation source="daily" label="Daily question" inline answering /><CommunityVoices /></div>
 
         {/* ═══════════════════════════════════════════════════════════════════
             B. INTERACTIVE LUNAR CALENDAR

@@ -1,3 +1,4 @@
+import { GrowthFunnel, type GrowthCohorts } from '@/components/GrowthFunnel';
 import { getLesson } from '@/lib/academy-data';
 /**
  * /admin/engagement — Community Engagement Analytics
@@ -21,6 +22,7 @@ import { useSession } from '@/lib/auth/auth-client';
 interface TrendPoint { day: string; n: number; }
 
 interface EngagementData {
+  growth?: GrowthCohorts;
   academy?: {
     lessons: { topic: string; lesson: string; starts: number; completed: number }[];
     events: { metric: string; n: number }[];
@@ -373,6 +375,8 @@ export default function AdminEngagementPage() {
                 />
               </div>
 
+              {data.academy && <GrowthFunnel events={data.academy.events} cohorts={data.growth} />}
+
               {data.academy && <section className="mb-8 rounded-xl border border-border bg-card p-4">
                 <h2 className="font-serif text-2xl">Spellful Academy</h2>
                 <p className="my-2 text-sm text-muted-foreground">Member lesson progress, all time</p>
@@ -384,7 +388,7 @@ export default function AdminEngagementPage() {
                 <h3 className="mt-4 font-serif text-lg">Sample activity and unsuccessful searches</h3>
                 <p className="text-sm text-muted-foreground">Opted-in activity over the last 30 days. Search counts use broad topics only.</p>
                 {data.academy.events.some(row => row.metric.startsWith('home-')) && <div className="my-4 rounded-lg border border-border p-3"><h3 className="font-serif text-lg">Public homepage funnel</h3><p className="text-xs text-muted-foreground">Opted-in aggregate event counts, not unique visitors, last 30 days.</p><ul className="mt-2 text-sm">{data.academy.events.filter(row => row.metric.startsWith('home-')).map(row => <li key={row.metric}>{({'home-view':'Homepage views','home-signup-click':'Signup clicks','home-signup-verified':'Verified registrations','home-plus-click':'Plus clicks'} as Record<string,string>)[row.metric] ?? row.metric} · {row.n}</li>)}</ul></div>}
-                {data.academy.events.some(row => !row.metric.startsWith('home-')) ? <ul className="mt-2 text-sm">{data.academy.events.filter(row => !row.metric.startsWith('home-')).map(row => <li key={row.metric}>
+                {data.academy.events.some(row => !/^(?:home|visit|tool|signup)-/.test(row.metric)) ? <ul className="mt-2 text-sm">{data.academy.events.filter(row => !/^(?:home|visit|tool|signup)-/.test(row.metric)).map(row => <li key={row.metric}>
                   {row.metric === 'sample-start' ? 'Sample readings started' : row.metric === 'sample-save' ? 'Sample reflections saved' : 'No search results · ' + row.metric.replace('miss-', '')} · {row.n}
                 </li>)}</ul> : <p>No activity recorded yet.</p>}
               </section>}

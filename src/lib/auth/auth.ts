@@ -205,7 +205,15 @@ function createAuth() {
     },
     databaseHooks: {
       // A later session retries a welcome interrupted during account creation.
-      session: { create: { after: async session => { await welcomeSpellbotMember(session.userId); } } },
+      session: { create: {
+        // The two-factor plugin only challenges password sign-in. An email code must not go around it.
+        // This runs after the code is verified, so it reveals nothing to someone guessing addresses.
+        before: async (created, ctx) => {
+          if (ctx?.path !== '/sign-in/email-otp') return;
+          const [member] = await db.select({ enabled: user.twoFactorEnabled }).from(user).where(eq(user.id, created.userId)).limit(1);
+          if (member?.enabled) throw new APIError('FORBIDDEN', { code: 'PASSWORD_REQUIRED', message: 'This account uses two-factor sign-in. Please sign in with your password.' });
+        },
+        after: async session => { await welcomeSpellbotMember(session.userId); } } },
       user: {
         create: {
           before: async createdUser => ({ data: { ...createdUser, image: STARTER_AVATAR.src, spellbotSignupPending: true,

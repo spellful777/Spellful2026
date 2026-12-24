@@ -1,3 +1,5 @@
+import { CommunityVoices } from '@/components/CommunityVoices';
+import { bridgePrimary, bridgeSecondary } from '@/components/ToolBridge';
 import FolkloreLink from '@/components/FolkloreLink';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from 'react-router';
@@ -35,6 +37,15 @@ export default function WitchTokPage() {
           isPartOf: { '@id': SITE_URL + '/#website' },
         })}</script>
       </Helmet>
+      <section className="mb-8 rounded-2xl border border-primary/40 bg-card p-5 text-center">
+        <h2 className="font-heading text-3xl text-foreground">Came from WitchTok? Pull your first card.</h2>
+        <p className="mt-2 text-sm text-muted-foreground">No account needed.</p>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <Link className={bridgePrimary} to="/tarot#reading">Pull a card</Link>
+          <a className={bridgeSecondary} href="#voices">See what witches are saying</a>
+        </div>
+      </section>
+      <div id="voices" className="mb-8 scroll-mt-20"><CommunityVoices /></div>
       <article className="space-y-8 text-base leading-7 text-muted-foreground">
         <header className="border-b border-primary/25 pb-5">
           <h1 className="mb-4 font-heading text-4xl text-foreground sm:text-5xl">{guide.heading}</h1>
@@ -58,7 +69,7 @@ export default function WitchTokPage() {
         <section className="rounded-2xl border border-primary/30 bg-card p-5 sm:p-6">
           <h2 className={heading}>Find a witchcraft community beyond the comments</h2>
           <p>Bring a question another reader can answer from experience. “What caught your eye first in The Fool?” gives people room to explain their reading. Credit the creator who sparked your question and ask before sharing someone else’s reading.</p>
-          <p className="mt-3"><Link className={link} to="/community">Browse Spellful’s public conversations</Link>. A <Link className={link} to="/signup">free Spellful account</Link> lets you reply, build your Coven, and save your own readings in a private Grimoire.</p>
+          <p className="mt-3"><Link className={link} to="/community">Browse Spellful’s public conversations</Link>. A <Link className={link} to="/signup?redirect=%2Fcommunity">free Spellful account</Link> lets you reply, build your Coven, and save your own readings in a private Grimoire.</p>
         </section>
       </article>
     <FolkloreLink description="Research the origins of witchcraft stories, symbols and folk magic you discover on WitchTok." />

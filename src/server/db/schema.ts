@@ -818,6 +818,14 @@ export const communityPollVotes = mysqlTable('community_poll_votes', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
+/** One tap per member per post: felt, space or same. */
+export const communityPostReactions = mysqlTable('community_post_reactions', {
+  postId: int('post_id').notNull().references(() => communityPosts.id, { onDelete: 'cascade' }),
+  userId: varchar('user_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
+  kind: varchar('kind', { length: 12 }).notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, table => [primaryKey({ columns: [table.postId, table.userId] })]);
+
 export const communityReports = mysqlTable('community_reports', {
   id: int('id').primaryKey().autoincrement(),
   reporterId: varchar('reporter_id', { length: 36 }).notNull().references(() => user.id, { onDelete: 'cascade' }),
