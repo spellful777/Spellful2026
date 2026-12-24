@@ -1,5 +1,6 @@
 import {readAnalyticsChoice,websiteOnly} from './web-analytics';
 import {validView} from './peer-contract';
+import {askForAgreement} from './peer-agreement';
 
 const endpoint='/api/community/measurement';
 let active=false, generation=0;
@@ -62,7 +63,9 @@ export function installPeerResponses(){
   const run=generation;
   const response=await prior.call(window,input,init);
   if(!raw.startsWith('/api/'))return response;
-  if(response.status===428)window.dispatchEvent(new Event('spellful:agreement-required'));
+  // Finish what the member started once they accept. Otherwise keep the refusal and their draft.
+  // A second refusal is returned as it is, so this never loops.
+  if(response.status===428)return !init?.signal?.aborted&&await askForAgreement()?prior.call(window,input,init):response;
   if(run===generation&&active&&(init?.method??'GET').toUpperCase()==='GET')
     void observe(raw.split('?')[0],response,run).catch(()=>{});
   return response;

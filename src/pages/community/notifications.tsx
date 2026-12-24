@@ -9,7 +9,7 @@ import { Link, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import {
   ArrowLeft, Bell, BellOff, CheckCheck, Heart,
-  MessageSquare, AtSign, CheckCircle2, UserPlus, ChevronRight, UsersRound,
+  MessageSquare, AtSign, CheckCircle2, Sparkles, UserPlus, ChevronRight, UsersRound,
 } from 'lucide-react';
 import { useSession } from '@/lib/auth/auth-client';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ import { community_notifications } from 'virtual:content';
 
 interface CommunityNotification {
   id: number;
-  type: 'owl' | 'owl_staff' | 'unavailable' | 'conversation' | 'direct_reply' | 'reply' | 'like' | 'mention' | 'follow_up' | 'answer' | 'follow' | 'system' | 'accepted' | 'mod_notice';
+  type: 'first_post' | 'owl' | 'owl_staff' | 'unavailable' | 'conversation' | 'direct_reply' | 'reply' | 'like' | 'mention' | 'follow_up' | 'answer' | 'follow' | 'system' | 'accepted' | 'mod_notice';
   href?: string | null;
   postId: number | null;
   replyId: number | null;
@@ -61,6 +61,7 @@ function NotifIcon({ type }: { type: CommunityNotification['type'] }) {
     case 'like':    return <Heart className={`${cls} text-destructive`} />;
     case 'mention': return <AtSign className={`${cls} text-primary`} />;
     case 'answer':  return <CheckCircle2 className={`${cls} text-[hsl(var(--success))]`} />;
+    case 'first_post': return <Sparkles className={`${cls} text-primary`} />;
     case 'follow':  return <UserPlus className={`${cls} text-secondary`} />;
     default:        return <Bell className={`${cls} text-muted-foreground`} />;
   }
@@ -92,6 +93,7 @@ function NotifRow({
   const typeLabel = notif.type === 'owl_staff' ? 'sent a staff follow-up' : notif.type === 'owl'
     ? destination?.startsWith('/messages') ? 'sent you a private message' : 'sent you an update'
     : notif.type === 'unavailable' ? 'Unavailable'
+    : notif.type === 'first_post' ? 'shared their first post'
     : notif.type === 'conversation' ? 'New replies'
     : notif.type === 'direct_reply' ? 'replied directly to you'
     : notif.type === 'follow_up' ? 'Follow-up'

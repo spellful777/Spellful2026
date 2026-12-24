@@ -13,6 +13,7 @@ import { fitsSparkMedia, maxSparkPhotos } from '@/server/lib/spark-media.js';
 import { SPARK_LIMIT, countSparkCharacters, sparkBodyHtml } from '@/lib/sparks';
 import { commentGifUrl } from '@/lib/spark-comments';
 import { renderSharedReading, sharedReadingSchema } from '@/lib/shared-reading';
+import { announceFirstPost } from '@/server/lib/first-post-notification.js';
 import { notifyCommunityMentions } from '@/server/lib/community-mention-notifications.js';
 /**
  * POST /api/community/posts — create a new post (auth required)
@@ -151,7 +152,7 @@ export default async function handler(req: Request, res: Response) {
     if (blockedText(...descriptions)) return res.status(422).json({ error: filterMessage });
     const text = body;
     if (!validWriteToken(req.body.draftToken)) return res.status(400).json({error:'Invalid draft token.'});
-    const {item:spark, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['post', req.body], async tx => {
+    const {item:spark, replay, conflict} = await communityWrite(session.user.id, req.body.draftToken, ['post', req.body], async tx => {
       if (originalSparkId !== null) {
         const [source] = await tx.select({id:communityPosts.id}).from(communityPosts)
           .where(and(visiblePostForMember(originalSparkId,session.user.id),redistributionAllowed())).for('update');
@@ -183,6 +184,7 @@ export default async function handler(req: Request, res: Response) {
     if (conflict) return res.status(409).json({error:'This submission belongs to a different draft.'});
     if (!spark && originalSparkId !== null) return res.status(404).json({error:'Original post unavailable.'});
     if (!spark) return res.status(400).json({ error: 'An attachment expired or exceeds the limits. Remove it and try again.' });
+    if (!replay) await announceFirstPost(spark.id, session.user.id);
     if (audience === 'public' && categoryId === undefined) {
       // A private profile or restricted quote can make a nominally public post
       // readable only by its author or friends. Use the same rules as visitors.
@@ -257,6 +259,8 @@ export default async function handler(req: Request, res: Response) {
   await notifyCommunityMentions({ html: body, actorId: session.user.id, postId }).catch(() => {
     console.error('community.mention-notifications.failed');
   });
+
+  await announceFirstPost(postId, session.user.id);
 
   res.status(201).json({ id: postId });
 }
