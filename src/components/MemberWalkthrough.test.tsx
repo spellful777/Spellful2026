@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { Link, MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import MemberWalkthrough from './MemberWalkthrough';
 
@@ -78,4 +78,14 @@ it('can retry a failed save and open the live Coven destination', async () => {
   fireEvent.click(screen.getByText('Visit Coven'));
   await screen.findByText('/community?view=coven');
   expect(save).toHaveBeenCalledTimes(2);
+});
+
+it('waits until a new member leaves the post they joined from', () => {
+  render(<MemoryRouter initialEntries={['/community/post/7']}>
+    <MemberWalkthrough memberId="member-one" pending />
+    <Link to="/">Home feed</Link>
+  </MemoryRouter>);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByText('Home feed'));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
 });

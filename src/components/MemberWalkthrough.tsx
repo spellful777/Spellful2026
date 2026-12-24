@@ -123,6 +123,8 @@ export default function MemberWalkthrough({ memberId, pending }: { memberId: str
   const location = useLocation();
   const navigate = useNavigate();
   const replay = location.pathname === '/account' && params.get('tour') === 'welcome';
+  // Someone who joined from a shared post came to reply. Wait until they leave it.
+  const reading = location.pathname.startsWith('/community/post/');
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -151,5 +153,5 @@ export default function MemberWalkthrough({ memberId, pending }: { memberId: str
     close(destination);
   }
 
-  return replay || (pending && !dismissed) ? <TourDialog onExit={finish} onCloseForNow={() => close()} /> : <SolarReturnModal />;
+  return replay || (pending && !dismissed && !reading) ? <TourDialog onExit={finish} onCloseForNow={() => close()} /> : <SolarReturnModal />;
 }
