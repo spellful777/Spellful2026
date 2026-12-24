@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { bigThreeLink, parseBigThree } from '@/lib/big-three-share';
 import { TAROT_CARDS, cardToSlug } from '@/lib/tarot-data';
 import { horoscopeLink, parseSign } from '@/lib/horoscope-share';
-import { renderBigThree, renderHoroscopeCard, renderTarotCard, savedCards } from './reading-card';
+import { renderBigThree, renderHoroscopeCard, renderProfileCard, renderTarotCard, savedCards } from './reading-card';
 
 function check(png: Buffer | null, name: string) {
   expect(png?.subarray(1, 4).toString()).toBe('PNG');
@@ -45,4 +45,9 @@ it('draws a horoscope card and accepts only real signs', async () => {
   for (const sign of ['Leo', 'Sagittarius'] as const) check(await renderHoroscopeCard(sign), 'horoscope-' + sign);
   expect(['leo', ' Aries ', '<svg>', ['Leo'], null].map(parseSign)).toEqual(['Leo', 'Aries', null, null, null]);
   expect(horoscopeLink('Leo')).toBe('https://spellful.com/horoscope?sign=Leo');
+});
+it('draws a profile card for short, long and unsupported names', async () => {
+  check(await renderProfileCard('Lydia', 'witchygoth90'), 'profile-short');
+  check(await renderProfileCard('Seraphina Nightshade of the Whispering Willows & Co', 'seraphina_nightshade'), 'profile-long');
+  check(await renderProfileCard('満月', 'mangetsu'), 'profile-other');
 });

@@ -61,6 +61,9 @@ export async function render(url: string, siteOrigin?: string, _socialPreviewIma
     }, publicPostThread: async (id: number) => {
       const { publicPostThread } = await import('./server/lib/public-post-thread');
       return publicPostThread(id, req);
+    }, publicProfilePreview: async (username: string) => {
+      const { publicProfilePreview } = await import('./server/lib/public-profile-preview');
+      return publicProfilePreview(username, req);
     }},
   });
 

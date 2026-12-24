@@ -2,6 +2,7 @@ import { createMediaAssetsMiddleware } from "../../export-plugins/media-assets-p
 import { sparkShareMeta, postLinkPreview, postLinkImage, postLinkCard } from './lib/spark-share-meta';
 import { topicMembers } from './lib/topic-members';
 import sparkChartImage from './api/community/posts/[id]/chart/GET';
+import { profileLinkCard } from './lib/public-profile-preview';
 import { commentLinkPreview } from './lib/comment-link-preview';
 import { sparkCollections } from './lib/spark-collections';
 import replyReshare from './api/community/replies/[id]/reshare/POST';
@@ -1047,6 +1048,7 @@ app.delete("/api/profile/soundscapes/playlists/:id", profile__soundscapes__playl
 app.patch("/api/profile/soundscapes/playlists/:id", profile__soundscapes__playlists__id__patch);
 app.get("/api/profile/soundscapes/settings", profile__soundscapes__settings__get);
 app.put("/api/profile/soundscapes/settings", profile__soundscapes__settings__put);
+app.get("/api/profile/:username/link-card.png", profileLinkCard);
 app.get("/api/profile/:username", profile__username__get);
 app.get("/api/profile/:username/badges", profile__username__badges__get);
 app.get("/api/profile/:username/collections", profile__username__collections__get);
@@ -1411,7 +1413,7 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 			res
 				.status(result.status)
 				.set("Content-Type", "text/html; charset=utf-8")
-				.set("Cache-Control", /^\/community\/post\//.test(req.path) ? "private, no-store" : "no-cache")
+				.set("Cache-Control", /^\/(?:community\/post|u)\//.test(req.path) ? "private, no-store" : "no-cache")
 				.send(out);
 		} catch (err) {
 			// 503 surfaces the failure in CDN/monitoring without caching a broken

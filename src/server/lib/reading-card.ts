@@ -101,3 +101,18 @@ ${write(wording.horoscopeInvite, style.invite, 80, 546, 28)}
 <image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`), faces);
   });
 }
+
+export function renderProfileCard(name: string, username: string): Promise<Buffer> {
+  return remember(JSON.stringify(['profile', name, username]), async () => {
+    const { serif, sans, logo } = await loadCardFonts();
+    const words = cardText(name);
+    const shown = words && covers(serif.font, words) ? words : username;
+    const size = [128, 104, 84, 68].find(value => serif.font.getAdvanceWidth(shown, value) <= 1000) ?? 68;
+    const [line, more] = wrapText(shown, part => serif.font.getAdvanceWidth(part, size) <= 1000);
+    return drawCard(frame(`<g font-weight="600"><text x="80" y="170" font-family="${sans.family}" font-size="32" fill="#C8BFE8">Meet</text>
+<text x="76" y="300" font-family="${serif.family}" font-size="${size}" fill="#FFFFFF">${xml(more ? line + '…' : line)}</text>
+<text x="80" y="368" font-family="${sans.family}" font-size="34" fill="#D9B95B">@${xml(username)}</text>
+<text x="80" y="546" font-family="${sans.family}" font-size="28" fill="#FFFFFF">Follow along on Spellful, free for every witch</text></g>
+<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`));
+  });
+}

@@ -876,7 +876,7 @@ export default function BirthChartPage() {
                   <CommunityVoices />
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-3">
-                  <ReadingFeedShare reading={{type:'natal',ascendant:normalizeAngle(chart.ascendant.longitude),houses:chart.houses.map(normalizeAngle),
+                  <ReadingFeedShare reading={{type:'natal',...(!unknownTime && {ascendant:normalizeAngle(chart.ascendant.longitude),houses:chart.houses.map(normalizeAngle)}),
                     planets:PLANET_KEYS.map(key => normalizeAngle(chart[key].longitude))}}/>
                   <button onClick={downloadChart} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs tracking-widest uppercase transition-all duration-300"
                     style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--primary) / 0.4)', color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}
