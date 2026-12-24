@@ -24,8 +24,8 @@ function openPage(path: string) {
         <Route path="/command-center" element={<HomePage />} />
         <Route path="/" element={<HomePage />} />
         <Route path="/community" element={<CommunityPage />} />
-        <Route path="/community/post/:id" element={null} />
         <Route path="/login" element={<p>Sign in</p>} />
+        <Route path="/community/post/:id" element={<p>Post thread</p>} />
       </Routes>
     </MemoryRouter></HelmetProvider></QueryClientProvider>,
   );
@@ -80,8 +80,10 @@ it.each([
     expect(screen.getByRole('link', { name: 'A new moon reading' })).toHaveAttribute('href', '/community/post/4');
     expect(screen.getByRole('link', { name: /Juniper/i })).toHaveAttribute('href', '/u/juniper');
     expect(screen.getByRole('button', { name: 'More actions for Juniper’s Post' })).toBeEnabled();
+    // The unified post card now opens the permalink rather than a clipped reply sheet.
     fireEvent.click(screen.getByRole('button', { name: 'Comments, 0 total' }));
-    expect(await screen.findByText('/community/post/4', { selector: 'output' })).toBeVisible();
+    expect(await screen.findByText('Post thread')).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('/community/post/4');
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/account/'))).toBe(false);
   }
 });
