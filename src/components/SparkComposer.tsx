@@ -289,7 +289,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           </p>}
           {visibility === 'private' && audience === 'public' && !privateReport && <div className="rounded-xl border border-primary/40 p-3 text-sm">
             <p className="font-semibold text-foreground">Right now, only you would see this post</p>
-            <p className="mt-1 text-muted-foreground">Your profile is private. Going public shows your profile and posts, including earlier ones you shared publicly. Your Grimoire stays private.</p>
+            <p className="mt-1 text-muted-foreground">Your profile is private. Going public shows your profile and posts, including earlier ones you shared publicly. Your Grimoire stays private. Under 18? Stay private.</p>
             <button type="button" className="mt-2 min-h-11 rounded-full border border-primary px-4 font-semibold text-primary" disabled={opening === 'busy' || submitting}
               onClick={() => void goPublic()}>{opening === 'busy' ? 'Saving…' : 'Make my profile public'}</button>
             {opening === 'failed' && <p role="alert" className="mt-2 text-foreground">Couldn’t change your profile. Please try again.</p>}
