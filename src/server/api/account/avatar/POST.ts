@@ -7,7 +7,6 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { getEntitlement } from '@/server/lib/plus-entitlement.js';
 import {
   AvatarUploadError, avatarDirectory, normalizeAvatar, readAvatarUpload,
 } from '@/server/lib/avatar-upload.js';
@@ -28,10 +27,6 @@ export default async function handler(req: Request, res: Response): Promise<void
   try {
     const session = await getAuthSession(req);
     if (!session?.user?.id) { res.status(401).json({ error: 'Unauthorized' }); return; }
-    if (!(await getEntitlement(session.user.id)).isPlus) {
-      res.status(403).json({ error: 'Custom avatar upload requires Spellful Plus.', code: 'PLUS_REQUIRED' });
-      return;
-    }
     if (!db) throw new AvatarUploadError('Profile photo uploads are temporarily unavailable. Please try again.', 503);
 
     const image = await readAvatarUpload(req);
@@ -76,8 +71,9 @@ export default async function handler(req: Request, res: Response): Promise<void
     }
   } finally {
     if (watchingDisconnect) res.off('close', disconnect);
+    // A completed save can be replaced while its private temp directory is removed.
+    if (uploadingFor) activeUploads.delete(uploadingFor);
     if (temporary) await rm(temporary, { recursive: true, force: true }).catch(() => {});
     if (savedPath && !saved) await rm(savedPath, { force: true }).catch(() => {});
-    if (uploadingFor) activeUploads.delete(uploadingFor);
   }
 }

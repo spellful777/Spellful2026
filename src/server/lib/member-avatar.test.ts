@@ -56,14 +56,14 @@ describe('member avatar selection', () => {
     expect(profileAvatar(null)).toBe(STARTER_AVATAR.src);
   });
 
-  it('rejects other preset choices and enforces Plus for uploads', async () => {
+  it('rejects invalid presets and malformed uploads for every tier', async () => {
     const preset = response(), studio = response(), free = response(), plus = response();
     await selectHat({ body: { url: '/uploads/photo.png' } } as Request, preset);
     await updateProfile({ body: { avatarPreset: 'outside-catalogue' } } as Request, studio);
     await upload({ headers: {} } as Request, free);
     expect(preset.status).toHaveBeenCalledWith(400);
     expect(studio.status).toHaveBeenCalledWith(400);
-    expect(free.status).toHaveBeenCalledWith(403);
+    expect(free.status).toHaveBeenCalledWith(400);
     mocks.entitlement.mockResolvedValue({ isPlus: true });
     await upload({ headers: {} } as Request, plus);
     expect(plus.status).toHaveBeenCalledWith(400);

@@ -31,8 +31,8 @@ beforeEach(async () => {
   vi.clearAllMocks();
   directory = await mkdtemp(join(tmpdir(), 'spellful-avatar-test-'));
   vi.stubEnv('AVATAR_UPLOAD_DIR', directory);
-  mocks.session.mockResolvedValue({ user: { id: 'plus-member' } });
-  mocks.entitlement.mockResolvedValue({ isPlus: true });
+  mocks.session.mockResolvedValue({ user: { id: 'free-member' } });
+  mocks.entitlement.mockResolvedValue({ isPlus: false });
   mocks.where.mockResolvedValue(undefined);
   mocks.set.mockReturnValue({ where: mocks.where });
 });
@@ -44,22 +44,20 @@ afterEach(async () => {
 
 // These tests launch real decoders; leave room for shared CI worker contention.
 describe('device avatar uploads', { timeout: 20_000 }, () => {
-  it('requires a signed-in member and a server-verified Plus entitlement', async () => {
+  it('rejects signed-out uploads without saving a file or changing a profile', async () => {
     mocks.session.mockResolvedValue(null);
     expect((await request(app).post('/api/account/avatar').attach('avatar', photo, 'photo.png')).status).toBe(401);
-    mocks.session.mockResolvedValue({ user: { id: 'free-member' } });
-    mocks.entitlement.mockResolvedValue({ isPlus: false });
-    const free = await request(app).post('/api/account/avatar').attach('avatar', photo, 'photo.png');
-    expect(free.status).toBe(403);
-    expect(free.body.code).toBe('PLUS_REQUIRED');
     expect(mocks.set).not.toHaveBeenCalled();
     expect(await readdir(directory)).toEqual([]);
   });
 
-  it('decodes a non-square device photo, saves it, and serves the saved image', async () => {
+  it.each(['free-member', 'plus-member'])('saves and serves a device photo for %s without a subscription check', async id => {
+    mocks.session.mockResolvedValue({ user: { id } });
+    mocks.entitlement.mockResolvedValue({ isPlus: id === 'plus-member' });
     const result = await request(app).post('/api/account/avatar')
       .attach('avatar', photo, { filename: 'phone-photo.png', contentType: 'application/octet-stream' });
     expect(result.status, JSON.stringify(result.body)).toBe(200);
+    expect(mocks.entitlement).not.toHaveBeenCalled();
     expect(result.body.url).toMatch(/^\/airo-assets\/uploads\/avatars\/[0-9a-f-]+\.png$/);
     expect(mocks.set).toHaveBeenCalledWith({ image: result.body.url, avatarPreset: '' });
     const image = await request(app).get(result.body.url);
@@ -72,6 +70,14 @@ describe('device avatar uploads', { timeout: 20_000 }, () => {
     expect(image.body.readUInt32BE(20)).toBe(512);
     expect((await request(app).head(result.body.url)).status).toBe(200);
     expect(await readdir(directory)).toEqual([result.body.url.split('/').at(-1)]);
+  });
+
+  it('lets a free member replace a photo with a fresh URL and clears the old preset', async () => {
+    const first = await request(app).post('/api/account/avatar').attach('avatar', photo, 'first.png').expect(200);
+    const next = await request(app).post('/api/account/avatar').attach('avatar', photo, 'second.png').expect(200);
+    expect(next.body.url).not.toBe(first.body.url);
+    expect(mocks.set).toHaveBeenLastCalledWith({ image: next.body.url, avatarPreset: '' });
+    expect(mocks.entitlement).not.toHaveBeenCalled();
   });
 
   it('keeps previously saved UUID avatar URLs readable and rejects other paths', async () => {
