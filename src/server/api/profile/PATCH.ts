@@ -10,12 +10,14 @@ import { and, eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { validateUsernameFormat, normalizeUsername, usernameErrorMessage } from '@/server/lib/username-rules.js';
 
+import { ARTWORK_FRAME_DEFS } from '@/lib/avatar-frames';
 import { COVER_PRESETS } from '@/lib/profile-look';
 
 const VALID_ACCENTS = ['', 'gold', 'lavender', 'rose', 'sage', 'sky', 'ember', 'violet', 'moon'];
 const VALID_THEMES = ['', 'celestial', 'forest', 'lunar', 'gothic', 'cottage', 'crystal'];
 const VALID_LAYOUTS = ['compact', 'classic', 'immersive'];
 const VALID_FRAMES = [
+  ...ARTWORK_FRAME_DEFS.map(frame => frame.key),
   '', 'obsidian', 'amethyst', 'lunar', 'emerald', 'sapphire',
   'crimson', 'golden', 'rose-quartz', 'smoky', 'aurora',
   'violet', 'ivory', 'copper', 'jade', 'astral',
