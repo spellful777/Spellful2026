@@ -34,7 +34,7 @@ import CompatibilityScoreCards from '@/components/synastry/CompatibilityScoreCar
 import SynastryNarrative from '@/components/synastry/SynastryNarrative';
 import { useSession } from '@/lib/auth/auth-client';
 import ShareBar from '@/components/ShareBar';
-import { bigThreeImage, bigThreeLink, parseBigThree } from '@/lib/big-three-share';
+import { bigThreeHeading, bigThreeImage, bigThreeLink, bigThreeList, parseBigThree } from '@/lib/big-three-share';
 
 interface SavedPartner {
   id: number;
@@ -359,21 +359,22 @@ export default function BirthChartPage() {
   }
 
   const chartSigns = chart && parseBigThree(key =>
-    ({ sun: chart.sun.sign, moon: chart.moon.sign, rising: chart.ascendant.sign } as Record<string, string>)[key]);
+    ({ sun: chart.sun.sign, moon: chart.moon.sign, ...(!unknownTime && { rising: chart.ascendant.sign }) } as Record<string, string>)[key]);
   // A shared chart link carries its three signs, so its preview can show them.
   const shared = parseBigThree(key => params.get(key));
   const preview = shared
-    ? { title: `My Big Three: ${shared.sun} Sun, ${shared.moon} Moon, ${shared.rising} Rising`, image: bigThreeImage(shared),
-        alt: `${shared.sun} Sun, ${shared.moon} Moon and ${shared.rising} Rising` }
+    ? { title: `My ${bigThreeHeading(shared)}: ${bigThreeList(shared)}`, image: bigThreeImage(shared),
+        alt: bigThreeList(shared) }
     : { title: 'Free Birth Chart Calculator — Natal Astrology | Spellful', alt: 'Spellful Birth Chart Calculator',
         image: 'https://spellful.com/airo-assets/images/pages/birth-chart/og-image' };
 
+  const shareHeading = chartSigns ? bigThreeHeading(chartSigns) : 'Big Three';
   const shareUrl = chartSigns ? bigThreeLink(chartSigns) : 'https://spellful.com/birth-chart';
 
   function getShareTagline() {
     if (!chart) return '';
     const name = form.name ? `${form.name}'s` : 'My';
-    return `${name} Big Three: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign} · ↑ ${chart.ascendant.sign} — Cast your natal chart at Spellful ✨`;
+    return `${name} ${shareHeading}: ☉ ${chart.sun.sign} · ☽ ${chart.moon.sign}${unknownTime ? '' : ` · ↑ ${chart.ascendant.sign}`} — Cast your natal chart at Spellful ✨`;
   }
 
   function trackBirthChartShare(platform: string) {
@@ -715,9 +716,15 @@ export default function BirthChartPage() {
           </div>
         </section>
 
+        {shared && !chart && <section aria-label="Shared birth chart" className="border-b border-border bg-card px-4 py-6 text-center">
+          <p className="text-sm text-muted-foreground">Someone shared their {bigThreeHeading(shared)} with you</p>
+          <p className="my-1 font-heading text-2xl text-foreground">{bigThreeList(shared)}</p>
+          <a href="#cast-chart" className="inline-flex min-h-11 items-center font-semibold text-primary underline">See how yours compares</a>
+        </section>}
+
         {/* ── Mode Selector ── */}
-        <div className="flex justify-center py-5 border-b border-border" style={{ background: 'hsl(var(--card))' }}>
-          <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
+        <div className="flex justify-center px-2 py-5 border-b border-border" style={{ background: 'hsl(var(--card))' }}>
+          <div className="flex flex-wrap justify-center gap-1 p-1 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
             {([
               { key: 'natal',     label: 'Natal',     glyph: '☉' },
               { key: 'synastry',  label: 'Synastry',  glyph: '♡' },
@@ -743,7 +750,7 @@ export default function BirthChartPage() {
         </div>
 
         {/* FORM */}
-        <section className="py-xxl" style={{ background: 'hsl(var(--background))' }}>
+        <section id="cast-chart" className="py-xxl" style={{ background: 'hsl(var(--background))' }}>
           <div className="max-w-content mx-auto px-base">
             <div className="max-w-2xl mx-auto rounded-2xl p-8 md:p-12" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
               <h2 className="text-3xl mb-2 text-center" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{birth_chart.form.title}</h2>
@@ -963,6 +970,9 @@ export default function BirthChartPage() {
                   text={getShareTagline()}
                   label="Share your birth chart"
                 />
+              </div>
+
+              <div className="mb-8">
               </div>
 
               {/* ── Chapter Nav ── */}
@@ -1787,11 +1797,11 @@ export default function BirthChartPage() {
             <div className="text-center mb-6">
               <p className="text-xs tracking-widest uppercase mb-2" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}>Share Your Chart</p>
               <h3 className="text-2xl mb-1" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
-                {form.name ? `${form.name}'s Big Three` : 'Your Big Three'}
+                {form.name ? `${form.name}'s` : 'Your'} {shareHeading}
               </h3>
               {chart && (
                 <p className="text-sm" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>
-                  ☉ {chart.sun.sign} · ☽ {chart.moon.sign} · ↑ {chart.ascendant.sign}
+                  ☉ {chart.sun.sign} · ☽ {chart.moon.sign}{!unknownTime && ` · ↑ ${chart.ascendant.sign}`}
                 </p>
               )}
             </div>

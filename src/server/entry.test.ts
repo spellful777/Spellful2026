@@ -45,7 +45,7 @@ async function withServer<T>(
 }
 
 describe("entry AdSense text routes", () => {
-	it("keeps ads.txt unavailable even when hosting supplies a publisher", async () => {
+	it("never serves ads.txt, even if hosting supplies one", async () => {
 		const app = express();
 		registerAdSenseTextRoutes(app, {
 			publisherId: null,
@@ -64,7 +64,7 @@ describe("entry AdSense text routes", () => {
 		});
 	});
 
-	it("keeps app-ads.txt unavailable even when hosting supplies a publisher", async () => {
+	it("never serves app-ads.txt, even if hosting supplies one", async () => {
 		const app = express();
 		registerAdSenseTextRoutes(app, {
 			publisherId: null,

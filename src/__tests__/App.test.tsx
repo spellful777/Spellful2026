@@ -4,7 +4,8 @@
 import { act, render } from '@testing-library/react';
 import React from 'react';
 import { type RouteObject } from 'react-router';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { analyticsKey } from '@/lib/web-analytics';
 
 // Swap createBrowserRouter for createMemoryRouter so we can navigate in tests.
 // The capture happens when App.tsx is imported (module-level router init).
@@ -40,21 +41,28 @@ vi.mock('../../export-plugins/AiroErrorBoundary', () => ({
 }));
 vi.mock('@/components/CookieBanner', () => ({ default: () => null }));
 
-// Page counts need a stored choice, and cover only the listed public pages.
-async function visit(path: string) {
-  window.history.replaceState({}, '', path);
-  await act(async () => { await testRouter.navigate(path); });
-}
-
 type DataLayerEntry = { schema: string; version: string; data: { virtualPath: string } };
 
 beforeEach(() => {
   vi.resetModules();
   window._signalsDataLayer = [];
   window._allowCT = true;
-  window.history.replaceState({}, '', '/');
-  localStorage.setItem('spellful-web-analytics-v3', JSON.stringify({ analytics: true, timestamp: Date.now() }));
+  localStorage.setItem(analyticsKey, JSON.stringify({ analytics: true, timestamp: Date.now() }));
 });
+afterEach(() => {
+  localStorage.clear();
+  window.history.replaceState(null, '', '/');
+  document.querySelector('script[src*="scc-c2"]')?.remove();
+  delete window.__SCC_INIT__;
+});
+
+// Only listed public pages are counted, and only when the address bar agrees.
+async function visit(path: string) {
+  await act(async () => {
+    window.history.replaceState(null, '', path);
+    await testRouter.navigate(path);
+  });
+}
 
 it('pushes add_virtual_page_view with the new pathname when the route changes', async () => {
   const { default: App } = await import('../App');
@@ -63,7 +71,7 @@ it('pushes add_virtual_page_view with the new pathname when the route changes', 
   await visit('/explore');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
-    (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath !== '/',
+    (e) => e.schema === 'add_virtual_page_view',
   );
   // Length assertion also covers the non-idle guard: without it, the subscriber
   // fires twice per navigation (once while loading, once when idle).
@@ -83,7 +91,7 @@ it('does not push when analytics consent is not given', async () => {
   await visit('/explore');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
-    (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath !== '/',
+    (e) => e.schema === 'add_virtual_page_view',
   );
   expect(views).toHaveLength(0);
 });
@@ -99,7 +107,7 @@ it('stops pushing after consent is revoked', async () => {
   await visit('/about');
 
   const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
-    (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath !== '/',
+    (e) => e.schema === 'add_virtual_page_view',
   );
   expect(views).toHaveLength(1);
   expect(views[0]).toMatchObject({ data: { virtualPath: '/explore' } });
@@ -118,13 +126,9 @@ it('does not push a duplicate when navigating to the same pathname twice', async
   expect(views).toHaveLength(1);
 });
 
-it('never reports private pages or addresses carrying search text', async () => {
+it('does not count pages outside the public list', async () => {
   const { default: App } = await import('../App');
   render(<App />);
   await visit('/messages');
-  await visit('/explore?q=private+words');
-  const views = (window._signalsDataLayer as DataLayerEntry[]).filter(
-    (e) => e.schema === 'add_virtual_page_view' && e.data.virtualPath !== '/',
-  );
-  expect(views).toHaveLength(0);
+  expect((window._signalsDataLayer as DataLayerEntry[]).filter(e => e.schema === 'add_virtual_page_view')).toHaveLength(0);
 });

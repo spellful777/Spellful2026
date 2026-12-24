@@ -10,6 +10,7 @@
  */
 
 import { useLoaderData, useParams } from 'react-router';
+import { GuestJoinPrompt } from '@/components/GuestJoinPrompt';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from 'react-router';
 import type { LoaderFunctionArgs } from 'react-router';
@@ -285,6 +286,10 @@ export default function TarotSharePage() {
           >
             <span>{tarot_share.ctaButton}</span>
           </Link>
+        </div>
+
+        <div className="mt-6">
+          <GuestJoinPrompt heading="Talk about the cards" body="Join a free community of witches who share and discuss their readings." />
         </div>
 
         {/* Disclaimer */}

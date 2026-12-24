@@ -33,6 +33,10 @@ it('draws a big three and accepts only real signs', async () => {
   expect(signs).toEqual({ sun: 'Leo', moon: 'Sagittarius', rising: 'Capricorn' });
   expect(bigThreeLink(signs)).toBe('https://spellful.com/birth-chart?sun=Leo&moon=Sagittarius&rising=Capricorn');
   check(await renderBigThree(signs), 'big3');
+  const noTime = parseBigThree(key => ({ sun: 'Leo', moon: 'Pisces' } as Record<string, string>)[key])!;
+  expect(bigThreeLink(noTime)).toBe('https://spellful.com/birth-chart?sun=Leo&moon=Pisces');
+  check(await renderBigThree(noTime), 'big2');
+  expect(parseBigThree(key => key === 'rising' ? 'nonsense' : 'Leo')).toBeNull();
   expect(parseBigThree(key => key === 'moon' ? '<svg>' : 'Leo')).toBeNull();
   expect(parseBigThree(key => key === 'moon' ? ['Leo'] : 'Leo')).toBeNull();
 });
