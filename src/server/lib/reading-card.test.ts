@@ -3,7 +3,8 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { bigThreeLink, parseBigThree } from '@/lib/big-three-share';
 import { TAROT_CARDS, cardToSlug } from '@/lib/tarot-data';
-import { renderBigThree, renderTarotCard, savedCards } from './reading-card';
+import { horoscopeLink, parseSign } from '@/lib/horoscope-share';
+import { renderBigThree, renderHoroscopeCard, renderTarotCard, savedCards } from './reading-card';
 
 function check(png: Buffer | null, name: string) {
   expect(png?.subarray(1, 4).toString()).toBe('PNG');
@@ -39,4 +40,9 @@ it('draws a big three and accepts only real signs', async () => {
   expect(parseBigThree(key => key === 'rising' ? 'nonsense' : 'Leo')).toBeNull();
   expect(parseBigThree(key => key === 'moon' ? '<svg>' : 'Leo')).toBeNull();
   expect(parseBigThree(key => key === 'moon' ? ['Leo'] : 'Leo')).toBeNull();
+});
+it('draws a horoscope card and accepts only real signs', async () => {
+  for (const sign of ['Leo', 'Sagittarius'] as const) check(await renderHoroscopeCard(sign), 'horoscope-' + sign);
+  expect(['leo', ' Aries ', '<svg>', ['Leo'], null].map(parseSign)).toEqual(['Leo', 'Aries', null, null, null]);
+  expect(horoscopeLink('Leo')).toBe('https://spellful.com/horoscope?sign=Leo');
 });

@@ -2,7 +2,10 @@ import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { horoscopeSnapshot } from '@/lib/spark-reading';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
+import { GuestJoinPrompt } from '@/components/GuestJoinPrompt';
+import { zodiacSigns, type ZodiacSign } from '@/lib/big-three-share';
+import { horoscopeImage, horoscopeLink, parseSign } from '@/lib/horoscope-share';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import MoonNightSky from '@/components/MoonNightSky';
@@ -18,7 +21,7 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const url = 'https://spellful.com/horoscope';
+  const url = horoscopeLink(horoscope.sign);
   const text = `${horoscope.sign} · ${horoscope.headline}\n\n${horoscope.body.slice(0, 120)}…\n\nRead yours at spellful.com`;
 
   const shareX = () => window.open(`https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank');
@@ -93,10 +96,32 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
   );
 }
 
+function SignPicker({ current }: { current: ZodiacSign | null }) {
+  return (
+    <nav aria-label="Choose a sign" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      {zodiacSigns.map(sign => (
+        <Link key={sign} to={'/horoscope?sign=' + sign} aria-current={sign === current ? 'page' : undefined}
+          className={'flex min-h-11 flex-col items-center gap-1 rounded-xl border bg-card px-2 py-3 text-sm text-foreground '
+            + (sign === current ? 'border-primary' : 'border-border')}>
+          <ZodiacIcon sign={sign} size={32} className="block" />
+          {sign}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function HoroscopePage() {
   const { session, isPending } = useSession();
   const request = useLocalHoroscopeRequest();
+  const [params] = useSearchParams();
+  const sharedSign = parseSign(params.get('sign'));
+  // Members always get their own reading. A visitor gets the sign in the link.
+  const guestSign = session ? null : sharedSign;
+  const preview = sharedSign
+    ? { title: `${sharedSign} Daily Horoscope — Spellful`, image: horoscopeImage(sharedSign) }
+    : { title: 'Your Daily Horoscope — Spellful', image: 'https://spellful.com/airo-assets/images/pages/horoscope/og-image' };
   const [horoscope, setHoroscope] = useState<DailyHoroscope | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,7 +164,7 @@ export default function HoroscopePage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(request.url, { signal, cache: 'no-store' });
+      const res = await fetch(request.url + (guestSign ? '&sign=' + guestSign : ''), { signal, cache: 'no-store' });
       if (signal?.aborted) return;
       if (res.status === 400) {
         const data = await res.json() as { error: string };
@@ -157,14 +182,15 @@ export default function HoroscopePage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [request]);
+  }, [request, guestSign]);
 
   useEffect(() => {
-    if (!session) return;
+    if (isPending) return;
+    if (!session && !guestSign) { setHoroscope(null); return; }
     const controller = new AbortController();
     void fetchHoroscope(controller.signal);
     return () => controller.abort();
-  }, [session, fetchHoroscope]);
+  }, [session, isPending, guestSign, fetchHoroscope]);
 
   useEffect(() => { setHoroscopeSaved(false); }, [horoscope?.date]);
   const dateLabel = formatHoroscopeDate(horoscope?.date ?? request.date);
@@ -175,21 +201,21 @@ export default function HoroscopePage() {
         <title>Your Daily Horoscope — Spellful</title>
         <meta name="description" content="Your personalized daily horoscope on Spellful. A mystical reading based on your birth chart — headline, body, planet note, and Do/Don't guidance." />
         <meta name="robots" content="noindex" />
-        <meta property="og:title" content="Your Daily Horoscope — Spellful" />
+        <meta property="og:title" content={preview.title} />
         <meta property="og:description" content="Get your personalized daily horoscope on Spellful — free astrology readings based on your birth chart." />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://spellful.com/horoscope" />
-        <meta property="og:image" content="https://spellful.com/airo-assets/images/pages/horoscope/og-image" />
-        <meta property="og:image:secure_url" content="https://spellful.com/airo-assets/images/pages/horoscope/og-image" />
+        <meta property="og:url" content={sharedSign ? horoscopeLink(sharedSign) : 'https://spellful.com/horoscope'} />
+        <meta property="og:image" content={preview.image} />
+        <meta property="og:image:secure_url" content={preview.image} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta property="og:image:type" content="image/png" />
-        <meta property="og:image:alt" content="Your Daily Horoscope — Spellful" />
+        <meta property="og:image:alt" content={preview.title} />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Your Daily Horoscope — Spellful" />
+        <meta name="twitter:title" content={preview.title} />
         <meta name="twitter:description" content="Get your personalized daily horoscope on Spellful — free astrology readings based on your birth chart." />
-        <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/horoscope/og-image" />
-        <meta name="twitter:image:alt" content="Your Daily Horoscope — Spellful" />
+        <meta name="twitter:image" content={preview.image} />
+        <meta name="twitter:image:alt" content={preview.title} />
       </Helmet>
 
       <main className="relative min-h-screen pt-8 pb-32 px-6 overflow-hidden">
@@ -206,13 +232,15 @@ export default function HoroscopePage() {
           )}
 
           {/* ── Not signed in ── */}
-          {!isPending && !session && (
-            <div className="text-center py-32">
+          {!isPending && !session && !guestSign && (
+            <div className="text-center py-12">
               <p className="text-4xl mb-6">✦</p>
-              <h1 className="text-3xl mb-4" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>Your Daily Reading</h1>
-              <p className="text-muted-foreground mb-8" style={{ fontFamily: 'var(--font-sans)' }}>{hc.signInPrompt}</p>
+              <h1 className="text-3xl mb-4" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>Daily Horoscope</h1>
+              <p className="text-muted-foreground mb-8" style={{ fontFamily: 'var(--font-sans)' }}>Choose your Sun sign for today’s reading.</p>
+              <SignPicker current={null} />
+              <p className="mb-4 mt-10 text-muted-foreground">{hc.signInPrompt}</p>
               <Link
-                to="/login"
+                to="/login?redirect=%2Fhoroscope"
                 className="inline-block px-8 py-3 rounded-full text-sm font-medium transition-all"
                 style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}
               >
@@ -498,10 +526,20 @@ export default function HoroscopePage() {
                       {horoscopeSaved ? '✓ Saved to Grimoire' : horoscopeSaving ? 'Saving…' : '📖 Save to Grimoire'}
                     </button>
                   )}
-                  <ReadingFeedShare reading={horoscopeSnapshot(horoscope)} />
+                  {session && <ReadingFeedShare reading={horoscopeSnapshot(horoscope)} />}
                   <SharePanel horoscope={horoscope} />
                 </div>
               </div>
+              {guestSign && (
+                <div className="mt-12 flex flex-col gap-10">
+                  <GuestJoinPrompt heading="Make it yours" returnTo="/horoscope"
+                    body="Create a free account for a reading that also draws on your Moon and Rising signs." />
+                  <section>
+                    <h2 className="mb-4 text-center font-heading text-2xl text-foreground">Not {/^[AEIOU]/.test(guestSign) ? 'an' : 'a'} {guestSign}?</h2>
+                    <SignPicker current={guestSign} />
+                  </section>
+                </div>
+              )}
             </motion.div>
           )}
 

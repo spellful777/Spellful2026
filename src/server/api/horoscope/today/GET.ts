@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { horoscopeDate } from '../../../../lib/horoscope-date.js';
+import { parseSign } from '../../../../lib/horoscope-share.js';
 import { db } from '../../../db/client.js';
 import { user } from '../../../db/schema.js';
 import { eq } from 'drizzle-orm';
@@ -8,7 +9,13 @@ import { generateDailyHoroscope, profileSunSign } from '../../../../lib/horoscop
 
 export default async function handler(req: Request, res: Response) {
   const session = await getAuthSession(req);
-  if (!session) return res.status(401).json({ error: 'Unauthorized' });
+  if (!session) {
+    // Visitors get the general reading for a sign they name, which is the same text members already share.
+    const sign = parseSign(req.query.sign);
+    if (!sign) return res.status(401).json({ error: 'Unauthorized' });
+    return res.set('Cache-Control', 'private, no-store')
+      .json(generateDailyHoroscope(sign, horoscopeDate(new Date(), req.query.timeZone)));
+  }
 
   try {
     const [profile] = await db

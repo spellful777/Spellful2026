@@ -25,6 +25,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
+import { horoscopeLink } from '@/lib/horoscope-share';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import { formatHoroscopeDate } from '@/lib/horoscope-date';
 
@@ -498,7 +499,7 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
   const location = useLocation();
   useEffect(() => { setOpen(false); }, [location.pathname]);
 
-  const url      = 'https://spellful.com/horoscope';
+  const url      = horoscopeLink(horoscope.sign);
   const symbol   = SIGN_SYMBOLS[horoscope.sign] ?? '✦';
   const postText = `${symbol} ${horoscope.sign} · ${horoscope.headline}\n\n${horoscope.body.slice(0, 140)}…\n\n✨ Read your full reading at spellful.com`;
 

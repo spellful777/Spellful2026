@@ -54,4 +54,14 @@ describe('daily horoscope API local calendar day', () => {
     fixture.signedIn = false;
     await request(app).get('/api/horoscope/today').query({ timeZone: 'America/Phoenix' }).expect(401);
   });
+  it('gives a visitor the general reading for a real sign only', async () => {
+    fixture.signedIn = false;
+    const leo = await request(app).get('/api/horoscope/today?timeZone=UTC&sign=Leo').expect(200);
+    expect(leo.body).toEqual(generateDailyHoroscope('Leo', '2026-12-02'));
+    await request(app).get('/api/horoscope/today?timeZone=UTC&sign=nonsense').expect(401);
+  });
+  it('keeps a member on their own reading whatever the link says', async () => {
+    const mine = await request(app).get('/api/horoscope/today?timeZone=UTC&sign=Leo').expect(200);
+    expect(mine.body.sign).toBe('Sagittarius');
+  });
 });

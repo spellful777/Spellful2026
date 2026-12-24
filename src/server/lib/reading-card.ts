@@ -88,3 +88,15 @@ ${panels}</g>
 <image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`));
   });
 }
+
+export function renderHoroscopeCard(sign: ZodiacSign): Promise<Buffer> {
+  return remember('horoscope ' + sign, async () => {
+    const { serif, sans, logo } = await loadCardFonts();
+    return drawCard(frame(`<image x="110" y="150" width="300" height="300" xlink:href="${embeddedZodiacIcon(sign)}"/>
+<g font-weight="600"><text x="480" y="225" font-family="${sans.family}" font-size="32" fill="#C8BFE8">Daily horoscope</text>
+<text x="476" y="350" font-family="${serif.family}" font-size="128" fill="${signColors[sign]}">${sign}</text>
+<text x="480" y="420" font-family="${sans.family}" font-size="32" fill="#FFFFFF">See what today holds</text>
+<text x="80" y="546" font-family="${sans.family}" font-size="28" fill="#D9B95B">Read your sign free on Spellful</text></g>
+<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`));
+  });
+}
