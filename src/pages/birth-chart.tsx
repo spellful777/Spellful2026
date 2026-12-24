@@ -10,7 +10,7 @@ import ZodiacIcon from '@/components/ZodiacIcon';
 import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { zodiacIconUrl } from '@/lib/zodiac-icon';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import natalChartWordmark from '@/assets/natal-chart-wordmark.png';
@@ -34,6 +34,7 @@ import CompatibilityScoreCards from '@/components/synastry/CompatibilityScoreCar
 import SynastryNarrative from '@/components/synastry/SynastryNarrative';
 import { useSession } from '@/lib/auth/auth-client';
 import ShareBar from '@/components/ShareBar';
+import { bigThreeImage, bigThreeLink, parseBigThree } from '@/lib/big-three-share';
 
 interface SavedPartner {
   id: number;
@@ -336,19 +337,17 @@ export default function BirthChartPage() {
     setSavedPartners(prev => prev.filter(p => p.id !== id));
   }
 
-  const ogImageUrl = useCallback(() => {
-    if (!chart) return '';
-    const base = 'https://spellful.com/api/birth-chart/og-image';
-    const params = new URLSearchParams({
-      sun: chart.sun.sign,
-      moon: chart.moon.sign,
-      rising: chart.ascendant.sign,
-      ...(form.name ? { name: form.name } : {}),
-    });
-    return `${base}?${params.toString()}`;
-  }, [chart, form.name]);
+  const chartSigns = chart && parseBigThree(key =>
+    ({ sun: chart.sun.sign, moon: chart.moon.sign, rising: chart.ascendant.sign } as Record<string, string>)[key]);
+  // A shared chart link carries its three signs, so its preview can show them.
+  const shared = parseBigThree(key => params.get(key));
+  const preview = shared
+    ? { title: `My Big Three: ${shared.sun} Sun, ${shared.moon} Moon, ${shared.rising} Rising`, image: bigThreeImage(shared),
+        alt: `${shared.sun} Sun, ${shared.moon} Moon and ${shared.rising} Rising` }
+    : { title: 'Free Birth Chart Calculator — Natal Astrology | Spellful', alt: 'Spellful Birth Chart Calculator',
+        image: 'https://spellful.com/airo-assets/images/pages/birth-chart/og-image' };
 
-  const shareUrl = 'https://spellful.com/birth-chart';
+  const shareUrl = chartSigns ? bigThreeLink(chartSigns) : 'https://spellful.com/birth-chart';
 
   function getShareTagline() {
     if (!chart) return '';
@@ -426,7 +425,8 @@ export default function BirthChartPage() {
     let lat: number;
     let lon: number;
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(form.city)}&format=json&limit=1`);
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(form.city)}&format=json&limit=1`,
+        { referrerPolicy: 'origin' }); // OpenStreetMap asks callers to identify their site.
       const data = await res.json() as { lat: string; lon: string }[];
       if (!data || data.length === 0) {
         setGeocodeError(`Could not find "${form.city}". Try adding the country, e.g. "Paris, France".`);
@@ -644,19 +644,19 @@ export default function BirthChartPage() {
         <title>Free Birth Chart Calculator — Natal Astrology | Spellful</title>
         <meta name="description" content="Calculate your free natal birth chart, explore planetary positions, houses, aspects and sun, moon and rising signs. Discover the astrology behind your chart." />
         <link rel="canonical" href="https://spellful.com/birth-chart" />
-        <meta property="og:title" content="Free Birth Chart Calculator — Natal Astrology | Spellful" />
+        <meta property="og:title" content={preview.title} />
         <meta property="og:description" content="Explore your free natal chart: planetary positions, houses, aspects, sun, moon and rising signs." />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content="https://spellful.com/birth-chart" />
-        <meta property="og:image" content="https://spellful.com/airo-assets/images/pages/birth-chart/og-image" />
+        <meta property="og:url" content={shared ? bigThreeLink(shared) : 'https://spellful.com/birth-chart'} />
+        <meta property="og:image" content={preview.image} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:alt" content="Spellful Birth Chart Calculator" />
+        <meta property="og:image:alt" content={preview.alt} />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Free Birth Chart Calculator — Natal Astrology | Spellful" />
+        <meta name="twitter:title" content={preview.title} />
         <meta name="twitter:description" content="Explore your free natal chart: planetary positions, houses, aspects, sun, moon and rising signs." />
-        <meta name="twitter:image" content="https://spellful.com/airo-assets/images/pages/birth-chart/og-image" />
-        <meta name="twitter:image:alt" content="Spellful Birth Chart Calculator" />
+        <meta name="twitter:image" content={preview.image} />
+        <meta name="twitter:image:alt" content={preview.alt} />
         <script type="application/ld+json">{JSON.stringify({
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
@@ -937,7 +937,7 @@ export default function BirthChartPage() {
               {/* ── Share ── */}
               <div className="mb-8 flex justify-center">
                 <ShareBar
-                  url="https://spellful.com/birth-chart"
+                  url={shareUrl}
                   text={getShareTagline()}
                   label="Share your birth chart"
                 />
@@ -1324,7 +1324,7 @@ export default function BirthChartPage() {
                           }
                           setPartnerGeocoding(true);
                           try {
-                            const res = await fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(partnerForm.city) + '&format=json&limit=1');
+                            const res = await fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(partnerForm.city) + '&format=json&limit=1', { referrerPolicy: 'origin' });
                             const data = await res.json() as { lat: string; lon: string }[];
                             if (!data || data.length === 0) {
                               setPartnerGeocodeError('Could not find "' + partnerForm.city + '". Try adding the country.');
@@ -1776,7 +1776,7 @@ export default function BirthChartPage() {
             {/* Preview image */}
             {chart && (
               <div className="rounded-xl overflow-hidden mb-6" style={{ border: '1px solid hsl(var(--border))' }}>
-                <img src={ogImageUrl()} alt="Birth chart share preview" width={600} height={315} className="w-full h-auto" loading="lazy" />
+                <img src={chartSigns ? bigThreeImage(chartSigns) : ''} alt="Birth chart share preview" width={600} height={315} className="w-full h-auto" loading="lazy" />
               </div>
             )}
 

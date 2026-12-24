@@ -639,7 +639,7 @@ app.use(
         connectSrc: [
           "'self'",
           "https://api.giphy.com",
-          "https://nominatim.openstreetmap.org", // birth chart city lookup
+          "https://nominatim.openstreetmap.org", // birth city lookup for charts
           "https://csp.secureserver.net",
           "https://csp.test-secureserver.net",
         ],

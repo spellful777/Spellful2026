@@ -7,12 +7,13 @@
 import type { Request, Response } from 'express';
 import { db } from '@/server/db/client.js';
 import { sql } from 'drizzle-orm';
+import { savedCards } from '@/server/lib/reading-card.js';
 
 interface ShareRow {
   public_id: string;
   spread_type: string;
   spread_name: string;
-  cards_snapshot: string;
+  cards_snapshot: unknown;
   share_mode: string;
   public_title: string;
   public_summary: string;
@@ -42,12 +43,7 @@ export default async function handler(req: Request<{ publicId: string }>, res: R
     return;
   }
 
-  let cards: unknown[] = [];
-  try {
-    cards = JSON.parse(share.cards_snapshot) as unknown[];
-  } catch {
-    cards = [];
-  }
+  const cards = savedCards(share.cards_snapshot);
 
   res.json({
     publicId: share.public_id,

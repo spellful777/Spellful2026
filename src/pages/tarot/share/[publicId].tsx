@@ -45,7 +45,7 @@ interface LoaderData {
 export const loader = async ({ params }: LoaderFunctionArgs) => {
   const { publicId } = params as { publicId: string };
   const base = typeof window === 'undefined'
-    ? 'http://localhost:3000'
+    ? `http://localhost:${process.env.PORT || 3000}`
     : window.location.origin;
 
   try {
@@ -149,7 +149,7 @@ export default function TarotSharePage() {
         <meta property="og:image" content={ogImageUrl} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:image:type" content="image/svg+xml" />
+        <meta property="og:image:type" content="image/png" />
         <meta property="og:site_name" content="Spellful" />
 
         {/* Twitter / X */}
