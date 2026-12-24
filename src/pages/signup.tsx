@@ -48,6 +48,9 @@ export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const nameSaved = useRef(false);
+  // Only a brand-new account chooses here. An older member finishing their name keeps their setting.
+  const [audience, setAudience] = useState<'public' | 'private' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -101,10 +104,14 @@ export default function SignupPage() {
         return;
       }
       clearPendingSignup();
-      const member = (await authClient.getSession()).data?.user as { username?: string | null } | undefined;
+      const member = (await authClient.getSession()).data?.user as { username?: string | null; createdAt?: string | Date } | undefined;
       if (member?.username) { await refetch(); navigate(returnTo, { replace: true }); return; }
-      if (from === 'homepage') recordHomepageMetric('home-signup-verified');
-      countSignup();
+      const isNew = !!member?.createdAt && Date.now() - new Date(member.createdAt).getTime() < 3_600_000;
+      if (isNew) {
+        setAudience('public');
+        if (from === 'homepage') recordHomepageMetric('home-signup-verified');
+        countSignup();
+      }
       const source = signupSource();
       if (source) void fetch('/api/account/signup-source', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ source }) }).catch(() => {});
       setName(suggestUsername());
@@ -121,13 +128,22 @@ export default function SignupPage() {
     if (problem) { setError(usernameErrorMessage(problem)); return; }
     setBusy(true); setError('');
     try {
-      const response = await fetch('/api/username/change', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: name }) });
-      if (response.status === 409) {
-        setName(suggestUsername());
-        setError('That name is taken. Here’s another, or try your own.');
-        return;
+      // A name can only change every 30 days, so a retry must not send it again.
+      if (!nameSaved.current) {
+        const response = await fetch('/api/username/change', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: name }) });
+        if (response.status === 409) {
+          setName(suggestUsername());
+          setError('That name is taken. Here’s another, or try your own.');
+          return;
+        }
+        if (!response.ok) throw Error((await response.json().catch(() => ({}))).error);
+        nameSaved.current = true;
       }
-      if (!response.ok) throw Error((await response.json().catch(() => ({}))).error);
+      if (audience) {
+        const response = await fetch('/api/account/privacy-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ profileVisibility: audience }) });
+        // Internal test accounts are refused and always stay private.
+        if (!response.ok && response.status !== 403) throw Error('Your name is saved, but not who can see you. Your profile is still private. Try again.');
+      }
       await refetch();
       navigate(returnTo, { replace: true });
     } catch (failure) { setError((failure instanceof Error && failure.message) || 'Couldn’t save that name. Try another.'); }
@@ -165,10 +181,20 @@ export default function SignupPage() {
         <h1 className="font-heading text-3xl text-foreground">You’re in. This is your witch name</h1>
         <p className="text-sm text-muted-foreground">Keep it or make it yours. It’s how other members see you.</p>
         <div className="space-y-2"><Label htmlFor="username">Username</Label>
-          <Input id="username" value={name} maxLength={12} autoComplete="off" spellCheck={false} onChange={event => { setName(event.target.value); setError(''); }} className="min-h-12 text-base" aria-describedby="username-rule" />
+          <Input id="username" value={name} maxLength={12} disabled={nameSaved.current} autoComplete="off" spellCheck={false} onChange={event => { setName(event.target.value); setError(''); }} className="min-h-12 text-base" aria-describedby="username-rule" />
           <p id="username-rule" className="text-xs text-muted-foreground">3–12 letters and numbers. After this you can change it every 30 days.</p></div>
-        <button className={bridgePrimary + ' w-full'} disabled={busy}>{busy ? 'Saving…' : 'Continue'}</button>
-        <button type="button" className={bridgeSecondary} onClick={() => navigate(returnTo, { replace: true })}>Decide later</button>
+        {audience && <fieldset className="space-y-2" aria-describedby="audience-note">
+          <legend className="mb-2 text-sm font-medium text-foreground">Who can see your profile and posts?</legend>
+          {([['public', 'Public', 'Anyone can see your name, profile and public posts, even without an account. People can find and follow you.'],
+            ['private', 'Private', 'Only you. Other members won’t see your posts or replies.']] as const).map(([value, label, detail]) =>
+            <label key={value} className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${audience === value ? 'border-primary bg-primary/10' : 'border-border'}`}>
+              <input type="radio" name="audience" value={value} checked={audience === value} onChange={() => setAudience(value)} className="mt-1 size-4 shrink-0 accent-[hsl(var(--primary))]" />
+              <span className="text-sm"><strong className="text-foreground">{label}</strong><span className="block text-muted-foreground">{detail}</span></span>
+            </label>)}
+          <p id="audience-note" className="text-xs text-muted-foreground">Your Grimoire and messages stay private either way. Under 18? Choose Private. You can change this anytime in your privacy settings.</p>
+        </fieldset>}
+        <button className={bridgePrimary + ' w-full'} disabled={busy}>{busy ? 'Saving…' : audience === 'public' ? 'Continue as public' : audience === 'private' ? 'Continue as private' : 'Continue'}</button>
+        <button type="button" className={bridgeSecondary} onClick={() => navigate(returnTo, { replace: true })}>{audience ? 'Decide later and stay private' : 'Decide later'}</button>
       </form>}
       {notice && <p role="status" className="mt-3 text-sm">{notice}</p>}
       {error && <p role="alert" className="mt-3 text-sm text-foreground">{error}{error.includes('password instead') && <> <Link className="text-primary underline" to={login}>Sign in</Link></>}</p>}

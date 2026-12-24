@@ -17,7 +17,7 @@ export default function HeldIntent({ viewerId }: { viewerId?: string }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const [hidden, setHidden] = useState(false);
-  // New profiles start private, and a private member’s replies are hidden from everyone else.
+  // A member can choose to be private, and a private member’s replies are hidden from everyone else.
   const [profileHidden, setProfileHidden] = useState<boolean>();
   const answering = !!viewerId && ready && !!peekIntent('reply');
   useEffect(() => {
