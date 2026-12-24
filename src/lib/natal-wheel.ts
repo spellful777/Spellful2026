@@ -4,7 +4,7 @@ import { ZODIAC_SIGNS } from './zodiac-data';
 
 export function natalWheelSvg(chart: Extract<SparkReading, { type: 'natal' }>) {
   const point = (angle: number, radius: number) => {
-    const radians = (angle - chart.ascendant + 90) * Math.PI / 180;
+    const radians = (angle - (chart.ascendant ?? 0) + 90) * Math.PI / 180;
     return [180 + Math.cos(radians) * radius, 180 + Math.sin(radians) * radius].map(n => n.toFixed(2));
   };
   const line = (value: number, outer: number, inner: number, color: string) => {
@@ -21,7 +21,7 @@ export function natalWheelSvg(chart: Extract<SparkReading, { type: 'natal' }>) {
     return line(i * 30, 151, 122, '#6e5983') +
       `<image href="${embeddedZodiacIcon(name)}" x="${Number(x) - 11}" y="${Number(y) - 11}" width="22" height="22"><title>${name}</title></image>`;
   }).join('');
-  const houses = chart.houses.map(angle => line(angle, 122, 48, '#6e5983')).join('');
+  const houses = (chart.houses ?? []).map(angle => line(angle, 122, 48, '#6e5983')).join('');
   const planets = chart.planets.map((angle, i) => text(angle, 57 + (i % 4) * 13, Array.from('☉☽☿♀♂♃♄♅♆♇')[i], '#f5d184')).join('');
   return '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" font-size="17" font-family="serif"><rect width="360" height="360" rx="24" fill="#1c1329"/>' +
     rings + signs + houses + planets + '</svg>';

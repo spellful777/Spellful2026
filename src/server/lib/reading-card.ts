@@ -1,6 +1,7 @@
 import { embeddedZodiacIcon } from '@/lib/embedded-zodiac-icon';
 import { bigThreeHeading, type BigThree, type ZodiacSign } from '@/lib/big-three-share';
-import { cardText, covers, drawCard, loadCardFonts, postCardSize, wrapText, xml } from './post-card.js';
+import { activeCardLooks, type CardLook } from '@/lib/card-look';
+import { cardText, covers, drawCard, loadLettering, postCardSize, wrapText } from './post-card.js';
 
 export type SharedCard = { cardId: string; reversed?: boolean; displayOrder?: number };
 
@@ -34,33 +35,33 @@ export function savedCards<T extends SharedCard>(value: unknown): T[] {
 }
 
 /** Null when none of the cards has artwork. */
-export async function renderTarotCard(title: string, saved: SharedCard[]): Promise<Buffer | null> {
+export async function renderTarotCard(title: string, saved: SharedCard[], look: CardLook = activeCardLooks.tarot): Promise<Buffer | null> {
   const cards = [...saved].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
     .filter(card => art[`../assets/tarot-cards/${card.cardId}.jpg`]);
   if (!cards.length) return null;
-  return remember(JSON.stringify(['tarot', title, cards.map(card => [card.cardId, !!card.reversed])]), async () => {
-    const { serif, sans, logo } = await loadCardFonts();
+  return remember(JSON.stringify(['tarot', look.style, look.wording, title, cards.map(card => [card.cardId, !!card.reversed])]), async () => {
+    const { style, wording, logo, faces, face, width: measure, write } = await loadLettering(look);
     const shown = cards.slice(0, 5);
     const images = await Promise.all(shown.map(card => art[`../assets/tarot-cards/${card.cardId}.jpg`]()));
     const words = cardText(title);
-    const heading = words && covers(serif.font, words) ? words : 'My Tarot Reading';
-    const fit = (text: string, font: typeof sans.font, size: number, room: number) => {
-      const [line, more] = wrapText(text, part => font.getAdvanceWidth(part, size) <= room);
+    const heading = words && covers(face(style.title.face).font, words) ? words : 'My Tarot Reading';
+    const fit = (text: string, lettering: typeof style.title, size: number, room: number) => {
+      const [line, more] = wrapText(text, part => measure(part, lettering, size) <= room);
       return more ? line + '…' : line;
     };
     const w = 197, h = 340, gap = 20, top = 128;
     const start = (width - shown.length * w - (shown.length - 1) * gap) / 2;
     const names = shown.map(card => cardName(card.cardId) + (card.reversed ? ' reversed' : '')).join(' · ');
     const more = cards.length - shown.length;
-    return drawCard(frame(`<text x="600" y="98" text-anchor="middle" font-family="${serif.family}" font-weight="600" font-size="54" fill="#FFFFFF">${xml(fit(heading, serif.font, 54, 1000))}</text>
+    return drawCard(frame(`${write(fit(heading, style.title, 54, 1000), style.title, 600, 98, 54, true)}
 ${shown.map((card, index) => {
       const x = start + index * (w + gap);
       return `<image x="${x}" y="${top}" width="${w}" height="${h}" xlink:href="${images[index]}"${card.reversed ? ` transform="rotate(180 ${x + w / 2} ${top + h / 2})"` : ''}/>
 <rect x="${x}" y="${top}" width="${w}" height="${h}" rx="4" fill="none" stroke="#C9A646" stroke-width="2"/>`;
     }).join('')}
-<g font-family="${sans.family}" font-weight="600"><text x="80" y="526" font-size="24" fill="#FFFFFF">${xml(fit((more ? `+${more} more · ` : '') + names, sans.font, 24, 800))}</text>
-<text x="80" y="566" font-size="24" fill="#D9B95B">Pull your own cards on Spellful</text></g>
-<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`));
+${write(fit((more ? `+${more} more · ` : '') + names, style.line, 24, 800), style.line, 80, 526, 24)}
+${write(wording.tarotInvite, style.invite, 80, 566, 24)}
+<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`), faces);
   });
 }
 
@@ -69,9 +70,9 @@ const signColors: Record<ZodiacSign, string> = {
   Libra: '#D4A8D4', Scorpio: '#D07A9E', Sagittarius: '#E87A4A', Capricorn: '#A9BC98', Aquarius: '#7DB8D4', Pisces: '#9B8BD4',
 };
 
-export function renderBigThree(signs: BigThree): Promise<Buffer> {
-  return remember(JSON.stringify(['big-three', signs.sun, signs.moon, signs.rising ?? null]), async () => {
-    const { serif, sans, logo } = await loadCardFonts();
+export function renderBigThree(signs: BigThree, look: CardLook = activeCardLooks.bigThree): Promise<Buffer> {
+  return remember(JSON.stringify(['big-three', look.style, look.wording, signs.sun, signs.moon, signs.rising ?? null]), async () => {
+    const { style, wording, logo, faces, write } = await loadLettering(look);
     const entries: [string, ZodiacSign][] = [['Sun', signs.sun], ['Moon', signs.moon]];
     if (signs.rising) entries.push(['Rising', signs.rising]);
     const start = (width - entries.length * 360 + 40) / 2;
@@ -79,24 +80,39 @@ export function renderBigThree(signs: BigThree): Promise<Buffer> {
       const x = start + index * 360, center = x + 160;
       return `<rect x="${x}" y="140" width="320" height="320" rx="20" fill="#1A1530" stroke="${signColors[sign]}" stroke-opacity=".7" stroke-width="2"/>
 <image x="${center - 64}" y="164" width="128" height="128" xlink:href="${embeddedZodiacIcon(sign)}"/>
-<text x="${center}" y="345" font-family="${sans.family}" font-size="26" fill="#C8BFE8">${label}</text>
-<text x="${center}" y="412" font-family="${serif.family}" font-size="58" fill="${signColors[sign]}">${sign}</text>`;
+${write(label, style.label, center, 345, 26, true)}
+${write(sign, { fill: signColors[sign], ...style.sign }, center, 412, 58, true)}`;
     }).join('');
-    return drawCard(frame(`<g font-weight="600" text-anchor="middle"><text x="600" y="104" font-family="${serif.family}" font-size="62" fill="#FFFFFF">My ${bigThreeHeading(signs)}</text>
-${panels}</g>
-<text x="80" y="546" font-family="${sans.family}" font-weight="600" font-size="28" fill="#D9B95B">Cast your free birth chart on Spellful</text>
-<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`));
+    return drawCard(frame(`${write(wording.bigThree(bigThreeHeading(signs)), style.title, 600, 104, 62, true)}
+${panels}
+${write(wording.bigThreeInvite, style.invite, 80, 546, 28)}
+<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`), faces);
   });
 }
 
-export function renderHoroscopeCard(sign: ZodiacSign): Promise<Buffer> {
-  return remember('horoscope ' + sign, async () => {
-    const { serif, sans, logo } = await loadCardFonts();
+export function renderHoroscopeCard(sign: ZodiacSign, look: CardLook = activeCardLooks.horoscope): Promise<Buffer> {
+  return remember(JSON.stringify(['horoscope', look.style, look.wording, sign]), async () => {
+    const { style, wording, logo, faces, write } = await loadLettering(look);
     return drawCard(frame(`<image x="110" y="150" width="300" height="300" xlink:href="${embeddedZodiacIcon(sign)}"/>
-<g font-weight="600"><text x="480" y="225" font-family="${sans.family}" font-size="32" fill="#C8BFE8">Daily horoscope</text>
-<text x="476" y="350" font-family="${serif.family}" font-size="128" fill="${signColors[sign]}">${sign}</text>
-<text x="480" y="420" font-family="${sans.family}" font-size="32" fill="#FFFFFF">See what today holds</text>
-<text x="80" y="546" font-family="${sans.family}" font-size="28" fill="#D9B95B">Read your sign free on Spellful</text></g>
-<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`));
+${write(wording.horoscopeLabel, style.label, 480, 225, 32)}
+${write(sign, { fill: signColors[sign], ...style.sign }, 476, 350, 128)}
+${write(wording.horoscopeLine, style.line, 480, 420, 32)}
+${write(wording.horoscopeInvite, style.invite, 80, 546, 28)}
+<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`), faces);
+  });
+}
+
+export function renderProfileCard(name: string, username: string, look: CardLook = activeCardLooks.profile): Promise<Buffer> {
+  return remember(JSON.stringify(['profile', look.style, look.wording, name, username]), async () => {
+    const { style, logo, faces, face, write } = await loadLettering(look);
+    const { font } = face(style.words), words = cardText(name);
+    const shown = words && covers(font, words) ? words : username;
+    const size = [128, 104, 84, 68].find(value => font.getAdvanceWidth(shown, value) <= 1000) ?? 68;
+    const [line, more] = wrapText(shown, part => font.getAdvanceWidth(part, size) <= 1000);
+    return drawCard(frame(`${write('Meet', style.label, 80, 170, 32)}
+${write(more ? line + '…' : line, { face: style.words, fill: '#FFFFFF' }, 76, 300, size)}
+${write('@' + username, style.invite, 80, 368, 34)}
+${write('Follow along on Spellful, free for every witch', style.line, 80, 546, 28)}
+<image x="936" y="484" width="184" height="100" xlink:href="${logo}"/>`), faces);
   });
 }

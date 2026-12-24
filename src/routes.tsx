@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { Navigate, redirect, RouteObject } from 'react-router';
 import { canonicalSiteOrigin, SITE_URL } from './lib/og-meta';
+import type { publicProfilePreview } from './server/lib/public-profile-preview';
 import type { publicPostThread } from './server/lib/public-post-thread';
 
 // Lazy-load every page so the preview only fetches the current page's module
@@ -355,18 +356,13 @@ export const routes: RouteObject[] = [
   {
     path: '/u/:username',
     element: <Lazy><UserProfilePage /></Lazy>,
-    loader: async ({ params }: { params: Record<string, string | undefined> }) => {
+    loader: async ({ params, context }) => {
+      // Only the first page load needs this, for link previews. The page loads the rest itself.
+      if (typeof window !== 'undefined') return { seoProfile: null };
       try {
-        // Fetch minimal profile data server-side so SSR HTML includes correct OG meta.
-        // Uses an absolute URL on the server; relative on the client (both work).
-        const base = typeof window === 'undefined' ? 'http://localhost:3000' : '';
-        const res = await fetch(`${base}/api/profile/${encodeURIComponent(params.username ?? '')}`);
-        if (!res.ok) return { seoProfile: null };
-        const data = await res.json() as { profile?: { name?: string | null; username?: string | null; bio?: string | null } };
-        return { seoProfile: data.profile ?? null };
-      } catch {
-        return { seoProfile: null };
-      }
+        const { publicProfilePreview: load } = context as unknown as { publicProfilePreview: typeof publicProfilePreview };
+        return { seoProfile: await load(params.username ?? '') };
+      } catch { return { seoProfile: null }; }
     },
   },
   { path: '/messages', element: <Lazy><MessagesPage /></Lazy> },

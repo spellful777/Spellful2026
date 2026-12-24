@@ -13,8 +13,9 @@ const synastry = z.object({
 }).strict();
 const natal = z.object({
   type: z.literal('natal'),
-  ascendant: angle,
-  houses: z.array(angle).length(12),
+  // Both are left out when the birth time is unknown, because they would be guesses.
+  ascendant: angle.optional(),
+  houses: z.array(angle).length(12).optional(),
   planets: z.array(angle).length(10),
 }).strict();
 
