@@ -1,3 +1,4 @@
+import { searchSummary } from '@/lib/search-summary';
 import { joinPath } from '@/lib/join-path';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useState } from 'react';
@@ -72,8 +73,8 @@ export default function FolklorePage() {
   const category = params.get('category') ?? '';
   const results = folkloreSearch(query, category);
   const daily = dailyFolklore();
-  const title = entry ? entry.title + ' | Spellful Folklore Library' : 'Folklore Library: Witchcraft, Mythology & Folk Magic | Spellful';
-  const description = entry?.summary ?? 'Explore free, sourced folklore, mythology, folk magic, seasonal traditions, deities, omens and the history of witchcraft.';
+  const title = entry ? entry.title + (entry.title.length > 50 ? '' : ' | Spellful') : 'Folklore Library: Witchcraft, Myth & Folk Magic | Spellful';
+  const description = (entry && searchSummary(entry.summary)) ?? 'Explore free, sourced folklore, mythology, folk magic, seasonal traditions, deities, omens and the history of witchcraft.';
   const canonical = site + (entry ? folklorePath(entry.slug) : '/folklore');
   const schema = entry ? { '@context': 'https://schema.org', '@type': 'Article', headline: entry.title, description, url: canonical, isAccessibleForFree: true, citation: entry.sourceUrl } : { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Spellful Folklore Library', description, url: canonical, isAccessibleForFree: true };
   return <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">

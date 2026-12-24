@@ -31,7 +31,7 @@ export default function LearnPage() {
   return (
     <>
       <Helmet>
-        <title>Spellful Academy — Free Lessons in Astrology, Tarot, Witchcraft & More</title>
+        <title>Free Witchcraft, Tarot & Astrology Lessons | Spellful Academy</title>
         <meta name="description" content={lessonCount + " free guided lessons, public topic syllabi, and a five-minute tarot reading at Spellful Academy."} />
         <meta property="og:title" content="Spellful Academy — Free Lessons in Astrology, Tarot & Witchcraft" />
         <meta property="og:description" content="Free guided lessons across nine topics. Learn astrology, tarot, moon magic, numerology, witchcraft, herbs, dreams, and history with quizzes and progress tracking." />

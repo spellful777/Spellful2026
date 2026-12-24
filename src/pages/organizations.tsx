@@ -80,7 +80,7 @@ export default function OrganizationsPage() {
   const siteUrl = 'https://spellful.com';
   const url = `${siteUrl}/organizations`;
   const title = 'Organizations on Spellful — Shops, Studios & Collectives';
-  const description = 'Bring your metaphysical shop, spiritual studio, coven, or learning platform to the Spellful community. Apply for an Organization profile and connect with practitioners.';
+  const description = 'Bring your metaphysical shop, studio, coven or learning platform to Spellful. Apply for an Organization profile and meet practitioners.';
 
   return (
     <>

@@ -93,7 +93,7 @@ export default function AspectsPage() {
   return (
     <>
       <Helmet>
-        <title>Astrological Aspects: Conjunction, Trine, Square & More | Spellful</title>
+        <title>Astrological Aspects: Trine, Square & More | Spellful</title>
         <meta name="description" content="Learn the six major astrological aspects — Conjunction, Sextile, Square, Trine, Opposition, and Quincunx. Understand how planetary angles shape your birth chart." />
         <link rel="canonical" href={pageUrl} />
         <meta property="og:title" content="Astrological Aspects: Conjunction, Trine, Square & More | Spellful" />

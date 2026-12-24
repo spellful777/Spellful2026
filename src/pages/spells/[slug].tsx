@@ -1,3 +1,4 @@
+import { searchSummary } from '@/lib/search-summary';
 import { LibraryBridge } from '@/components/LibraryBridge';
 import { joinPath } from '@/lib/join-path';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
@@ -584,7 +585,7 @@ export default function SpellDetailPage() {
     <>
       <Helmet>
         <title>{spell.title} — Spell Library — Spellful</title>
-        <meta name="description" content={spell.subtitle || spell.purpose.slice(0, 155)} />
+        <meta name="description" content={searchSummary([spell.subtitle && spell.subtitle.replace(/[.\s]+$/, '') + '.', 'Materials, step-by-step instructions and safety notes. Free, no account needed.'].filter(Boolean).join(' ') || spell.purpose)} />
         <meta property="og:title" content={`${spell.title} — Spellful Spell Library`} />
         <meta property="og:description" content={spell.subtitle || spell.purpose.slice(0, 155)} />
         <link rel="canonical" href={`${siteUrl}/spells/${spell.slug}`} />

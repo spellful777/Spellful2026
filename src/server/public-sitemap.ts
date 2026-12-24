@@ -13,7 +13,7 @@ const publicPages = new Set([
   '/astrology/celestial-time-machine', '/astrology/cosmic-connections', '/astrology/houses',
   '/astrology/planets', '/birth-chart', '/calendar', '/circles',
   '/community', '/community/announcements', '/community/suggestions', '/compatibility',
-  '/creators', '/explore', '/herbs', '/learn', '/moon-calendar', '/moon-ritual',
+  '/creators', '/explore', '/herbs', '/horoscope', '/learn', '/moon-calendar', '/moon-ritual',
   '/moon/phases', '/numerology', '/organizations', '/plus', '/resources', '/runes',
   '/shadow-work', '/spells', '/tarot', '/witchtok', '/folklore', '/seo-guides',
 ]);
@@ -34,19 +34,21 @@ export const publicSitemapRoutes: SeoRoute[] = [
   { path: '/dream-symbols' },
   ...dreamSymbols.map(symbol => ({ path: '/dream-symbols/' + symbol.slug })),
   ...ACADEMY_TOPICS.map(topic => ({ path: '/learn/' + topic.slug })),
+  ...ACADEMY_TOPICS.flatMap(topic => topic.lessons.map(lesson => ({ path: '/learn/' + topic.slug + '/' + lesson.slug }))),
   { path: '/learn/tarot/first-reading' },
   ...TAROT_CARDS.map(card => ({ path: '/tarot/cards/' + cardToSlug(card.name), ...(card.image?.startsWith('/airo-assets/images/tarot/') ? {images: [card.image]} : {}) })),
   ...ZODIAC_SIGNS.map(sign => ({ path: '/astrology/' + sign.slug })),
+  ...ZODIAC_SIGNS.map(sign => ({ path: '/horoscope/' + sign.slug, changefreq: 'daily' as const })),
 ];
 
 const publicPaths = new Set(publicSitemapRoutes.map(route => route.path.replace(/\/+$/, '') || '/'));
 
 export function isUtilityPage(pathname: string) {
   const path = pathname.replace(/\/+$/, '') || '/';
-  // Database-backed spell details are indexable ONLY after their route loader
+  // Database-backed spell and herb details are indexable ONLY after their route loader
   // confirms an approved record. All private, unknown and user-generated URLs
   // default to noindex, including account subpaths not in the route registry.
-  return path === '/spells/submit' || (!publicPaths.has(path) && !/^\/spells\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path));
+  return path === '/spells/submit' || (!publicPaths.has(path) && !/^\/(?:spells|herbs)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path));
 }
 
 export function isUtilityRequest(pathname: string, search: string) {

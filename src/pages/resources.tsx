@@ -53,10 +53,7 @@ export default function ResourcesPage() {
   return (
     <>
       <Helmet>
-        <title>
-          Free Tarot & Numerology Guide — Minor Arcana, Spreads & Angel Numbers
-          | Spellful
-        </title>
+        <title>Free Tarot & Numerology Guide: Spreads & Numbers | Spellful</title>
         <meta
           name="description"
           content="Free tarot reference: Minor Arcana suit meanings, 5 intuitive spreads, numerology personal year cycles, life lesson numbers, and angel numbers. No signup, no ads."

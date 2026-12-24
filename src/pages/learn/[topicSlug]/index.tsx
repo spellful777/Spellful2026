@@ -1,3 +1,4 @@
+import { searchSummary } from '@/lib/search-summary';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { samplePath, sampleTitle } from '@/lib/academy-catalog';
@@ -29,8 +30,8 @@ export default function AcademyTopicPage() {
   return (
     <>
       <Helmet>
-        <title>{topic.title} — Spellful Academy | {topic.lessons.length} Lessons</title>
-        <meta name="description" content={`${topic.description} ${topic.lessons.length} lessons with quizzes, glossaries, and progress tracking.`} />
+        <title>{topic.title} — Free Lessons | Spellful</title>
+        <meta name="description" content={searchSummary(`${topic.description} ${topic.lessons.length} lessons with quizzes, glossaries, and progress tracking.`)} />
         <link rel="canonical" href={`https://spellful.com/learn/${topic.slug}`} />
         <meta property="og:title" content={`${topic.title} — Spellful Academy`} />
         <meta property="og:description" content={topic.description} />

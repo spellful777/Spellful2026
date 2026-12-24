@@ -8,7 +8,7 @@ describe('public search destinations', () => {
     expect(new Set(paths).size).toBe(paths.length);
     expect(paths).toEqual(expect.arrayContaining([
       '/witchtok', '/community', '/seo-guides', '/learn/tarot/first-reading', '/tarot/cards/the-fool',
-      '/astrology/aries', '/seo-guides/witchcraft-for-beginners/',
+      '/astrology/aries', '/horoscope', '/horoscope/aries', '/learn/tarot/major-arcana', '/seo-guides/witchcraft-for-beginners/',
     ]));
   });
 
@@ -28,6 +28,8 @@ describe('public search destinations', () => {
     expect(isUtilityRequest('/explore','?q=tarot')).toBe(true);
     expect(isUtilityRequest('/tarot','?airoShareToken=example')).toBe(true);
     expect(isUtilityPage('/spells/approved-spell')).toBe(false);
+    expect(isUtilityPage('/herbs/rosemary')).toBe(false);
+    expect(isUtilityPage('/horoscope/aries')).toBe(false);
   });
   it('excludes authentication, account, private community and administrative screens', () => {
     expect(isUtilityPage('/account/profile/')).toBe(true);

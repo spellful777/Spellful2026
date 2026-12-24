@@ -6,6 +6,8 @@ import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, Sparkles, Heart, Briefcase, Leaf } from 'lucide-react';
 import { TAROT_CARDS, cardThumb, cardToSlug, getSuitColor, type TarotCard } from '@/lib/tarot-data';
 import { ShareBar } from '@/components/ShareBar';
+import { searchSummary } from '@/lib/search-summary';
+import majorNotes from '@/lib/tarot-major-notes.json';
 import { tarot_card_detail } from 'virtual:content';
 
 const siteUrl = 'https://spellful.com';
@@ -48,11 +50,15 @@ function getLoveInterpretation(card: TarotCard): string {
   return `The ${card.name} in love suggests a grounded, practical approach to relationships. ${card.uprightMeaning.split('.')[0]}.`;
 }
 
+// Work, reversed in love, and a question to sit with, for each Major Arcana card.
+const notesFor = (card: TarotCard) => card.arcana === 'major' ? (majorNotes as Record<string, string[]>)[String(card.id)] : undefined;
+// “The Fool” already begins with its article.
+const withArticle = (name: string) => /^The /.test(name) ? name : 'the ' + name;
+
 function getCareerInterpretation(card: TarotCard): string {
   const suit = card.suit ?? '';
-  if (card.arcana === 'major') {
-    return `The ${card.name} in career and work: ${card.keywords.slice(0, 2).join(' and ')} are the themes at play. ${card.uprightMeaning.split('.')[0]} in your professional life.`;
-  }
+  const note = notesFor(card);
+  if (note) return note[0];
   if (suit === 'pentacles') return `The ${card.name} is especially powerful for career and finances. ${card.uprightMeaning.split('.')[0]} in your work and material world.`;
   if (suit === 'wands') return `The ${card.name} brings creative fire to your career. ${card.uprightMeaning.split('.')[0]} in your professional endeavors.`;
   if (suit === 'swords') return `The ${card.name} in career calls for strategic thinking. ${card.uprightMeaning.split('.')[0]} in your work life.`;
@@ -60,7 +66,7 @@ function getCareerInterpretation(card: TarotCard): string {
 }
 
 function getGrowthInterpretation(card: TarotCard): string {
-  return `For personal growth, the ${card.name} invites you to embody ${card.keywords.slice(0, 3).join(', ')}. ${card.uprightMeaning.split('.').slice(1, 2).join('.') || card.uprightMeaning.split('.')[0]}.`;
+  return `For personal growth, ${withArticle(card.name)} invites you to embody ${card.keywords.slice(0, 3).join(', ')}. ${card.uprightMeaning.split('.').slice(1, 2).join('.') || card.uprightMeaning.split('.')[0]}.`;
 }
 
 export default function TarotCardDetailPage() {
@@ -79,9 +85,10 @@ export default function TarotCardDetailPage() {
   }
 
   const suitColor = getSuitColor(card.suit);
+  const notes = notesFor(card);
   const pageUrl = `${siteUrl}/tarot/cards/${slug}`;
   const title = `${card.name} Tarot Card Meaning | Spellful`;
-  const description = `${card.name}: ${card.keywords.join(', ')}. Upright: ${card.uprightMeaning.substring(0, 100)}...`;
+  const description = searchSummary(`${card.name} tarot card meaning, upright and reversed, in love, work and personal growth. Keywords: ${card.keywords.join(', ')}.`);
 
   // Find adjacent cards
   const idx = TAROT_CARDS.findIndex((c) => c.id === card.id);
@@ -230,6 +237,17 @@ export default function TarotCardDetailPage() {
             </motion.div>
           </div>
         </section>
+
+        {notes && <section className="mx-auto max-w-3xl space-y-6 px-6 pb-16 md:px-10">
+          <div>
+            <h2 className="font-heading text-2xl text-foreground">{card.name} reversed in love</h2>
+            <p className="mt-2 leading-relaxed text-muted-foreground">{notes[1]}</p>
+          </div>
+          <div>
+            <h2 className="font-heading text-2xl text-foreground">A question to sit with</h2>
+            <p className="mt-2 leading-relaxed text-muted-foreground">{notes[2]}</p>
+          </div>
+        </section>}
 
         {/* Interpretations */}
         <section className="py-16 px-6 md:px-10" style={{ background: 'hsl(var(--muted))' }}>

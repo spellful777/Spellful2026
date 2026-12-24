@@ -1,6 +1,8 @@
 import { HerbBridge } from '@/components/LibraryBridge';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
-import { useSearchParams } from 'react-router';
+import { Link, useLoaderData, useSearchParams } from 'react-router';
+import { HerbSafety } from '@/components/HerbSafety';
+import { herbPath } from '@/lib/herb-page';
 import FolkloreLink from '@/components/FolkloreLink';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { herbs as herbsContent } from 'virtual:content';
@@ -250,56 +252,6 @@ function SourceBadge({ label }: { label: string }) {
   );
 }
 
-// ── Safety warning block ──────────────────────────────────────────────────────
-function SafetyLens({ herb }: { herb: Herb }) {
-  const warnings = [
-    herb.pregnancyCaution && { icon: '🤰', label: 'Pregnancy caution', detail: herb.ingestionWarning ?? 'Avoid during pregnancy. Consult a healthcare provider.' },
-    herb.petToxicity && { icon: '🐾', label: 'Pet toxicity', detail: 'May be toxic to cats, dogs, or other pets. Keep out of reach of animals.' },
-    herb.drugInteractions && { icon: '💊', label: 'Drug interactions', detail: herb.drugInteractions },
-    herb.ingestionWarning && !herb.pregnancyCaution && { icon: '⚠', label: 'Ingestion warning', detail: herb.ingestionWarning },
-    herb.smokeWarning && { icon: '💨', label: 'Smoke / inhalation', detail: herb.smokeWarning },
-    herb.topicalWarning && { icon: '🖐', label: 'Topical use', detail: herb.topicalWarning },
-    herb.identityWarning && { icon: '🔍', label: 'Identity warning', detail: herb.identityWarning },
-  ].filter(Boolean) as { icon: string; label: string; detail: string }[];
-
-  if (!warnings.length && !herb.safetyNotes) return null;
-
-  const isHighRisk = herb.pregnancyCaution || herb.petToxicity || !!herb.drugInteractions ||
-    (herb.ingestionWarning?.toUpperCase().includes('TOXIC') ?? false);
-
-  return (
-    <div className="rounded-xl p-4 mb-5"
-      style={{
-        background: isHighRisk ? 'hsl(var(--herb-warning) / 0.07)' : 'hsl(var(--herb-historical) / 0.07)',
-        border: `1px solid ${isHighRisk ? 'hsl(var(--herb-warning) / 0.3)' : 'hsl(var(--herb-historical) / 0.3)'}`,
-      }}>
-      <p className="text-xs font-semibold mb-3 flex items-center gap-1.5"
-        style={{ color: isHighRisk ? 'hsl(var(--herb-warning))' : 'hsl(var(--herb-historical))', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-        <AlertIcon /> Safety Lens
-      </p>
-      {herb.safetyNotes && (
-        <p className="text-sm mb-3 leading-relaxed" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)', fontWeight: 300 }}>{herb.safetyNotes}</p>
-      )}
-      {warnings.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {warnings.map((w) => (
-            <div key={w.label} className="flex gap-2 text-xs" style={{ fontFamily: 'var(--font-sans)' }}>
-              <span className="shrink-0 mt-0.5">{w.icon}</span>
-              <div>
-                <span className="font-semibold" style={{ color: 'hsl(var(--foreground))' }}>{w.label}: </span>
-                <span style={{ color: 'hsl(var(--muted-foreground))' }}>{w.detail}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      <p className="text-xs mt-3 italic" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-        This is not medical advice. Consult a qualified healthcare provider for health decisions.
-      </p>
-    </div>
-  );
-}
-
 // ── Report error form ─────────────────────────────────────────────────────────
 function ReportErrorForm({ herbId, herbName, onClose }: { herbId: number; herbName: string; onClose: () => void }) {
   const [reason, setReason] = useState('');
@@ -456,7 +408,7 @@ function HerbDetailModal({ herb, onClose, onSpellTypeClick }: {
             )}
 
             {/* Safety lens */}
-            <SafetyLens herb={herb} />
+            <HerbSafety herb={herb} />
 
             {/* Correspondences grid */}
             <div className="grid grid-cols-2 gap-3 mb-5">
@@ -557,6 +509,7 @@ function HerbDetailModal({ herb, onClose, onSpellTypeClick }: {
               </div>
             )}
 
+            <Link to={herbPath(herb.name)} className="mb-2 inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Open the full {herb.name} page</Link>
             <HerbBridge name={herb.name} summary={herb.magicalUses} />
             <div className="mt-4 border-t border-border pt-3"><ResourceFeedShare path={'/herbs?' + new URLSearchParams({tab:'herbs',q:herb.name})} title={herb.name + ' · Herb library'} label="Share herb to feed" /></div>
 
@@ -743,6 +696,7 @@ function ComparePanel({ ids, onClose }: { ids: number[]; onClose: () => void }) 
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function HerbsPage() {
+  const listed = useLoaderData() as string[] | null;
   const [shareParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<'herbs' | 'candles'>(shareParams.get('tab') === 'candles' ? 'candles' : 'herbs');
   const [herbs, setHerbs] = useState<Herb[]>([]);
@@ -869,8 +823,8 @@ export default function HerbsPage() {
   return (
     <>
       <Helmet>
-        <title>Magical Herb & Ingredient Guide — {herbTotal > 0 ? herbTotal : '97'}+ Ingredients | Spellful</title>
-        <meta name="description" content="Source-transparent magical herb and ingredient guide with botanical identity, safety lens, and correspondence provenance. Search by ingredient, intention, or element." />
+        <title>Magical Herbs: Meanings, Uses & Safety | Spellful</title>
+        <meta name="description" content="Look up magical herbs, resins, crystals and candle colors by meaning, intention or element, with folklore, sources and safety notes for each one." />
         <link rel="canonical" href={pageUrl} />
         <meta property="og:title" content="Magical Herb & Ingredient Guide — Spellful" />
         <meta property="og:description" content="Source-transparent magical herb guide with botanical identity, safety warnings, and correspondence provenance. No signup required." />
@@ -1319,6 +1273,17 @@ export default function HerbsPage() {
               </div>
             </div>
           </section>
+        )}
+
+        {Boolean(listed?.length || herbs.length) && (
+          <nav aria-label="All herbs and ingredients" className="mx-auto max-w-5xl px-4 pb-12">
+            <h2 className="mb-3 font-heading text-2xl text-foreground">Every entry, A to Z</h2>
+            <ul className="flex flex-wrap gap-x-5">
+              {(listed?.length ? listed : herbs.map(herb => herb.name)).map(name => (
+                <li key={name}><Link to={herbPath(name)} className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">{name}</Link></li>
+              ))}
+            </ul>
+          </nav>
         )}
 
         {/* Modals */}

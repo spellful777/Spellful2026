@@ -250,7 +250,7 @@ export default function CalendarPage() {
   return (
     <>
       <Helmet>
-        <title>Free Moon Phase Calendar — Eclipses, Retrogrades & Sabbats | Spellful</title>
+        <title>Moon Phase Calendar: Eclipses, Retrogrades & Sabbats | Spellful</title>
         <meta name="description" content="Free moon phase calendar with full moons, new moons, eclipses, planetary retrogrades, and pagan sabbats. Explore the lunar cycle without signing in." />
         <link rel="canonical" href="https://spellful.com/calendar" />
         <meta property="og:title" content="Free Moon Phase Calendar — Eclipses, Retrogrades & Sabbats | Spellful" />

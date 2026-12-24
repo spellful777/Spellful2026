@@ -232,6 +232,7 @@ import groups__id__messages__post from "./api/groups/[id]/messages/POST";
 import health__get from "./api/health/GET";
 import health__db_cols__get from "./api/health/db-cols/GET";
 import herbs__get from "./api/herbs/GET";
+import herbs__page__get from "./api/herbs/page/GET";
 import herbs__compare__get from "./api/herbs/compare/GET";
 import herbs__report__post from "./api/herbs/report/POST";
 import horoscope__share__post from "./api/horoscope/share/POST";
@@ -375,6 +376,7 @@ import {
 } from "./adsense-manifest";
 import { loadIndexNowKey } from "./indexnow-key";
 import { isSpellfulSeoHost, isSystemHost } from "./seo-host";
+import { forwardWww } from "./www-redirect";
 import { llmsTxtHandler } from "./llms-txt";
 
 export interface SsrRenderResult {
@@ -974,6 +976,7 @@ app.post("/api/groups/:id/messages", messagingLimiter, groups__id__messages__pos
 app.get("/api/health", health__get);
 app.get("/api/health/db-cols", health__db_cols__get);
 app.get("/api/herbs", herbs__get);
+app.get("/api/herbs/page/:slug", herbs__page__get);
 app.get("/api/herbs/compare", herbs__compare__get);
 app.post("/api/herbs/report", reportLimiter, herbs__report__post);
 app.post("/api/horoscope/share", horoscope__share__post);
@@ -1171,6 +1174,9 @@ function escapeXml(s: string): string {
 	);
 }
 
+// Before robots, sitemap and pages, so www never presents a second copy of the site.
+app.use(forwardWww);
+
 app.get("/robots.txt", (req, res) => {
 	if (!isSpellfulSeoHost(req)) {
 		res
@@ -1218,10 +1224,11 @@ app.get("/sitemap.xml", async (req, res) => {
 	// A temporary database outage must not remove the static resource sitemap.
 	let spellRoutes: typeof publicSitemapRoutes = [];
 	try {
-		const { getPublicSpellRoutes } = await import("./lib/public-spell-seo");
+		const [{ getPublicSpellRoutes }, { getPublicHerbRoutes }] = await Promise.all([import("./lib/public-spell-seo"), import("./lib/public-herb-seo")]);
+		const libraries = Promise.all([getPublicSpellRoutes(), getPublicHerbRoutes().catch(() => [])]).then(lists => lists.flat());
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		try {
-			spellRoutes = await Promise.race([getPublicSpellRoutes(), new Promise<typeof publicSitemapRoutes>(resolve => { timer = setTimeout(() => resolve([]), 1800); })]);
+			spellRoutes = await Promise.race([libraries, new Promise<typeof publicSitemapRoutes>(resolve => { timer = setTimeout(() => resolve([]), 1800); })]);
 		} finally { if (timer) clearTimeout(timer); }
 	} catch { /* Keep the public static routes available. */ }
 	const urls = [...publicSitemapRoutes, ...spellRoutes]
@@ -1349,7 +1356,8 @@ if (import.meta.env.PROD && _isBuiltBundle && existsSync(_ssrClientDir)) {
 	);
 
 	app.get(/.*/, async (req, res, next) => {
-		if (req.method !== "GET") return next();
+		// Link checkers and some crawlers ask with HEAD first; Express drops the body for them.
+		if (req.method !== "GET" && req.method !== "HEAD") return next();
 		if (req.path.startsWith("/api")) return next();
 		if (extname(req.path)) return next();
 		if (!isSpellfulSeoHost(req)) res.set('X-Robots-Tag', 'noindex, nofollow');

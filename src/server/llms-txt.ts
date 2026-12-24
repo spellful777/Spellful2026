@@ -88,7 +88,7 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"## Divination & Readings",
 		"",
 		`- **Interactive Tarot** (${base}/tarot): Full 78-card Rider-Waite-inspired deck with custom artwork. Supports five spreads: One Card, Three Card (past/present/future), Celtic Cross, New Moon, and Shadow Work. Cards shuffle and draw interactively. No account required for a reading.`,
-		`- **Daily Horoscope**: A free member feature for personal horoscope readings based on birth information.`,
+		`- **Daily Horoscope** (${base}/horoscope): A free daily reading for each of the twelve Sun signs. Members also get a personal reading based on birth information.`,
 		`- **Rune Reading** (${base}/runes): Interactive Elder Futhark rune oracle. Draw runes and receive interpretations for guidance.`,
 		`- **Numerology Calculator** (${base}/numerology): Calculate life path number, expression number, soul urge number, and personality number from a name and birth date.`,
 		`- **Compatibility** (${base}/compatibility): Astrological compatibility tool comparing two birth charts for romantic or relationship insight.`,

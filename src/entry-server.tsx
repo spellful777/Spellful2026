@@ -58,6 +58,12 @@ export async function render(url: string, siteOrigin?: string, _socialPreviewIma
     requestContext: {publicSpell: async (slug: string) => {
       const { getPublicSpell } = await import('./server/lib/public-spell-seo');
       return getPublicSpell(slug);
+    }, publicHerb: async (slug: string) => {
+      const { getPublicHerb } = await import('./server/lib/public-herb-seo');
+      return getPublicHerb(slug);
+    }, publicHerbNames: async () => {
+      const { publicHerbs } = await import('./server/lib/public-herb-seo');
+      return (await publicHerbs()).map(herb => herb.name);
     }, publicPostThread: async (id: number) => {
       const { publicPostThread } = await import('./server/lib/public-post-thread');
       return publicPostThread(id, req);

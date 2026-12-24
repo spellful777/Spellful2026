@@ -81,8 +81,8 @@ export default function PlanetsPage() {
   return (
     <>
       <Helmet>
-        <title>Planets in Astrology: Meanings, Symbols & Rulerships | Spellful</title>
-        <meta name="description" content="Explore all 10 planets in astrology — Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, and Pluto. Learn their symbols, rulerships, and birth chart meanings." />
+        <title>Planets in Astrology: Meanings & Rulerships | Spellful</title>
+        <meta name="description" content="The 10 planets in astrology, from the Sun and Moon to Pluto: their symbols, the signs they rule and what they mean in a birth chart." />
         <link rel="canonical" href={pageUrl} />
         <meta property="og:title" content="Planets in Astrology: Meanings, Symbols & Rulerships | Spellful" />
         <meta property="og:description" content="Complete guide to the 10 planets in astrology — their symbols, rulerships, and meanings in birth chart interpretation." />

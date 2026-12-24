@@ -235,8 +235,8 @@ export default function SpellsPage() {
   return (
     <>
       <Helmet>
-        <title>Free Spell Library — Witchcraft Spells for Every Intention | Spellful</title>
-        <meta name="description" content="Browse 18+ free witchcraft spells for protection, love, abundance, healing, banishing, and more. Step-by-step instructions, materials, and moon phase guidance. No signup, no ads." />
+        <title>Free Witchcraft Spells for Every Intention | Spellful</title>
+        <meta name="description" content="Free witchcraft spells for protection, love, abundance and healing, with step-by-step instructions, materials and moon phases. No signup needed." />
         <link rel="canonical" href="https://spellful.com/spells" />
         <meta property="og:title" content="Free Spell Library — Witchcraft Spells for Every Intention | Spellful" />
         <meta property="og:description" content="18+ free witchcraft spells with step-by-step instructions, materials, and moon phase guidance. No signup required." />

@@ -6,12 +6,60 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { ArrowLeft, ArrowRight, Bookmark, BookmarkCheck, CheckCircle, ChevronDown, ChevronUp, Clock, ExternalLink } from 'lucide-react';
 import { authClient } from '@/lib/auth/auth-client';
 import { getTopic, getLesson } from '@/lib/academy-data';
+import { searchSummary } from '@/lib/search-summary';
 import { PlusLink, PlusNote } from '@/components/PlusNote';
 import { useAcademy } from '@/hooks/useAcademy';
 
 export default function AcademyLessonPage() {
   const { topicSlug, lessonSlug } = useParams<{ topicSlug: string; lessonSlug: string }>();
   return <LessonReader key={topicSlug + '/' + lessonSlug} topicSlug={topicSlug} lessonSlug={lessonSlug} />;
+}
+
+type Topic = NonNullable<ReturnType<typeof getTopic>>;
+type Lesson = NonNullable<ReturnType<typeof getLesson>>;
+
+/** The opening of a lesson, open to everyone. Applying it, the example and the quiz need a free account. */
+function LessonPreview({ topic, lesson }: { topic: Topic; lesson: Lesson }) {
+  const redirect = '?redirect=' + encodeURIComponent('/learn/' + topic.slug + '/' + lesson.slug);
+  const url = 'https://spellful.com/learn/' + topic.slug + '/' + lesson.slug;
+  const title = lesson.title + ' | Spellful Academy';
+  const description = searchSummary(lesson.introduction);
+  const others = topic.lessons.filter(other => other.slug !== lesson.slug);
+  const jsonLd = { '@context': 'https://schema.org', '@type': 'LearningResource', name: lesson.title, description, url,
+    educationalLevel: lesson.level, isPartOf: { '@type': 'Course', name: topic.title, url: 'https://spellful.com/learn/' + topic.slug } };
+  return <main className="mx-auto max-w-2xl px-4 py-6">
+    <Helmet>
+      <title>{title}</title><meta name="description" content={description} />
+      <meta property="og:title" content={title} /><meta property="og:description" content={description} />
+      <meta property="og:type" content="article" /><meta property="og:url" content={url} />
+      <script type="application/ld+json">{JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
+    </Helmet>
+    <Link to={'/learn/' + topic.slug} className="inline-flex min-h-11 items-center text-sm text-primary underline">{topic.title} syllabus</Link>
+    <p className="mt-2 text-sm text-primary">{lesson.level} · {lesson.durationMinutes} minutes</p>
+    <h1 className="my-2 font-serif text-4xl">{lesson.title}</h1><p>{lesson.subtitle}</p>
+    <h2 className="mt-6 font-heading text-2xl">Introduction</h2>
+    <p className="mt-2 leading-relaxed text-muted-foreground">{lesson.introduction}</p>
+    <h2 className="mt-6 font-heading text-2xl">History &amp; origins</h2>
+    <p className="mt-2 leading-relaxed text-muted-foreground">{lesson.history}</p>
+    {lesson.vocabulary.length > 0 && <>
+      <h2 className="mt-6 font-heading text-2xl">Words to know</h2>
+      <dl className="mt-2 space-y-3">{lesson.vocabulary.map(word => <div key={word.term}>
+        <dt className="font-semibold">{word.term}</dt><dd className="text-muted-foreground">{word.definition}</dd>
+      </div>)}</dl>
+    </>}
+    <section aria-label="Continue this lesson" className="mt-8 rounded-2xl border border-primary/30 bg-card p-5">
+      <h2 className="font-heading text-2xl">Keep going</h2>
+      <p className="mt-1 text-muted-foreground">Use a free account to finish this lesson, try the quiz, and keep your progress.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <Link className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-primary-foreground" to={'/signup' + redirect}>Create free account</Link>
+        <Link className="inline-flex min-h-11 items-center text-primary underline" to={'/login' + redirect}>Sign in</Link>
+      </div>
+    </section>
+    {others.length > 0 && <nav aria-label="More lessons in this topic" className="mt-8">
+      <h2 className="font-heading text-2xl">More in {topic.title}</h2>
+      <ul>{others.map(other => <li key={other.slug}><Link className="inline-flex min-h-11 items-center text-primary underline underline-offset-4" to={'/learn/' + topic.slug + '/' + other.slug}>{other.title}</Link></li>)}</ul>
+    </nav>}
+  </main>;
 }
 
 function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?: string}) {
@@ -33,6 +81,9 @@ function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?:
       void markViewed(topicSlug, lessonSlug);
     }
   }, [sessionData?.session, lesson, topicSlug, lessonSlug, loading, markViewed]);
+
+  // Visitors and search engines read the opening of the lesson while the session check finishes.
+  if (topic && lesson && !sessionData?.session) return <LessonPreview topic={topic} lesson={lesson} />;
 
   if (isPending || loading) {
     return (
@@ -56,20 +107,6 @@ function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?:
     );
   }
 
-  if (!sessionData?.session) {
-    const redirect = '?redirect=' + encodeURIComponent('/learn/' + topic.slug + '/' + lesson.slug);
-    return <main className="mx-auto max-w-2xl px-4 py-6">
-      <Helmet><title>{lesson.title} · Spellful Academy</title><meta name="robots" content="noindex" /></Helmet>
-      <Link to={'/learn/' + topic.slug} className="text-sm text-primary underline">{topic.title} syllabus</Link>
-      <p className="mt-5 text-sm text-primary">{lesson.level} · {lesson.durationMinutes} minutes</p>
-      <h1 className="my-2 font-serif text-4xl">{lesson.title}</h1><p>{lesson.subtitle}</p>
-      <p className="mt-4 text-muted-foreground">Use a free account to take this lesson, try the quiz, and keep your progress.</p>
-      <div className="mt-4 flex flex-wrap items-center gap-4">
-        <Link className="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-primary-foreground" to={'/signup' + redirect}>Create free account</Link>
-        <Link className="inline-flex min-h-11 items-center text-primary underline" to={'/login' + redirect}>Sign in</Link>
-      </div>
-    </main>;
-  }
   const done = isCompleted(topic.slug, lesson.slug);
   const bookmarked = isBookmarked(topic.slug, lesson.slug);
   const lessonIndex = topic.lessons.findIndex((l) => l.slug === lesson.slug);
@@ -104,7 +141,6 @@ function LessonReader({topicSlug, lessonSlug}: {topicSlug?: string; lessonSlug?:
       <Helmet>
         <title>{lesson.title} — {topic.title} | Spellful Academy</title>
         <meta name="description" content={`${lesson.subtitle}. A ${lesson.level} lesson (${lesson.durationMinutes} min) in the ${topic.title} track of Spellful Academy.`} />
-        <meta name="robots" content="noindex" />
         <meta property="og:title" content={`${lesson.title} — Spellful Academy`} />
         <meta property="og:description" content={`${lesson.subtitle}. ${lesson.durationMinutes}-minute ${lesson.level} lesson with quiz and glossary.`} />
         <meta property="og:type" content="article" />

@@ -112,8 +112,8 @@ export default function MoonPhasesPage() {
   return (
     <>
       <Helmet>
-        <title>The Eight Moon Phases: Meanings, Rituals & Spiritual Significance | Spellful</title>
-        <meta name="description" content="Complete guide to all eight moon phases — New Moon, Waxing Crescent, First Quarter, Waxing Gibbous, Full Moon, Waning Gibbous, Last Quarter, Waning Crescent. Meanings, rituals, crystals, and herbs for each phase." />
+        <title>The Eight Moon Phases: Meanings & Rituals | Spellful</title>
+        <meta name="description" content="A guide to all eight moon phases, from New Moon to Waning Crescent, with the meaning, rituals, crystals and herbs linked with each one." />
         <link rel="canonical" href={pageUrl} />
         <meta property="og:title" content="The Eight Moon Phases: Meanings & Rituals | Spellful" />
         <meta property="og:description" content="Complete guide to all eight moon phases with spiritual meanings, rituals, crystals, and herbs for each phase." />

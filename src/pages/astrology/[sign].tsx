@@ -1,3 +1,4 @@
+import { searchSummary } from '@/lib/search-summary';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -37,8 +38,8 @@ export default function ZodiacSignPage() {
   const nextSign = idx < ZODIAC_SIGNS.length - 1 ? ZODIAC_SIGNS[idx + 1] : null;
 
   const pageUrl = `${siteUrl}/astrology/${sign.slug}`;
-  const title = `${sign.name} (${sign.dates}) — Zodiac Sign Meaning | Spellful`;
-  const description = `${sign.name}: ${sign.keywords.join(', ')}. ${sign.description.substring(0, 120)}...`;
+  const title = `${sign.name} Zodiac Sign: Dates, Traits & Love | Spellful`;
+  const description = searchSummary(`${sign.name} (${sign.dates}): traits, strengths, love, career and what it means as a Sun, Moon or Rising sign. ${sign.keywords.join(', ')}.`);
   const elementColor = ELEMENT_COLORS[sign.element] ?? '--primary';
 
   const jsonLd = {

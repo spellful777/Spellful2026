@@ -79,7 +79,7 @@ export default function MoonEventPage() {
   const pageTitle = `${monthLabel} ${year} ${typeLabel} | Spellful`;
   const pageUrl = `${siteUrl}/moon/${type}/${year}/${monthStr}`;
   const description = isFullMoon && enrichedMoon
-    ? `The ${enrichedMoon.name} — ${monthLabel} ${year} Full Moon in ${enrichedMoon.sign}. ${enrichedMoon.theme}`
+    ? `The ${enrichedMoon.name} — ${monthLabel} ${year} Full Moon in ${enrichedMoon.sign}: exact date and time, meaning, and simple ways to mark it. ${enrichedMoon.theme}.`
     : `${monthLabel} ${year} ${typeLabel} date, time, and spiritual significance. Explore Spellful’s astronomical calculations and lunar phase guidance.`;
 
   const moonPhaseAtEvent = eventData && 'date' in eventData

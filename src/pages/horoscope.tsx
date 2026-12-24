@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import BirthDateForm from '@/components/BirthDateForm';
 import { GuestJoinPrompt } from '@/components/GuestJoinPrompt';
-import { zodiacSigns, type ZodiacSign } from '@/lib/big-three-share';
+import { HoroscopeSigns } from '@/components/HoroscopeSigns';
 import { horoscopeImage, horoscopeLink, parseSign } from '@/lib/horoscope-share';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
@@ -94,21 +94,6 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
         )}
       </AnimatePresence>
     </div>
-  );
-}
-
-function SignPicker({ current }: { current: ZodiacSign | null }) {
-  return (
-    <nav aria-label="Choose a sign" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-      {zodiacSigns.map(sign => (
-        <Link key={sign} to={'/horoscope?sign=' + sign} aria-current={sign === current ? 'page' : undefined}
-          className={'flex min-h-11 flex-col items-center gap-1 rounded-xl border bg-card px-2 py-3 text-sm text-foreground '
-            + (sign === current ? 'border-primary' : 'border-border')}>
-          <ZodiacIcon sign={sign} size={32} className="block" />
-          {sign}
-        </Link>
-      ))}
-    </nav>
   );
 }
 
@@ -201,9 +186,8 @@ export default function HoroscopePage() {
   return (
     <>
       <Helmet>
-        <title>Your Daily Horoscope — Spellful</title>
-        <meta name="description" content="Your personalized daily horoscope on Spellful. A mystical reading based on your birth chart — headline, body, planet note, and Do/Don't guidance." />
-        <meta name="robots" content="noindex" />
+        <title>Free Daily Horoscope for Every Zodiac Sign | Spellful</title>
+        <meta name="description" content="Read today’s free horoscope for all 12 zodiac signs, from Aries to Pisces. Short daily readings with something to do and something to leave alone." />
         <meta property="og:title" content={preview.title} />
         <meta property="og:description" content="Get your personalized daily horoscope on Spellful — free astrology readings based on your birth chart." />
         <meta property="og:type" content="website" />
@@ -227,7 +211,7 @@ export default function HoroscopePage() {
         <div className="relative z-10 max-w-xl mx-auto">
 
           {/* ── Loading ── */}
-          {(loading || (isPending && !horoscope)) && (
+          {(loading || (isPending && sharedSign && !horoscope)) && (
             <div className="flex flex-col items-center justify-center py-32 gap-4">
               <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
               <p className="text-sm text-muted-foreground" style={{ fontFamily: 'var(--font-sans)' }}>{hc.loadingText}</p>
@@ -235,12 +219,13 @@ export default function HoroscopePage() {
           )}
 
           {/* ── Not signed in ── */}
-          {!isPending && !session && !guestSign && (
+          {!session && !sharedSign && (
             <div className="text-center py-12">
               <p className="text-4xl mb-6">✦</p>
               <h1 className="text-3xl mb-4" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>Daily Horoscope</h1>
               <p className="text-muted-foreground mb-8" style={{ fontFamily: 'var(--font-sans)' }}>Choose your Sun sign for today’s reading.</p>
-              <SignPicker current={null} />
+              <HoroscopeSigns current={null} />
+              <p className="mt-8 text-left leading-relaxed text-muted-foreground">Each sign has its own short reading, and a new one appears every day. Start with your Sun sign, the one that matches your birthday. If you know your Rising sign, read that one too. Not sure? <Link to="/birth-chart" className="text-primary underline underline-offset-4">Cast a free birth chart</Link> to find it.</p>
               <p className="mb-4 mt-10 text-muted-foreground">{hc.signInPrompt}</p>
               <Link
                 to="/login?redirect=%2Fhoroscope"
@@ -533,7 +518,7 @@ export default function HoroscopePage() {
                     body="Create a free account for a reading that also draws on your Moon and Rising signs." />
                   <section>
                     <h2 className="mb-4 text-center font-heading text-2xl text-foreground">Not {/^[AEIOU]/.test(guestSign) ? 'an' : 'a'} {guestSign}?</h2>
-                    <SignPicker current={guestSign} />
+                    <HoroscopeSigns current={guestSign} />
                   </section>
                 </div>
               )}

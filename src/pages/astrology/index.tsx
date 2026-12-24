@@ -42,7 +42,7 @@ export default function AstrologyIndexPage() {
     <>
       <Helmet>
         <title>Astrology Guide: Zodiac Signs, Planets & Houses | Spellful</title>
-        <meta name="description" content="Complete astrology guide covering all 12 zodiac signs, planetary meanings, astrological houses, and birth chart interpretation. Deepen your spiritual practice with celestial wisdom." />
+        <meta name="description" content="A free astrology guide to the 12 zodiac signs, the planets, the houses and how to read them together in a birth chart." />
         <link rel="canonical" href={pageUrl} />
         <meta property="og:title" content="Astrology Guide: Zodiac Signs, Planets & Houses | Spellful" />
         <meta property="og:description" content="Complete astrology guide covering all 12 zodiac signs, planetary meanings, and astrological houses." />

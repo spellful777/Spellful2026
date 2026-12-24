@@ -18,6 +18,7 @@ const MoonCalendarPage = lazy(() => import('./pages/moon-calendar'));
 const BirthChartPage = lazy(() => import('./pages/birth-chart'));
 const AboutPage = lazy(() => import('./pages/about'));
 const HerbsPage = lazy(() => import('./pages/herbs'));
+const HerbPage = lazy(() => import('./pages/herbs/[slug]'));
 const LoginPage = lazy(() => import('./pages/login'));
 const SignupPage = lazy(() => import('./pages/signup'));
 const ForgotPasswordPage = lazy(() => import('./pages/forgot-password'));
@@ -100,6 +101,7 @@ const AppStoreSubmissionPage = lazy(() => import('./pages/app-store-submission')
 const AppStoreScreenshotsPage = lazy(() => import('./pages/app-store-screenshots'));
 const AppLaunchKitPage = lazy(() => import('./pages/app-launch-kit'));
 const HoroscopePage = lazy(() => import('./pages/horoscope'));
+const SignHoroscopePage = lazy(() => import('./pages/horoscope/[sign]'));
 const LearnPage = lazy(() => import('./pages/learn/index'));
 const FirstReading = lazy(() => import('./pages/learn/FirstReading'));
 const AcademyTopicPage = lazy(() => import('./pages/learn/[topicSlug]/index'));
@@ -338,7 +340,31 @@ export const routes: RouteObject[] = [
   },
   {
     path: '/herbs',
+    loader: async ({ context }) => {
+      // Search engines need plain links to every entry. A failed lookup only drops that list.
+      const lookup = (context as unknown as { publicHerbNames?: () => Promise<string[]> })?.publicHerbNames;
+      return lookup ? lookup().catch(() => null) : null;
+    },
     element: <Lazy><HerbsPage /></Lazy>,
+  },
+  {
+    path: '/herbs/:slug',
+    loader: async ({ params, context }) => {
+      const slug = params.slug ?? '';
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Response('Herb not found', { status: 404 });
+      if (typeof window !== 'undefined') {
+        const response = await fetch('/api/herbs/page/' + slug);
+        if (!response.ok) throw new Response('Herb not found', { status: response.status });
+        return response.json();
+      }
+      const lookup = (context as unknown as { publicHerb?: (slug: string) => Promise<unknown> })?.publicHerb;
+      if (!lookup) throw new Response('Herb library unavailable', { status: 503 });
+      const entry = await lookup(slug);
+      if (!entry) throw new Response('Herb not found', { status: 404 });
+      return entry;
+    },
+    errorElement: <ProdNotFoundPage />,
+    element: <Lazy><HerbPage /></Lazy>,
   },
   {
     path: '/command-center',
@@ -448,6 +474,14 @@ export const routes: RouteObject[] = [
   { path: '/app-store-screenshots', element: <Lazy><AppStoreScreenshotsPage /></Lazy> },
   { path: '/app-launch-kit', element: <Lazy><AppLaunchKitPage /></Lazy> },
   { path: '/horoscope', element: <Lazy><HoroscopePage /></Lazy> },
+  { path: '/horoscope/:sign', loader: async ({ params }) => {
+    const [{ parseSign }, { generateDailyHoroscope }, { horoscopeDate }] = await Promise.all([
+      import('./lib/horoscope-share'), import('./lib/horoscope-engine'), import('./lib/horoscope-date')]);
+    const sign = parseSign(params.sign);
+    if (!sign || params.sign !== sign.toLowerCase()) throw new Response('Sign not found', { status: 404 });
+    const zone = typeof window === 'undefined' ? 'UTC' : Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return generateDailyHoroscope(sign, horoscopeDate(new Date(), zone));
+  }, errorElement: <ProdNotFoundPage />, element: <Lazy><SignHoroscopePage /></Lazy> },
   { path: '/witchtok', element: <Lazy><WitchTokPage /></Lazy> },
   { path: '/learn', element: <Lazy><LearnPage /></Lazy> },
   { path: '/learn/tarot/first-reading', element: <Lazy><FirstReading /></Lazy> },
