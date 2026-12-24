@@ -115,10 +115,12 @@ function SignPicker({ current }: { current: ZodiacSign | null }) {
 export default function HoroscopePage() {
   const { session, isPending } = useSession();
   const request = useLocalHoroscopeRequest();
+  const memberId = session?.user?.id;
   const [params] = useSearchParams();
   const sharedSign = parseSign(params.get('sign'));
+  const waiting = isPending && !sharedSign;
   // Members always get their own reading. A visitor gets the sign in the link.
-  const guestSign = session ? null : sharedSign;
+  const guestSign = isPending || session ? null : sharedSign;
   const preview = sharedSign
     ? { title: `${sharedSign} Daily Horoscope — Spellful`, image: horoscopeImage(sharedSign) }
     : { title: 'Your Daily Horoscope — Spellful', image: 'https://spellful.com/airo-assets/images/pages/horoscope/og-image' };
@@ -164,7 +166,7 @@ export default function HoroscopePage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(request.url + (guestSign ? '&sign=' + guestSign : ''), { signal, cache: 'no-store' });
+      const res = await fetch(request.url + (sharedSign ? '&sign=' + sharedSign : ''), { signal, cache: 'no-store' });
       if (signal?.aborted) return;
       if (res.status === 400) {
         const data = await res.json() as { error: string };
@@ -182,15 +184,15 @@ export default function HoroscopePage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [request, guestSign]);
+  }, [request, sharedSign]);
 
   useEffect(() => {
-    if (isPending) return;
-    if (!session && !guestSign) { setHoroscope(null); return; }
+    // A link that names a sign need not wait for the sign-in check: the server gives members their own reading.
+    if (!memberId && !sharedSign) { if (!waiting) setHoroscope(null); return; }
     const controller = new AbortController();
     void fetchHoroscope(controller.signal);
     return () => controller.abort();
-  }, [session, isPending, guestSign, fetchHoroscope]);
+  }, [memberId, waiting, sharedSign, fetchHoroscope]);
 
   useEffect(() => { setHoroscopeSaved(false); }, [horoscope?.date]);
   const dateLabel = formatHoroscopeDate(horoscope?.date ?? request.date);
@@ -224,7 +226,7 @@ export default function HoroscopePage() {
         <div className="relative z-10 max-w-xl mx-auto">
 
           {/* ── Loading ── */}
-          {(isPending || loading) && (
+          {(loading || (isPending && !horoscope)) && (
             <div className="flex flex-col items-center justify-center py-32 gap-4">
               <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
               <p className="text-sm text-muted-foreground" style={{ fontFamily: 'var(--font-sans)' }}>{hc.loadingText}</p>

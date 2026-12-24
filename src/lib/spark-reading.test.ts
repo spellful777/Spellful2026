@@ -14,6 +14,10 @@ describe('Spark reading projections', () => {
     expect(parseSparkReading({ ...chart, birthDate: '1990-10-10', birthplace: 'Test place' })).toBeNull();
     expect(parseSparkReading({ ...chart, planets: [9000] })).toBeNull();
     const approved = parseSparkReading(chart);
+    const { ascendant: _ascendant, houses: _houses, ...noTime } = chart;
+    const untimed = parseSparkReading(noTime);
+    expect(untimed).toEqual(noTime);
+    if (untimed?.type === 'natal') expect(natalWheelSvg(untimed)).not.toMatch(/NaN|undefined/);
     expect(approved?.type).toBe('natal');
     if (approved?.type !== 'natal') throw Error('Missing natal projection');
     const svg = natalWheelSvg(approved);

@@ -395,15 +395,38 @@ export default function UserProfilePage() {
   const { username } = useParams<{ username: string }>();
   const { data: session } = useSession();
   const [params] = useSearchParams();
+  // Present only for public profiles, and rendered before the profile loads so networks can read it.
+  const seo = (useLoaderData() as { seoProfile: { name: string; username: string; image: string } | null } | null)?.seoProfile;
+  const title = seo ? `${seo.name} (@${seo.username}) on Spellful` : '';
+  const description = seo ? `See what ${seo.name} is sharing and join the conversation on Spellful, a free community for witches and mystics.` : '';
+  const image = seo ? 'https://spellful.com' + seo.image : '';
   // Never carry a pending note, lightbox or late response into another member’s profile.
-  return <MemberProfile key={JSON.stringify([username, session?.user.id, params.get('preview')])} />;
+  return <>
+    {seo && <Helmet>
+      <title>{title}</title>
+      <meta name="description" content={description} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:url" content={'https://spellful.com/u/' + encodeURIComponent(seo.username)} />
+      <meta property="og:type" content="profile" />
+      <meta property="og:image" content={image} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:type" content="image/png" />
+      <meta property="og:image:alt" content={title} />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={title} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={image} />
+    </Helmet>}
+    <MemberProfile key={JSON.stringify([username, session?.user.id, params.get('preview')])} />
+  </>;
 }
 
 function MemberProfile() {
   const { username } = useParams<{ username: string }>();
   const navigate = useNavigate();
   const { data: session } = useSession();
-  const loaderData = useLoaderData() as { seoProfile: { name?: string | null; username?: string | null; bio?: string | null } | null } | null;
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
   const tab: ProfileTab = requestedTab === 'replies' || requestedTab === 'media' || requestedTab === 'about' ? requestedTab : 'sparks';
@@ -781,22 +804,10 @@ function MemberProfile() {
     .map(label => label.trim().toLowerCase()));
   const discoverableTopics = interests.filter(topic => profileTopics.has(topic.toLowerCase()));
 
-  const seoName = loaderData?.seoProfile?.name ?? displayName;
-  const seoBio = loaderData?.seoProfile?.bio ?? '';
-  const seoUrl = `https://spellful.com/u/${username}`;
-
   return (
     <>
       <Helmet>
-        <title>{seoName} — Spellful</title>
-        <meta name="description" content={seoBio ? seoBio.slice(0, 155) : `Visit ${seoName}'s magical realm on Spellful.`} />
-        <meta property="og:title" content={`${seoName} on Spellful`} />
-        <meta property="og:description" content={seoBio ? seoBio.slice(0, 155) : `Visit ${seoName}'s magical realm on Spellful.`} />
-        <meta property="og:url" content={seoUrl} />
-        <meta property="og:type" content="profile" />
-        <meta property="og:image" content={profile.image ?? 'https://spellful.com/airo-assets/images/pages/profile/og-image'} />
-        <meta name="twitter:image" content={profile.image ?? 'https://spellful.com/airo-assets/images/pages/profile/og-image'} />
-        <meta name="twitter:card" content="summary" />
+        <title>{displayName} — Spellful</title>
       </Helmet>
 
       <main className="member-profile" data-theme={appearance.theme} data-layout={appearance.layout}
