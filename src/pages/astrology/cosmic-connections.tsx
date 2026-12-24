@@ -662,7 +662,7 @@ export default function CosmicConnectionsPage() {
                       <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="rounded-xl p-5" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--secondary) / 0.4)' }}>
                           <h3 className="text-sm font-medium mb-3" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--secondary))' }}>
-                            \u2728 Connection Strengths
+                            ✨ Connection Strengths
                           </h3>
                           <ul className="flex flex-col gap-2">
                             {synastry.highlights.map((h, i) => (
@@ -675,7 +675,7 @@ export default function CosmicConnectionsPage() {
                         </div>
                         <div className="rounded-xl p-5" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--destructive) / 0.3)' }}>
                           <h3 className="text-sm font-medium mb-3" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--destructive))' }}>
-                            \u25c8 Growth Edges
+                            ◈ Growth Edges
                           </h3>
                           <ul className="flex flex-col gap-2">
                             {synastry.challenges.map((c, i) => (
@@ -703,7 +703,7 @@ export default function CosmicConnectionsPage() {
                   {activeTab === 'wheel' && (
                     <div className="flex flex-col items-center gap-6">
                       <p className="text-sm text-center max-w-md" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                        The inner wheel shows {personA.name || 'Person A'}\u2019s natal chart; the outer wheel shows {personB.name || 'Person B'}\u2019s planets overlaid.
+                        The inner wheel shows {personA.name || 'Person A'}’s natal chart; the outer wheel shows {personB.name || 'Person B'}’s planets overlaid.
                       </p>
                       <DualWheelChart chartA={chartA} chartB={chartB} aspects={synastry.aspects} />
                     </div>

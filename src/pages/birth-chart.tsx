@@ -199,8 +199,8 @@ function PlanetRow({ label, symbol, pos }: { label: string; symbol: string; pos:
       <span className="text-lg w-6 text-center" style={{ color: 'hsl(var(--primary))' }}>{symbol}</span>
       <span className="text-sm w-20 shrink-0" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{label}</span>
       <span className="text-sm font-medium flex-1" style={{ color: signColor, fontFamily: 'var(--font-sans)' }}>
-        {pos.degree}\u00b0 {pos.sign} {pos.minute > 0 ? `${pos.minute}'` : ''}
-        {pos.retrograde && <span className="ml-1 text-xs" style={{ color: 'hsl(var(--accent))' }}>\u211e</span>}
+        {pos.degree}° {pos.sign} {pos.minute > 0 ? `${pos.minute}'` : ''}
+        {pos.retrograde && <span className="ml-1 text-xs" style={{ color: 'hsl(var(--accent))' }}>℞</span>}
       </span>
       <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>H{pos.house}</span>
     </div>
@@ -654,8 +654,8 @@ export default function BirthChartPage() {
         </section>}
 
         {/* ── Mode Selector ── */}
-        <div className="flex justify-center py-5 border-b border-border" style={{ background: 'hsl(var(--card))' }}>
-          <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
+        <div className="flex justify-center px-2 py-5 border-b border-border" style={{ background: 'hsl(var(--card))' }}>
+          <div className="flex flex-wrap justify-center gap-1 p-1 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
             {([
               { key: 'natal',     label: 'Natal',     glyph: '☉' },
               { key: 'synastry',  label: 'Synastry',  glyph: '♡' },
