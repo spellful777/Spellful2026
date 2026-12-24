@@ -9,6 +9,7 @@
  * returns a 1200×630 SVG — no authentication required.
  */
 
+import { activeCardLooks, withCardLook } from '@/lib/card-look';
 import { useLoaderData, useParams } from 'react-router';
 import { GuestJoinPrompt } from '@/components/GuestJoinPrompt';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -90,7 +91,7 @@ export default function TarotSharePage() {
 
   const siteUrl = 'https://spellful.com';
   const pageUrl = `${siteUrl}/tarot/share/${publicId ?? ''}`;
-  const ogImageUrl = `${siteUrl}/api/tarot/shares/${publicId ?? ''}/og-image`;
+  const ogImageUrl = withCardLook(`${siteUrl}/api/tarot/shares/${publicId ?? ''}/og-image`, activeCardLooks.tarot);
 
   // ── Unavailable state ──────────────────────────────────────────────────────
   if (!share || error) {

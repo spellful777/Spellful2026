@@ -21,7 +21,7 @@ beforeEach(() => {
   document.elementFromPoint = () => null;
   auth.send.mockResolvedValue({ error: null });
   auth.signIn.mockResolvedValue({ error: null });
-  auth.get.mockResolvedValue({ data: { user: { username: null } } });
+  auth.get.mockResolvedValue({ data: { user: { username: null, createdAt: new Date() } } });
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -39,7 +39,8 @@ it('goes from email to code to name, then back to the held reading', async () =>
   fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });
   const name = await screen.findByLabelText('Username');
   expect((name as HTMLInputElement).value).toMatch(/^[A-Za-z0-9]{3,12}$/);
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(screen.getByRole('radio', { name: /^Public/ })).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue as public' }));
   expect(await screen.findByText('/tarot?resume=1#reading')).toBeInTheDocument();
   expect(pendingSignup()).toBeNull();
 });
@@ -70,4 +71,52 @@ it('never leaves the site after joining', async () => {
   await screen.findByText('reader@example.com');
   fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });
   expect(await screen.findByText('/')).toBeInTheDocument();
+});
+
+const calls = (path: string) => vi.mocked(fetch).mock.calls.filter(([url]) => url === path).map(([, init]) => JSON.parse(String(init?.body)));
+async function reachName() {
+  savePendingSignup({ email: 'reader@example.com', redirect: '/community', from: null });
+  open('/signup');
+  await screen.findByText('reader@example.com');
+  fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });
+  await screen.findByLabelText('Username');
+}
+
+it.each(['public', 'private'] as const)('saves a new member’s %s choice only when they continue', async choice => {
+  await reachName();
+  expect(calls('/api/account/privacy-settings')).toEqual([]);
+  if (choice === 'private') fireEvent.click(screen.getByRole('radio', { name: /^Private/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Continue as ' + choice }));
+  expect(await screen.findByText('/community')).toBeInTheDocument();
+  expect(calls('/api/account/privacy-settings')).toEqual([{ profileVisibility: choice }]);
+});
+
+it('leaves a new member private when they decide later', async () => {
+  await reachName();
+  fireEvent.click(screen.getByRole('button', { name: 'Decide later and stay private' }));
+  expect(await screen.findByText('/community')).toBeInTheDocument();
+  expect(calls('/api/account/privacy-settings')).toEqual([]);
+});
+
+it('never changes an existing member who is only finishing their name', async () => {
+  auth.get.mockResolvedValue({ data: { user: { username: null, createdAt: '2026-01-05T10:00:00Z' } } });
+  await reachName();
+  expect(screen.queryByRole('radio')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByText('/community')).toBeInTheDocument();
+  expect(calls('/api/account/privacy-settings')).toEqual([]);
+});
+
+it('says the profile is still private if the choice fails, and does not spend the name twice', async () => {
+  let failed = false;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/account/privacy-settings' && !failed) { failed = true; return Response.json({}, { status: 500 }); }
+    return Response.json({});
+  }));
+  await reachName();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue as public' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('still private');
+  fireEvent.click(screen.getByRole('button', { name: 'Continue as public' }));
+  expect(await screen.findByText('/community')).toBeInTheDocument();
+  expect(calls('/api/username/change')).toHaveLength(1);
 });
