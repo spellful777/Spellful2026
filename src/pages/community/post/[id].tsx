@@ -1,3 +1,7 @@
+import { QuickReactions } from '@/components/QuickReactions';
+import { AnswerBox } from '@/components/AnswerBox';
+import { VISIBLE_COUNT } from '@/lib/quick-reactions';
+import { joinPath } from '@/lib/join-path';
 import { feel } from '@/lib/sensory';
 import PostCard from '@/components/PostCard';
 import CommunityShell from '@/components/CommunityShell';
@@ -73,7 +77,7 @@ function PollBlock({
     <div className="rounded-xl border border-border bg-[hsl(var(--card-deep))] p-4 mt-4">
       <p className="text-sm font-semibold text-foreground mb-3">{poll.question}</p>
       {failed && <p role="alert">Couldn’t save your vote. Try again.</p>}
-      {!session && !isClosed && <Link className="text-primary underline" to={'/login?redirect=' + encodeURIComponent('/community/post/' + postId)}>Sign in to vote</Link>}
+      {!session && !isClosed && <Link className="text-primary underline" to={joinPath('/community/post/' + postId)}>Join free to vote</Link>}
       <div className="space-y-2">
         {poll.choices.map((choice, i) => {
           // eslint-disable-next-line security/detect-object-injection
@@ -137,6 +141,11 @@ export default function PostThreadPage() {
   const anchor = /^#reply-([1-9]\d*)$/.exec(hash);
   const thread = useReplies(postId, sort, session?.user.id, anchor && Number.isSafeInteger(+anchor[1]) ? +anchor[1] : undefined);
   const { replies: liveReplies, loading: repliesLoading, error: repliesError, reload: reloadReplies, setReplies } = thread;
+  useEffect(() => {
+    const changed = (event: Event) => { if ((event as CustomEvent<number>).detail === postId) { reloadPost(); reloadReplies(); } };
+    window.addEventListener('spellful:thread-changed', changed);
+    return () => window.removeEventListener('spellful:thread-changed', changed);
+  }, [postId, reloadPost, reloadReplies]);
   // The public snapshot covers only the first paint. Never reuse it across
   // accounts, reorders, mutations or a denied read from the existing hooks.
   const [initial, setInitial] = useState(() => loader?.post ? loader : null);
@@ -201,7 +210,7 @@ export default function PostThreadPage() {
   const focusComposer = useRef(false);
   function focusReply(target: ReplyTarget | null) {
     if (!postId) return;
-    if (!session) { navigate('/login?redirect=' + encodeURIComponent(target ? sparkReplyPath(postId, target.id) : '/community/post/' + postId)); return; }
+    if (!session) { navigate(joinPath(target ? sparkReplyPath(postId, target.id) : '/community/post/' + postId)); return; }
     // A new target remounts its own saved draft. Focus the new field, even
     // if the reader has scrolled to a reply far down the thread.
     if (target?.id === replyTo?.id) {
@@ -428,6 +437,7 @@ export default function PostThreadPage() {
   const locked = post?.isLocked || post?.canReply === false;
 
   const composer = post && <div className="border-b border-border">
+    {(post.audience ?? 'public') === 'public' && !post.isHidden && <div className="px-4"><QuickReactions postId={post.id} viewer={session?.user.id} /></div>}
     {post.replyPolicy && post.replyPolicy !== 'everyone' &&
       <p className="px-4 pt-3 text-sm text-muted-foreground">{replyPolicyLabel(post.replyPolicy)}</p>}
     {!session && <section aria-labelledby="join-post" className="m-4 rounded-xl border border-primary/30 bg-card p-4">
@@ -435,6 +445,7 @@ export default function PostThreadPage() {
       <p className="mb-3 mt-1 text-sm text-muted-foreground">
         {locked ? 'Create a free account to save this post to your Grimoire.' : 'Create a free account to reply.'} We’ll bring you right back here.
       </p>
+      {!locked && <AnswerBox postId={post.id} question={post.title} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <Link className="social-primary" to={'/signup?redirect=' + encodeURIComponent(pathname + hash)}>{locked ? 'Create free account' : 'Join the conversation'}</Link>
         <span className="text-sm text-muted-foreground">Already a member? <Link className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline" to={signInPath}>Sign in</Link></span>
@@ -631,7 +642,7 @@ export default function PostThreadPage() {
             <section aria-label="Replies">
               <div className={spark ? "sr-only" : "flex items-center justify-between border-b border-border px-4 py-2"}>
                 <h2 className="font-sans text-sm font-semibold text-foreground">
-                  {post.replyCount} {post.replyCount === 1 ? 'Reply' : 'Replies'}
+                  {post.replyCount >= VISIBLE_COUNT ? post.replyCount + ' replies' : 'Replies'}
                 </h2>
                 <div className="flex items-center gap-1">
                   {!spark && (['chrono', 'liked'] as const).map((s) => (

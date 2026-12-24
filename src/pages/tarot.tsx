@@ -1,10 +1,16 @@
+import { ToolBridge, bridgePrimary, bridgeSecondary } from '@/components/ToolBridge';
+import { ShareCardButton } from '@/components/ShareCardButton';
+import { CommunityVoices } from '@/components/CommunityVoices';
+import { holdIntent, peekIntent, dropIntent, type HeldTarot } from '@/lib/guest-intent';
+import { joinPath } from '@/lib/join-path';
+import { countTool } from '@/lib/funnel';
 import FolkloreLink from '@/components/FolkloreLink';
 import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { discussionPath } from '@/components/CovenConversation';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { tarot } from 'virtual:content';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { dailyTarotId } from '@/lib/daily-tarot';
 import { tarotFeedReading } from '@/lib/tarot-feed';
@@ -14,7 +20,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
 import {
-  Sparkles, RotateCcw, Save, ChevronDown, ChevronUp, Trash2, Clock,
+  Sparkles, RotateCcw, ChevronDown, ChevronUp, Trash2, Clock,
   Search, X, BookOpen, Eye, Shuffle, Layers,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -1152,47 +1158,6 @@ function EncyclopediaDrawer({ onClose }: { onClose: () => void }) {
   );
 }
 
-// ── Post-Reading Guest Invite ─────────────────────────────────────────────────
-function GuestInvitePanel() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.3, duration: 0.5 }}
-      className="rounded-2xl p-6 text-center"
-      style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--primary) / 0.35)' }}
-    >
-      <div className="text-3xl mb-3">✨</div>
-      <h3 className="text-2xl mb-2" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}>
-        Keep your reading
-      </h3>
-      <p className="text-sm leading-relaxed mb-5 max-w-xs mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-        Create a free account to save this reading to your Grimoire, track patterns over time, and unlock your full birth chart, daily horoscope, and more.
-      </p>
-      <div className="flex flex-col sm:flex-row gap-3 justify-center">
-        <a
-          href="/signup"
-          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-medium transition-opacity hover:opacity-90"
-          style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}
-        >
-          <Sparkles className="w-4 h-4" />
-          Create free account
-        </a>
-        <a
-          href="/login"
-          className="inline-flex items-center justify-center px-6 py-2.5 rounded-xl text-sm transition-colors"
-          style={{ color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))', fontFamily: 'var(--font-sans)' }}
-        >
-          Sign in
-        </a>
-      </div>
-      <p className="text-xs mt-3" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-        No credit card · No ads · Always free
-      </p>
-    </motion.div>
-  );
-}
-
 // ── Main Page ─────────────────────────────────────────────────────────────────
 function WidgetCard() {
   const [card, setCard] = useState<TarotCard>();
@@ -1236,6 +1201,7 @@ export default function TarotPage() {
     if (hash === '#reading') document.getElementById('reading')?.scrollIntoView();
   }, [hash, key]);
   const { isAuthenticated } = useSession();
+  const navigate = useNavigate();
   const [selectedSpread, setSelectedSpread] = useState<SpreadDefinition>(requestedSpread);
   const [phase, setPhase] = useState<'select' | 'shuffle' | 'draw' | 'reading'>('select');
   const [intention, setIntention] = useState('');
@@ -1360,7 +1326,7 @@ export default function TarotPage() {
   };
 
   const handleSave = async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || saving || saved) return;
     setSaving(true);
     setSaveError('');
     try {
@@ -1420,6 +1386,43 @@ export default function TarotPage() {
     }
   };
 
+  /** Keep the pull on this device while a guest joins. The question stays here too, never in a link. */
+  const holdPull = () => holdIntent({ kind: 'tarot', title: drawnCards.length === 1 ? drawnCards[0].card.name : selectedSpread.name + ' reading',
+    spread: selectedSpread.id, intention, cards: drawnCards.map(({ card, reversed }) => ({ id: card.id, reversed })) });
+  const saveAsGuest = () => { holdPull(); navigate(joinPath('/tarot?resume=1#reading', 'tarot')); };
+  const answerCard = (body: string) => {
+    const source = 'card-' + drawnCards[0].card.id;
+    holdIntent({ kind: 'reply', source, body, token: crypto.randomUUID() });
+    if (isAuthenticated) { navigate(discussionPath(source)); return; }
+    holdPull();
+    navigate(joinPath('/tarot?resume=1#reading', 'tarot'));
+  };
+
+  // Coming back from signup: lay the same cards out again, then save them once.
+  const resuming = dailyParams.get('resume') === '1';
+  const resumeSave = useRef(false);
+  useEffect(() => {
+    if (!resuming || !isAuthenticated) return;
+    const held: HeldTarot | null = peekIntent('tarot');
+    const spread = SPREADS.find(item => item.id === held?.spread);
+    const cards = held?.cards.map(({ id, reversed }) => ({ card: getCardById(id), reversed })) ?? [];
+    if (!held || !spread || cards.length !== spread.positions.length || cards.some(item => !item.card)) return;
+    setSelectedSpread(spread);
+    setIntention(held.intention);
+    setDrawnCards(cards.map(({ card, reversed }, i) => ({ card: card!, reversed, position: spread.positions[i].id,
+      positionLabel: spread.positions[i].label, positionDescription: spread.positions[i].description })));
+    setFlippedCards(new Set(cards.map((_, i) => i)));
+    setPhase('reading');
+    resumeSave.current = true;
+  }, [resuming, isAuthenticated]);
+  useEffect(() => {
+    if (!resumeSave.current || phase !== 'reading' || !drawnCards.length) return;
+    resumeSave.current = false;
+    dropIntent('tarot');
+    void handleSave();
+    setTimeout(() => document.getElementById('kept-reading')?.scrollIntoView({ block: 'center' }), 300);
+  });
+
   const handleToggleHistory = () => {
     if (!showHistory && !historyLoaded) void loadHistory();
     setShowHistory(v => !v);
@@ -1438,6 +1441,7 @@ export default function TarotPage() {
   const layoutWidth = Math.max(...layout.map(p => p.x)) + 10;
 
   const allFlipped = drawnCards.length > 0 && flippedCards.size === drawnCards.length;
+  useEffect(() => { if (allFlipped) countTool('tarot'); }, [allFlipped]);
   const someFlipped = flippedCards.size > 0 && !allFlipped;
 
   const heroCards = useMemo(() =>
@@ -1771,8 +1775,20 @@ export default function TarotPage() {
 
                 {allFlipped && (
                   <>
-                  <ReadingFeedShare reading={tarotFeedReading(selectedSpread.id, drawnCards)} />
+                  <div id="kept-reading"><ToolBridge
+                    title={drawnCards.length === 1 ? <>You pulled {drawnCards[0].card.name}{drawnCards[0].reversed && ', reversed'}.</> : <>Your {selectedSpread.name} is ready.</>}
+                    note={drawnCards.length === 1 ? <>{drawnCards[0].reversed ? drawnCards[0].card.reversedMeaning : drawnCards[0].card.uprightMeaning} <strong className="block pt-2 text-foreground">What did you notice first?</strong></> : 'Your summary is just below.'}
+                    chips={drawnCards.length === 1 ? ['The figures', { wands: 'The fire', cups: 'The water', swords: 'The blades', pentacles: 'The coins', major: 'The symbols' }[drawnCards[0].card.suit ?? 'major'], 'A feeling'] : []}
+                    onChip={answerCard}>
+                    <button type="button" className={bridgePrimary} disabled={saving || saved} onClick={() => isAuthenticated ? void handleSave() : saveAsGuest()}>
+                      {saved ? 'Saved to your Grimoire' : saving ? 'Saving…' : 'Save this pull'}</button>
+                    <ShareCardButton card={{ kind: 'tarot', name: drawnCards[0].card.name, line: drawnCards[0].card.keywords.slice(0, 3).join(' · '), image: drawnCards[0].card.image, reversed: drawnCards[0].reversed }} />
+                    <p className="w-full text-xs text-muted-foreground">Free, and private to your Grimoire.
+                      {!isAuthenticated && <> Already a member? <Link className={bridgeSecondary + ' !px-1 !text-xs'} to={'/login?redirect=' + encodeURIComponent('/tarot?resume=1#reading')} onClick={holdPull}>Sign in</Link></>}</p>
+                  </ToolBridge></div>
+                  <CommunityVoices />
                   <StoryWeaver drawn={drawnCards} spreadName={selectedSpread.name} onShare={() => setShareTarotOpen(true)} />
+                  <ReadingFeedShare reading={tarotFeedReading(selectedSpread.id, drawnCards)} />
                   </>
                 )}
 
@@ -1787,24 +1803,6 @@ export default function TarotPage() {
                     {tarot.drawSection.newReadingButton}
                   </Button>
 
-                  {isAuthenticated && (
-                    <Button
-                      onClick={handleSave}
-                      disabled={saving || saved}
-                      className="gap-2"
-                      style={{
-                        background: saved ? 'hsl(var(--success))' : 'hsl(var(--primary))',
-                        color: 'hsl(var(--primary-foreground))',
-                      }}
-                    >
-                      <Save className="w-4 h-4" />
-                      {saving
-                        ? tarot.drawSection.savingText
-                        : saved
-                        ? tarot.drawSection.savedText
-                        : tarot.drawSection.saveButton}
-                    </Button>
-                  )}
                 </div>
 
                 {saveError && (
@@ -1813,9 +1811,6 @@ export default function TarotPage() {
                   </p>
                 )}
 
-                {!isAuthenticated && allFlipped && (
-                  <GuestInvitePanel />
-                )}
               </motion.div>
             )}
           </div>

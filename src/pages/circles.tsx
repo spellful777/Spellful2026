@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import { useEffect, useState, useRef, useLayoutEffect, type FormEvent } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -117,7 +118,7 @@ function CircleCard({ circle, viewer, origin }: { circle: Circle; viewer?: strin
   }
   return <article className="min-w-0 space-y-2 rounded-2xl border border-primary/20 bg-card p-4 [overflow-wrap:anywhere]">
     <div className="flex items-center gap-2 text-xs text-primary">
-      <Users size={15} aria-hidden="true" />{circle.member_count} {Number(circle.member_count) === 1 ? 'member' : 'members'}
+      <Users size={15} aria-hidden="true" />{Number(circle.member_count) >= 5 ? circle.member_count + ' members' : 'New circle'}
       {joined && <span className="ml-auto">Joined</span>}
     </div>
     <h3 className="font-heading text-xl"><Link {...discussionLink('title')} to={target}>{circle.name}</Link></h3>
@@ -134,7 +135,7 @@ function CircleCard({ circle, viewer, origin }: { circle: Circle; viewer?: strin
       {viewer ? <button className={joined ? 'min-h-11 px-3 text-sm text-muted-foreground underline' : action}
         aria-label={(joined ? 'Leave ' : 'Join ') + circle.name} disabled={busy} onClick={join}>
         {busy ? 'Saving…' : joined ? 'Leave' : 'Join'}
-      </button> : <Link className={action} to={'/login?redirect=' + encodeURIComponent(origin)}>Sign in to join</Link>}
+      </button> : <Link className={action} to={joinPath(origin)}>Join free</Link>}
     </div>
     {failed && <p role="alert" className="text-sm">Couldn’t save this change. Please try again.</p>}
   </article>;
@@ -211,7 +212,7 @@ export default function CirclesPage() {
           className="inline-flex min-h-11 items-center justify-center rounded-lg text-center text-sm aria-[current]:bg-primary/15 aria-[current]:text-primary">{label}</Link>)}
     </nav>
     {isPending ? <p role="status">Loading circles…</p> : practice ? <WeeklyRitual viewer={viewer} /> :
-      create ? viewer ? <CreateCircle key={viewer}/> : <Link className={action} to="/login?redirect=%2Fcircles%3Fview%3Dcreate">Sign in to host a circle</Link>
+      create ? viewer ? <CreateCircle key={viewer}/> : <Link className={action} to={joinPath('/circles?view=create')}>Join free to host a circle</Link>
       : <Directory key={viewer ?? 'guest'} viewer={viewer} />}
     <footer className="flex flex-wrap justify-center gap-4 text-sm text-primary">
       <Link className="inline-flex min-h-11 items-center" to="/community/help/safety">Community safety</Link>

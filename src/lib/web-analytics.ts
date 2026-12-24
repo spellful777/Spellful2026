@@ -14,6 +14,7 @@ declare global {
 export const analyticsKey = 'spellful-web-analytics-v3';
 const duration = 365 * 86_400_000;
 const publicPaths = new Set(['/', '/about', '/explore', '/spells', '/herbs', '/moon-calendar',
+  '/tarot', '/birth-chart', '/witchtok', '/community',
   '/privacy', '/terms', '/community/help/getting-started', '/community/help/faq']);
 let lastPage: string | undefined;
 

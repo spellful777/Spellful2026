@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import { sharePostImage } from '@/lib/share-post-image';
 import { PeerSafety } from '@/components/PeerSafety';
 import { useSession } from '@/lib/auth/auth-client';
@@ -42,10 +43,11 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
   const returnTo = location.pathname + location.search + location.hash;
   const signInPrompt = <Dialog open={!!prompt} onOpenChange={open => { if (!open) setPrompt(''); }}>
     <DialogContent className="social-prompt">
-      <DialogTitle>Sign in to {prompt}.</DialogTitle>
-      <DialogDescription>You can keep reading this conversation as a guest.</DialogDescription>
+      <DialogTitle>Join free to {prompt}.</DialogTitle>
+      <DialogDescription>It takes an email and a code. You’ll come right back here.</DialogDescription>
       <div className="social-prompt-actions">
-        <Link className="social-primary" to={'/login?redirect=' + encodeURIComponent(returnTo)}>Sign in</Link>
+        <Link className="social-primary" to={joinPath(returnTo)}>Join free</Link>
+        <Link className="inline-flex min-h-11 items-center text-sm text-primary" to={'/login?redirect=' + encodeURIComponent(returnTo)}>Sign in</Link>
         <button type="button" className="follow-capsule" onClick={() => setPrompt('')}>Keep browsing</button>
       </div>
     </DialogContent>
@@ -76,11 +78,11 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
     finally { setWorking(false); }
   }
   const menu = <ReshareMenu postId={original} replyId={sourceReply} allowed={shareable} active={reshare.active}
-    busy={working} signedIn={canInteract} onToggle={toggleReshare} count={thread || unified ? reshare.count : undefined} hideZeroCount={unified && !thread} />;
+    busy={working} signedIn={canInteract} onToggle={toggleReshare} count={thread || unified ? reshare.count : undefined} hideZeroCount />;
   const heart = canInteract
-    ? <SparkHeartButton picker={picker} regularLike showZero={!!thread || unified} postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
+    ? <SparkHeartButton picker={picker} regularLike postId={post.id} liked={post.liked} likeCount={post.likeCount ?? 0} onChanged={onFavorite} />
     : <button type="button" aria-label={'Like, ' + (post.likeCount ?? 0) + ' total'} onClick={() => setPrompt('like this post')}>
-      <Heart size={18}/> {thread || unified ? post.likeCount : post.likeCount || ''}
+      <Heart size={18}/> {post.likeCount || ''}
     </button>;
   const bookmark = thread?.bookmark ?? (
     <button className="save-to-grimoire" type="button" aria-label={saved ? 'Remove from Grimoire' : 'Save post to Grimoire'} aria-pressed={saved}
@@ -92,8 +94,8 @@ export function SparkActions({ post, canInteract = true, onReply, onFavorite, on
     {signInPrompt}
     {unified ? <div role="group" aria-label="Post actions" className="unified-post-actions">
       {thread ? <button type="button" aria-label={'Reply, ' + (post.replyCount ?? 0) + ' total'} disabled={thread.locked} onClick={thread.onReply}>
-        <MessageCircle size={18} /> {post.replyCount}
-      </button> : <button type="button" aria-label={'Comments, ' + (post.replyCount ?? 0) + ' total'} onClick={onReply}><MessageCircle size={18} /> {post.replyCount ?? 0}</button>}
+        <MessageCircle size={18} /> {post.replyCount || ''}
+      </button> : <button type="button" aria-label={'Comments, ' + (post.replyCount ?? 0) + ' total'} onClick={onReply}><MessageCircle size={18} /> {post.replyCount || ''}</button>}
       {(shareable || reshare.active) ? menu : <span aria-hidden="true" />}
       {heart}
       {thread ? <button type="button" aria-label="Share post" onClick={thread.onShare}><Share size={18}/></button>

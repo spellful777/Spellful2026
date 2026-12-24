@@ -97,10 +97,10 @@ it.each(['/', '/?utm_source=search'])('welcomes a signed-out visitor at %s witho
   expect(screen.getByRole('heading', { level: 1, name: /Find your magic.*Find your people/ })).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Magic is better together.' })).toBeVisible();
   expect(screen.getByRole('link', { name: /Free tarot reading/ })).toHaveAttribute('href', '/tarot');
-  expect(screen.getByRole('link', { name: 'Create a free account' })).toHaveAttribute('href', '/signup?from=homepage');
+  expect(screen.getByRole('link', { name: 'Join free' })).toHaveAttribute('href', '/signup?from=homepage');
   expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
   expect(fetch.mock.calls.some(([url]) => url.startsWith('/api/community/posts'))).toBe(false);
-  fireEvent.click(screen.getByRole('link', { name: 'Browse the public community' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Browse the community' }));
   expect(await screen.findByRole('navigation', { name: 'Community' })).toBeVisible();
   expect(screen.getByText('/community', { selector: 'output' })).toBeVisible();
 });

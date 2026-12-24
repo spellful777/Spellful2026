@@ -1,3 +1,4 @@
+import { HerbBridge } from '@/components/LibraryBridge';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useSearchParams } from 'react-router';
 import FolkloreLink from '@/components/FolkloreLink';
@@ -556,6 +557,7 @@ function HerbDetailModal({ herb, onClose, onSpellTypeClick }: {
               </div>
             )}
 
+            <HerbBridge name={herb.name} summary={herb.magicalUses} />
             <div className="mt-4 border-t border-border pt-3"><ResourceFeedShare path={'/herbs?' + new URLSearchParams({tab:'herbs',q:herb.name})} title={herb.name + ' · Herb library'} label="Share herb to feed" /></div>
 
             {/* Report error */}

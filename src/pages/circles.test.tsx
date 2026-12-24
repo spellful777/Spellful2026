@@ -21,13 +21,13 @@ function open(view: string, viewer?: string) {
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
-it('allows visitors to read circles and retains the return path on sign-in', async () => {
+it('allows visitors to read circles and retains the return path when they join', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ circles: [
     { id: 2, name: 'Lunar practice', post_id: 17, member_count: 1, description: 'Watch the sky.' },
   ] })));
   open('');
   expect(await screen.findByRole('link', {name: 'Open discussion'})).toHaveAttribute('href', '/community/post/17');
-  expect(screen.getByText('Sign in to join')).toHaveAttribute('href', '/login?redirect=%2Fcircles');
+  expect(screen.getByText('Join free')).toHaveAttribute('href', '/signup?redirect=%2Fcircles');
 });
 
 it('joins by explicit membership state and offers a retry after failure', async () => {

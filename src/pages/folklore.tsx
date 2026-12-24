@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -45,7 +46,7 @@ function EntryActions({ entry }: { entry: FolkloreEntry }) {
     <div className="flex flex-wrap gap-2">
       {isPending ? <span className="text-sm text-muted-foreground">Checking session…</span> : session ?
         <button type="button" className={action} disabled={busy || saved} onClick={save}><Bookmark size={16} />{saved ? 'Saved to Grimoire' : busy ? 'Saving…' : 'Save to Grimoire'}</button> :
-        <Link className={action} to={'/login?redirect=' + encodeURIComponent(folklorePath(entry.slug))}><Bookmark size={16} />Sign in to save</Link>}
+        <Link className={action} to={joinPath(folklorePath(entry.slug))}><Bookmark size={16} />Save to Grimoire</Link>}
       <ResourceFeedShare path={folklorePath(entry.slug)} title={entry.title} />
       <button type="button" className={action} onClick={share}><Share2 size={16} />Share entry</button>
       <Link className={action} to={'/community/new?folklore=' + encodeURIComponent(entry.slug)}>Discuss in Community</Link>

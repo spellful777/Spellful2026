@@ -1,3 +1,6 @@
+import { isShareCancellation } from '@/lib/share-studio';
+import { shareImage } from '@/lib/artifact-card';
+import { downloadBlob } from '@/lib/share-canvas';
 import { ReadingFeedShare } from './ReadingFeedShare';
 /**
  * ShareTarotModal — simplified single-screen tarot reading share modal.
@@ -538,14 +541,11 @@ export default function ShareTarotModal({ payload, onClose }: Props) {
     setError(null);
     try {
       const blob = await generateTarotStory(payload, 'cards_only');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `spellful-tarot-${payload.spreadType.toLowerCase().replace(/\s+/g, '-')}-story.png`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      const name = `spellful-tarot-${payload.spreadType.toLowerCase().replace(/\s+/g, '-')}-story.png`;
+      if (!await shareImage(blob, name)) downloadBlob(blob, name);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to generate image');
+      if (!isShareCancellation(e)) setError(e instanceof Error ? e.message : 'Failed to generate image');
     } finally {
       setImageLoading(false);
     }

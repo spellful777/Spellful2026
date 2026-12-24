@@ -57,7 +57,7 @@ export default function SubmitSpellPage() {
         <p className="text-lg" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}>
 {spell_submit.signInPrompt}
           </p>
-        <Link to="/login?return=/spells/submit">
+        <Link to="/login?redirect=/spells/submit">
           <Button style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
             {spell_submit.signInCta}
           </Button>

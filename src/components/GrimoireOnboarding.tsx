@@ -93,7 +93,7 @@ export function GrimoireOnboarding(_props: GrimoireOnboardingProps) {
               </Button>
               <p className="mt-4 text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                 Already have an account?{' '}
-                <Link to="/login" style={{ color: 'hsl(var(--primary))' }}>Sign in</Link>
+                <Link to="/login?redirect=%2Fgrimoire" style={{ color: 'hsl(var(--primary))' }}>Sign in</Link>
               </p>
             </motion.div>
           )}
@@ -167,10 +167,10 @@ export function GrimoireOnboarding(_props: GrimoireOnboardingProps) {
                 </div>
               )}
               <div className="space-y-3">
-                <Link to="/signup" className="block w-full py-3 rounded-xl font-medium text-center" style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}>
+                <Link to="/signup?redirect=%2Fgrimoire" className="block w-full py-3 rounded-xl font-medium text-center" style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}>
                   Create Free Account
                 </Link>
-                <Link to="/login" className="block w-full py-3 rounded-xl font-medium text-center" style={{ background: 'hsl(var(--card))', color: 'hsl(var(--foreground))', border: '1px solid hsl(var(--border))', fontFamily: 'var(--font-sans)' }}>
+                <Link to="/login?redirect=%2Fgrimoire" className="block w-full py-3 rounded-xl font-medium text-center" style={{ background: 'hsl(var(--card))', color: 'hsl(var(--foreground))', border: '1px solid hsl(var(--border))', fontFamily: 'var(--font-sans)' }}>
                   Sign In to Existing Account
                 </Link>
               </div>

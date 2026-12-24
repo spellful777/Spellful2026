@@ -1,3 +1,4 @@
+import { LoungeNorms } from '@/components/LoungeNorms';
 import { HiddenMembers } from '@/components/PeerSafety';
 /**
  * /community/help/safety
@@ -76,6 +77,7 @@ export default function SafetyPage() {
         </div>
 
         <div className="max-w-3xl mx-auto px-4 md:px-8 py-8">
+          <div className="mx-auto max-w-3xl px-4 pt-8 md:px-8"><LoungeNorms open /></div>
           <div className="space-y-4">
             {SECTIONS.map((section, i) => (
               <div key={i} className="rounded-xl border border-border bg-card p-5 flex gap-4">

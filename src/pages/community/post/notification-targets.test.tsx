@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PostThreadPage from './[id]';
@@ -73,7 +74,7 @@ function mount(hash = '#reply-702') {
     initialIndex: 1,
   });
   routers.push(router);
-  render(<HelmetProvider><RouterProvider router={router} /></HelmetProvider>);
+  render(<HelmetProvider><QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider></HelmetProvider>);
   return router;
 }
 

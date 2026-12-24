@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import { PeerSafety } from '@/components/PeerSafety';
 import { GUESTBOOK_LIMIT, maySignGuestbook } from '@/lib/guestbook';
 import type { PeerAction } from '@/lib/peer-safety';
@@ -915,7 +916,7 @@ function MemberProfile() {
             </div>}
             {!isOwn && !viewerId && <div className="profile-visitor-actions">
               <FollowMember author={profile.id} name={profile.name || 'this member'} />
-              {canRequestCoven && <Link to={`/login?redirect=${encodeURIComponent('/u/' + username)}`}><CirclePlus size={16} /> Add to Coven</Link>}
+              {canRequestCoven && <Link to={joinPath('/u/' + username)}><CirclePlus size={16} /> Add to Coven</Link>}
             </div>}
             {links.length > 0 && <div className="profile-social">{renderSocial(links.slice(0, 3))}</div>}
           </div>

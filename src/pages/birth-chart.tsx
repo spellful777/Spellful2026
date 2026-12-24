@@ -1,3 +1,11 @@
+import { useNavigate, useSearchParams } from 'react-router';
+import { ToolBridge, bridgePrimary } from '@/components/ToolBridge';
+import { ShareCardButton } from '@/components/ShareCardButton';
+import { CommunityVoices } from '@/components/CommunityVoices';
+import { dropIntent, holdIntent, peekIntent } from '@/lib/guest-intent';
+import { joinPath } from '@/lib/join-path';
+import { countTool } from '@/lib/funnel';
+import { queueNudge } from '@/lib/profile-nudge';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { zodiacIconUrl } from '@/lib/zodiac-icon';
@@ -231,6 +239,10 @@ export default function BirthChartPage() {
 
   // Saved partners
   const { isAuthenticated } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const resuming = params.get('resume') === '1';
+  const [keeping, setKeeping] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [savedPartners, setSavedPartners] = useState<SavedPartner[]>([]);
   const [savingPartner, setSavingPartner] = useState(false);
   const [partnerSaved, setPartnerSaved] = useState(false);
@@ -433,6 +445,8 @@ export default function BirthChartPage() {
     try {
       const result = calculateChart(year, month, day, hour, minute, lat, lon, Number(form.utcOffset));
       setChart(result);
+      setKeeping('idle');
+      countTool('chart');
       setActiveTab('planets');
       setExpandedPlanet(null);
       setTimeout(() => { chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100);
@@ -440,6 +454,42 @@ export default function BirthChartPage() {
       setError('Could not calculate chart. Please check your inputs.');
     }
   }
+
+  /** Saves the Big Three only. The birth date, time and city are left out of the entry. */
+  const keepChart = useCallback(async (cast: ChartData, timeUnknown: boolean) => {
+    setKeeping('saving');
+    const big = { sunSign: cast.sun.sign, moonSign: cast.moon.sign, ...(timeUnknown ? {} : { risingSign: cast.ascendant.sign }) };
+    try {
+      const response = await fetch('/api/grimoire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ type: 'journal', title: 'My birth chart', tags: 'astrology, birth chart',
+          content: [`☉ Sun in ${big.sunSign}`, `☽ Moon in ${big.moonSign}`, ...(big.risingSign ? [`↑ ${big.risingSign} rising`] : [])].join('\n') }) });
+      if (!response.ok) throw Error();
+      setKeeping('saved');
+      queueNudge({ kind: 'signs', signs: big });
+    } catch { setKeeping('failed'); }
+  }, []);
+  function keep() {
+    if (!chart) return;
+    if (isAuthenticated) { void keepChart(chart, unknownTime); return; }
+    holdIntent({ kind: 'chart', unknownTime, form });
+    navigate(joinPath('/birth-chart?resume=1', 'chart'));
+  }
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (!resuming || !isAuthenticated || resumed.current) return;
+    const held = peekIntent('chart');
+    if (!held) return;
+    resumed.current = true;
+    dropIntent('chart');
+    const values = held.form;
+    try {
+      const cast = calculateChart(Number(values.year), Number(values.month), Number(values.day), held.unknownTime ? 12 : Number(values.hour),
+        held.unknownTime ? 0 : Number(values.minute), Number(values.lat), Number(values.lon), Number(values.utcOffset));
+      setForm(values); setUnknownTime(held.unknownTime); setChart(cast);
+      setTimeout(() => chartRef.current?.scrollIntoView({ block: 'start' }), 100);
+      void keepChart(cast, held.unknownTime);
+    } catch { setError('We couldn’t reopen your chart. Please enter your details again.'); }
+  }, [resuming, isAuthenticated, keepChart]);
 
   function getElementCounts() {
     if (!chart) return {} as Record<string, number>;
@@ -786,6 +836,16 @@ export default function BirthChartPage() {
                 >
                   How we calculate this →
                 </a>
+                <div className="mx-auto mb-6 max-w-xl space-y-4">
+                  <ToolBridge title={<>☉ {chart.sun.sign} · ☽ {chart.moon.sign}{!unknownTime && <> · ↑ {chart.ascendant.sign}</>}</>}
+                    note="Your birth details stay private. You choose what to share.">
+                    <button type="button" className={bridgePrimary} disabled={keeping === 'saving' || keeping === 'saved'} onClick={keep}>
+                      {keeping === 'saved' ? 'Saved to your Grimoire' : keeping === 'saving' ? 'Saving…' : 'Keep my chart'}</button>
+                    <ShareCardButton card={{ kind: 'chart', sun: chart.sun.sign, moon: chart.moon.sign, rising: unknownTime ? undefined : chart.ascendant.sign }} />
+                    {keeping === 'failed' && <p role="alert" className="w-full text-sm">Couldn’t save your chart. Try again.</p>}
+                  </ToolBridge>
+                  <CommunityVoices />
+                </div>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <ReadingFeedShare reading={{type:'natal',ascendant:normalizeAngle(chart.ascendant.longitude),houses:chart.houses.map(normalizeAngle),
                     planets:PLANET_KEYS.map(key => normalizeAngle(chart[key].longitude))}}/>
@@ -793,7 +853,7 @@ export default function BirthChartPage() {
                     style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--primary) / 0.4)', color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}
                     onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 0 16px hsl(var(--primary) / 0.25)'; }}
                     onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = 'none'; }}>
-                    Download Full Chart
+                    Download as text
                   </button>
                   <button onClick={() => setShowShareModal(true)} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs tracking-widest uppercase transition-all duration-300"
                     style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--background))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em', border: 'none' }}

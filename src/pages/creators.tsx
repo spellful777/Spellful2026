@@ -157,7 +157,7 @@ export default function CreatorsPage() {
                   </Link>
                 </Button>
                 <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
-                  <Link to="/signup">{creators.hero.ctaSecondary}</Link>
+                  <Link to="/signup?redirect=%2Fcreators">{creators.hero.ctaSecondary}</Link>
                 </Button>
               </div>
             </motion.div>

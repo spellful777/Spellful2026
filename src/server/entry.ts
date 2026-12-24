@@ -170,6 +170,9 @@ import community__replies__id__put from "./api/community/replies/[id]/PUT";
 import community__replies__id__like__post from "./api/community/replies/[id]/like/POST";
 import community__reports__post from "./api/community/reports/POST";
 import community__search__get from "./api/community/search/GET";
+import communityVoices from "./api/community/voices/GET";
+import communityMoonPoll from "./api/community/moon-poll/GET";
+import communityPostReactions from "./api/community/posts/[id]/reactions/GET";
 import community__stats__get from "./api/community/stats/GET";
 import community__suggestions__get from "./api/community/suggestions/GET";
 import community__suggestions__post from "./api/community/suggestions/POST";
@@ -636,6 +639,7 @@ app.use(
         connectSrc: [
           "'self'",
           "https://api.giphy.com",
+          "https://nominatim.openstreetmap.org", // birth chart city lookup
           "https://csp.secureserver.net",
           "https://csp.test-secureserver.net",
         ],
@@ -905,6 +909,10 @@ app.put("/api/community/replies/:id", community__replies__id__put);
 app.post("/api/community/replies/:id/like", community__replies__id__like__post);
 app.post("/api/community/reports", reportLimiter, community__reports__post);
 app.get("/api/community/search", community__search__get);
+app.get("/api/community/voices", communityVoices);
+app.get("/api/community/moon-poll", communityMoonPoll);
+app.get("/api/community/posts/:id/reactions", communityPostReactions);
+app.post("/api/community/posts/:id/reactions", communityPostReactions);
 app.get("/api/community/stats", community__stats__get);
 app.get("/api/community/suggestions", community__suggestions__get);
 app.post("/api/community/suggestions", community__suggestions__post);

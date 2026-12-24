@@ -6,6 +6,7 @@ import socialLogo from '@/assets/spellful-social.webp';
 import { recordHomepageMetric } from '@/lib/academy-metrics';
 import { COMMUNITY_FEED } from '@/lib/community-navigation';
 import type { useHomeMoon } from '@/components/HomeMoonCycle';
+import TodayStrip from '@/components/TodayStrip';
 import '@/styles/welcome.css';
 
 export const welcomeTitle = 'Spellful | Free Witchcraft Tools & Spiritual Social Network';
@@ -74,8 +75,9 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
           <p className="welcome-lead">A free spiritual community and witchcraft toolkit for witches, mystics and curious seekers.</p>
           <p className="welcome-intro">Explore tarot, astrology and the rhythms of the moon. Share what you discover, learn from others and grow a practice that feels like yours.</p>
           <div className="welcome-actions">
-            <Link className="welcome-button welcome-button-primary" to={signup} onClick={signupClick}>Create a free account <ArrowRight aria-hidden="true" /></Link>
-            <Link className="welcome-button welcome-button-secondary" to={COMMUNITY_FEED}>Browse the public community</Link>
+            <Link className="welcome-button welcome-button-primary" to="/tarot#reading">Pull a card <ArrowRight aria-hidden="true" /></Link>
+            <Link className="welcome-button welcome-button-secondary" to={signup} onClick={signupClick}>Join free</Link>
+            <Link className="welcome-button welcome-button-secondary" to={COMMUNITY_FEED}>Browse the community</Link>
           </div>
           <Link className="welcome-text-link" to="/circles?view=practice">Try this week’s ritual <ArrowRight aria-hidden="true" /></Link>
           <ul className="welcome-proof" aria-label="Free resources and commitments">
@@ -90,6 +92,8 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
           <img src="/assets/media/welcome-altar.webp" width={1050} height={591} alt="Candlelit altar with crystals, books, herbs and a moon-phase cup" fetchPriority="high" decoding="async" />
         </div>
       </section>
+
+      <TodayStrip />
 
       <section className="welcome-social" aria-labelledby="welcome-social-title">
         <div className="welcome-social-intro">

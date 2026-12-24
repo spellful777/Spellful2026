@@ -1,3 +1,5 @@
+import { VISIBLE_COUNT } from '@/lib/quick-reactions';
+import { joinPath } from '@/lib/join-path';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Search } from 'lucide-react';
@@ -6,7 +8,7 @@ import type { CommunityCategory } from '@/hooks/useCommunity';
 export function JoinForum({ forum, viewer, changed }: { forum: CommunityCategory; viewer?: string; changed: (joined: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  if (!viewer) return <Link className="forum-join" to={'/login?redirect=' + encodeURIComponent('/community/' + forum.slug)}>Join</Link>;
+  if (!viewer) return <Link className="forum-join" to={joinPath('/community/' + forum.slug)}>Join</Link>;
   async function update() {
     if (busy) return;
     setBusy(true); setError(false);
@@ -37,11 +39,12 @@ export function ForumDirectory({viewer}: {viewer?: string}) {
     return () => controller.abort();
   }, [retry]);
   const row = (f: CommunityCategory) => <article key={f.id} className="forum-row">
-    <Link to={'/community/' + f.slug}><strong>{f.name}</strong><p>{f.description}</p><small>{f.postCount} posts</small></Link>
+    <Link to={'/community/' + f.slug}><strong>{f.name}</strong><p>{f.description}</p>{f.postCount >= VISIBLE_COUNT && <small>{f.postCount} posts</small>}</Link>
     <JoinForum forum={f} viewer={viewer} changed={joined => setForums(old => old.map(item => item.id === f.id ? {...item, joined} : item))} />
   </article>;
   const query = search.trim().toLowerCase();
-  const visible = forums.filter(f => (f.name + ' ' + f.description).toLowerCase().includes(query));
+  // A guest sees the rooms where people are already talking.
+  const visible = forums.filter(f => (viewer || f.postCount > 0 || query) && (f.name + ' ' + f.description).toLowerCase().includes(query));
   const joined = visible.filter(f => f.joined);
   const matches = visible.filter(f => !f.joined);
   return <section className="forum-directory">

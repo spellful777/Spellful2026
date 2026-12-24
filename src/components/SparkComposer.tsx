@@ -31,6 +31,8 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const { session, isPending } = useSession();
   const navigate = useNavigate();
   const [text, setText] = useState('');
+  const [newcomer, setNewcomer] = useState(false);
+  useEffect(() => { try { setNewcomer(!localStorage.getItem('spellful:has-posted')); } catch { /* optional storage */ } }, []);
   const { visibility } = useComposerPrivacy(session?.user.id);
   const [legacyGifDraft, setLegacyGifDraft] = useState(false);
   const [postLocation, setPostLocation] = useState('');
@@ -195,6 +197,7 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
       }
       if (!response.ok || typeof result.id !== 'number' || !Number.isSafeInteger(result.id) || result.id < 1) throw new Error(result.error ?? 'Couldn’t publish your Post.');
       feel('post');
+      try { localStorage.setItem('spellful:has-posted', '1'); } catch { /* optional storage */ }
       didPublish.current = true;
       markSubmitted();
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }
@@ -277,6 +280,8 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
             {visibility === 'private' ? 'Only you can see posts from your private profile.' : 'Your profile limits posts to your Coven.'}{' '}
             <Link className="text-primary underline" to="/account" onClick={saveDraft}>Review profile visibility</Link>
           </p>}
+          {newcomer && !text && !reading && !quotedPostId && <button type="button" className="min-h-11 rounded-full border border-primary/40 px-4 text-left text-sm text-foreground"
+            onClick={() => { setText("Baby witch here. I’m curious about "); field.current?.focus(); }}>Baby witch here. I’m curious about ___.</button>}
           <label htmlFor="spark-text" className="sr-only">Your Post</label>
           <textarea ref={field} id="spark-text" value={text} readOnly={submitting}
             onChange={event => setText(event.target.value)} rows={1} placeholder={quotedPostId ? 'Add your comment…' : reading || attachments.uploads.length ? "Add a message (optional)…" : destination ? "Start a conversation…" : "What’s happening?"}

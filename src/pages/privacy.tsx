@@ -31,6 +31,8 @@ This notice covers the Spellful website, app and companion features. What we rec
 - **Private spaces.** If you enable the device lock, iOS checks Face ID, Touch ID or your passcode. Spellful receives the result without receiving your biometric data or passcode. The lock covers selected screens on that device. It does not change how your account data is stored or accessed elsewhere.
 - **Widgets and timers.** Weekly practice checkmarks stay on your device. Where available, Spellful shares the week and ritual count with its widget on your device. Live Activities can display a timer on the Lock Screen. Anyone who can see your screen may see these details.
 
+- **Before you join.** If you choose to save a reading, chart or answer before creating an account, it waits on this device so it is there when you return. That can include your tarot question or birth details. It is not sent to Spellful until you join, it is removed once used and it expires after a day.
+
 ## Notifications
 
 Local daily and moon reminders are scheduled on your device. They can continue after sign-out. Apple Watch reminders have separate controls.

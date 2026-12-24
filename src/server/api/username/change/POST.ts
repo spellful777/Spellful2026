@@ -33,7 +33,7 @@ export default async function handler(req: Request, res: Response) {
 
   // Load current user
   const [me] = await db
-    .select({ id: user.id, username: user.username, usernameNormalized: user.usernameNormalized, usernameChangedAt: user.usernameChangedAt })
+    .select({ id: user.id, name: user.name, username: user.username, usernameNormalized: user.usernameNormalized, usernameChangedAt: user.usernameChangedAt })
     .from(user).where(eq(user.id, myId)).limit(1);
   if (!me) return res.status(404).json({ error: 'User not found' });
 
@@ -74,6 +74,8 @@ export default async function handler(req: Request, res: Response) {
   // Update user atomically
   await db.update(user).set({
     username,
+    // Joining by email code asks for no other name, so other members would see a blank one.
+    ...(me.name?.trim() ? {} : { name: username }),
     usernameNormalized: normalized,
     usernameChangedAt: new Date(),
   }).where(eq(user.id, myId));

@@ -1,3 +1,4 @@
+import { queueNudge } from '@/lib/profile-nudge';
 import { feel } from '@/lib/sensory';
 import { uploadedMediaUrl } from '@/lib/native-api';
 import { isOwlReport } from '@/lib/spellful-owl';
@@ -83,7 +84,7 @@ function ReplyDraft({
     try { draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch { /* optional storage */ }
     photos.restoreReady(draft?.photos);
     const restored = draft?.body || '';
-    setBody(initialReaction ? [restored, initialReaction].filter(Boolean).join(' ') : restored);
+    setBody(initialReaction && !restored.includes(initialReaction) ? [restored, initialReaction].filter(Boolean).join(' ') : restored);
     setGifUrl(commentGifUrl(draft?.gifUrl)); setRemovedPreview(draft?.removedPreview || null); setLoadedKey(draftKey);
   }, [draftKey]);
   useEffect(() => {
@@ -113,6 +114,7 @@ function ReplyDraft({
       }
       const created = await res.json();
       markSubmitted();
+      queueNudge({ kind: 'avatar' });
       try { sessionStorage.removeItem(draftKey); } catch { /* optional storage */ }
       photos.restoreReady([]);
       setBody('');

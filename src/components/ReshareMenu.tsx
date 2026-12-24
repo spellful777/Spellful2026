@@ -1,3 +1,4 @@
+import { joinPath } from '@/lib/join-path';
 import { useContext, useRef } from 'react';
 import { FeedQuoteContext } from '@/lib/feed-composer';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -25,7 +26,7 @@ export function ReshareMenu({ postId, replyId, allowed, active, busy, onToggle, 
       if (composeQuote) composeQuote({ post: postId, reply: replyId });
       else navigate(quote);
     }}>
-      {!signedIn ? <DropdownMenuItem asChild><Link to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search + location.hash)}>Sign in to reshare</Link></DropdownMenuItem> : <>
+      {!signedIn ? <DropdownMenuItem asChild><Link to={joinPath(location.pathname + location.search + location.hash)}>Join free to reshare</Link></DropdownMenuItem> : <>
         {(!allowed && !active) ? <p className="max-w-52 p-2 text-sm">Quotes and reshares are unavailable for this conversation.</p> : <>
           <DropdownMenuItem onSelect={onToggle}>{active ? 'Undo reshare' : 'Reshare'}</DropdownMenuItem>
           {allowed && <DropdownMenuItem onSelect={() => { quoting.current = true; }}>Quote with a comment</DropdownMenuItem>}

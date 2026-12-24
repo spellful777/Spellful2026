@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { renderToString } from 'react-dom/server';
 import { HelmetProvider, type HelmetServerState } from '@dr.pogodin/react-helmet';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import WelcomePage, { welcomeDescription, welcomeTitle } from './WelcomePage';
@@ -10,9 +11,9 @@ import { isWelcomeHome } from '@/lib/community-navigation';
 describe('public welcome page', () => {
   it('server renders the welcome, discoverable tool links and search metadata without a session', () => {
     const context: { helmet?: HelmetServerState } = {};
-    const html = renderToString(<HelmetProvider context={context}><MemoryRouter>
+    const html = renderToString(<HelmetProvider context={context}><QueryClientProvider client={new QueryClient()}><MemoryRouter>
       <WelcomePage trackView={false} />
-    </MemoryRouter></HelmetProvider>);
+    </MemoryRouter></QueryClientProvider></HelmetProvider>);
     expect(html).toContain('Find your magic.');
     expect(html).toContain('Magic is better together.');
     expect(html).toContain('href="/community"');

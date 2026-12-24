@@ -1,3 +1,5 @@
+import { queueNudge } from '@/lib/profile-nudge';
+import { joinPath } from '@/lib/join-path';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -63,6 +65,7 @@ export default function FollowMember({ author, name, initial, onChanged, feedPos
     try {
       const state = await promise;
       client.setQueryData(key,state);
+      if (following) queueNudge({ kind: 'bio' });
       onChanged?.(state);
       window.dispatchEvent(new CustomEvent('spellful:following-changed',{detail:{author,...state}}));
     } catch {
@@ -96,11 +99,12 @@ export default function FollowMember({ author, name, initial, onChanged, feedPos
     {error && <small role="alert">{error}</small>}
     <Dialog open={!!dialog} onOpenChange={open => !open && setDialog(null)}>
       <DialogContent className="social-prompt">
-        <DialogTitle>{dialog === 'unfollow' ? 'Unfollow ' + name + '?' : 'Sign in to follow ' + name + '.'}</DialogTitle>
-        <DialogDescription>{dialog === 'unfollow' ? 'Your Coven friendships stay the same.' : 'After sign-in, you’ll return here.'}</DialogDescription>
+        <DialogTitle>{dialog === 'unfollow' ? 'Unfollow ' + name + '?' : 'Join free to follow ' + name + '.'}</DialogTitle>
+        <DialogDescription>{dialog === 'unfollow' ? 'Your Coven friendships stay the same.' : 'You’ll return here after a quick email code.'}</DialogDescription>
         <div className="social-prompt-actions">{dialog === 'unfollow'
           ? <button className="social-primary" onClick={() => void setFollow(false)}>Unfollow</button>
-          : <Link className="social-primary" onClick={remember} to={'/login?redirect=' + encodeURIComponent(dest.pathname + dest.search + dest.hash)}>Sign in</Link>}
+          : <><Link className="social-primary" onClick={remember} to={joinPath(dest.pathname + dest.search + dest.hash)}>Join free</Link>
+            <Link className="inline-flex min-h-11 items-center text-sm text-primary" onClick={remember} to={'/login?redirect=' + encodeURIComponent(dest.pathname + dest.search + dest.hash)}>Sign in</Link></>}
           <button className="follow-capsule" onClick={() => setDialog(null)}>{dialog === 'unfollow' ? 'Cancel' : 'Keep browsing'}</button>
         </div>
       </DialogContent>

@@ -1,3 +1,5 @@
+import { LibraryBridge } from '@/components/LibraryBridge';
+import { joinPath } from '@/lib/join-path';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useLoaderData, useParams } from 'react-router';
@@ -1038,6 +1040,7 @@ export default function SpellDetailPage() {
               )}
 
               {/* ── Reviews ── */}
+              <LibraryBridge name={spell.title} question={`Tried ${spell.title}?`} returnTo={'/spells/' + slug} saved={saved} busy={saveBusy} onSave={() => void doSave()} />
               <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
                 <h2 className="text-2xl mb-5" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}>
                   {spell_detail.reviewsHeading}
@@ -1139,8 +1142,8 @@ export default function SpellDetailPage() {
                     <p className="text-sm mb-2" style={{ color: 'hsl(var(--muted-foreground))' }}>
                       {spell_detail.signInToReview}
                     </p>
-                    <Link to="/login">
-                      <Button size="sm" variant="outline">Sign In</Button>
+                    <Link to={joinPath('/spells/' + slug, 'library')}>
+                      <Button size="sm" variant="outline">Join free</Button>
                     </Link>
                   </div>
                 )}
@@ -1182,14 +1185,14 @@ export default function SpellDetailPage() {
                       }
                     >
                       {saved ? <BookmarkCheck className="w-4 h-4" /> : <BookmarkPlus className="w-4 h-4" />}
-                      {saved ? '{spell_detail.savedCta}' : '{spell_detail.saveCta}'}
+                      {saved ? spell_detail.savedCta : spell_detail.saveCta}
                     </Button>
                     {saveMsg && (
                       <p className="text-xs text-center" style={{ color: 'hsl(var(--success))' }}>{saveMsg}</p>
                     )}
                   </div>
                 ) : (
-                  <Link to="/login" className="block">
+                  <Link to={joinPath('/spells/' + slug, 'library')} className="block">
                     <Button variant="outline" className="w-full gap-2">
                       <BookmarkPlus className="w-4 h-4" />
                       {spell_detail.signInToSave}

@@ -1,3 +1,5 @@
+import { LoungeNorms } from '@/components/LoungeNorms';
+import { VISIBLE_COUNT } from '@/lib/quick-reactions';
 import SparkCard from '@/components/SparkCard';
 import { JoinForum } from '@/components/ForumDirectory';
 import { COMMUNITY_GROUPS } from '@/lib/community-navigation';
@@ -70,7 +72,7 @@ export default function CategoryPage() {
                 <h1 className="font-heading text-2xl md:text-3xl text-foreground mb-1">{category.name}</h1>
                 <p className="text-sm text-muted-foreground">{category.description}</p>
                 <JoinForum viewer={session?.user.id} forum={{...category, joined: joined[category.slug] ?? category.joined}} changed={v => setJoined(s => ({...s,[category.slug]:v}))} />
-                <p className="text-xs text-muted-foreground mt-1">{total} discussion{total !== 1 ? 's' : ''}</p>
+                {total >= VISIBLE_COUNT && <p className="text-xs text-muted-foreground mt-1">{total} discussions</p>}
               </motion.div>
             ) : (
               <h1 className="font-heading text-2xl text-foreground">Category not found</h1>
@@ -79,6 +81,7 @@ export default function CategoryPage() {
         </section>
 
         <div className="max-w-4xl mx-auto px-4 py-6">
+          {slug === 'witches-lounge' && <div className="mb-4"><LoungeNorms open={!session} /></div>}
           {/* Toolbar */}
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
             <div role="group" aria-label="Sort discussions" className="flex items-center gap-1">
