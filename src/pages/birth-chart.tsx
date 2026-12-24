@@ -415,7 +415,8 @@ export default function BirthChartPage() {
     let lat: number;
     let lon: number;
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(form.city)}&format=json&limit=1`);
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(form.city)}&format=json&limit=1`,
+        { referrerPolicy: 'origin' }); // OpenStreetMap asks callers to identify their site.
       const data = await res.json() as { lat: string; lon: string }[];
       if (!data || data.length === 0) {
         setGeocodeError(`Could not find "${form.city}". Try adding the country, e.g. "Paris, France".`);
@@ -1265,7 +1266,7 @@ export default function BirthChartPage() {
                           }
                           setPartnerGeocoding(true);
                           try {
-                            const res = await fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(partnerForm.city) + '&format=json&limit=1');
+                            const res = await fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(partnerForm.city) + '&format=json&limit=1', { referrerPolicy: 'origin' });
                             const data = await res.json() as { lat: string; lon: string }[];
                             if (!data || data.length === 0) {
                               setPartnerGeocodeError('Could not find "' + partnerForm.city + '". Try adding the country.');
