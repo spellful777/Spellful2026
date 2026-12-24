@@ -157,7 +157,7 @@ async function verify(db: Connection) {
   console.log('Inbox upgrade passed twice, including duplicate recovery, history, drafts, subscriptions and cascades.');
 }
 
-const db = await createConnection({
+const db = await createConnection({ ssl: { rejectUnauthorized: false },
   host: '127.0.0.1', port: Number(port), user: dbName, database: dbName, password,
   connectTimeout: 10_000, multipleStatements: false,
 });
