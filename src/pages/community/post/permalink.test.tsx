@@ -64,6 +64,7 @@ it('shows the public snapshot to guests while loading and discards it on denied 
   expect(document.querySelector('[data-post-variant=detail]')).toHaveClass('unified-post-row');
   expect(screen.getByText(reply.body)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?redirect=%2Fcommunity%2Fpost%2F17');
+  expect(screen.getByRole('link', { name: 'Join the conversation' })).toHaveAttribute('href', '/signup?redirect=%2Fcommunity%2Fpost%2F17');
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.getByText('#MoonMagic')).toHaveAttribute('href', '/explore/topics/moon-magic');
   expect(screen.getByText(getMoonPhase(new Date(createdAt)).phase, { exact: false })).toBeVisible();

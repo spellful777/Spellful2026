@@ -9,6 +9,7 @@ import { db } from '@/server/db/client.js';
 import { communityPosts, user } from '@/server/db/schema.js';
 import { getAuthSession } from './auth-session.js';
 import { postAudienceAllows } from './community-post-access.js';
+import { cardText, postCardVersion, renderPostCard, type PostCard } from './post-card.js';
 
 export async function sparkShareMeta(req: Request<{ id: string }>, res: Response) {
   const id = Number(req.params.id);
@@ -61,6 +62,7 @@ function attachmentUrl(raw: string | null) {
 }
 
 type PreviewSource = {
+  id?: number;
   title: string;
   body: string;
   type: string;
@@ -70,6 +72,18 @@ type PreviewSource = {
   authorName: string | null;
   authorUsername: string | null;
 };
+
+// The post's own words, for a post without a picture of its own.
+function cardForPost(post: PreviewSource): PostCard | null {
+  const text = cardText(excerpt(post.title, 400));
+  if (!/[\p{L}\p{N}]/u.test(text)) return null;
+  return { text, name: excerpt(post.authorName ?? '', 60), handle: post.authorUsername ? '@' + post.authorUsername : '' };
+}
+
+function textCardUrl(post: PreviewSource) {
+  const card = post.id ? cardForPost(post) : null;
+  return card && `/api/community/posts/${post.id}/link-card.png?v=${postCardVersion(card)}`;
+}
 
 export function previewForPost(post: PreviewSource) {
   const reading = parseSparkReading(post.sparkReading);
@@ -94,11 +108,11 @@ export function previewForPost(post: PreviewSource) {
       || excerpt(post.title) || subject || 'Open this conversation on Spellful.',
     image: photo ? '/api/community/spark-media/' + photo.id
       : video ? '/api/community/spark-media/' + video.id + '/poster'
-      : attachmentUrl(post.imageUrl) || attachmentUrl(tarot?.image ?? null) || brand,
+      : attachmentUrl(post.imageUrl) || attachmentUrl(tarot?.image ?? null) || textCardUrl(post) || brand,
   };
 }
 
-export async function publicPostPreview(id: number, viewer?: string | null) {
+async function publicPost(id: number, viewer?: string | null): Promise<PreviewSource | null> {
   if (!Number.isSafeInteger(id) || id < 1 || viewer === null) return null;
   const [post] = await db.select({
     title: communityPosts.title, body: communityPosts.body, type: communityPosts.type,
@@ -106,7 +120,12 @@ export async function publicPostPreview(id: number, viewer?: string | null) {
     authorName: user.name, authorUsername: user.username,
   }).from(communityPosts).leftJoin(user, eq(user.id, communityPosts.userId))
     .where(publicPostCondition(id, viewer)).limit(1);
-  return post ? previewForPost(post) : null;
+  return post ? { ...post, id } : null;
+}
+
+export async function publicPostPreview(id: number, viewer?: string | null) {
+  const post = await publicPost(id, viewer);
+  return post && previewForPost(post);
 }
 
 export async function postLinkPreview(req: Request<{id: string}>, res: Response) {
@@ -119,4 +138,17 @@ export async function postLinkImage(req: Request<{id: string}>, res: Response) {
   const card = await publicPostPreview(Number(req.params.id), await previewViewer(req));
   // Direct metadata may use an HTTPS image. This redirect stays on our site.
   return res.redirect(302, card?.image.startsWith('/') ? card.image : brand);
+}
+
+export async function postLinkCard(req: Request<{id: string}>, res: Response) {
+  // Check access every time, so a hidden or deleted post stops being shown.
+  res.setHeader('Cache-Control', 'private, no-store');
+  const post = await publicPost(Number(req.params.id), await previewViewer(req));
+  if (!post) return res.sendStatus(404);
+  const card = cardForPost(post);
+  const png = card && await renderPostCard(card).catch(error => {
+    console.error('post.card.failed', error instanceof Error ? error.name : 'unknown');
+    return null;
+  });
+  return png ? res.type('png').send(png) : res.redirect(302, brand);
 }

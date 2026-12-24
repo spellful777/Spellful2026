@@ -1,5 +1,5 @@
 import { createMediaAssetsMiddleware } from "../../export-plugins/media-assets-plugin";
-import { sparkShareMeta, postLinkPreview, postLinkImage } from './lib/spark-share-meta';
+import { sparkShareMeta, postLinkPreview, postLinkImage, postLinkCard } from './lib/spark-share-meta';
 import { topicMembers } from './lib/topic-members';
 import sparkChartImage from './api/community/posts/[id]/chart/GET';
 import { commentLinkPreview } from './lib/comment-link-preview';
@@ -886,6 +886,7 @@ app.post("/api/community/posts", limitOwlReports, community__posts__post);
 app.delete("/api/community/posts/:id", community__posts__id__delete);
 app.get("/api/community/posts/:id/link-preview", postLinkPreview);
 app.get("/api/community/posts/:id/link-image", postLinkImage);
+app.get("/api/community/posts/:id/link-card.png", postLinkCard);
 app.get("/api/community/posts/:id/reading-preview", sparkShareMeta);
 app.get("/api/community/posts/:id/chart.svg", sparkChartImage);
 app.get("/api/community/posts/:id", community__posts__id__get);

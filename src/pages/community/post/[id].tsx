@@ -423,16 +423,23 @@ export default function PostThreadPage() {
   const art = preview?.image;
   const hasArtwork = Boolean(art && art !== '/airo-assets/images/pages/og-image');
   const image = canonical && art ? new URL(art, canonical).href : 'https://spellful.com/airo-assets/images/pages/og-image';
-  const imageAlt = hasArtwork ? pageTitle : 'Spellful logo';
+  const textCard = Boolean(canonical && art?.includes('/link-card.png'));
+  const imageAlt = textCard ? description : hasArtwork ? pageTitle : 'Spellful logo';
   const locked = post?.isLocked || post?.canReply === false;
 
   const composer = post && <div className="border-b border-border">
     {post.replyPolicy && post.replyPolicy !== 'everyone' &&
       <p className="px-4 pt-3 text-sm text-muted-foreground">{replyPolicyLabel(post.replyPolicy)}</p>}
-    {!session && <p className="px-4 py-4 text-sm text-muted-foreground">
-      <Link className="font-semibold text-primary hover:underline" to={signInPath}>Sign in</Link>
-      {locked ? ' to save this post to your Grimoire.' : ' to reply or save this post to your Grimoire.'}
-    </p>}
+    {!session && <section aria-labelledby="join-post" className="m-4 rounded-xl border border-primary/30 bg-card p-4">
+      <h2 id="join-post" className="font-heading text-xl font-bold">{locked ? 'Find your people on Spellful' : 'Have something to add?'}</h2>
+      <p className="mb-3 mt-1 text-sm text-muted-foreground">
+        {locked ? 'Create a free account to save this post to your Grimoire.' : 'Create a free account to reply.'} We’ll bring you right back here.
+      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <Link className="social-primary" to={'/signup?redirect=' + encodeURIComponent(pathname + hash)}>{locked ? 'Create free account' : 'Join the conversation'}</Link>
+        <span className="text-sm text-muted-foreground">Already a member? <Link className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline" to={signInPath}>Sign in</Link></span>
+      </div>
+    </section>}
     {session && (
       <ReplyComposer
         permalink
@@ -467,6 +474,9 @@ export default function PostThreadPage() {
         <meta property="og:site_name" content="Spellful"/><meta property="og:type" content="article"/>
         <meta property="og:image" content={image}/><meta property="og:image:secure_url" content={image}/>
         <meta property="og:image:alt" content={imageAlt}/>
+        {textCard && <meta property="og:image:type" content="image/png"/>}
+        {textCard && <meta property="og:image:width" content="1200"/>}
+        {textCard && <meta property="og:image:height" content="630"/>}
         <meta name="twitter:card" content={hasArtwork ? 'summary_large_image' : 'summary'}/>
         <meta name="twitter:image" content={image}/><meta name="twitter:image:alt" content={imageAlt}/>
         <meta name="twitter:title" content={pageTitle}/><meta name="twitter:description" content={description}/>

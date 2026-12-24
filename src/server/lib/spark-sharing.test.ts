@@ -19,7 +19,7 @@ vi.mock('@/server/db/client.js', () => ({
   },
 }));
 import chartImage from '../api/community/posts/[id]/chart/GET';
-import { sparkShareMeta, publicPostPreview, previewForPost } from './spark-share-meta';
+import { sparkShareMeta, publicPostPreview, previewForPost, postLinkCard } from './spark-share-meta';
 import { notifyConversationReply } from './community-conversation-notification';
 
 const chart = {
@@ -105,6 +105,22 @@ describe('outbound conversation previews', () => {
     for (const imageUrl of ['//example.test/post', '/assets/../login', 'javascript:bad()', 'https://user:pw@example.test/']) {
       expect(previewForPost({ ...source, imageUrl }).image).toBe('/airo-assets/images/pages/og-image');
     }
+  });
+  it('previews a text post with its own words, at a new address after an edit', () => {
+    const source = { id: 12, type: 'spark', title: 'Merry meet', body: '', authorName: 'Ivy', authorUsername: 'ivy123', imageUrl: null };
+    const { image } = previewForPost(source);
+    expect(image).toMatch(/^\/api\/community\/posts\/12\/link-card\.png\?v=[a-f0-9]{12}$/);
+    expect(previewForPost({ ...source, title: 'Merry meet again' }).image).not.toBe(image);
+    expect(previewForPost({ ...source, title: '🌙✨' }).image).toBe('/airo-assets/images/pages/og-image');
+    expect(previewForPost({ ...source, imageUrl: '/uploads/moon.png' }).image).toBe('/uploads/moon.png');
+  });
+  it('never draws a post the public cannot see', async () => {
+    mocks.limit.mockResolvedValue([]);
+    const res = fakeResponse();
+    await postLinkCard(request, res);
+    expect(res.sendStatus).toHaveBeenCalledWith(404);
+    expect(res.send).not.toHaveBeenCalled();
+    expect(query(mocks.where.mock.calls[0][0]).sql).toContain("= 'public'");
   });
   it('rechecks anonymous visibility after a share changes audience', async () => {
     mocks.limit.mockResolvedValueOnce([{title:'Public caption',type:'spark',sparkMedia:[],sparkReading:null}]).mockResolvedValueOnce([]);
