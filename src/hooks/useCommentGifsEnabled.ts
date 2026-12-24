@@ -29,5 +29,5 @@ export function useComposerPrivacy(memberId: string | undefined) {
       }).catch(() => { if (!abort.signal.aborted) setAllowed(localPreference()); });
     return () => abort.abort();
   }, [memberId]);
-  return { gifsEnabled: !!memberId && allowed, visibility };
+  return { gifsEnabled: !!memberId && allowed, visibility, setVisibility };
 }

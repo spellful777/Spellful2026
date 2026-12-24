@@ -123,8 +123,6 @@ export default function MemberWalkthrough({ memberId, pending }: { memberId: str
   const location = useLocation();
   const navigate = useNavigate();
   const replay = location.pathname === '/account' && params.get('tour') === 'welcome';
-  // Someone who joined from a post, a reading or a library entry came back for it. Wait until they leave it.
-  const reading = /^\/(?:community\/(?:post|discuss|new)|tarot|birth-chart|moon-calendar|herbs|spells)(?:\/|$)/.test(location.pathname);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -153,5 +151,6 @@ export default function MemberWalkthrough({ memberId, pending }: { memberId: str
     close(destination);
   }
 
-  return replay || (pending && !dismissed && !reading) ? <TourDialog onExit={finish} onCloseForNow={() => close()} /> : <SolarReturnModal />;
+  // Opens only when asked for. The feed greets new members with a card instead, see NewMemberWelcome.
+  return replay ? <TourDialog onExit={finish} onCloseForNow={() => close()} /> : <SolarReturnModal />;
 }

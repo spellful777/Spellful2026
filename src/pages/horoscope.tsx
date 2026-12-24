@@ -3,6 +3,7 @@ import { horoscopeSnapshot } from '@/lib/spark-reading';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import BirthDateForm from '@/components/BirthDateForm';
 import { GuestJoinPrompt } from '@/components/GuestJoinPrompt';
 import { zodiacSigns, type ZodiacSign } from '@/lib/big-three-share';
 import { horoscopeImage, horoscopeLink, parseSign } from '@/lib/horoscope-share';
@@ -259,13 +260,7 @@ export default function HoroscopePage() {
               <p className="text-muted-foreground mb-8 max-w-sm mx-auto" style={{ fontFamily: 'var(--font-sans)' }}>
                 {hc.noBirthDateBody}
               </p>
-              <Link
-                to="/account"
-                className="inline-block px-8 py-3 rounded-full text-sm font-medium transition-all"
-                style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))', fontFamily: 'var(--font-sans)' }}
-              >
-                {hc.noBirthDateButton}
-              </Link>
+              <BirthDateForm onSaved={() => void fetchHoroscope()} />
             </div>
           )}
 

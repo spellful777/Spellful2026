@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Link, MemoryRouter, useLocation } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import MemberWalkthrough from './MemberWalkthrough';
 
@@ -15,7 +15,7 @@ function Path() {
   return <output>{location.pathname + location.search}</output>;
 }
 
-function renderTour(pending: boolean, path = '/explore') {
+function renderTour(pending: boolean, path = '/account?tour=welcome') {
   return render(<MemoryRouter initialEntries={[path]}>
     <MemberWalkthrough memberId="member-one" pending={pending} />
     <Path />
@@ -41,12 +41,12 @@ it('takes a new member through all five stops and preserves their sign-in destin
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(save).toHaveBeenCalledOnce();
   expect(JSON.parse(save.mock.calls[0][1].body)).toEqual({ memberId: 'member-one' });
-  expect(screen.getByText('/explore')).toBeInTheDocument();
+  expect(screen.getByText('/account')).toBeInTheDocument();
 });
 
 it('opens the saved interest settings directly from the discovery step', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ok:true}));
-  renderTour(true, '/');
+  renderTour(true);
   fireEvent.click(screen.getByRole('button', { name: 'Tour Tools' }));
   fireEvent.click(screen.getByRole('button', { name: 'Choose interests' }));
   await screen.findByText('/community/discover?settings=interests');
@@ -55,7 +55,7 @@ it('opens the saved interest settings directly from the discovery step', async (
 it('leaves existing members alone and supports on-demand replay', async () => {
   const save = vi.fn();
   vi.stubGlobal('fetch', save);
-  renderTour(false);
+  renderTour(false, '/explore');
   expect(screen.queryByRole('dialog')).toBeNull();
   cleanup();
   renderTour(false, '/account?from=profile&tour=welcome');
@@ -80,17 +80,7 @@ it('can retry a failed save and open the live Coven destination', async () => {
   expect(save).toHaveBeenCalledTimes(2);
 });
 
-it('waits until a new member leaves the post they joined from', () => {
-  render(<MemoryRouter initialEntries={['/community/post/7']}>
-    <MemberWalkthrough memberId="member-one" pending />
-    <Link to="/">Home feed</Link>
-  </MemoryRouter>);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  fireEvent.click(screen.getByText('Home feed'));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
-});
-
-it.each(['/tarot', '/birth-chart', '/spells/black-salt', '/community/post/4'])('waits while a new member is on %s', path => {
+it.each(['/', '/community', '/horoscope', '/community/post/4', '/tarot'])('never opens by itself on %s', path => {
   renderTour(true, path);
-  expect(screen.queryByText('Hexley')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

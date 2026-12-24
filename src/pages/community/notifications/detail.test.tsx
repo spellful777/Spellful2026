@@ -53,7 +53,8 @@ it('opens the stored Hexley update without claiming or creating a delivered priv
   const request = vi.fn(async () => Response.json({ notification: update }));
   vi.stubGlobal('fetch', request);
   const router = mount();
-  expect(await screen.findByRole('heading', { name: 'Hexley update' })).toHaveFocus();
+  const heading = await screen.findByRole('heading', { name: 'Hexley update' });
+  await waitFor(() => expect(heading).toHaveFocus());
   expect(screen.getByRole('article', { name: 'Hexley update' })).toHaveTextContent(update.message.replace('\n', ' '));
   expect(screen.queryByText(/sent you a private message/i)).toBeNull();
   expect(request).toHaveBeenCalledOnce();

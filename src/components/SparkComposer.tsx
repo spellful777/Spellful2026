@@ -33,7 +33,8 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
   const [text, setText] = useState('');
   const [newcomer, setNewcomer] = useState(false);
   useEffect(() => { try { setNewcomer(!localStorage.getItem('spellful:has-posted')); } catch { /* optional storage */ } }, []);
-  const { visibility } = useComposerPrivacy(session?.user.id);
+  const { visibility, setVisibility } = useComposerPrivacy(session?.user.id);
+  const [opening, setOpening] = useState<'busy' | 'failed'>();
   const [legacyGifDraft, setLegacyGifDraft] = useState(false);
   const [postLocation, setPostLocation] = useState('');
   const [addingLocation, setAddingLocation] = useState(false);
@@ -161,6 +162,16 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
     return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
   }
 
+  async function goPublic() {
+    setOpening('busy');
+    try {
+      const response = await fetch('/api/account/privacy-settings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profileVisibility: 'public' }) });
+      if (!response.ok) throw Error();
+      setVisibility('public'); setOpening(undefined);
+    } catch { setOpening('failed'); }
+  }
+
   async function publish(event: FormEvent) {
     event.preventDefault();
     if (!session && readingId) {
@@ -276,8 +287,15 @@ export default function SparkComposer({readingDraft,onClose,onPublished,onSignIn
           {selectedForum && audience === 'coven' && <p role="status">This draft is Coven only.{' '}
             <button type="button" className="underline" onClick={() => setAudience('public')}>Share with {selectedForum.name}</button>
           </p>}
-          {restrictedProfile && audience === 'public' && !privateReport && <p className="text-sm text-muted-foreground">
-            {visibility === 'private' ? 'Only you can see posts from your private profile.' : 'Your profile limits posts to your Coven.'}{' '}
+          {visibility === 'private' && audience === 'public' && !privateReport && <div className="rounded-xl border border-primary/40 p-3 text-sm">
+            <p className="font-semibold text-foreground">Right now, only you would see this post</p>
+            <p className="mt-1 text-muted-foreground">Your profile is private. Going public shows your profile and posts, including earlier ones you shared publicly. Your Grimoire stays private.</p>
+            <button type="button" className="mt-2 min-h-11 rounded-full border border-primary px-4 font-semibold text-primary" disabled={opening === 'busy' || submitting}
+              onClick={() => void goPublic()}>{opening === 'busy' ? 'Saving…' : 'Make my profile public'}</button>
+            {opening === 'failed' && <p role="alert" className="mt-2 text-foreground">Couldn’t change your profile. Please try again.</p>}
+          </div>}
+          {visibility === 'coven' && audience === 'public' && !privateReport && <p className="text-sm text-muted-foreground">
+            Your profile limits posts to your Coven.{' '}
             <Link className="text-primary underline" to="/account" onClick={saveDraft}>Review profile visibility</Link>
           </p>}
           {newcomer && !text && !reading && !quotedPostId && <button type="button" className="min-h-11 rounded-full border border-primary/40 px-4 text-left text-sm text-foreground"

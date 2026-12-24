@@ -10,6 +10,7 @@ import CommunityShell from './CommunityShell';
 import { CovenConversation } from './CovenConversation';
 import PostCard from './PostCard';
 import SparkComposer from './SparkComposer';
+import NewMemberWelcome from './NewMemberWelcome';
 import PostPublishedNotice from './PostPublishedNotice';
 import FeedDiscovery from './FeedDiscovery';
 import { Globe2, Heart, MessagesSquare, SquarePen, UserRoundCheck, UsersRound } from 'lucide-react';
@@ -395,6 +396,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <Link className="inline-flex min-h-11 items-center" to="/community?view=coven">My Coven</Link>
       <Link className="inline-flex min-h-11 items-center" to="/community/discover">Find friends</Link>
     </nav>}
+    {viewer && !forums && !personal && !draft && !published && <NewMemberWelcome onCompose={() => openComposer()} />}
     {viewer && !forums && !personal && !draft && (!published || dismissedReceipt === published) && <button ref={prompt} className="feed-compose-prompt" type="button" onClick={() => openComposer()}>
       <SquarePen aria-hidden="true" size={18} />What’s happening?<span>Post</span>
     </button>}

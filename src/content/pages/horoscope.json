@@ -6,8 +6,8 @@
   "dontLabel": "Don't",
   "signInPrompt": "Sign in to receive your personalized daily horoscope.",
   "signInButton": "Sign In",
-  "noBirthDateHeading": "Birth Date Required",
-  "noBirthDateBody": "Add your birth date to your account to unlock your daily horoscope.",
+  "noBirthDateHeading": "When’s your birthday?",
+  "noBirthDateBody": "Add your birth date once and your horoscope will be here every day.",
   "noBirthDateButton": "Update Account",
   "loadingText": "Reading the stars…",
   "readFullLabel": "Read your full reading"

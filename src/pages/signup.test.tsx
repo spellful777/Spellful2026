@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
 import { MemoryRouter, useLocation } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import SignupPage from './signup';
 import { holdIntent } from '@/lib/guest-intent';
 import { pendingSignup, savePendingSignup } from '@/lib/pending-signup';
@@ -25,6 +25,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+// The code field leaves 50 ms timers behind. Let them finish while the page still exists.
+afterAll(() => new Promise(resolve => setTimeout(resolve, 75)));
 
 it('goes from email to code to name, then back to the held reading', async () => {
   holdIntent({ kind: 'tarot', title: 'Four of Wands', spread: 'daily', intention: '', cards: [{ id: 25, reversed: false }] });

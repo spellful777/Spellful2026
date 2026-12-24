@@ -9,6 +9,7 @@ vi.mock('@dr.pogodin/react-helmet', () => ({
 vi.mock('./FollowMember', () => ({ returningFollow: () => undefined }));
 vi.mock('./HomeSocialMenu', () => ({ default: () => null }));
 vi.mock('./CovenConversation', () => ({ CovenConversation: () => null }));
+vi.mock('@/lib/auth/auth-client', () => ({ useSession: () => ({ session: null }) }));
 vi.mock('./FeedDiscovery', () => ({ default: () => null }));
 vi.mock('./ForumDirectory', () => ({ ForumDirectory: () => null }));
 vi.mock('./PostCard', () => ({
