@@ -1,4 +1,5 @@
-export const PUBLIC_FEED = '/';
+/** Members land on their own page at `/`, so the public timeline has its own address. */
+export const PUBLIC_FEED = '/?view=public';
 export const FOLLOWING_FEED = '/community?view=following';
 export type PublishedAudience = 'public' | 'coven' | 'restricted';
 

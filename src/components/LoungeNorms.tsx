@@ -8,8 +8,8 @@ const norms = [
 ] as const;
 
 export function LoungeNorms({ open = false }: { open?: boolean }) {
-  return <details open={open} className="rounded-2xl border border-primary/30 bg-card p-4">
-    <summary className="min-h-8 cursor-pointer font-heading text-xl text-foreground">Welcome to the Lounge 🌙</summary>
+  return <details open={open} className="rounded-2xl border border-primary/30 bg-card px-4 py-3">
+    <summary className="cursor-pointer text-sm text-foreground">🌙 <strong>Beginners belong here.</strong> See how the Lounge works</summary>
     <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
       {norms.map(([lead, rest]) => <li key={lead}><strong className="text-foreground">{lead}</strong> {rest}</li>)}
     </ol>

@@ -10,7 +10,7 @@ export const ACCENTS = [
 ];
 
 export const COVER_PRESETS = [
-  { key: 'spellful-default', label: 'Spellful Default', image: '/airo-assets/images/profile-covers/spellful-default' },
+  { key: 'spellful-default', label: 'Spellful Default', image: '/assets/media/cover-spellful-default.webp' },
   { key: 'midnight', label: 'Midnight',  image: '/airo-assets/images/profile-covers/midnight' },
   { key: 'aurora',   label: 'Aurora',    image: '/airo-assets/images/profile-covers/aurora' },
   { key: 'ember',    label: 'Ember',     image: '/airo-assets/images/profile-covers/ember' },

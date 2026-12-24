@@ -32,6 +32,7 @@ import ShareTarotModal, { type ShareTarotPayload } from '@/components/ShareTarot
 import {
   SPREADS, TAROT_CARDS, drawSpread, getSuitColor, getCardById,
   type TarotCard, type SpreadDefinition,
+  cardThumb,
 } from '@/lib/tarot-data';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -138,7 +139,7 @@ function CardFace({ card, reversed }: { card: TarotCard; reversed: boolean }) {
     >
       {card.image ? (
         <img
-          src={card.image}
+          src={cardThumb(card)}
           alt={`${card.name}${reversed ? ' (Reversed)' : ''}`}
           className="w-full h-full object-contain"
           style={{ background: 'hsl(var(--card-deep))' }}
@@ -297,7 +298,7 @@ function CardLightbox({ drawn, onClose }: { drawn: DrawnCard; onClose: () => voi
         {card.image && (
           <div className="flex-shrink-0 mx-auto sm:mx-0" style={{ width: 120, aspectRatio: '5/9' }}>
             <img
-              src={card.image}
+              src={cardThumb(card)}
               alt={card.name}
               className="w-full h-full object-contain rounded-xl"
               style={{
@@ -720,7 +721,7 @@ function StoryWeaver({ drawn, onShare }: { drawn: DrawnCard[]; spreadName: strin
                   >
                     {d.card.image && (
                       <img
-                        src={d.card.image}
+                        src={cardThumb(d.card)}
                         alt={d.card.name}
                         className="rounded-lg object-contain flex-shrink-0"
                         style={{ width: 40, height: 72, background: 'hsl(var(--card-deep))', transform: d.reversed ? 'rotate(180deg)' : 'none' }}
@@ -991,7 +992,7 @@ function EncyclopediaDrawer({ onClose }: { onClose: () => void }) {
                 {selected.image && (
                   <div className="flex-shrink-0" style={{ width: 90, aspectRatio: '5/9' }}>
                     <img
-                      src={selected.image}
+                      src={cardThumb(selected)}
                       alt={selected.name}
                       className="w-full h-full object-contain rounded-xl"
                       style={{ background: 'hsl(var(--card-deep))', border: '1px solid hsl(var(--border))' }}
@@ -1127,7 +1128,7 @@ function EncyclopediaDrawer({ onClose }: { onClose: () => void }) {
                         {card.image ? (
                           <div style={{ aspectRatio: '5/9' }}>
                             <img
-                              src={card.image}
+                              src={cardThumb(card)}
                               alt={card.name}
                               className="w-full h-full object-contain"
                               style={{ background: 'hsl(var(--card-deep))' }}
@@ -1477,17 +1478,14 @@ export default function TarotPage() {
 
       <main>
         {/* ── Hero ── */}
-        <section className="relative py-20 md:py-28 text-center overflow-hidden">
+        <section className="relative py-6 md:py-28 text-center overflow-hidden">
           <MoonNightSky />
           <TwinkleStars />
           <div className="relative z-10 max-w-3xl mx-auto px-6">
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: 'easeOut' as const }}
-            >
+            {/* Rendered visible at once: a fade-in here hid the text until every script had loaded. */}
+            <div>
               {/* Card art preview */}
-              <div className="flex justify-center items-end gap-3 mb-8" aria-hidden="true">
+              <div className="flex justify-center items-end gap-3 mb-8 max-md:hidden" aria-hidden="true">
                 {heroCards.map((card, i) => (
                   <motion.div
                     key={card.id}
@@ -1502,7 +1500,7 @@ export default function TarotPage() {
                     }}
                   >
                     <img
-                      src={card.image}
+                      src={cardThumb(card)}
                       alt=""
                       className="w-full h-full object-contain rounded-xl shadow-2xl"
                       style={{ background: 'hsl(var(--card-deep))', border: '1px solid hsl(var(--border))' }}
@@ -1513,7 +1511,7 @@ export default function TarotPage() {
               </div>
 
               <div
-                className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full mb-4"
+                className="inline-flex max-md:hidden items-center gap-1.5 text-xs px-3 py-1.5 rounded-full mb-4"
                 style={{
                   background: 'hsl(var(--primary) / 0.15)',
                   border: '1px solid hsl(var(--primary) / 0.4)',
@@ -1526,19 +1524,19 @@ export default function TarotPage() {
               </div>
 
               <h1
-                className="text-5xl md:text-6xl mb-4"
+                className="text-4xl md:text-6xl mb-2 md:mb-4"
                 style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}
               >
                 {tarot.hero.title}
               </h1>
               <p
-                className="text-lg mb-8 max-w-xl mx-auto"
+                className="text-base md:text-lg mb-4 md:mb-8 max-w-xl mx-auto"
                 style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}
               >
                 {tarot.hero.subtitle}
               </p>
 
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3">
                 <a
                   href="#reading"
                   className="inline-flex items-center gap-2 px-7 py-3 rounded-xl text-sm font-medium transition-opacity hover:opacity-90"
@@ -1560,12 +1558,12 @@ export default function TarotPage() {
               <p className="text-xs mt-4" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                 No account needed · Always free
               </p>
-            </motion.div>
+            </div>
           </div>
         </section>
 
         {/* ── Spread Selector ── */}
-        <section id="reading" className="max-w-5xl mx-auto px-6 py-12">
+        <section id="reading" className="max-w-5xl mx-auto px-6 py-6 md:py-12">
           {showDaily ? <WidgetCard /> : (
             <div className="mb-4 text-center">
               <Link className="inline-flex min-h-11 items-center gap-2 text-sm text-primary underline" to={{ search: '?' + dailyParams, hash: '#reading' }}>

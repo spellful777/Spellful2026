@@ -1,3 +1,4 @@
+import { PUBLIC_FEED } from '@/lib/community-navigation';
 import { useNotificationCounts } from '@/hooks/useNotificationCounts';
 import { inboxTotal } from '@/lib/notification-state';
 import AstroEventDetail from '@/components/AstroEventDetail';
@@ -632,7 +633,7 @@ export default function CommandCenter({ name }: { name?: string | null }) {
         <DailyGuidanceCard {...guidance} />
         <HomeActivity />
         <InnerUniverseGrid />
-        <Link to="/" className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
+        <Link to={PUBLIC_FEED} className="coven-press relative isolate flex min-h-12 items-center gap-2 overflow-hidden rounded-xl border border-border bg-card px-3 text-sm text-primary transition-shadow hover:border-primary/50 active:shadow-[0_0_12px_hsl(var(--primary)/0.18)] focus-visible:ring-2 focus-visible:ring-primary" style={{ fontFamily: 'var(--font-sans)' }}>
           <span className="relative shrink-0" aria-hidden="true"><Moon className="size-5" strokeWidth={1.6} /><Sparkles className="absolute -right-1 -top-1 size-3" strokeWidth={1.5} /></span>
           <span className="relative z-10 whitespace-nowrap">Public feed</span>
           <svg className="pointer-events-none ml-auto h-9 w-[48%] text-primary" viewBox="0 0 180 36" fill="none" aria-hidden="true" focusable="false">

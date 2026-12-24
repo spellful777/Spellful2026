@@ -10,7 +10,6 @@ import CommunityShell from './CommunityShell';
 import { CovenConversation } from './CovenConversation';
 import PostCard from './PostCard';
 import SparkComposer from './SparkComposer';
-import NewMemberWelcome from './NewMemberWelcome';
 import PostPublishedNotice from './PostPublishedNotice';
 import FeedDiscovery from './FeedDiscovery';
 import { Globe2, Heart, MessagesSquare, SquarePen, UserRoundCheck, UsersRound } from 'lucide-react';
@@ -68,7 +67,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
   const prompt = useRef<HTMLButtonElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const previousY = useRef(0);
-  const linkedComposer = location.pathname === PUBLIC_FEED && params.get('compose') === '1';
+  const linkedComposer = location.pathname === '/' && params.get('compose') === '1';
   type Draft = { quote?: FeedQuote };
   const [draft, setDraft] = useState<Draft | null>(() => viewer && linkedComposer ? {} : back && viewer && typeof window !== 'undefined' && window.history.state?.feedEditor?.viewer === viewer
     ? window.history.state.feedEditor.draft : null);
@@ -296,7 +295,7 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
     if (!viewer || (draft && !quote)) return;
     // A new standalone post belongs over the Public feed, no matter which
     // tab the member was browsing. Quotes keep the source conversation context.
-    if (!quote && location.pathname !== PUBLIC_FEED) {
+    if (!quote && location.pathname !== '/') {
       navigate(PUBLIC_COMPOSE);
       return;
     }
@@ -396,7 +395,6 @@ export default function CommunitySocial({ viewer, username, image, forums }: { v
       <Link className="inline-flex min-h-11 items-center" to="/community?view=coven">My Coven</Link>
       <Link className="inline-flex min-h-11 items-center" to="/community/discover">Find friends</Link>
     </nav>}
-    {viewer && !forums && !personal && !draft && !published && <NewMemberWelcome onCompose={() => openComposer()} />}
     {viewer && !forums && !personal && !draft && (!published || dismissedReceipt === published) && <button ref={prompt} className="feed-compose-prompt" type="button" onClick={() => openComposer()}>
       <SquarePen aria-hidden="true" size={18} />What’s happening?<span>Post</span>
     </button>}

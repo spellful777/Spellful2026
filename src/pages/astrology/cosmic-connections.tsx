@@ -365,7 +365,7 @@ export default function CosmicConnectionsPage() {
                         </select>
                         <select name="minute" value={person.minute} onChange={(e) => handleChange(setter, e)}
                           className="w-full px-3 py-3 rounded-xl text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
-                          {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map(m => (
+                          {Array.from({ length: 60 }, (_, m) => m).map(m => (
                             <option key={m} value={m}>{String(m).padStart(2, '0')}</option>
                           ))}
                         </select>

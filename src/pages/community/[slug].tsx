@@ -56,7 +56,7 @@ export default function CategoryPage() {
       <main className="min-h-screen">
         {/* Header */}
         <section className="border-b border-border bg-[hsl(var(--card-deep))]">
-          <div className="max-w-4xl mx-auto px-4 py-8">
+          <div className="max-w-4xl mx-auto px-4 py-4 md:py-8">
             <Link to={COMMUNITY_GROUPS} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-4">
               <ArrowLeft className="w-3.5 h-3.5" /> Forums
             </Link>
@@ -81,7 +81,7 @@ export default function CategoryPage() {
         </section>
 
         <div className="max-w-4xl mx-auto px-4 py-6">
-          {slug === 'witches-lounge' && <div className="mb-4"><LoungeNorms open={!session} /></div>}
+          {slug === 'witches-lounge' && <div className="mb-4"><LoungeNorms /></div>}
           {/* Toolbar */}
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
             <div role="group" aria-label="Sort discussions" className="flex items-center gap-1">

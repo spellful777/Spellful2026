@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import MobileBottomNav from './MobileBottomNav';
-import { COMMUNITY_CONNECTIONS, PUBLIC_COMPOSE } from '@/lib/community-navigation';
+import { COMMUNITY_FEED, PUBLIC_COMPOSE } from '@/lib/community-navigation';
 
 const { lookup } = vi.hoisted(() => ({ lookup: vi.fn() }));
 vi.mock('@/lib/auth/auth-client', () => ({ useSession: lookup }));
@@ -16,9 +16,9 @@ function Location() {
 }
 
 it.each([
-  { member: true, destination: COMMUNITY_CONNECTIONS },
+  { member: true, destination: COMMUNITY_FEED },
   { member: false, destination: '/community' },
-])('opens connections for members and the public community for guests (member=$member)', ({ member, destination }) => {
+])('opens the community feed for everyone (member=$member)', ({ member, destination }) => {
   lookup.mockReturnValue({ session: member ? { user: { id: 'reader' } } : null, isPending: false });
   render(<MemoryRouter initialEntries={['/']}><MobileBottomNav /><Location /></MemoryRouter>);
   const nav = within(screen.getByRole('navigation', { name: 'Mobile bottom navigation' }));
@@ -43,10 +43,10 @@ it.each([true, false])('opens the composer for members and today’s question fo
 });
 
 
-it('keeps Home active on a post thread and preserves all five destinations', () => {
+it('keeps Coven active on a post thread and preserves all five destinations', () => {
   lookup.mockReturnValue({ session: null, isPending: false });
   render(<MemoryRouter initialEntries={['/community/post/24']}><MobileBottomNav /></MemoryRouter>);
   const nav = within(screen.getByRole('navigation', { name: 'Mobile bottom navigation' }));
   expect(nav.getAllByRole('link').map(link => link.textContent)).toEqual(['Home', 'Tools', 'Post', 'Coven', 'You']);
-  expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  expect(nav.getByRole('link', { name: 'Coven' })).toHaveAttribute('aria-current', 'page');
 });

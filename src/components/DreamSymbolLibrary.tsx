@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { BookOpen, ChevronDown, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import dreamSymbolLibraryWordmark from '@/assets/dream-symbol-library-wordmark.png';
+import dreamSymbolLibraryWordmark from '@/assets/dream-symbol-library-wordmark.webp';
 import { categories, dreamSymbols, findSymbols, SOURCED, traditions, type DreamSymbol } from '@/lib/dream-symbols';
 
 const PAGE_SIZE = 20;

@@ -1,4 +1,3 @@
-import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import FolkloreLink from '@/components/FolkloreLink';
 import { useState, useEffect, useCallback } from 'react';
 import { getMoonPhase } from '@/lib/moon-phase-engine';
@@ -306,7 +305,6 @@ export default function SpellsPage() {
             >
               {spellsContent.hero.title}
             </h1>
-            <div className="mb-4"><ResourceFeedShare path="/spells" title="Spell Library" /></div>
             <p
               className="text-base md:text-lg max-w-2xl mx-auto mb-7"
               style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}

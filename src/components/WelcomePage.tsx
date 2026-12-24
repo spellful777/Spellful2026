@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
-import { ArrowDown, ArrowRight, BookOpen, Heart, Leaf, LockKeyhole, MessageCircle, Moon, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Heart, Leaf, LockKeyhole, MessageCircle, Moon, Sparkles, Users } from 'lucide-react';
 import socialLogo from '@/assets/spellful-social.webp';
 import { recordHomepageMetric } from '@/lib/academy-metrics';
 import { COMMUNITY_FEED } from '@/lib/community-navigation';
@@ -76,17 +76,8 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
           <p className="welcome-intro">Explore tarot, astrology and the rhythms of the moon. Share what you discover, learn from others and grow a practice that feels like yours.</p>
           <div className="welcome-actions">
             <Link className="welcome-button welcome-button-primary" to="/tarot#reading">Pull a card <ArrowRight aria-hidden="true" /></Link>
-            <Link className="welcome-button welcome-button-secondary" to={signup} onClick={signupClick}>Join free</Link>
             <Link className="welcome-button welcome-button-secondary" to={COMMUNITY_FEED}>Browse the community</Link>
           </div>
-          <Link className="welcome-text-link" to="/circles?view=practice">Try this week’s ritual <ArrowRight aria-hidden="true" /></Link>
-          <ul className="welcome-proof" aria-label="Free resources and commitments">
-            <li><Link to="/learn">25 free Academy lessons</Link></li>
-            <li><Link to="/herbs">Source-labeled herb library</Link></li>
-            <li><Link to="/moon-calendar">Daily moon &amp; tarot</Link></li>
-            <li>No ads · No credit card</li>
-          </ul>
-          <a className="welcome-text-link" href="#explore">Explore free tools <ArrowDown aria-hidden="true" /></a>
         </div>
         <div className="welcome-hero-art">
           <img src="/assets/media/welcome-altar.webp" width={1050} height={591} alt="Candlelit altar with crystals, books, herbs and a moon-phase cup" fetchPriority="high" decoding="async" />
@@ -94,6 +85,16 @@ export default function WelcomePage({ trackView = true, showSeo = true }: {
       </section>
 
       <TodayStrip />
+
+      <section className="mx-auto w-full max-w-2xl px-4 pb-4" aria-label="More to explore">
+        <Link className="welcome-text-link" to="/circles?view=practice">Try this week’s ritual <ArrowRight aria-hidden="true" /></Link>
+        <ul className="welcome-proof" aria-label="Free resources and commitments">
+          <li><Link to="/learn">25 free Academy lessons</Link></li>
+          <li><Link to="/herbs">Source-labeled herb library</Link></li>
+          <li><Link to="/moon-calendar">Daily moon &amp; tarot</Link></li>
+          <li>No ads · No credit card</li>
+        </ul>
+      </section>
 
       <section className="welcome-social" aria-labelledby="welcome-social-title">
         <div className="welcome-social-intro">

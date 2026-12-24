@@ -23,6 +23,8 @@ interface Invitation {
   canReply?: boolean;
   audience?: string | null;
   allowReshares?: boolean;
+  /** The signed-in member has already replied. */
+  answered?: boolean;
   preview?: { id: number; name: string; body: string } | null;
 }
 
@@ -137,7 +139,8 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
     </div>}
     {data.id && !daily && !expanded && <QuickReactions postId={data.id} viewer={viewer} />}
     {daily && data.id && !viewer && (answering || inline) && <AnswerBox key={data.id} postId={data.id} question={data.title} />}
-    {daily && data.id && canReply && !expanded && <div role="group" aria-label="Quick answers" className="mb-2 flex flex-wrap gap-2">{questionChips(data.title).map(text =>
+    {daily && data.answered && !expanded && <p className="mb-2 text-sm text-primary">✓ You’ve answered this one. See what everyone else said.</p>}
+    {daily && data.id && canReply && !data.answered && !expanded && <div role="group" aria-label="Quick answers" className="mb-2 flex flex-wrap gap-2">{questionChips(data.title).map(text =>
       <button key={text} type="button" className="min-h-11 rounded-full border border-primary/40 px-4 text-sm text-foreground" onClick={() => { setChip(text); setEditing(data.id); }}>{text}</button>)}</div>}
     {expanded ? <section className="explore-replies" aria-label="Daily question replies">
       <InlineReplyList thread={thread} post={{ audience: data.audience ?? null, allowReshares: data.allowReshares ?? false, canReply: data.canReply }}
@@ -148,7 +151,7 @@ export function CovenConversation({ source, label = 'Discuss in Coven', inline =
         onSubmitted={id => { setTarget(null); thread.showReply(id); void refetch(); }}/>}
     </section> : <div className="coven-invitation-actions">
       {inline && data.id && canReply
-        ? <button onClick={() => { setChip(undefined); setEditing(data.id); }}>Reply</button>
+        ? <button onClick={() => { setChip(undefined); setEditing(data.id); }}>{daily && data.answered ? 'Add another reply' : 'Reply'}</button>
         : data.id ? <Link to={path}>{viewer ? 'Join the discussion' : 'Read discussion'}</Link>
         : viewer ? <button disabled={opening} onClick={() => void openNew()}>{opening ? 'Opening…' : 'Join the discussion'}</button>
         : <Link to={joinPath(path)}>Join free to discuss</Link>}

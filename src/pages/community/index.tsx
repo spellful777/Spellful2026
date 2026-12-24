@@ -265,7 +265,7 @@ export default function CommunityPage() {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const view = params.get('view');
-  const publicFeed = (!view || view === 'feed') && !['following', 'friends'].includes(params.get('filter') ?? '');
+  const publicFeed = (!view || view === 'feed' || view === 'public') && !['following', 'friends'].includes(params.get('filter') ?? '');
   if (isPending) return <main className="community-social mx-auto min-h-screen max-w-2xl space-y-2 px-3 pt-2">
     <SocialWordmark />
     {publicFeed && <PublicCommunityIntro />}
@@ -275,7 +275,7 @@ export default function CommunityPage() {
     if (sessionCheckFailed) return <SessionCheckRetry />;
     return <Navigate replace to={'/login?redirect=' + encodeURIComponent(location.pathname + location.search)} />;
   }
-  if (!view || ['feed', 'forums', 'groups', 'following', 'friends'].includes(view)) {
+  if (!view || ['feed', 'public', 'forums', 'groups', 'following', 'friends'].includes(view)) {
     if (!session && sessionCheckFailed && ([view, new URLSearchParams(location.search).get('filter')].some(value => value === 'following' || value === 'friends'))) return <SessionCheckRetry />;
     return <CommunitySocial key={(session?.user.id ?? 'guest') + location.key}
       viewer={session?.user.id} image={session?.user.image} username={(session?.user as {username?: string})?.username}

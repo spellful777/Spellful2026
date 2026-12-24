@@ -1,6 +1,5 @@
 import { feel, useSensory } from '@/lib/sensory';
 import { swipeMonth } from '@/lib/ritual-motion';
-import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 /**
  * /moon-calendar — Lunar Sanctuary redesign
@@ -468,12 +467,11 @@ export default function MoonCalendarPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.08 }}
-              className="text-4xl md:text-6xl mb-8 text-center"
+              className="text-4xl md:text-6xl mb-4 md:mb-8 text-center"
               style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}
             >
               {moon_calendar.hero.title}
             </motion.h1>
-            <div className="mb-4 flex justify-center"><ResourceFeedShare path="/moon-calendar" title="Moon Calendar" /></div>
 
             {/* Moon card */}
             <motion.div

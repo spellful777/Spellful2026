@@ -49,7 +49,7 @@ const GUIDE_SECTIONS = [
   {
     icon: <Sparkles className="w-6 h-6" />,
     title: 'Set Up Your Profile',
-    body: 'Open Profile to choose a display name, photo and bio. Set Profile Visibility before sharing, then use Customize Profile to personalize your page.',
+    body: 'Open Profile to choose a display name, photo and bio. Set Profile Visibility before sharing, then use Edit profile to personalize your page.',
   },
   {
     icon: <BookOpen className="w-6 h-6" />,

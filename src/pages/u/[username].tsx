@@ -11,7 +11,7 @@ import { interests } from '@/lib/people-discovery';
 import { ProfileActivity, type ProfileTab } from '@/components/ProfileActivity';
 import { profileAppearance } from '@/lib/profile-appearance';
 import type { ProfileFeature } from '@/lib/profile-feature';
-import { ChevronDown, Bookmark, Bell, Pencil, SlidersHorizontal, CirclePlus, Play } from 'lucide-react';
+import { ChevronDown, Bookmark, Bell, Pencil, CirclePlus, Play } from 'lucide-react';
 /**
  * /u/:username — Immersive public member profile (Redesign v2)
  *
@@ -193,7 +193,7 @@ const COLLECTION_FALLBACKS: Record<string, string> = {
   moon: '/airo-assets/images/pages/home/resource-moon-cycles',
 };
 
-const DEFAULT_COVER = '/airo-assets/images/profile-covers/spellful-default';
+const DEFAULT_COVER = '/assets/media/cover-spellful-default.webp';
 
 const COVER_PRESET_IMAGES: Record<string, string> = {
   'spellful-default': DEFAULT_COVER,
@@ -872,7 +872,6 @@ function MemberProfile() {
               <h1>{displayName}<OfficialAccountBadge official={profile.authorOfficial} /></h1>
               {isOwn && <div className="profile-edit-links">
                 <Link to="/account/edit-profile"><Pencil size={15} /> Edit profile</Link>
-                <Link className="profile-gold" to="/account/profile"><SlidersHorizontal size={15} /> Profile Studio</Link>
               </div>}
             </div>
             {handle && <p className="profile-handle">{handle}</p>}
@@ -938,7 +937,7 @@ function MemberProfile() {
         </nav>
         {tab !== 'about' ? <ProfileActivity key={profile.id + tab + previewMode + viewerId + audienceVersion}
           author={{ authorName: profile.name, authorOfficial: profile.authorOfficial, authorUsername: profile.username, authorImage: profile.image, authorPreset: profile.avatarPreset, authorFrame: profile.avatarFrame, userId: profile.id }}
-          discoveryViewer={viewerId || undefined} endpoint={profileUrl} tab={tab} preview={previewMode} canInteract={canInteract} /> : <div className="profile-about">
+          discoveryViewer={viewerId || undefined} endpoint={profileUrl} isOwn={isOwn} onReplies={() => openTab('replies')} tab={tab} preview={previewMode} canInteract={canInteract} /> : <div className="profile-about">
           {pendingPanels && <p role="status">Loading profile sections…</p>}
           {panelError && <p role="status">Some sections could not load. <button className="underline" onClick={() => setPanelVersion(n => n + 1)}>Retry sections</button></p>}
           {playlist && <div className="profile-about-feature">

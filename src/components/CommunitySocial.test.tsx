@@ -113,19 +113,19 @@ it('shows Coven posts in Following with a private confirmation', async () => {
 });
 
 it.each(['/', '/community?view=forums', '/community?view=friends', '/community?view=following'])(
-  'returns a new public post from %s to the top of Home exactly once', async path => {
+  'returns a new public post from %s to the top of the public feed exactly once', async path => {
     mount(path, true);
     fireEvent.click(screen.getByRole('button', { name: 'New post' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm public post' }));
     await screen.findByRole('heading', { name: 'New public post' });
-    expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/$/);
+    expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/\?view=public$/);
     expect(screen.getByRole('link', { name: 'Public feed' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getAllByRole('article').map(item => item.dataset.feedPostId)).toEqual(['42', '7']);
     expect(screen.queryByRole('region', { name: 'Test composer' })).toBeNull();
   },
 );
 
-it('opens the composer over the public timeline from Following and closes back to Home', async () => {
+it('opens the composer over the public timeline from Following and closes back to the public feed', async () => {
   mount('/community?view=following');
   fireEvent.click(screen.getByRole('button', { name: 'New post' }));
   const dialog = await screen.findByRole('dialog', { name: 'Create a post' });
@@ -134,7 +134,7 @@ it('opens the composer over the public timeline from Following and closes back t
   await waitFor(() => expect(document.querySelector('[data-feed-post-id="7"]')).not.toBeNull());
   fireEvent.keyDown(dialog, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/$/);
+  expect(screen.getByLabelText('Current route')).toHaveTextContent(/^\/\?view=public$/);
   expect(await screen.findByRole('heading', { name: 'Existing community post' })).toBeInTheDocument();
 });
 

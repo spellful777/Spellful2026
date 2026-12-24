@@ -67,7 +67,7 @@ Here's what's waiting for you:
 
 🎨 **Complete your Creator profile** — Add your bio, specialties, and links so the community can discover your work.
 
-📋 **Check your application status** — Visit your Profile Studio to see the current status of your creator verification.
+📋 **Check your application status** — Open Edit profile to see the current status of your creator verification.
 
 🌿 **Explore the community** — Join discussions, share insights, and connect with members who share your interests.
 
@@ -88,7 +88,7 @@ Here's how to get started:
 
 🏛️ **Set up your organization profile** — Add your mission, description, and contact information so members can find and connect with you.
 
-📋 **Review verification next steps** — Visit your Profile Studio to check your organization's verification status and next steps.
+📋 **Review verification next steps** — Open Edit profile to check your organization's verification status and next steps.
 
 🌿 **Connect with the community** — Participate in discussions, share resources, and engage with members who align with your mission.
 

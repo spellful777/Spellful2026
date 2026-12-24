@@ -144,11 +144,11 @@ it('does not confirm success when an HTTP success response has no created post I
   expect(sessionStorage.getItem(draftKey)).not.toBeNull();
 });
 
-it('sends a standalone post straight to Home without a forum destination', async () => {
+it('sends a standalone post straight to the public feed without a forum destination', async () => {
   const createPost = mount(undefined, { inline: false });
   fireEvent.change(screen.getByRole('textbox', { name: 'Your Post' }), { target: { value: 'A standalone post.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Post' }));
-  expect(await screen.findByRole('heading', { name: 'Published 42 to /' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Published 42 to /?view=public' })).toBeInTheDocument();
   expect(createPost).toHaveBeenCalledTimes(1);
   const payload = JSON.parse(createPost.mock.calls[0][0].body as string);
   expect(payload).toMatchObject({ type: 'spark', audience: 'public' });

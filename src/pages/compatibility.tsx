@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import RelationshipComparison from '@/components/synastry/RelationshipComparison';
 import { Heart } from 'lucide-react';
 import ZodiacIcon from '@/components/ZodiacIcon';
-import compatibilityWordmark from '@/assets/zodiac-compatibility-wordmark.png';
+import compatibilityWordmark from '@/assets/zodiac-compatibility-wordmark.webp';
 
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 const ELEMENTS: Record<string, string> = { Aries:'Fire',Leo:'Fire',Sagittarius:'Fire',Taurus:'Earth',Virgo:'Earth',Capricorn:'Earth',Gemini:'Air',Libra:'Air',Aquarius:'Air',Cancer:'Water',Scorpio:'Water',Pisces:'Water' };

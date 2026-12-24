@@ -48,7 +48,7 @@ it.each(memberRoutes)('retains %s as the return destination for a signed-out vis
 });
 
 it.each([
-  { member: true, startingPath: '/' },
+  { member: true, startingPath: '/?view=public' },
   { member: false, startingPath: '/community' },
   { member: false, startingPath: '/?feed=explore' },
   { member: true, startingPath: '/community' },
@@ -97,12 +97,22 @@ it.each(['/', '/?utm_source=search'])('welcomes a signed-out visitor at %s witho
   expect(screen.getByRole('heading', { level: 1, name: /Find your magic.*Find your people/ })).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Magic is better together.' })).toBeVisible();
   expect(screen.getByRole('link', { name: /Free tarot reading/ })).toHaveAttribute('href', '/tarot');
-  expect(screen.getByRole('link', { name: 'Join free' })).toHaveAttribute('href', '/signup?from=homepage');
+  expect(screen.getByRole('link', { name: 'Pull a card' })).toHaveAttribute('href', '/tarot#reading');
+  expect(screen.getByRole('link', { name: /Join Spellful for free/ })).toHaveAttribute('href', '/signup?from=homepage');
   expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
   expect(fetch.mock.calls.some(([url]) => url.startsWith('/api/community/posts'))).toBe(false);
   fireEvent.click(screen.getByRole('link', { name: 'Browse the community' }));
   expect(await screen.findByRole('navigation', { name: 'Community' })).toBeVisible();
   expect(screen.getByText('/community', { selector: 'output' })).toBeVisible();
+});
+
+it('gives a member their own page at / instead of the feed', async () => {
+  lookup.mockReturnValue({ data: { user: { id: 'reader', username: 'reader' } }, isPending: false });
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ posts: [], notifications: [] })));
+  openPage('/');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Today, reader' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Open the Coven feed' })).toHaveAttribute('href', '/community');
+  expect(screen.queryByRole('navigation', { name: 'Community' })).toBeNull();
 });
 
 it('renders the welcome immediately while the session is pending', () => {
@@ -129,7 +139,7 @@ it('takes a member from the homepage dashboard to the Community composer', async
   expect(screen.getByRole('heading', { name: 'Your Inner Universe' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Explore the Craft' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('link', { name: 'Public feed' }));
-  expect(screen.getByRole('status')).toHaveTextContent(/^\/$/);
+  expect(screen.getByRole('status')).toHaveTextContent('/?view=public');
   expect(await screen.findByRole('button', { name: 'New post' })).toBeEnabled();
 });
 

@@ -134,7 +134,7 @@ describe('The High Coven system account', () => {
     await conversation(req, team as unknown as Response);
     expect(team.json).toHaveBeenCalledWith({
       id: 21, title: 'What are you learning?', author: SPELLFUL_TEAM_NAME, canReply: true, audience: 'public', allowReshares: true,
-      preview: { id: 91, name: 'Spellful Team', body: 'Learning tarot.' },
+      preview: { id: 91, name: 'Spellful Team', body: 'Learning tarot.' }, answered: false,
     });
     expect(storedUser(SPELLFUL_TEAM_ID)?.name).toBe('Spellful Team');
     expect(fixture.prepare('select post_id from community_conversation_sources').get()?.post_id).toBe(21);
@@ -143,7 +143,7 @@ describe('The High Coven system account', () => {
     const member = response();
     await conversation(req, member as unknown as Response);
     expect(member.json).toHaveBeenCalledWith({
-      id: 22, title: 'A member question', author: 'Spellful Team', canReply: true, audience: 'public', allowReshares: true, preview: null,
+      id: 22, title: 'A member question', author: 'Spellful Team', canReply: true, audience: 'public', allowReshares: true, preview: null, answered: false,
     });
     expect(mocks.query.mock.calls.every(([config]) => /^select /i.test(config.sql))).toBe(true);
   });

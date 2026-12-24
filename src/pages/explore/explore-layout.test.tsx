@@ -52,6 +52,14 @@ describe('Explore discovery landing', () => {
     expect(screen.queryByRole('region', {name: 'New to Spellful? Start here'})).not.toBeInTheDocument();
   });
 
+  it('leads with the six main tools, ahead of anything social', () => {
+    render(mount());
+    const tools = screen.getByRole('region', { name: 'Popular tools' });
+    expect(within(tools).getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/tarot', '/birth-chart', '/horoscope', '/moon-calendar', '/spells', '/herbs']);
+    for (const name of ['Community discovery', 'New to Spellful? Start here'])
+      expect(tools.compareDocumentPosition(screen.getByRole('region', { name })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('keeps search and the daily folklore destination functional', () => {
     render(mount());
     expect(within(screen.getByRole('region', { name: 'Folklore of the day' })).getByRole('link')).toHaveAttribute('href', expect.stringContaining('/folklore/'));
@@ -68,9 +76,10 @@ describe('Explore discovery landing', () => {
     const view = render(mount());
     expect(screen.getByRole('heading', { name: 'Continue your journey' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Herbs & Crystals' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Popular tools' })).toBeInTheDocument();
     auth.viewer = 'member-b';
     view.rerender(mount());
-    expect(screen.getByRole('heading', { name: 'Popular tools' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Continue your journey' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Herbs & Crystals' })).not.toBeInTheDocument();
   });
 });

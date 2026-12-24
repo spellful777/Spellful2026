@@ -669,10 +669,10 @@ export default function AccountPage() {
                     View my profile
                     <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted-foreground" />
                   </Link>
-                  <Link to="/account/profile"
+                  <Link to="/account/edit-profile"
                     className="flex min-h-11 items-center gap-3 px-4 py-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
                     <Sparkles aria-hidden="true" className="size-4 shrink-0 text-primary" />
-                    Customize Profile
+                    Edit profile
                     <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted-foreground" />
                   </Link>
                 </nav>

@@ -28,12 +28,13 @@ export default async function handler(req:Request,res:Response) {
   const groups = communityNotificationGroups(viewer);
   const [rows, unread] = await Promise.all([
     db.with(groups).select({id:event.id,type:event.type,postId:event.postId,replyId:event.replyId,message:event.message,
-      createdAt:event.createdAt,actorId:event.actorId,actorName:user.name,actorImage:user.image,actorUsername:user.username,
+      createdAt:event.createdAt,actorId:event.actorId,actorName:user.name,actorImage:user.image,actorUsername:user.username,replyBody:communityReplies.body,
       reading:sql<string|null>`json_unquote(json_extract(${communityPosts.sparkReading}, '$.type'))`,
       muted:sql<number>`exists(select 1 from ${communityMutes} where ${communityMutes.userId}=${viewer} and ${communityMutes.postId}=${event.postId})`,
       visible:sql<number>`(${visible})`,actors:groups.size,unread:groups.unread,
     }).from(groups).innerJoin(event,eq(groups.id,event.id)).leftJoin(user,eq(user.id,event.actorId))
-      .leftJoin(communityPosts,eq(event.postId,communityPosts.id)).orderBy(desc(groups.id)).limit(30).offset(30*(page-1)),
+      .leftJoin(communityPosts,eq(event.postId,communityPosts.id))
+      .leftJoin(communityReplies,and(eq(event.replyId,communityReplies.id),eq(communityReplies.postId,event.postId))).orderBy(desc(groups.id)).limit(30).offset(30*(page-1)),
     countUnreadCommunityNotifications(viewer, groups),
   ]);
   const notifications = await Promise.all(rows.map(row => presentCommunityNotification(viewer, row)));

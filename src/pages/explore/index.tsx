@@ -265,6 +265,10 @@ function FolkloreArt({ category }: { category: string }) {
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
+const SHORT_NAMES: Record<string, string> = { '/moon-calendar': 'Moon', '/spells': 'Spells', '/herbs': 'Herbs' };
+const POPULAR = ['/tarot', '/birth-chart', '/horoscope', '/moon-calendar', '/spells', '/herbs']
+  .map(href => ALL_ITEMS.find(item => item.href === href)).filter((item): item is ExploreItem => !!item);
+
 export default function ExplorePage() {
   const {session, isPending} = useSession();
   const viewer = session?.user.id;
@@ -322,7 +326,7 @@ export default function ExplorePage() {
     .filter((item): item is ExploreItem => item !== undefined);
 
   const isSearching = query.trim().length > 0;
-  const shortcuts = recentItems.length ? recentItems : ALL_ITEMS.filter(item => ['/tarot', '/moon-calendar', '/spells'].includes(item.href));
+  
   const folklore = dailyFolklore();
 
   return (
@@ -391,44 +395,30 @@ export default function ExplorePage() {
           </div>
         </div>
 
-        {!isSearching && <section className="mx-auto max-w-2xl border-b border-border px-4 py-3" aria-labelledby="explore-start-title">
-          <h2 id="explore-start-title" className="mb-2 text-sm font-semibold text-foreground">New to Spellful? Start here</h2>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { href: '/learn/tarot/first-reading', icon: Star, title: 'First reading' },
-              { href: '/circles?view=practice', icon: Moon, title: 'Weekly ritual' },
-              { href: '/community/discover', icon: Heart, title: 'Find your Coven' },
-            ].map(({href, icon: Icon, title}) => <Link key={href} to={href} onClick={() => handleNavigate(href)}
-              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-card px-1 py-2 text-center text-xs font-medium text-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary">
-              <Icon size={18} className="text-primary" aria-hidden="true"/>{title}
-            </Link>)}
-          </div>
-        </section>}
-        {!isSearching && <nav aria-label="Discover community" className="mx-auto flex max-w-2xl flex-wrap justify-center gap-x-5 px-3 text-sm font-medium text-primary">
-          <Link className="inline-flex min-h-11 items-center" to="/community/discover">People</Link>
-          {viewer && <Link className="inline-flex min-h-11 items-center" to="/community/discover?settings=interests">Interests</Link>}
-          <Link className="inline-flex min-h-11 items-center" to="/circles">Circles</Link>
-          <Link className="inline-flex min-h-11 items-center" to="/circles?view=practice">Weekly ritual</Link>
-          <Link className="inline-flex min-h-11 items-center" to="/community?view=forums">Forums</Link>
-          <Link className="inline-flex min-h-11 items-center" to="/command-center">My Altar</Link>
-        </nav>}
-        {!isPending && <div hidden={isSearching}><ExploreSocial key={viewer ?? 'guest'} viewer={viewer} /></div>}
         <div className="explore-resources explore-redesign-content flex flex-col">
           {isSearching ? (
             <SearchResults query={query} onNavigate={handleNavigate} />
           ) : (
             <>
-              <section aria-labelledby="explore-shortcut-title">
-                <h2 id="explore-shortcut-title" className="explore-section-title">
-                  {recentItems.length ? 'Continue your journey' : 'Popular tools'}
-                </h2>
-                <div className="explore-shortcut-rail" aria-label={recentItems.length ? 'Recently used tools' : 'Popular tools'}>
-                  {shortcuts.map(item => <Link key={item.href} className="explore-shortcut-card" to={item.href}
+              <section aria-labelledby="explore-popular-title">
+                <h2 id="explore-popular-title" className="explore-section-title">Popular tools</h2>
+                <div className="grid grid-cols-3 gap-2">
+                  {POPULAR.map(item => <Link key={item.href} to={item.href} onClick={() => handleNavigate(item.href)}
+                    className="flex min-h-20 flex-col items-center justify-center gap-1 rounded-xl border border-primary/30 bg-card px-1 py-2 text-center text-sm font-medium text-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary">
+                    <span aria-hidden="true" className="text-primary">{item.icon}</span>{SHORT_NAMES[item.href] ?? item.label}
+                  </Link>)}
+                </div>
+              </section>
+
+              {recentItems.length > 0 && <section aria-labelledby="explore-shortcut-title">
+                <h2 id="explore-shortcut-title" className="explore-section-title">Continue your journey</h2>
+                <div className="explore-shortcut-rail" aria-label="Recently used tools">
+                  {recentItems.map(item => <Link key={item.href} className="explore-shortcut-card" to={item.href}
                     onClick={() => handleNavigate(item.href)}>
                     <span aria-hidden="true">{item.icon}</span>{item.label}
                   </Link>)}
                 </div>
-              </section>
+              </section>}
 
               <section aria-label="Folklore of the day">
                 <Link to={folklorePath(folklore.slug)} className="explore-folklore-feature" onClick={() => handleNavigate(folklorePath(folklore.slug))}>
@@ -443,9 +433,32 @@ export default function ExplorePage() {
               </section>
 
               <CategoryGrid onNavigate={handleNavigate} />
+
+              <section aria-labelledby="explore-start-title">
+          <h2 id="explore-start-title" className="mb-2 text-sm font-semibold text-foreground">New to Spellful? Start here</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { href: '/learn/tarot/first-reading', icon: Star, title: 'First reading' },
+              { href: '/circles?view=practice', icon: Moon, title: 'Weekly ritual' },
+              { href: '/community/discover', icon: Heart, title: 'Find your Coven' },
+            ].map(({href, icon: Icon, title}) => <Link key={href} to={href} onClick={() => handleNavigate(href)}
+              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-card px-1 py-2 text-center text-xs font-medium text-foreground hover:border-primary focus-visible:outline focus-visible:outline-primary">
+              <Icon size={18} className="text-primary" aria-hidden="true"/>{title}
+            </Link>)}
+          </div>
+        </section>
             </>
           )}
         </div>
+        {!isSearching && <nav aria-label="Discover community" className="mx-auto flex max-w-2xl flex-wrap justify-center gap-x-5 px-3 text-sm font-medium text-primary">
+          <Link className="inline-flex min-h-11 items-center" to="/community/discover">People</Link>
+          {viewer && <Link className="inline-flex min-h-11 items-center" to="/community/discover?settings=interests">Interests</Link>}
+          <Link className="inline-flex min-h-11 items-center" to="/circles">Circles</Link>
+          <Link className="inline-flex min-h-11 items-center" to="/circles?view=practice">Weekly ritual</Link>
+          <Link className="inline-flex min-h-11 items-center" to="/community?view=forums">Forums</Link>
+          <Link className="inline-flex min-h-11 items-center" to="/command-center">My Altar</Link>
+        </nav>}
+        {!isPending && <div hidden={isSearching}><ExploreSocial key={viewer ?? 'guest'} viewer={viewer} /></div>}
       </main>
     </>
   );

@@ -94,17 +94,18 @@ function RootLayoutInner({ children }: RootLayoutProps) {
       document.removeEventListener('visibilitychange', ping);
     };
   }, [viewerId, socialPresence]);
-  const welcomeHome = !session && isWelcomeHome(pathname, search);
-  const communityHome = (pathname === '/' && !welcomeHome) || (pathname === '/community' && [null,'feed','following','friends','groups','forums'].includes(new URLSearchParams(search).get('view')));
+  // Both the guest welcome and the member’s own page.
+  const home = isWelcomeHome(pathname, search);
+  const communityHome = (pathname === '/' && !home) || (pathname === '/community' && [null,'feed','following','friends','groups','forums','public'].includes(new URLSearchParams(search).get('view')));
   const exploreHome = pathname === '/explore';
   const messageInbox = path === '/messages';
   const activityInbox = path === '/community/notifications' || path.startsWith('/community/notifications/');
   const compactAppHeader = /^\/(?:explore|learn|herbs|numerology|account)(?:\/|$)/.test(path);
-  // Tools share the community header on phones, and keep their breadcrumbs and footer.
-  const toolPage = /^\/(?:tarot|birth-chart|moon-calendar|spells|runes|witchtok|horoscope|dream-symbols|folklore|resources|community\/discuss)(?:\/|$)/.test(path)
-    // A forum: any single name under /community that isn’t one of its own pages.
-    || /^\/community\/(?!(?:new|bookmarks|notifications|discover|search|post|help|announcements|suggestions)$)[^/]+$/.test(path);
-  const hasFeedHeader = compactAppHeader || toolPage || communityHome || isPostThread || pathname === '/circles';
+  const ownHeader = communityHome || isPostThread || pathname === '/circles';
+  // One top bar on phones. Only pages with their own bar, or a single task to finish, go without it.
+  const sharedBar = !ownHeader && !messageInbox && !activityInbox
+    && !/^\/(?:admin|login|signup|command-center|forgot-password|reset-password|verify-email|onboarding)(?:\/|$)/.test(path);
+  const hasFeedHeader = ownHeader || sharedBar;
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
     <SensoryProvider viewerId={viewerId}>
@@ -131,25 +132,26 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           When logged in on mobile the header hides itself, so no top padding needed there.
           pb-16 on mobile so the fixed bottom nav never covers page content */}
       <div className={`${headerVisibleOnMobile ? 'pt-16' : ''} md:pt-20 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0`}>
-        {(compactAppHeader || toolPage) && <div className="mx-auto max-w-2xl px-3 pt-2 md:hidden">
+        {sharedBar && <div className="mx-auto max-w-2xl px-3 pt-2 md:hidden">
           <HomeSocialMenu community compactHeader hideCommunityHeading visitor={!viewerId} memberId={viewerId}
             username={(session?.user as {username?: string} | undefined)?.username} image={session?.user.image} />
         </div>}
-        {!isPostThread && !messageInbox && (!hasFeedHeader || toolPage) && !activityInbox && !welcomeHome && pathname !== '/command-center' && <Breadcrumbs />}
+        {!isPostThread && !messageInbox && !ownHeader && !compactAppHeader && !activityInbox && !home && pathname !== '/command-center' && <Breadcrumbs />}
         <NativeSession viewerId={viewerId}>{children}</NativeSession>
       </div>
       <>
-        {!messageInbox && (communityHome || isPostThread || activityInbox || compactAppHeader ? <div className="hidden md:block"><Footer /></div> : <Footer />)}
+        {!messageInbox && (communityHome || (home && !!session) || isPostThread || activityInbox || compactAppHeader ? <div className="hidden md:block"><Footer /></div> : <Footer />)}
         <MobileBottomNav />
-        {!messageInbox && !isPostThread && !communityHome && !exploreHome && !compactAppHeader && !welcomeHome && <BackToTop />}
-        {!messageInbox && !isPostThread && !communityHome && !activityInbox && !compactAppHeader && !welcomeHome && <RecentlyVisited />}
+        {!messageInbox && !isPostThread && !communityHome && !exploreHome && !compactAppHeader && !home && <BackToTop />}
+        {!messageInbox && !isPostThread && !communityHome && !activityInbox && !compactAppHeader && !home && <RecentlyVisited />}
       </>
       {!isPending && viewerId && !['/signup', '/login'].includes(pathname.replace(/\/$/, '')) && (
         <MemberWalkthrough key={viewerId} memberId={viewerId}
           pending={'memberTourPending' in session.user && session.user.memberTourPending === true} />
       )}
       {!isPending && !['/signup', '/login'].includes(path) && <HeldIntent viewerId={viewerId} />}
-      {!isPending && viewerId && !['/signup', '/login'].includes(path) && <ProfileNudge key={'nudge-' + viewerId} viewerId={viewerId} />}
+      {!isPending && viewerId && !['/signup', '/login'].includes(path) && <ProfileNudge key={'nudge-' + viewerId} viewerId={viewerId}
+        welcoming={'memberTourPending' in session.user && session.user.memberTourPending === true} />}
       <CovenAlertToast />
     </Website>
     </SensoryProvider>

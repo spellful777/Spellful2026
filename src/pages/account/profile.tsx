@@ -771,7 +771,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
 
   if (sessionCheckFailed) return <SessionCheckRetry />;
   if (loadFailed) return <main className="mx-auto max-w-lg space-y-3 p-6">
-    <h1 className="font-serif text-xl">Profile Studio</h1>
+    <h1 className="font-serif text-xl">Edit profile</h1>
     <p role="alert">Couldn’t load your profile.</p>
     <Button onClick={() => setLoadAttempt(attempt => attempt + 1)}>Try again</Button>
   </main>;
@@ -802,7 +802,7 @@ export default function ProfileStudioPage({ editingIdentity = false }: { editing
               <ArrowLeft className="w-4 h-4" />
             </button>
             <h1 className="text-lg font-serif font-bold flex-1 text-left" style={{ color: 'hsl(var(--foreground))' }}>
-              Profile Studio
+              Edit profile
             </h1>
             {/* Preview mode toggle */}
             <div className="flex items-center gap-1 p-0.5 rounded-full" style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>

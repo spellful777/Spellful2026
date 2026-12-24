@@ -4,6 +4,11 @@ export function cardToSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
+/** A phone-sized copy of the card art. The original in `image` is over 1 MB, so keep it for downloads and link previews. */
+export function cardThumb(card: Pick<TarotCard, 'name'>): string {
+  return `/assets/media/tarot/${cardToSlug(card.name)}.webp`;
+}
+
 export interface TarotCard {
   id: number;
   name: string;

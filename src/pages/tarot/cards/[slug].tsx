@@ -4,7 +4,7 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, Sparkles, Heart, Briefcase, Leaf } from 'lucide-react';
-import { TAROT_CARDS, cardToSlug, getSuitColor, type TarotCard } from '@/lib/tarot-data';
+import { TAROT_CARDS, cardThumb, cardToSlug, getSuitColor, type TarotCard } from '@/lib/tarot-data';
 import { ShareBar } from '@/components/ShareBar';
 import { tarot_card_detail } from 'virtual:content';
 
@@ -160,7 +160,7 @@ export default function TarotCardDetailPage() {
                 style={{ aspectRatio: '5/9', border: `2px solid ${suitColor || 'hsl(var(--border))'}` }}
               >
                 {card.image ? (
-                  <img src={card.image} alt={card.name} className="w-full h-full object-cover" />
+                  <img src={cardThumb(card)} alt={card.name} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center" style={{ background: 'hsl(var(--card))' }}>
                     <Sparkles size={48} style={{ color: suitColor || 'hsl(var(--primary))' }} />
@@ -285,7 +285,7 @@ export default function TarotCardDetailPage() {
                   <Link key={rc.id} to={`/tarot/cards/${cardToSlug(rc.name)}`} className="group">
                     <div className="rounded-xl overflow-hidden mb-2 transition-transform group-hover:scale-105" style={{ aspectRatio: '5/9', border: '1px solid hsl(var(--border))' }}>
                       {rc.image ? (
-                        <img src={rc.image} alt={rc.name} className="w-full h-full object-cover" />
+                        <img src={cardThumb(rc)} alt={rc.name} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center" style={{ background: 'hsl(var(--card))' }}>
                           <Sparkles size={24} style={{ color: getSuitColor(rc.suit) || 'hsl(var(--primary))' }} />

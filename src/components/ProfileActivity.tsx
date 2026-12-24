@@ -9,6 +9,8 @@ import { Play } from 'lucide-react';
 import { SparkByline, type SparkAuthor } from '@/components/SparkByline';
 import SparkCard from '@/components/SparkCard';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
+import { bridgePrimary, bridgeSecondary } from './ToolBridge';
+import { PUBLIC_COMPOSE } from '@/lib/community-navigation';
 import { sparkReplyPath } from '@/lib/spark-comments';
 import { sparkMediaPath } from '@/lib/spark-media';
 import type { CommunityPost } from '@/hooks/useCommunity';
@@ -19,7 +21,8 @@ type Reply = { id: number; postId: number; body: string; originalAuthor: string 
 type MediaItem = {key:number; postId:number; replyId?:number; gifUrl?:string; imageUrl?:string; sparkMedia?:Post['sparkMedia']};
 type Page = { posts?: Post[]; replies?: Reply[]; media?:MediaItem[]; next?: number | string | null };
 
-export function ProfileActivity({ endpoint, tab, preview, canInteract, author, discoveryViewer }: {
+export function ProfileActivity({ endpoint, tab, preview, canInteract, author, discoveryViewer, isOwn = false, onReplies }: {
+  isOwn?: boolean; onReplies?: () => void;
   discoveryViewer?:string; endpoint: string; tab: Exclude<ProfileTab, 'about'>; preview?: string | null; canInteract: boolean; author: SparkAuthor;
 }) {
   const [page, setPage] = useState<Page | null>(null);
@@ -89,7 +92,13 @@ export function ProfileActivity({ endpoint, tab, preview, canInteract, author, d
         {item.label === 'video' && <Play className="profile-media-play" aria-hidden="true" />}
       </Link>)}
     </div>}
-    {empty && !loading && !error && <p className="profile-empty">No {tab === 'media' ? 'media' : tab === 'sparks' ? 'posts' : tab} to show.</p>}
+    {empty && !loading && !error && tab === 'sparks' && <div className="profile-empty space-y-3">
+      <p>{isOwn ? 'Your first post will show here. A sentence about what you’re practicing is plenty.' : 'No posts yet. Their conversations are under Replies.'}</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        {isOwn && !preview && <Link className={bridgePrimary} to={PUBLIC_COMPOSE}>Write a post</Link>}
+        {onReplies && <button type="button" className={bridgeSecondary} onClick={onReplies}>See {isOwn ? 'my' : 'their'} replies</button>}
+      </div></div>}
+    {empty && !loading && !error && tab !== 'sparks' && <p className="profile-empty">No {tab} to show.</p>}
     {loading && <p className="profile-empty" role="status">Loading…</p>}
     {error && <button className="profile-empty" type="button" onClick={() => setRetry(value => value + 1)}>Couldn’t load this tab. Try again.</button>}
     {page?.next && !loading && !error && <button className="profile-empty" onClick={() => setCursor(page.next!)}>Load more</button>}

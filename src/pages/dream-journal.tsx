@@ -1,5 +1,5 @@
 import { dream_journal } from 'virtual:content';
-import dreamJournalWordmark from '@/assets/dream-journal-wordmark.png';
+import dreamJournalWordmark from '@/assets/dream-journal-wordmark.webp';
 import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';

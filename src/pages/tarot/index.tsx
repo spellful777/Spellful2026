@@ -8,7 +8,7 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link } from 'react-router';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Sparkles, BookOpen, Trash2, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
-import { SPREADS as TAROT_SPREADS, drawSpread, getSuitColor, getCardById, getDeeperMeaning, type TarotCard, type SpreadDefinition } from '@/lib/tarot-data';
+import { cardThumb, SPREADS as TAROT_SPREADS, drawSpread, getSuitColor, getCardById, getDeeperMeaning, type TarotCard, type SpreadDefinition } from '@/lib/tarot-data';
 import { getMoonPhase } from '@/lib/moon-phase-engine';
 import ShareTarotModal, { type ShareTarotPayload } from '@/components/ShareTarotModal';
 import { tarot } from 'virtual:content';
@@ -147,7 +147,7 @@ function CardFace({ drawn, index, revealed }: { drawn: DrawnCard; index: number;
               }
             >
               <img
-                src={drawn.card.image ?? CARD_BACK}
+                src={drawn.card.image ? cardThumb(drawn.card) : CARD_BACK}
                 alt={drawn.card.name}
                 className="w-full h-full object-cover"
                 style={{

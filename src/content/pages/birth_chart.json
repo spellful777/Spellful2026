@@ -2,10 +2,10 @@
   "hero": {
     "eyebrow": "Celestial Blueprint",
     "title": "Your Natal Chart",
-    "subtitle": "Your birth chart maps the sky at the moment you were born. Enter your birth date, time, and place to explore your Sun, Moon, and rising signs, then see which houses the planets occupy."
+    "subtitle": "See your Sun, Moon and rising signs, your planets and your houses."
   },
   "form": {
     "title": "Cast Your Chart",
-    "subtitle": "For accurate house placements, birth time and location are essential."
+    "subtitle": "Your exact birth time, to the minute, gives the most accurate rising sign and houses."
   }
 }

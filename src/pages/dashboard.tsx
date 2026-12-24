@@ -1044,7 +1044,6 @@ export default function DashboardPage() {
     ]).then(([p, w]) => {
       if (p) {
         setPrefs(p as DashboardPrefs);
-        if (!(p as DashboardPrefs).onboardingComplete) setShowOnboarding(true);
       }
       if (w && Array.isArray(w) && (w as WidgetConfig[]).length > 0) {
         setWidgets(w as WidgetConfig[]);
@@ -1141,7 +1140,9 @@ export default function DashboardPage() {
                 {greeting}
               </p>
             </motion.div>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }} className="flex flex-wrap gap-2">
+              {/* Offered, never forced: the welcome on Home is the one path new members are asked to follow. */}
+              {prefs && !prefs.onboardingComplete && <Button onClick={() => setShowOnboarding(true)} className="text-sm">Choose my theme</Button>}
               <Button
                 onClick={() => setShowCustomize(true)}
                 variant="outline"

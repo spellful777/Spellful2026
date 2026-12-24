@@ -181,9 +181,9 @@ export default function MoonNightSky({
           />
         ))}
 
-      {/* ── Moon ── */}
+      {/* ── Moon ── Phones have no empty corner for it, so it would sit on the heading. */}
       <motion.div
-        className="absolute"
+        className="absolute max-md:hidden"
         style={moonPos}
         initial={{ opacity: 0, scale: 0.85 }}
         animate={{ opacity: 1, scale: 1 }}

@@ -13,7 +13,7 @@ const already = (nudge: Nudge, profile: Profile) => nudge.kind === 'bio' ? !!pro
   : nudge.kind === 'avatar' ? !!profile.image && profile.image !== STARTER_AVATAR.src : false;
 
 /** One small, skippable question at a time. */
-export default function ProfileNudge({ viewerId }: { viewerId: string }) {
+export default function ProfileNudge({ viewerId, welcoming = false }: { viewerId: string; welcoming?: boolean }) {
   const [nudge, setNudge] = useState<Nudge | null>(null);
   const [value, setValue] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -33,6 +33,8 @@ export default function ProfileNudge({ viewerId }: { viewerId: string }) {
         if (!live) return;
         // A private profile hides its replies from everyone else. That matters more than a picture.
         const alone = next.kind === 'avatar' && profile.visibility === 'private' && !visibilityAsked(viewerId);
+        // The welcome on Home already asks a new member for a picture.
+        if (welcoming && !alone && next.kind === 'avatar') return;
         setUnseen(alone);
         if (!alone && already(next, profile)) { finishNudge(viewerId, next.kind); return; }
         setValue(''); setState('idle'); setChosen((next.topics ?? []).slice(0, 5)); setNudge(next);
@@ -41,7 +43,7 @@ export default function ProfileNudge({ viewerId }: { viewerId: string }) {
     void check();
     window.addEventListener(nudgeEvent, check);
     return () => { live = false; window.removeEventListener(nudgeEvent, check); };
-  }, [viewerId]);
+  }, [viewerId, welcoming]);
   if (!nudge) return null;
 
   const close = () => { if (unseen) markVisibilityAsked(viewerId); else finishNudge(viewerId, nudge.kind); setNudge(null); };

@@ -13,7 +13,7 @@ import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
 import TwinkleStars from '@/components/TwinkleStars';
-import natalChartWordmark from '@/assets/natal-chart-wordmark.png';
+import natalChartWordmark from '@/assets/natal-chart-wordmark.webp';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { birth_chart } from 'virtual:content';
 import { calculateChart } from '@/lib/astro-calculator';
@@ -696,12 +696,12 @@ export default function BirthChartPage() {
 
       <main>
         {/* HERO */}
-        <section className="relative py-16 md:py-20 text-center overflow-hidden" style={{ background: 'linear-gradient(to bottom, hsl(var(--background)), hsl(var(--card)))' }}>
+        <section className="relative py-4 md:py-20 text-center overflow-hidden" style={{ background: 'linear-gradient(to bottom, hsl(var(--background)), hsl(var(--card)))' }}>
           <MoonNightSky moonPosition="top-right" moonSize={76} opacity={0.65} shootingStars={true} />
           <TwinkleStars count={36} opacity={0.45} />
           <div className="relative max-w-content mx-auto px-base">
-            <p className="text-sm tracking-widest uppercase mb-4" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}>{birth_chart.hero.eyebrow}</p>
-            <h1 className="mx-auto mb-4 max-w-md">
+            <p className="text-sm tracking-widest uppercase mb-4 max-md:hidden" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}>{birth_chart.hero.eyebrow}</p>
+            <h1 className="mx-auto mb-1 max-w-[13rem] md:mb-4 md:max-w-md">
               <img
                 src={natalChartWordmark}
                 alt={birth_chart.hero.title}
@@ -710,7 +710,7 @@ export default function BirthChartPage() {
                 className="block h-auto w-full"
               />
             </h1>
-            <p className="text-lg max-w-2xl mx-auto leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
+            <p className="text-sm md:text-lg max-w-2xl mx-auto leading-relaxed" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
               {birth_chart.hero.subtitle}
             </p>
           </div>
@@ -723,7 +723,7 @@ export default function BirthChartPage() {
         </section>}
 
         {/* ── Mode Selector ── */}
-        <div className="flex justify-center px-2 py-5 border-b border-border" style={{ background: 'hsl(var(--card))' }}>
+        <div className="flex justify-center px-2 py-2 md:py-5 border-b border-border" style={{ background: 'hsl(var(--card))' }}>
           <div className="flex flex-wrap justify-center gap-1 p-1 rounded-xl" style={{ background: 'hsl(var(--muted))' }}>
             {([
               { key: 'natal',     label: 'Natal',     glyph: '☉' },
@@ -750,11 +750,11 @@ export default function BirthChartPage() {
         </div>
 
         {/* FORM */}
-        <section id="cast-chart" className="py-xxl" style={{ background: 'hsl(var(--background))' }}>
+        <section id="cast-chart" className="py-4 md:py-xxl" style={{ background: 'hsl(var(--background))' }}>
           <div className="max-w-content mx-auto px-base">
-            <div className="max-w-2xl mx-auto rounded-2xl p-8 md:p-12" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-              <h2 className="text-3xl mb-2 text-center" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{birth_chart.form.title}</h2>
-              <p className="text-sm text-center mb-8" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{birth_chart.form.subtitle}</p>
+            <div className="max-w-2xl mx-auto rounded-2xl p-5 md:p-12" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
+              <h2 className="text-2xl md:text-3xl mb-1 md:mb-2 text-center" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{birth_chart.form.title}</h2>
+              <p className="text-sm text-center mb-4 md:mb-8" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{birth_chart.form.subtitle}</p>
               <form onSubmit={handleSubmit} className="flex flex-col gap-6">
                 <div>
                   <label className="block text-xs tracking-widest uppercase mb-2" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}>Name (optional)</label>
@@ -802,13 +802,13 @@ export default function BirthChartPage() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-3">
-                      <select name="hour" value={form.hour} onChange={handleChange} className="w-full px-3 py-3 rounded-lg text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
+                      <select name="hour" aria-label="Birth hour" value={form.hour} onChange={handleChange} className="w-full px-3 py-3 rounded-lg text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
                         {Array.from({ length: 24 }, (_, i) => (
-                          <option key={i} value={i}>{String(i).padStart(2, '0')}:00</option>
+                          <option key={i} value={i}>{String(i).padStart(2, '0')} ({i % 12 || 12} {i < 12 ? 'am' : 'pm'})</option>
                         ))}
                       </select>
-                      <select name="minute" value={form.minute} onChange={handleChange} className="w-full px-3 py-3 rounded-lg text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
-                        {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map(m => (
+                      <select name="minute" aria-label="Birth minute" value={form.minute} onChange={handleChange} className="w-full px-3 py-3 rounded-lg text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
+                        {Array.from({ length: 60 }, (_, i) => i).map(m => (
                           <option key={m} value={m}>{String(m).padStart(2, '0')}</option>
                         ))}
                       </select>

@@ -230,8 +230,6 @@ function Library() {
           New entry
         </Button>
       </header>
-      <OfflineGuidesLink />
-      <FolkloreLink description="Find sourced stories and save them to your private Grimoire as journal entries." />
       <div className="grim-toolbar">
         <label className="grim-search">
           <Search size={18} />
@@ -396,6 +394,8 @@ function Library() {
           {batch?.hasMore && <button onClick={() => navigate({ page: String(page + 1) })}>Next</button>}
         </nav>
       )}
+      <OfflineGuidesLink />
+      <FolkloreLink description="Find sourced stories and save them to your private Grimoire as journal entries." />
       {welcome && <GrimoireWelcomeFlow onComplete={() => setWelcome(false)} />}
       {editor && (
         <EntryFormDialog

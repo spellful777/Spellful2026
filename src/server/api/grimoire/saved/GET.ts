@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { getAuthSession } from '@/server/lib/auth-session.js';
-import { librarySources } from '@/server/lib/grimoire-library.js';
+import { librarySources, libraryText } from '@/server/lib/grimoire-library.js';
 
 const pageSize = 24;
 const groups: Record<string, string[]> = {
@@ -54,7 +54,7 @@ export default async function handler(req: Request, res: Response) {
   if (req.query.starred === 'true') conditions.push(starred);
   if (collection)
     conditions.push(sql`exists(select 1 from grimoire_collection_items m join grimoire_collections c on c.id=m.collection_id
-    where c.user_id=${viewer} and m.collection_id=${collection} and m.kind=item.kind and m.item_id=item.id)`);
+    where c.user_id=${viewer} and m.collection_id=${collection} and ${libraryText(sql`m.kind`)}=item.kind and m.item_id=item.id)`);
   const term = String(req.query.search ?? '')
     .trim()
     .slice(0, 200);
@@ -63,7 +63,7 @@ export default async function handler(req: Request, res: Response) {
       sql`locate(lower(${term}), lower(concat_ws(' ',replace(item.title,'-',' '),item.destination,item.kind,item.detail)))>0`,
     );
   const [result] = (await db.execute(sql`select item.*, ${starred} starred from (${rows}) item
-    left join grimoire_stars star on star.user_id=${viewer} and star.kind=item.kind and star.item_id=item.id
+    left join grimoire_stars star on star.user_id=${viewer} and ${libraryText(sql`star.kind`)}=item.kind and star.item_id=item.id
     where ${sql.join(conditions, sql` and `)} order by savedAt desc,kind,id desc limit ${pageSize + 1} offset ${(page - 1) * pageSize}`)) as unknown as [
     Array<{ detail: unknown; starred: number; ownEntry: number }>,
     unknown,

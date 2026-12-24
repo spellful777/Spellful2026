@@ -21,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { CommunityPostBody } from './CommunityPostBody';
-import { getCardById } from '@/lib/tarot-data';
+import { cardThumb, getCardById } from '@/lib/tarot-data';
 import { getLesson } from '@/lib/academy-data';
 import { sparkReplyPath } from '@/lib/spark-comments';
 
@@ -230,7 +230,7 @@ export function GrimoireCard({ item, onRead, onOrganize, onStar, onEdit, onDelet
     <li className="grim-card">
       <span className="grim-art" aria-hidden="true">
         {card?.image && !artFailed ? (
-          <img src={card.image} alt="" onError={() => setArtFailed(true)} />
+          <img src={cardThumb(card)} alt="" onError={() => setArtFailed(true)} />
         ) : (
           <Icon size={22} />
         )}

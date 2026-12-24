@@ -1,4 +1,5 @@
 import { PlusLink, PlusNote } from '@/components/PlusNote';
+import MemberHome from '@/components/MemberHome';
 import { HOME_FEED, COMMUNITY_FEED, isWelcomeHome } from '@/lib/community-navigation';
 import { getSameAsUrls } from '@/lib/organization-json-ld';
 import { useRef } from 'react';
@@ -154,6 +155,7 @@ export default function HomePage() {
   // Render the public welcome on the server and before the auth lookup completes.
   // Explicit feed/composer URLs keep their existing session guards and destinations.
   if (!session && isWelcomeHome(pathname, search)) return <PublicHome trackView={!isPending} />;
+  if (session && isWelcomeHome(pathname, search)) return <MemberHome key={session.user.id} member={session.user} />;
   if (feed !== 'following' && feed !== 'explore') return <CommunityPage />;
   if (isPending) return <p role="status" className="p-5">Loading Coven…</p>;
   if (!session) {

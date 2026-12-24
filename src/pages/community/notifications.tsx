@@ -26,6 +26,7 @@ interface CommunityNotification {
   postId: number | null;
   replyId: number | null;
   message: string | null;
+  preview?: string | null;
   isRead: boolean;
   muted?: boolean;
   createdAt: string;
@@ -117,7 +118,7 @@ function NotifRow({
       <span className="text-muted-foreground">{typeLabel}</span>
     </span>}
     {message && <span className={`mt-0.5 block whitespace-pre-wrap break-words text-sm leading-relaxed ${notif.type === 'unavailable' ? 'text-muted-foreground' : 'text-foreground'}`}>{message}</span>}
-
+    {notif.preview && <span className="mt-1 block border-l-2 border-primary/50 pl-2 text-sm leading-relaxed text-foreground line-clamp-3 break-words">{notif.preview}</span>}
   </>;
 
   return (

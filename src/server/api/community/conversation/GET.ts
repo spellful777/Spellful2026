@@ -54,5 +54,7 @@ export default async function conversation(req: Request, res: Response) {
     .from(replies).innerJoin(user, eq(user.id, replies.userId))
     .where(and(eq(replies.postId, id), sql`${replies.id} in (${readableReplies(viewer)})`))
     .orderBy(desc(replies.createdAt), desc(replies.id)).limit(1);
-  return res.json({ ...post, preview: preview ?? null });
+  const [own] = viewer ? await db.select({ id: replies.id }).from(replies)
+    .where(and(eq(replies.postId, id), eq(replies.userId, viewer), sql`${replies.id} in (${readableReplies(viewer)})`)).limit(1) : [];
+  return res.json({ ...post, preview: preview ?? null, answered: !!own });
 }

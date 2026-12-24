@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/server/db/client.js';
 import { conversations, conversationUserState, messages, messageRequests } from '@/server/db/schema.js';
+import { voiceText } from './voice-text.js';
 import { OWL_ID } from '@/lib/owl-identity';
 
 interface ActivityTarget {
@@ -17,6 +18,8 @@ interface ActivityTarget {
 export interface NotificationPresentationRow extends ActivityTarget {
   visible: number;
   reading: string | null;
+  /** The reply this activity is about. Read only after the visibility check. */
+  replyBody?: string | null;
   actors: number;
   unread: number;
   muted: number;
@@ -123,7 +126,7 @@ export async function communityNotificationDestination(viewer: string, row: Acti
 
 /** Shared by the feed and the read-only detail endpoint, with access checked first. */
 export async function presentCommunityNotification(viewer: string, record: NotificationPresentationRow) {
-  const { visible, reading, actors, unread, ...row } = record;
+  const { visible, reading, actors, unread, replyBody, ...row } = record;
   const base = { id: row.id, isRead: !Number(unread), createdAt: row.createdAt };
   const unavailable = { ...base, type: 'unavailable', postId: null, replyId: null, actorName: null,
     actorUsername: null, actorImage: null, message: 'This activity is unavailable.', href: null };
@@ -137,5 +140,6 @@ export async function presentCommunityNotification(viewer: string, record: Notif
   const destination = await communityNotificationDestination(viewer, { ...row, message });
   if (destination.unavailable) return unavailable;
   const { actorId, ...publicRow } = row;
-  return { ...publicRow, ...base, muted: !!Number(row.muted), ...destination, type: grouped ? 'like' : row.type };
+  const preview = ['reply', 'direct_reply', 'mention', 'follow_up', 'conversation'].includes(row.type) && replyBody ? voiceText(replyBody) : '';
+  return { ...publicRow, ...base, preview: preview || null, muted: !!Number(row.muted), ...destination, type: grouped ? 'like' : row.type };
 }

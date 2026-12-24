@@ -1,3 +1,4 @@
+import { cardThumb } from '@/lib/tarot-data';
 import { Link } from 'react-router';
 import { resourceTopic } from '@/lib/feed-resource';
 import { lazy, Suspense, useState } from 'react';
@@ -88,7 +89,7 @@ function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: 
     <figcaption className="mb-2 text-sm font-medium">Tarot spread</figcaption>
     <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {cards.map((card, index) => <li key={index} className="min-w-0 rounded border border-border p-2 text-xs">
-        {card.image && <img src={card.image} alt="" loading="lazy" className={'mx-auto mb-1 h-24 w-auto max-w-full rounded object-contain ' + (card.reversed ? 'rotate-180' : '')} />}
+        {card.image && <img src={cardThumb(card)} alt="" loading="lazy" className={'mx-auto mb-1 h-24 w-auto max-w-full rounded object-contain ' + (card.reversed ? 'rotate-180' : '')} />}
         <strong className="block">{card.name}</strong>
         {card.position && <span className="block text-muted-foreground">{card.position}</span>}
         {card.reversed && <span className="block text-primary">Reversed</span>}

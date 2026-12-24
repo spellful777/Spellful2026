@@ -71,7 +71,7 @@ function SupporterBadgeIcon({ size = 20 }: { size?: number }) {
 // ── Feature tab data ───────────────────────────────────────────────────────────
 
 const FEATURE_TABS = [
-  { id: 'banner', icon: '✦', label: 'Profile Banners', headline: 'Choose a backdrop.', body: 'Select a curated Spellful banner in Profile Studio.', detail: 'Try the banner preview below.' },
+  { id: 'banner', icon: '✦', label: 'Profile Banners', headline: 'Choose a backdrop.', body: 'Select a curated Spellful banner in Edit profile.', detail: 'Try the banner preview below.' },
   { id: 'accent', icon: '✦', label: 'Profile Accents', headline: 'A little color, uniquely yours.', body: 'Choose a curated accent color for your member profile.', detail: 'Preview the available colors below.' },
   { id: 'badge', icon: '✦', label: 'Supporter Badge', headline: 'Support independent spiritual education.', body: 'Choose whether to display your supporter badge.', detail: 'Always optional, never a requirement to participate.' },
 ] as const;
@@ -79,7 +79,7 @@ const FEATURE_TABS = [
 // ── Profile Studio Preview ─────────────────────────────────────────────────────
 
 const PREVIEW_BANNERS: ReadonlyArray<{ id: string; label: string; free: boolean; gradient: string; image?: string }> = [
-  { id: 'spellful-default', label: 'Spellful Default', free: true,  gradient: '', image: '/airo-assets/images/profile-covers/spellful-default' },
+  { id: 'spellful-default', label: 'Spellful Default', free: true,  gradient: '', image: '/assets/media/cover-spellful-default.webp' },
   { id: 'midnight',  label: 'Midnight',        free: false, gradient: '', image: '/airo-assets/images/profile-covers/midnight' },
   { id: 'aurora',    label: 'Aurora',          free: false, gradient: '', image: '/airo-assets/images/profile-covers/aurora' },
   { id: 'ember',     label: 'Ember',           free: false, gradient: '', image: '/airo-assets/images/profile-covers/ember' },

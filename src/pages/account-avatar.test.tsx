@@ -106,14 +106,14 @@ it('organizes account actions into their tabs and keeps practice links collapsed
 
   const profile = screen.getByRole('tabpanel', { name: 'Profile' });
   expect(within(profile).getByRole('link', { name: 'View my profile' })).toHaveAttribute('href', '/u/luna');
-  expect(within(profile).getByRole('link', { name: 'Customize Profile' })).toHaveAttribute('href', '/account/profile');
+  expect(within(profile).getByRole('link', { name: 'Edit profile' })).toHaveAttribute('href', '/account/edit-profile');
   expect(screen.queryByRole('link', { name: /delete account/i })).not.toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('tab', { name: 'Security' }));
   const security = screen.getByRole('tabpanel', { name: 'Security' });
   expect(within(security).getByRole('link', { name: /delete account/i })).toHaveAttribute('href', '/account/security?manage=deletion');
   expect(security.lastElementChild).toHaveAttribute('aria-label', 'Account deletion');
-  expect(screen.queryByRole('link', { name: 'Customize Profile' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Edit profile' })).not.toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('tab', { name: 'Privacy' }));
   const privacy = screen.getByRole('tabpanel', { name: 'Privacy' });

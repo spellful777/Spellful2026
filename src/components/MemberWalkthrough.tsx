@@ -9,9 +9,9 @@ import { COMMUNITY_CONNECTIONS } from '@/lib/community-navigation';
 
 const GUIDE: Record<MobileDestination, { title: string; text: string; tip: string }> = {
   Home: {
-    title: 'Find your people',
-    text: `I’m ${OWL_NAME}, your resident owl. Browse Sparks, follow members and reply to a conversation on Home.`,
-    tip: 'Open Friends to catch up with your Coven. A gold dot marks new posts since you last opened Friends on this device.',
+    title: 'Your day, in one place',
+    text: `I’m ${OWL_NAME}, your resident owl. Home shows replies to you, today’s card, the moon, your horoscope and the Daily Question.`,
+    tip: 'Come back tomorrow for a new card. New replies to you always appear at the top.',
   },
   Tools: {
     title: 'Find tools and people',
@@ -20,12 +20,12 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
   },
   Post: {
     title: 'Share your first Spark',
-    text: 'Post a thought or a photo. Public posts from public profiles appear on Home. Choose Coven only to share with friends.',
+    text: 'Post a thought or a photo. Public posts from public profiles appear in Coven. Choose Coven only to share with friends.',
     tip: 'Try “What was the first tradition you learned from a friend?” Save posts you love in your Grimoire.',
   },
   Coven: {
     title: 'Practice together',
-    text: 'See friend requests, open Messages or join a Coven Circle. Try the community ritual and share a reflection when you’re ready.',
+    text: 'Read posts from everyone, your friends or the people you follow, and join a forum. Friend requests and Messages are at the top of the page.',
     tip: `Tag me as ${OWL_TAG} or @spellful in a post or reply. Try “${OWL_TAG} where can I learn tarot?”`,
   },
   You: {
