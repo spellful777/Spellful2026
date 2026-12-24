@@ -18,7 +18,7 @@ export const cardText = (value: string) => value.replace(emoji, '').replace(/[\s
 export const postCardVersion = (card: PostCard) =>
   createHash('sha256').update(JSON.stringify([1, card.text, card.name, card.handle])).digest('hex').slice(0, 12);
 
-const xml = (value: string) => value.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
+export const xml = (value: string) => value.replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`);
 const bytes = (dataUrl: string) => Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64');
 
 async function loadRenderer() {
@@ -38,8 +38,24 @@ async function loadRenderer() {
   return { Resvg, logo: logo.default, serif: face('Cormorant Garamond', serif.default), sans: face('Noto Sans', sans.default) };
 }
 let renderer: ReturnType<typeof loadRenderer> | undefined;
+export function loadCardFonts() {
+  // A failed load may be temporary, so do not remember it.
+  return renderer ??= loadRenderer().catch(error => { renderer = undefined; throw error; });
+}
 
-const covers = (font: Font, text: string) => Array.from(text).every(char => font.charToGlyphIndex(char) > 0);
+/** PNG because Facebook and most networks refuse SVG previews. */
+export async function drawCard(svg: string): Promise<Buffer> {
+  const { Resvg, serif, sans } = await loadCardFonts();
+  const image = new Resvg(svg, { font: { fontBuffers: [serif.buffer, sans.buffer], loadSystemFonts: false, defaultFontFamily: sans.family } });
+  try {
+    const rendered = image.render();
+    const png = Buffer.from(rendered.asPng());
+    rendered.free();
+    return png;
+  } finally { image.free(); }
+}
+
+export const covers = (font: Font, text: string) => Array.from(text).every(char => font.charToGlyphIndex(char) > 0);
 
 /** Wraps at words, splitting only a word that cannot fit on a line of its own. */
 export function wrapText(text: string, fits: (line: string) => boolean): string[] {
@@ -77,14 +93,12 @@ function layout(text: string, font: Font) {
 const cache = new Map<string, Buffer>();
 const cacheLimit = 60;
 
-/** PNG because Facebook and most networks refuse SVG previews. Null when the text cannot be drawn. */
+/** Null when the text cannot be drawn. */
 export async function renderPostCard(card: PostCard): Promise<Buffer | null> {
   const key = postCardVersion(card);
   const known = cache.get(key);
   if (known) return known;
-  // A failed load may be temporary, so do not remember it.
-  renderer ??= loadRenderer().catch(error => { renderer = undefined; throw error; });
-  const { Resvg, logo, serif, sans } = await renderer;
+  const { logo, serif, sans } = await loadCardFonts();
   const text = cardText(card.text);
   const face = [serif, sans].find(({ font }) => covers(font, text));
   if (!text || !face) return null;
@@ -106,13 +120,8 @@ export async function renderPostCard(card: PostCard): Promise<Buffer | null> {
 <g font-family="Noto Sans" font-weight="600"><text x="${left}" y="502" font-size="30" fill="#FFFFFF">${xml(author)}</text>
 <text x="${left}" y="548" font-size="26" fill="#D9B95B">Join the conversation on Spellful</text></g>
 <image x="912" y="456" width="208" height="113" xlink:href="${logo}"/></svg>`;
-  const image = new Resvg(svg, { font: { fontBuffers: [serif.buffer, sans.buffer], loadSystemFonts: false, defaultFontFamily: sans.family } });
-  try {
-    const rendered = image.render();
-    const png = Buffer.from(rendered.asPng());
-    rendered.free();
-    if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
-    cache.set(key, png);
-    return png;
-  } finally { image.free(); }
+  const png = await drawCard(svg);
+  if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value!);
+  cache.set(key, png);
+  return png;
 }

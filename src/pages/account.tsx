@@ -1554,7 +1554,9 @@ export default function AccountPage() {
                       { key: 'communityLikes', label: 'Community likes', desc: 'When someone likes your posts or replies' },
                       { key: 'messages', label: 'Direct messages', desc: 'New message notifications' },
                       { key: 'systemAnnouncements', label: 'Announcements', desc: 'Platform updates and announcements' },
-                    ] as const).map(({ key, label, desc }) => (
+                      ...(['owner', 'admin'].includes((user as { platformRole?: string }).platformRole ?? '')
+                        ? [{ key: 'firstPostEmails', label: 'First post emails', desc: 'Email me when a member shares their first post' }] : []),
+                    ]).map(({ key, label, desc }) => (
                       <div key={key} className="flex items-center justify-between p-3 rounded-xl"
                         style={{ background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))' }}>
                         <div>
