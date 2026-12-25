@@ -1,6 +1,6 @@
 /** Turns the scene into an MP4 on the visitor's own device, faster than it plays. */
 import type { DailyHoroscope } from '../horoscope-engine';
-import { writeMp4, type EncodedFrame } from './mp4';
+import { writeMp4, type Mp4Frame } from '../mp4';
 import { createReelScene, REEL_FPS, REEL_HEIGHT, REEL_SECONDS, REEL_WIDTH, type ReelScene } from './scene';
 
 // High, main, then baseline H.264, which Instagram and TikTok both accept
@@ -23,20 +23,22 @@ async function encoderConfig(): Promise<VideoEncoderConfig | null> {
 
 const pause = (milliseconds = 0) => new Promise<void>(resolve => { setTimeout(resolve, milliseconds); });
 
-async function encode(scene: ReelScene, config: VideoEncoderConfig, onProgress: (share: number) => void): Promise<Uint8Array<ArrayBuffer>> {
-  const frames: EncodedFrame[] = [];
+async function encode(scene: ReelScene, config: VideoEncoderConfig, onProgress: (share: number) => void): Promise<Blob> {
+  const frames: Mp4Frame[] = [];
   let description: Uint8Array | null = null;
   let fullRange = false;
+  let bt709 = true;
   let failure: unknown = null;
   const encoder = new VideoEncoder({
     output(chunk, metadata) {
       const data = new Uint8Array(chunk.byteLength);
       chunk.copyTo(data);
-      frames.push({ data, key: chunk.type === 'key', timestamp: chunk.timestamp });
+      frames.push({ data, key: chunk.type === 'key', order: Math.round(chunk.timestamp * REEL_FPS / 1e6) });
       const record = metadata?.decoderConfig?.description;
       if (record && !description) {
+        bt709 = (metadata?.decoderConfig?.colorSpace?.matrix ?? 'bt709') === 'bt709';
         fullRange = metadata?.decoderConfig?.colorSpace?.fullRange ?? false;
-        description = ArrayBuffer.isView(record) ? new Uint8Array(record.buffer, record.byteOffset, record.byteLength).slice() : new Uint8Array(record).slice();
+        description = ArrayBuffer.isView(record) ? new Uint8Array(record.buffer, record.byteOffset, record.byteLength).slice() : new Uint8Array(record as ArrayBuffer).slice();
       }
     },
     error(error) { failure = error; },
@@ -58,7 +60,7 @@ async function encode(scene: ReelScene, config: VideoEncoderConfig, onProgress: 
     await encoder.flush();
     if (failure) throw failure;
     if (!description || frames.length !== total) throw new Error('The video is incomplete');
-    return writeMp4({ width: REEL_WIDTH, height: REEL_HEIGHT, fps: REEL_FPS, description, fullRange, frames });
+    return writeMp4({ width: REEL_WIDTH, height: REEL_HEIGHT, fps: REEL_FPS, config: description, bt709, fullRange, frames });
   } finally {
     if (encoder.state !== 'closed') encoder.close();
   }

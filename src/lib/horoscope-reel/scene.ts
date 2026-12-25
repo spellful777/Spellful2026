@@ -1,13 +1,10 @@
 /** The animated horoscope: a night sky, the sign drawing itself in, and today's reading. */
 import type { DailyHoroscope } from '../horoscope-engine';
+import { loadCardFonts } from '../horoscope-card';
 import { formatHoroscopeDate } from '../horoscope-date';
 import { getMoonPhase } from '../moon-phase-engine';
 import { HOOK_BASELINE, layoutReel, type ReelFace } from './layout';
 import { SIGN_ART, type SignArt } from './sign-art';
-import textFont from '../../assets/horoscope-card-fonts/CormorantGaramond-SemiBold.woff?url';
-import italicFont from '../../assets/horoscope-card-fonts/CormorantGaramond-SemiBoldItalic.woff?url';
-import hookFont from '../../assets/horoscope-card-fonts/CormorantGaramond-BoldItalic.woff?url';
-import labelFont from '../../assets/horoscope-card-fonts/Raleway-SemiBold.woff?url';
 import logoUrl from '../../assets/horoscope-names/logo.webp?url';
 
 export const REEL_WIDTH = 1080;
@@ -21,20 +18,11 @@ const GOLD = '#c9a54a';
 const PALE_GOLD = '#f3dc98';
 const WHITE = '#f6f3ff';
 const LAVENDER = '#b9a5dc';
-const FACE: Record<ReelFace, string> = { hook: '"Spellful Reel Hook"', text: '"Spellful Reel Text"', itemItalic: '"Spellful Reel Italic"' };
-const LABEL = '"Spellful Reel Label"';
+const FACE: Record<ReelFace, string> = { hook: '"Spellful Card Hook"', text: '"Spellful Card Text"', itemItalic: '"Spellful Card Italic"' };
+const LABEL = '"Spellful Card Label"';
 const SCALE = 3;
 const CENTRE = { x: 180, y: 139 };
 const ICON = 0.31;
-
-let fonts: Promise<unknown> | null = null;
-function loadFonts() {
-  fonts ??= Promise.all(([
-    ['Spellful Reel Text', textFont], ['Spellful Reel Italic', italicFont], ['Spellful Reel Hook', hookFont], ['Spellful Reel Label', labelFont],
-  ] as const).map(async ([family, url]) => { document.fonts.add(await new FontFace(family, `url(${url})`).load()); }))
-    .catch(error => { fonts = null; throw error; });
-  return fonts;
-}
 
 async function loadImage(url: string): Promise<HTMLImageElement> {
   const image = new Image();
@@ -262,7 +250,7 @@ export interface ReelScene { canvas: HTMLCanvasElement; draw: (seconds: number) 
 export async function createReelScene(horoscope: DailyHoroscope): Promise<ReelScene> {
   const loadName = names[`../../assets/horoscope-names/${horoscope.sign}.webp`];
   if (!loadName) throw new Error('No artwork for this sign');
-  const [name, logo] = await Promise.all([loadName().then(loadImage), loadImage(logoUrl), loadFonts()]);
+  const [name, logo] = await Promise.all([loadName().then(loadImage), loadImage(logoUrl), loadCardFonts()]);
   const art = SIGN_ART[horoscope.sign];
   const [canvas, ctx] = layer(REEL_WIDTH, REEL_HEIGHT);
 

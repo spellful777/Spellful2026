@@ -5,7 +5,7 @@ import { prepareReel, shareReel, type ReelPlatform, type ReelShareResult } from 
 function describe({ outcome, linkCopied }: ReelShareResult, platform: ReelPlatform, kind: string): string {
   if (outcome === 'cancelled') return '';
   if (outcome === 'tap-again') return `Your ${kind} is ready. Tap once more to share it.`;
-  const saved = outcome === 'saved' ? `Your ${kind} is saved. ` : '';
+  const saved = outcome === 'downloaded' ? `Your ${kind} is saved. ` : '';
   if (!linkCopied) return saved + 'The link could not be copied. It is spellful.com/horoscope.';
   return saved + (platform === 'instagram' ? 'Link copied. Add it to your Story with a link sticker.' : 'Link copied, ready to paste.');
 }
@@ -33,7 +33,7 @@ export function useHoroscopeReel(horoscope: DailyHoroscope, open: boolean) {
     try {
       const result = await shareReel(file, horoscope, platform);
       setMessage(describe(result, platform, file.type === 'video/mp4' ? 'video' : 'picture'));
-      return result.outcome === 'shared' || result.outcome === 'saved';
+      return result.outcome === 'shared' || result.outcome === 'downloaded';
     } catch {
       setMessage('Sharing did not work. Please try again.');
       return false;

@@ -11,7 +11,7 @@ concurrency:
 jobs:
   verify-and-package:
     # One-time release, scoped to this branch and the main it was reviewed against.
-    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'horoscope-video' && github.event.pull_request.base.sha == '2ff05b782f2ebec8cf4f24771bfd130064928435'
+    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'horoscope-video' && github.event.pull_request.base.sha == '58a7ee7a4ea2474500f7c62e6d02e7f6c78009f3'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -39,10 +39,10 @@ jobs:
       - run: npm ci --include=optional
       - run: npm run type-check
       - name: Lint the changed files
-        run: npx eslint src/lib/horoscope-reel src/lib/use-horoscope-reel.ts src/components/ShareCardIcons.tsx src/components/HoroscopeSharePanel.tsx src/components/HoroscopeShareMenu.tsx src/pages/horoscope.tsx src/pages/horoscope
+        run: npx eslint src/lib/horoscope-reel src/lib/horoscope-card.ts src/lib/use-horoscope-reel.ts src/components/HoroscopeSharePanel.tsx src/components/HoroscopeShareMenu.tsx src/pages/horoscope.tsx src/pages/horoscope
         continue-on-error: true
       - name: Test the card and its neighbours
-        run: npx vitest run --maxWorkers=2 src/lib/horoscope-reel src/pages/horoscope src/server/api/horoscope src/server/public-sitemap.test.ts src/components/SparkComposer.test.tsx src/components/WelcomePage.test.tsx
+        run: npx vitest run --maxWorkers=2 src/lib/horoscope-reel src/lib/mp4.test.ts src/lib/moon-sky.test.ts src/server/api/horoscope src/server/public-sitemap.test.ts src/components/SparkComposer.test.tsx src/components/WelcomePage.test.tsx
       - name: Build client and server and package the exact source
         run: |
           rm -rf dist

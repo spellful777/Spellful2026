@@ -16,7 +16,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
   <key>NSLocationWhenInUseUsageDescription</key>
-	<string>Spellful uses your location when you request a sky chart for your current position.</string>
+	<string>Spellful uses your location when you request a sky chart for your current position or share the moon as it looks from where you are.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Spellful uses your camera when you choose to take a photo or video to share in a post or use as your profile photo.</string>
 	<key>NSMicrophoneUsageDescription</key>

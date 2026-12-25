@@ -56,7 +56,7 @@ function sunLon(jd: number): number {
 
 // ── Moon longitude (Meeus Ch. 47, 15-term series, ~0.08°) ─────────────────────
 
-function moonLon(jd: number): number {
+export function moonLon(jd: number): number {
   const t  = T(jd);
   const L1 = norm360(218.3165 + 481267.8813 * t);
   const M  = norm360(357.5291 + 35999.0503  * t);
