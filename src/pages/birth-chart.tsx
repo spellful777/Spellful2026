@@ -1,6 +1,4 @@
 import { useNavigate, useSearchParams } from 'react-router';
-import { ToolBridge, bridgePrimary } from '@/components/ToolBridge';
-import { ShareCardButton } from '@/components/ShareCardButton';
 import { CommunityVoices } from '@/components/CommunityVoices';
 import { dropIntent, holdIntent, peekIntent } from '@/lib/guest-intent';
 import { joinPath } from '@/lib/join-path';
@@ -9,6 +7,7 @@ import { queueNudge } from '@/lib/profile-nudge';
 import ZodiacIcon from '@/components/ZodiacIcon';
 import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import { zodiacIconUrl } from '@/lib/zodiac-icon';
+import { Share2 } from 'lucide-react';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import MoonNightSky from '@/components/MoonNightSky';
@@ -33,7 +32,6 @@ import DualWheelChart from '@/components/synastry/DualWheelChart';
 import CompatibilityScoreCards from '@/components/synastry/CompatibilityScoreCards';
 import SynastryNarrative from '@/components/synastry/SynastryNarrative';
 import { useSession } from '@/lib/auth/auth-client';
-import ShareBar from '@/components/ShareBar';
 import { InstagramIcon, TikTokIcon } from '@/components/ShareCardIcons';
 import { bigThreeReel, type ReelPlatform } from '@/lib/horoscope-reel/share';
 import { useReel } from '@/lib/use-reel';
@@ -274,7 +272,6 @@ export default function BirthChartPage() {
   // Birth Chart 2.0 — mode selector, unknown time, chapter nav, layered interpretations
   const [chartMode, setChartMode] = useState<'natal' | 'synastry' | 'transit' | 'composite'>('natal');
   const [unknownTime, setUnknownTime] = useState(false);
-  const [activeChapter, setActiveChapter] = useState<string>('overview');
   const [expandedAspectLayer, setExpandedAspectLayer] = useState<number | null>(null);
   const chapterRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -864,48 +861,12 @@ export default function BirthChartPage() {
                 >
                   How we calculate this →
                 </a>
-                <div className="mx-auto mb-6 max-w-xl space-y-4">
-                  <ToolBridge title={<>☉ {chart.sun.sign} · ☽ {chart.moon.sign}{!unknownTime && <> · ↑ {chart.ascendant.sign}</>}</>}
-                    note="Your birth details stay private. You choose what to share.">
-                    <button type="button" className={bridgePrimary} disabled={keeping === 'saving' || keeping === 'saved'} onClick={keep}>
-                      {keeping === 'saved' ? 'Saved to your Grimoire' : keeping === 'saving' ? 'Saving…' : 'Keep my chart'}</button>
-                    <ShareCardButton card={{ kind: 'chart', sun: chart.sun.sign, moon: chart.moon.sign, rising: unknownTime ? undefined : chart.ascendant.sign }} />
-                    {keeping === 'failed' && <p role="alert" className="w-full text-sm">Couldn’t save your chart. Try again.</p>}
-                  </ToolBridge>
-                  <CommunityVoices />
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <ReadingFeedShare reading={{type:'natal',...(!unknownTime && {ascendant:normalizeAngle(chart.ascendant.longitude),houses:chart.houses.map(normalizeAngle)}),
-                    planets:PLANET_KEYS.map(key => normalizeAngle(chart[key].longitude))}}/>
-                  <button onClick={downloadChart} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs tracking-widest uppercase transition-all duration-300"
-                    style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--primary) / 0.4)', color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}
-                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 0 16px hsl(var(--primary) / 0.25)'; }}
-                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = 'none'; }}>
-                    Download as text
-                  </button>
-                  <button onClick={() => setShowShareModal(true)} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs tracking-widest uppercase transition-all duration-300"
-                    style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--background))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em', border: 'none' }}
-                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 0 24px hsl(var(--primary) / 0.45)'; }}
-                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = 'none'; }}>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                    Share My Chart
-                  </button>
-                  <button
-                    onClick={() => {
-                      setActiveTab('connection');
-                      setTimeout(() => { tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
-                    }}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-xs tracking-widest uppercase transition-all duration-300"
-                    style={{ background: 'hsl(var(--accent) / 0.15)', border: '1px solid hsl(var(--accent) / 0.5)', color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}
-                    onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 0 16px hsl(var(--accent) / 0.3)'; (e.currentTarget as HTMLButtonElement).style.background = 'hsl(var(--accent) / 0.25)'; }}
-                    onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.boxShadow = 'none'; (e.currentTarget as HTMLButtonElement).style.background = 'hsl(var(--accent) / 0.15)'; }}>
-                    ♡ Add Partner
-                  </button>
-                </div>
               </div>
 
-              {/* Big 3 */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+              </div>
+
+              {/* Big 3: rows on a phone, so all three and the share button fit one screen */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6 mb-6">
                 {([
                   { label: 'Sun Sign', pos: chart.sun, desc: 'Your core identity' },
                   { label: 'Moon Sign', pos: chart.moon, desc: 'Your emotional nature' },
@@ -916,19 +877,34 @@ export default function BirthChartPage() {
                   const signColor = SIGN_COLOR_VARS[pos.sign] || 'hsl(var(--foreground))';
                   const signInterp = SIGN_INTERPRETATIONS[pos.sign];
                   return (
-                    <div key={label} className="rounded-2xl p-6 text-center" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}>
-                      <ZodiacIcon sign={pos.sign} size={48} className="mx-auto mb-2 block" />
-                      <p className="text-xs tracking-widest uppercase mb-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}>{label}</p>
-                      <h3 className="text-3xl mb-1" style={{ fontFamily: 'var(--font-heading)', color: signColor }}>{pos.sign}</h3>
-                      <p className="text-sm mb-3" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{desc}</p>
-                      <div className="flex flex-wrap gap-1 justify-center">
-                        {signInterp?.keywords.slice(0, 3).map(kw => (
-                          <span key={kw} className="text-xs px-2 py-1 rounded-full" style={{ background: 'hsl(var(--card))', color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{kw}</span>
-                        ))}
+                    <div key={label} className="flex items-center gap-4 rounded-2xl border border-border bg-background p-4 text-left md:block md:p-6 md:text-center">
+                      <ZodiacIcon sign={pos.sign} size={48} className="block shrink-0 md:mx-auto md:mb-2" />
+                      <div className="min-w-0">
+                        <p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
+                        <h3 className="font-heading text-2xl md:mb-1 md:text-3xl" style={{ color: signColor }}>{pos.sign}</h3>
+                        <p className="text-sm text-muted-foreground">{desc}</p>
+                        <div className="mt-3 hidden flex-wrap justify-center gap-1 md:flex">
+                          {signInterp?.keywords.slice(0, 3).map(kw => (
+                            <span key={kw} className="rounded-full bg-card px-2 py-1 text-xs text-muted-foreground">{kw}</span>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   );
                 })}
+              </div>
+
+              <div className="mx-auto mb-12 flex max-w-md flex-col gap-3 text-center">
+                <button type="button" onClick={() => setShowShareModal(true)}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground">
+                  <Share2 size={18} aria-hidden="true" />Share my {shareHeading}
+                </button>
+                <button type="button" disabled={keeping === 'saving' || keeping === 'saved'} onClick={keep}
+                  className="inline-flex min-h-12 items-center justify-center rounded-full border border-primary/50 px-6 text-base text-primary disabled:opacity-60">
+                  {keeping === 'saved' ? 'Saved to your Grimoire' : keeping === 'saving' ? 'Saving…' : 'Keep my chart'}
+                </button>
+                {keeping === 'failed' && <p role="alert" className="text-sm">Couldn’t save your chart. Try again.</p>}
+                <p className="text-sm text-muted-foreground">Sharing shows your signs, never your birthday or birthplace.</p>
               </div>
 
               {unknownTime && (
@@ -962,64 +938,18 @@ export default function BirthChartPage() {
                 </div>
               </div>
 
-              {/* ── Share ── */}
-              <div className="mb-8 flex justify-center">
-                <ShareBar
-                  url={shareUrl}
-                  text={getShareTagline()}
-                  label="Share your birth chart"
-                />
-              </div>
-
-              <div className="mb-8">
-              </div>
-
-              {/* ── Chapter Nav ── */}
-              <div
-                className="sticky top-0 z-10 -mx-8 md:-mx-12 px-8 md:px-12 py-3 mb-8 flex gap-1 overflow-x-auto scrollbar-none"
-                style={{ background: 'hsl(var(--card) / 0.96)', backdropFilter: 'blur(12px)', borderBottom: '1px solid hsl(var(--border))' }}
-              >
-                {([
-                  { id: 'overview',  label: 'Overview',  tab: null },
-                  { id: 'planets',   label: 'Planets',   tab: 'planets' as const },
-                  { id: 'houses',    label: 'Houses',    tab: 'houses' as const },
-                  { id: 'aspects',   label: 'Aspects',   tab: 'aspects' as const },
-                  { id: 'elements',  label: 'Elements',  tab: 'elements' as const },
-                  { id: 'connection',label: 'Connection',tab: 'connection' as const },
-                ] as { id: string; label: string; tab: 'planets' | 'houses' | 'aspects' | 'elements' | 'connection' | null }[]).map(({ id, label, tab }) => (
-                  <button
-                    key={id}
-                    onClick={() => {
-                      if (tab) {
-                        setActiveTab(tab);
-                        setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-                      } else {
-                        chartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }
-                      setActiveChapter(id);
-                    }}
-                    className="shrink-0 px-4 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
-                    style={{
-                      fontFamily: 'var(--font-sans)',
-                      background: activeChapter === id ? 'hsl(var(--primary) / 0.15)' : 'transparent',
-                      color: activeChapter === id
-                        ? (id === 'connection' ? 'hsl(var(--accent))' : 'hsl(var(--primary))')
-                        : 'hsl(var(--muted-foreground))',
-                      border: activeChapter === id
-                        ? (id === 'connection' ? '1px solid hsl(var(--accent) / 0.4)' : '1px solid hsl(var(--primary) / 0.4)')
-                        : '1px solid transparent',
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className="mb-6 text-center">
+                <button type="button" onClick={() => {
+                  setActiveTab('connection');
+                  setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+                }} className="inline-flex min-h-11 items-center px-3 text-sm text-accent underline underline-offset-4">♡ Compare with a partner</button>
               </div>
 
               {/* Tabs */}
               <div ref={tabsRef} className="rounded-2xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
                 <div className="flex overflow-x-auto scrollbar-none" style={{ background: 'hsl(var(--background))', borderBottom: '1px solid hsl(var(--border))' }}>
                   {(['connection','planets','houses','aspects','elements'] as const).map(tab => (
-                    <button key={tab} onClick={() => { setActiveTab(tab); setActiveChapter(tab); }} className="shrink-0 px-4 py-4 text-xs tracking-widest uppercase transition-all duration-200"
+                    <button key={tab} onClick={() => setActiveTab(tab)} className="shrink-0 px-4 py-4 text-xs tracking-widest uppercase transition-all duration-200"
                       style={{
                         fontFamily: 'var(--font-sans)',
                         letterSpacing: '0.1em',
@@ -1629,6 +1559,7 @@ export default function BirthChartPage() {
                   Download Full Chart & Interpretations
                 </button>
               </div>
+              <div className="mx-auto mt-12 max-w-xl"><CommunityVoices /></div>
             </div>
           </section>
         )}
@@ -1794,7 +1725,7 @@ export default function BirthChartPage() {
 
             {/* Header */}
             <div className="text-center mb-6">
-              <p className="text-xs tracking-widest uppercase mb-2" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}>Share Your Chart</p>
+              <p className="text-xs tracking-widest uppercase mb-2" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}>Share</p>
               <h3 className="text-2xl mb-1" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
                 {form.name ? `${form.name}'s` : 'Your'} {shareHeading}
               </h3>
@@ -1805,28 +1736,24 @@ export default function BirthChartPage() {
               )}
             </div>
 
-            {/* Preview image */}
-            {chart && (
-              <div className="rounded-xl overflow-hidden mb-6" style={{ border: '1px solid hsl(var(--border))' }}>
-                <img src={chartSigns ? bigThreeImage(chartSigns) : ''} alt="Birth chart share preview" width={600} height={315} className="w-full h-auto" loading="lazy" />
-              </div>
-            )}
-
-            {/* Tagline */}
-            <p className="text-xs text-center mb-6 leading-relaxed px-2" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)', fontStyle: 'italic' }}>
-              "{chart ? getShareTagline() : 'Cast your natal chart at Spellful ✨'}"
-            </p>
+            {/* The video itself, so people see what they are about to share */}
+            <div className="mx-auto mb-4 flex aspect-[9/16] h-64 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
+              {reel.preview && (reel.preview.video
+                ? <video src={reel.preview.url} autoPlay muted loop playsInline aria-label={`Preview of your ${shareHeading} video`} className="h-full w-full" />
+                : <img src={reel.preview.url} alt={`Preview of your ${shareHeading} picture`} className="h-full w-full" />)}
+            </div>
+            <p role="status" className="mb-3 text-center text-sm text-muted-foreground">{reel.status}</p>
 
             {/* Platform buttons */}
             <div className="grid grid-cols-2 gap-3 mb-3">
               {([['instagram', 'Instagram', <InstagramIcon key="icon" />], ['tiktok', 'TikTok', <TikTokIcon key="icon" />]] as const).map(([platform, label, icon]) => (
                 <button key={platform} type="button" onClick={() => void shareVideo(platform)} disabled={!reel.ready}
-                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-xs uppercase tracking-wide text-foreground transition-colors hover:border-primary disabled:opacity-50">
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition-opacity disabled:opacity-50">
                   {icon}{label}
                 </button>
               ))}
             </div>
-            <p role="status" className="mb-5 text-center text-xs text-muted-foreground">{reel.status}</p>
+            <p className="mb-3 mt-5 text-center text-sm text-muted-foreground">Or share a link</p>
             <div className="grid grid-cols-2 gap-3 mb-4">
               {/* X / Twitter */}
               <button onClick={shareToX} className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs tracking-wide uppercase transition-all duration-200"
@@ -1866,6 +1793,13 @@ export default function BirthChartPage() {
               )}
               {copied ? 'Link Copied!' : 'Copy Link'}
             </button>
+
+            {chart && (
+              <div className="mt-3 flex flex-col [&>button]:w-full">
+                <ReadingFeedShare label="Share to the Spellful feed" reading={{type:'natal',...(!unknownTime && {ascendant:normalizeAngle(chart.ascendant.longitude),houses:chart.houses.map(normalizeAngle)}),
+                  planets:PLANET_KEYS.map(key => normalizeAngle(chart[key].longitude))}}/>
+              </div>
+            )}
 
           </div>
         </div>
