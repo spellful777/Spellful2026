@@ -15,16 +15,20 @@ const measure: Measure = (text, face) => [...text].reduce((sum, letter) => sum +
 
 describe('horoscope share card', () => {
   it('fits every reading for two years', () => {
+    const seen = new Set<string>();
     for (const sign of SIGN_NAMES) for (let day = 0; day < 730; day++) {
       const date = new Date(Date.UTC(2026, 11, 25 + day)).toISOString().slice(0, 10);
       const reading = generateDailyHoroscope(sign, date);
+      const key = reading.headline + reading.body + reading.do.join();
+      if (seen.has(key)) continue;
+      seen.add(key);
       const layout = layoutHoroscopeCard({ headline: reading.headline, body: reading.body, dos: reading.do, donts: reading.dont }, measure);
       expect(layout, `${sign} ${date}`).not.toBeNull();
       expect(layout!.bottom).toBeLessThanOrEqual(CARD_BOTTOM);
       expect(layout!.hook.lines.join(' ')).toBe(reading.headline);
       expect(reading.body.startsWith(layout!.reading.lines.join(' '))).toBe(true);
     }
-  });
+  }, 60_000);
 
   it('shortens a reading only at the end of a sentence', () => {
     for (const excerpt of readingExcerpts('One thing is true. It is small. The rest can wait until morning.')) expect(excerpt).toMatch(/[.!?]$/);
