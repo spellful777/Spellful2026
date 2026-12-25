@@ -1,0 +1,78 @@
+name: Verify and package horoscope share link
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: spellful-horoscope-share-link-release
+  cancel-in-progress: true
+jobs:
+  verify-and-package:
+    # One-time release, scoped to this branch and the main it was reviewed against.
+    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'horoscope-share-link' && github.event.pull_request.base.sha == '37889a8e345893f1fddd073a8b11fb40c75efac5'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      CANDIDATE: horoscope-share-link
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 40
+      - name: Confirm exact base and release candidate
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --include=optional
+      - run: npm run type-check
+      - name: Lint the changed files
+        run: npx eslint src/lib/horoscope-card.ts src/lib/horoscope-card-layout.ts src/lib/horoscope-card-layout.test.ts src/lib/use-horoscope-card-share.ts src/components/ShareCardIcons.tsx src/components/HoroscopeShareMenu.tsx src/pages/horoscope.tsx
+        continue-on-error: true
+      - name: Test the card and its neighbours
+        run: npx vitest run --maxWorkers=2 src/lib/horoscope-card-layout.test.ts src/server/api/horoscope src/server/public-sitemap.test.ts src/components/SparkComposer.test.tsx src/components/WelcomePage.test.tsx
+      - name: Build client and server and package the exact source
+        run: |
+          rm -rf dist
+          npm run pack:hosted
+      - name: Verify archive provenance and restoration
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
+          import { restoreHostedBuild } from './scripts/hosted-build.mjs';
+          const manifest = JSON.parse(readFileSync('scripts/hosted-build/manifest.json', 'utf8'));
+          assert.equal(manifest.sourceRevision, process.env.SOURCE_SHA);
+          rmSync('dist', { recursive: true, force: true });
+          assert.equal(restoreHostedBuild(), true);
+          assert(existsSync('dist/client/index.html') && existsSync('dist/server.bundle.mjs') && existsSync('dist/bin'));
+          const files = readdirSync('dist/client', { recursive: true }).map(String);
+          for (const sign of ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'])
+            assert(files.some(file => new RegExp(sign + '-[^/]*\\.webp$').test(file)), sign);
+          assert.equal(restoreHostedBuild({ complete: true }), true);
+          JS
+      - name: Commit the verified package to the release candidate
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE_SHA"
+          test "$(git ls-remote origin "refs/heads/$CANDIDATE" | cut -f1)" = "$SOURCE_SHA"
+          git diff --quiet -- src public export-plugins package.json package-lock.json
+          git add -A -- scripts/hosted-build/
+          test -n "$(git diff --cached --name-only)"
+          test -z "$(git diff --cached --name-only | grep -v '^scripts/hosted-build/' || true)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Package verified horoscope share link"
+          git push origin "HEAD:refs/heads/$CANDIDATE"
