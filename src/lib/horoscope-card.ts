@@ -7,6 +7,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import type { DailyHoroscope } from './horoscope-engine';
 import { formatHoroscopeDate } from './horoscope-date';
+import { horoscopeLink } from './horoscope-share';
 import { CARD_SCALE, layoutHoroscopeCard, type CardFace } from './horoscope-card-layout';
 import { getMoonPhase } from './moon-phase-engine';
 import textFont from '../assets/horoscope-card-fonts/CormorantGaramond-SemiBold.woff?url';
@@ -130,6 +131,7 @@ export async function drawHoroscopeCard(horoscope: DailyHoroscope): Promise<HTML
       row += items.gap;
     }
   }
+  write('spellful.com', 180, 600, 9.5, LABEL_FAMILY, WHITE, 'center');
   return canvas;
 }
 
@@ -169,9 +171,27 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-export type CardShareResult = 'shared' | 'cancelled' | 'downloaded' | 'tap-again';
+export type CardPlatform = 'instagram' | 'tiktok';
+export interface CardShareResult { outcome: 'shared' | 'cancelled' | 'downloaded' | 'tap-again'; linkCopied: boolean }
 
-export async function shareHoroscopeCard(horoscope: DailyHoroscope): Promise<CardShareResult> {
+/** The apps take only the picture, so the sign's page address goes on the clipboard for a link sticker or bio. */
+async function copyLink(horoscope: DailyHoroscope, platform: CardPlatform): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(`${horoscopeLink(horoscope.sign)}&utm_source=${platform}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function shareHoroscopeCard(horoscope: DailyHoroscope, platform: CardPlatform): Promise<CardShareResult> {
+  // Started inside the tap and not awaited yet: waiting here could cost us the right to open the share sheet.
+  const copied = copyLink(horoscope, platform);
+  const outcome = await openCard(horoscope);
+  return { outcome, linkCopied: await copied };
+}
+
+async function openCard(horoscope: DailyHoroscope): Promise<CardShareResult['outcome']> {
   const pending = prepareHoroscopeCard(horoscope);
   const file = prepared?.file ?? await pending;
 

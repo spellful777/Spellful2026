@@ -39,14 +39,13 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
   };
 
   const shareCard = async (platform: 'instagram' | 'tiktok') => {
-    if (!await card.share()) return;
+    if (!await card.share(platform)) return;
     // Counted for members only; the server ignores visitors.
     void fetch('/api/horoscope/share', {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sign: horoscope.sign, platform }),
     }).catch(() => undefined);
-    setOpen(false);
   };
   const toggle = () => {
     if (!open) void prepareHoroscopeCard(horoscope).catch(() => undefined);
@@ -113,7 +112,7 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
                 {label}
               </button>
             ))}
-            {card.message && <p role="status" className="max-w-[220px] px-4 py-2 text-xs text-muted-foreground">{card.message}</p>}
+            <p role="status" className="max-w-[220px] px-4 pb-3 pt-1 text-xs text-muted-foreground">{card.message}</p>
           </motion.div>
         )}
       </AnimatePresence>
