@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { CovenConversation } from '@/components/CovenConversation';
 import { MoonPoll } from '@/components/MoonPoll';
+import { MoonShare } from '@/components/MoonShare';
 import { CommunityVoices } from '@/components/CommunityVoices';
 import { getMoonPhase, getUpcomingPhaseDates } from '@/lib/moon-phase-engine';
 import { getUpcomingFullMoons } from '@/lib/full-moon-feed';
@@ -549,6 +550,7 @@ export default function MoonCalendarPage() {
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     Tonight's Ritual
                   </a>
+                  <MoonShare whispers={moon_calendar.whispers} />
                 </div>
               </div>
             </motion.div>
