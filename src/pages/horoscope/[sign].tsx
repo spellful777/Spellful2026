@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { Link, useLoaderData, useRevalidator } from 'react-router';
 import { GuestJoinPrompt } from '@/components/GuestJoinPrompt';
+import { HoroscopeSharePanel } from '@/components/HoroscopeSharePanel';
 import { HoroscopeSigns } from '@/components/HoroscopeSigns';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import ZodiacIcon from '@/components/ZodiacIcon';
@@ -74,10 +75,13 @@ export default function SignHoroscopePage() {
           </section>)}
         </div>
         <p className="mt-6 text-xs text-muted-foreground">A new reading appears every day. Horoscopes are for reflection, not prediction.</p>
-        {session && <div className="mt-4 flex flex-wrap items-center gap-4">
-          <ReadingFeedShare reading={horoscopeSnapshot(reading)} />
-          <Link to="/horoscope" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Your personal horoscope</Link>
-        </div>}
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <HoroscopeSharePanel horoscope={reading} />
+          {session && <>
+            <ReadingFeedShare reading={horoscopeSnapshot(reading)} />
+            <Link to="/horoscope" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">Your personal horoscope</Link>
+          </>}
+        </div>
       </article>
 
       <section className="mt-10">
