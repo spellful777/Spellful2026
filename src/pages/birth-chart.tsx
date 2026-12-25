@@ -273,7 +273,6 @@ export default function BirthChartPage() {
   const [chartMode, setChartMode] = useState<'natal' | 'synastry' | 'transit' | 'composite'>('natal');
   const [unknownTime, setUnknownTime] = useState(false);
   const [expandedAspectLayer, setExpandedAspectLayer] = useState<number | null>(null);
-  const chapterRefs = useRef<Record<string, HTMLElement | null>>({});
 
   // Transit mode state
   const [transitDate, setTransitDate] = useState(() => {
@@ -290,25 +289,6 @@ export default function BirthChartPage() {
       .then((data: SavedPartner[]) => setSavedPartners(data))
       .catch(() => {/* silent */});
   }, [isAuthenticated]);
-
-  // Chapter scroll-spy
-  useEffect(() => {
-    if (!chart) return;
-    const entries = Object.entries(chapterRefs.current);
-    if (entries.length === 0) return;
-    const observer = new IntersectionObserver(
-      (obs) => {
-        const visible = obs.filter(e => e.isIntersecting);
-        if (visible.length > 0) {
-          const top = visible.reduce((a, b) => a.boundingClientRect.top < b.boundingClientRect.top ? a : b);
-          setActiveChapter(top.target.getAttribute('data-chapter') ?? 'overview');
-        }
-      },
-      { rootMargin: '-20% 0px -60% 0px', threshold: 0 }
-    );
-    entries.forEach(([, el]) => { if (el) observer.observe(el); });
-    return () => observer.disconnect();
-  }, [chart]);
 
   async function savePartner() {
     if (!synastry || !partnerChart || !partnerForm.city) return;
@@ -844,9 +824,9 @@ export default function BirthChartPage() {
 
         {/* CHART RESULTS */}
         {chart && (
-          <section ref={chartRef} className="py-xxl" style={{ background: 'hsl(var(--card))' }}>
+          <section ref={chartRef} className="py-10 md:py-xxl" style={{ background: 'hsl(var(--card))' }}>
             <div className="max-w-content mx-auto px-base">
-              <div className="text-center mb-12">
+              <div className="text-center mb-6">
                 <p className="text-sm tracking-widest uppercase mb-3" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}>Natal Chart</p>
                 <h2 className="text-4xl md:text-5xl mb-4" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>
                   {form.name ? `${form.name}'s Chart` : 'Your Celestial Map'}
@@ -856,13 +836,11 @@ export default function BirthChartPage() {
                 </p>
                 <a
                   href="/astronomical-accuracy#birth-chart"
-                  className="text-xs underline opacity-50 hover:opacity-90 transition-opacity block mb-6"
+                  className="text-xs underline opacity-70 hover:opacity-100 transition-opacity block"
                   style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}
                 >
                   How we calculate this →
                 </a>
-              </div>
-
               </div>
 
               {/* Big 3: rows on a phone, so all three and the share button fit one screen */}
