@@ -15,7 +15,8 @@ import { useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { horoscopeLink } from '@/lib/horoscope-share';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
-import { useHoroscopeReel } from '@/lib/use-horoscope-reel';
+import { horoscopeReel } from '@/lib/horoscope-reel/share';
+import { useReel } from '@/lib/use-reel';
 import { InstagramIcon, TikTokIcon } from './ShareCardIcons';
 
 // ── Sign data ─────────────────────────────────────────────────────────────────
@@ -34,7 +35,7 @@ interface Props {
 
 export default function HoroscopeShareMenu({ horoscope }: Props) {
   const [open, setOpen] = useState(false);
-  const reel = useHoroscopeReel(horoscope, open);
+  const reel = useReel(horoscopeReel(horoscope), open);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [menuPos, setMenuPos] = useState<React.CSSProperties | null>(null);
 

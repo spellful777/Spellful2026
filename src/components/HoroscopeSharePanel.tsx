@@ -2,14 +2,15 @@ import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import { horoscopeLink } from '@/lib/horoscope-share';
-import { useHoroscopeReel } from '@/lib/use-horoscope-reel';
+import { horoscopeReel } from '@/lib/horoscope-reel/share';
+import { useReel } from '@/lib/use-reel';
 import { InstagramIcon, TikTokIcon } from './ShareCardIcons';
 
 /** The horoscope pages' Share button: an animated reel for Instagram and TikTok, links for the rest. */
 export function HoroscopeSharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const reel = useHoroscopeReel(horoscope, open);
+  const reel = useReel(horoscopeReel(horoscope), open);
   const button = useRef<HTMLButtonElement>(null);
   const [alignRight, setAlignRight] = useState(false);
 
