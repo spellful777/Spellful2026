@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { CovenConversation } from '@/components/CovenConversation';
 import { MoonPoll } from '@/components/MoonPoll';
+import { MoonShare } from '@/components/MoonShare';
 import { CommunityVoices } from '@/components/CommunityVoices';
 import { getMoonPhase, getUpcomingPhaseDates } from '@/lib/moon-phase-engine';
 import { getUpcomingFullMoons } from '@/lib/full-moon-feed';
@@ -136,60 +137,33 @@ function formatCountdown(target: Date, now: Date): string {
 interface MoonVisualProps {
   illumination: number; // 0–100
   phase: string;
+  waxing: boolean;
 }
 
-function MoonVisual({ illumination, phase }: MoonVisualProps) {
-  const isWaxing = phase.includes('Waxing') || phase === 'New Moon' || phase === 'First Quarter';
-  const isNew    = phase === 'New Moon';
-  const isFull   = phase === 'Full Moon';
-
-  // Shadow disc position: waxing = shadow on left, waning = shadow on right
-  // The lit fraction determines how far the shadow disc is offset
-  const litFraction = illumination / 100;
-  // Offset: 0 = fully covering (new), 1 = fully uncovering (full)
-  // We translate the shadow disc horizontally
-  const shadowOffset = isWaxing
-    ? `${(1 - litFraction) * 100}%`   // waxing: shadow retreats right
-    : `${-(1 - litFraction) * 100}%`; // waning: shadow retreats left
+function MoonVisual({ illumination, phase, waxing }: MoonVisualProps) {
+  // The lit part is half the disc plus or minus half an ellipse. Northern view: a waxing moon is lit on the right.
+  const edge = Math.abs(1 - illumination / 50) * 48;
+  const lit = `M48 0 A48 48 0 0 1 48 96 A${edge} 48 0 0 ${illumination > 50 ? 1 : 0} 48 0 Z`;
+  const glow = illumination / 100;
 
   return (
-    <div
-      className="relative rounded-full overflow-hidden shrink-0"
-      style={{
-        width: 96,
-        height: 96,
-        background: isFull
-          ? 'hsl(var(--primary) / 0.9)'
-          : isNew
-          ? 'hsl(var(--muted))'
-          : 'hsl(var(--primary) / 0.85)',
-        boxShadow: isFull
-          ? '0 0 40px hsl(var(--primary) / 0.5), 0 0 80px hsl(var(--primary) / 0.2)'
-          : '0 0 20px hsl(var(--primary) / 0.2)',
-      }}
+    <svg
+      width={96}
+      height={96}
+      viewBox="0 0 96 96"
+      className="shrink-0 rounded-full"
+      style={{ boxShadow: `0 0 ${20 + 20 * glow}px hsl(var(--primary) / ${0.2 + 0.3 * glow})` }}
       role="img"
       aria-label={`Moon phase: ${phase}, ${illumination}% illuminated`}
     >
-      {/* Shadow disc — covers the unlit portion */}
-      {!isFull && !isNew && (
-        <div
-          className="absolute inset-0 rounded-full"
-          style={{
-            background: 'hsl(var(--background))',
-            transform: `translateX(${shadowOffset})`,
-            opacity: 0.92,
-          }}
-        />
-      )}
-      {/* Subtle crater texture */}
-      {!isNew && (
-        <>
-          <div className="absolute rounded-full pointer-events-none" style={{ width: 14, height: 14, top: '22%', left: '30%', background: 'hsl(var(--background) / 0.12)' }} />
-          <div className="absolute rounded-full pointer-events-none" style={{ width: 8,  height: 8,  top: '55%', left: '55%', background: 'hsl(var(--background) / 0.1)' }} />
-          <div className="absolute rounded-full pointer-events-none" style={{ width: 6,  height: 6,  top: '35%', left: '60%', background: 'hsl(var(--background) / 0.08)' }} />
-        </>
-      )}
-    </div>
+      <circle cx={48} cy={48} r={48} fill="hsl(var(--background))" />
+      <path d={lit} fill="hsl(var(--primary) / 0.9)" transform={waxing ? undefined : 'matrix(-1 0 0 1 96 0)'} />
+      <g fill="hsl(var(--background) / 0.12)">
+        <circle cx={36} cy={28} r={7} />
+        <circle cx={57} cy={57} r={4} />
+        <circle cx={61} cy={37} r={3} />
+      </g>
+    </svg>
   );
 }
 
@@ -487,7 +461,7 @@ export default function MoonCalendarPage() {
             >
               {/* Moon visual */}
               <div className="flex flex-col items-center gap-3 shrink-0">
-                <MoonVisual illumination={Math.round(moonData.illumination)} phase={moonData.phase} />
+                <MoonVisual illumination={Math.round(moonData.illumination)} phase={moonData.phase} waxing={moonData.elongation < 180} />
                 <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                   {Math.round(moonData.illumination)}% illuminated
                 </p>
@@ -549,6 +523,7 @@ export default function MoonCalendarPage() {
                     <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                     Tonight's Ritual
                   </a>
+                  <MoonShare whispers={moon_calendar.whispers} />
                 </div>
               </div>
             </motion.div>

@@ -28,7 +28,8 @@ const FAMILY: Record<CardFace, string> = {
 const LABEL_FAMILY = '"Spellful Card Label"';
 
 let fonts: Promise<unknown> | null = null;
-function loadFonts() {
+/** Also used by the moon video. */
+export function loadCardFonts() {
   fonts ??= Promise.all(([
     ['Spellful Card Text', textFont], ['Spellful Card Italic', italicFont],
     ['Spellful Card Hook', hookFont], ['Spellful Card Label', labelFont],
@@ -66,7 +67,7 @@ function drawMoon(ctx: CanvasRenderingContext2D, x: number, y: number, radius: n
 }
 
 export async function drawHoroscopeCard(horoscope: DailyHoroscope): Promise<HTMLCanvasElement> {
-  const [image] = await Promise.all([loadArtwork(horoscope.sign), loadFonts()]);
+  const [image] = await Promise.all([loadArtwork(horoscope.sign), loadCardFonts()]);
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1920;
@@ -193,8 +194,11 @@ export async function shareHoroscopeCard(horoscope: DailyHoroscope, platform: Ca
 
 async function openCard(horoscope: DailyHoroscope): Promise<CardShareResult['outcome']> {
   const pending = prepareHoroscopeCard(horoscope);
-  const file = prepared?.file ?? await pending;
+  return openShareSheet(prepared?.file ?? await pending);
+}
 
+/** Hands a finished file to the phone's share sheet, or downloads it where there is none. */
+export async function openShareSheet(file: File): Promise<CardShareResult['outcome']> {
   if (Capacitor.getPlatform() === 'ios') {
     const { uri } = await Filesystem.writeFile({
       path: `${Date.now()}-${file.name}`, data: toBase64(await file.arrayBuffer()), directory: Directory.Cache,
