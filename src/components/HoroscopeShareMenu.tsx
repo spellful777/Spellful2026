@@ -3,7 +3,7 @@ import { horoscopeSnapshot } from '@/lib/spark-reading';
 /**
  * HoroscopeShareMenu — compact share button for the daily horoscope widget.
  * Platforms: Threads, Bluesky, Facebook, X (pre-typed posts)
- * Instagram and TikTok: shares the card drawn in lib/horoscope-card.ts.
+ * Instagram and TikTok: shares the animated reel made in lib/horoscope-reel.
  *
  * Dropdown renders via ReactDOM.createPortal into document.body so it escapes
  * all overflow:hidden / stacking-context ancestors in the card hierarchy.
@@ -15,8 +15,7 @@ import { useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { horoscopeLink } from '@/lib/horoscope-share';
 import type { DailyHoroscope } from '@/lib/horoscope-engine';
-import { prepareHoroscopeCard } from '@/lib/horoscope-card';
-import { useHoroscopeCardShare } from '@/lib/use-horoscope-card-share';
+import { useHoroscopeReel } from '@/lib/use-horoscope-reel';
 import { InstagramIcon, TikTokIcon } from './ShareCardIcons';
 
 // ── Sign data ─────────────────────────────────────────────────────────────────
@@ -35,7 +34,7 @@ interface Props {
 
 export default function HoroscopeShareMenu({ horoscope }: Props) {
   const [open, setOpen] = useState(false);
-  const card = useHoroscopeCardShare(horoscope);
+  const reel = useHoroscopeReel(horoscope, open);
   const btnRef = useRef<HTMLButtonElement>(null);
   const [menuPos, setMenuPos] = useState<React.CSSProperties | null>(null);
 
@@ -52,8 +51,7 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
       });
     }
     setOpen(true);
-    void prepareHoroscopeCard(horoscope).catch(() => undefined);
-  }, [horoscope]);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -86,8 +84,8 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
   const shareBluesky  = () => { trackShare('bluesky');   window.open(`https://bsky.app/intent/compose?text=${encodeURIComponent(postText + '\n' + url)}`, '_blank'); setOpen(false); };
   const shareThreads  = () => { trackShare('threads');   window.open(`https://www.threads.net/intent/post?text=${encodeURIComponent(postText + '\n' + url)}`, '_blank'); setOpen(false); };
 
-  const shareCard = async (platform: 'instagram' | 'tiktok') => {
-    if (await card.share(platform)) trackShare(platform);
+  const shareVideo = async (platform: 'instagram' | 'tiktok') => {
+    if (await reel.share(platform)) trackShare(platform);
   };
 
   const items = [
@@ -107,8 +105,8 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
       label: 'Post on X', action: shareX,
       icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>,
     },
-    { label: 'Instagram', action: () => shareCard('instagram'), isCard: true, icon: <InstagramIcon /> },
-    { label: 'TikTok', action: () => shareCard('tiktok'), isCard: true, icon: <TikTokIcon /> },
+    { label: 'Instagram', action: () => shareVideo('instagram'), isVideo: true, icon: <InstagramIcon /> },
+    { label: 'TikTok', action: () => shareVideo('tiktok'), isVideo: true, icon: <TikTokIcon /> },
   ];
 
   const dropdown = (
@@ -144,7 +142,7 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
               <button
                 key={item.label}
                 onClick={() => { void item.action(); }}
-                disabled={card.busy && item.isCard}
+                disabled={!reel.ready && item.isVideo}
                 role="menuitem"
                 className="flex items-center gap-3 w-full px-4 py-2.5 text-sm transition-colors duration-150 disabled:opacity-50"
                 style={{
@@ -165,7 +163,7 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
                 <span>{item.label}</span>
               </button>
             ))}
-            <p role="status" className="max-w-[220px] px-4 py-2 text-xs text-muted-foreground">{card.message}</p>
+            <p role="status" className="max-w-[220px] px-4 py-2 text-xs text-muted-foreground">{reel.status}</p>
           </motion.div>
         </>
       )}
