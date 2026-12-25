@@ -56,7 +56,8 @@ export function MoonShare({ whispers }: { whispers: Record<MoonPhaseName, string
       const saved = outcome === 'downloaded' ? 'Saved to your device. ' : '';
       if (outcome === 'tap-again') setMessage('Tap once more to share it.');
       else if (outcome === 'cancelled') setMessage('');
-      else setMessage(saved + (await copied ? 'Link copied, ready to paste.' : 'The link is spellful.com/moon-calendar.'));
+      else if (!await copied) setMessage(saved + 'The link is spellful.com/moon-calendar.');
+      else setMessage(saved + (platform === 'instagram' ? 'Link copied. Add it to your Story with a link sticker.' : 'Link copied, ready to paste.'));
     } catch {
       setMessage('Could not share it. Please try again.');
     } finally {
@@ -96,7 +97,7 @@ export function MoonShare({ whispers }: { whispers: Record<MoonPhaseName, string
             )}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {([['instagram', 'Instagram', InstagramIcon], ['tiktok', 'TikTok', TikTokIcon]] as const).map(([id, label, Icon]) => (
+            {([['instagram', 'Instagram Story', InstagramIcon], ['tiktok', 'TikTok', TikTokIcon]] as const).map(([id, label, Icon]) => (
               <button
                 key={id}
                 type="button"
