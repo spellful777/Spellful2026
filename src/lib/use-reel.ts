@@ -31,6 +31,15 @@ export function useReel(reel: Reel | null, open: boolean) {
     return () => { current = false; work.stop(); };
   }, [open, key]);
 
+  // The finished file, to play in the menu.
+  const [preview, setPreview] = useState<{ url: string; video: boolean } | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setPreview({ url, video: file.type === 'video/mp4' });
+    return () => { URL.revokeObjectURL(url); setPreview(null); };
+  }, [file]);
+
   const share = async (platform: ReelPlatform): Promise<boolean> => {
     if (!file || !reel) return false;
     try {
@@ -46,5 +55,5 @@ export function useReel(reel: Reel | null, open: boolean) {
   const status = failed ? 'Could not make the video. Close this menu and try again.'
     : !file ? `Making your video… ${Math.round(progress * 100)}%`
       : message || (file.type === 'video/mp4' ? 'Your video is ready for Instagram and TikTok.' : 'Your picture is ready for Instagram and TikTok.');
-  return { ready: file !== null, status, share };
+  return { ready: file !== null, status, share, preview };
 }
