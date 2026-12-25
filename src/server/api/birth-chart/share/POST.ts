@@ -7,7 +7,7 @@ import { db } from '@/server/db/client.js';
 import { sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
-const VALID_PLATFORMS = ['x', 'facebook', 'linkedin', 'instagram', 'copy', 'other'];
+const VALID_PLATFORMS = ['x', 'facebook', 'linkedin', 'instagram', 'tiktok', 'copy', 'other'];
 
 export default async function handler(req: Request, res: Response) {
   if (!db) return res.status(503).json({ error: 'Database unavailable' });

@@ -1,7 +1,10 @@
 /** Turns the scene into an MP4 on the visitor's own device, faster than it plays. */
+import type { BigThree } from '../big-three-share';
 import type { DailyHoroscope } from '../horoscope-engine';
 import { writeMp4, type Mp4Frame } from '../mp4';
-import { createReelScene, REEL_FPS, REEL_HEIGHT, REEL_SECONDS, REEL_WIDTH, type ReelScene } from './scene';
+import { createBigThreeScene } from './big-three-scene';
+import { createReelScene } from './scene';
+import { REEL_FPS, REEL_HEIGHT, REEL_SECONDS, REEL_WIDTH, type ReelScene } from './stage';
 
 // High, main, then baseline H.264, which Instagram and TikTok both accept
 const CODECS = ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'];
@@ -67,15 +70,13 @@ async function encode(scene: ReelScene, config: VideoEncoderConfig, onProgress: 
 }
 
 /** The reel as an MP4, or its last moment as a picture where the browser cannot make video. */
-export async function makeReelFile(horoscope: DailyHoroscope, onProgress: (share: number) => void): Promise<File> {
-  const scene = await createReelScene(horoscope);
-  const name = `spellful-${horoscope.sign.toLowerCase()}-${horoscope.date}`;
+async function toFile(scene: ReelScene, name: string, onProgress: (share: number) => void): Promise<File> {
   const config = await encoderConfig();
   if (config) {
     try {
       return new File([await encode(scene, config, onProgress)], name + '.mp4', { type: 'video/mp4' });
     } catch (error) {
-      console.warn('Horoscope video unavailable, sharing the picture instead', error);
+      console.warn('Video unavailable, sharing the picture instead', error);
     }
   }
   scene.draw(REEL_SECONDS - 0.9);
@@ -83,3 +84,9 @@ export async function makeReelFile(horoscope: DailyHoroscope, onProgress: (share
     result => result ? resolve(result) : reject(new Error('Could not make the picture')), 'image/jpeg', 0.93));
   return new File([blob], name + '.jpg', { type: 'image/jpeg' });
 }
+
+export const makeHoroscopeFile = async (horoscope: DailyHoroscope, onProgress: (share: number) => void) =>
+  toFile(await createReelScene(horoscope), `spellful-${horoscope.sign.toLowerCase()}-${horoscope.date}`, onProgress);
+
+export const makeBigThreeFile = async (signs: BigThree, onProgress: (share: number) => void) =>
+  toFile(await createBigThreeScene(signs), signs.rising ? 'spellful-big-three' : 'spellful-sun-and-moon', onProgress);

@@ -1,38 +1,41 @@
-import { useEffect, useState } from 'react';
-import type { DailyHoroscope } from './horoscope-engine';
-import { prepareReel, shareReel, type ReelPlatform, type ReelShareResult } from './horoscope-reel/share';
+import { useEffect, useRef, useState } from 'react';
+import { prepareReel, shareReel, type Reel, type ReelPlatform, type ReelShareResult } from './horoscope-reel/share';
 
-function describe({ outcome, linkCopied }: ReelShareResult, platform: ReelPlatform, kind: string): string {
+function describe({ outcome, linkCopied }: ReelShareResult, platform: ReelPlatform, kind: string, home: string): string {
   if (outcome === 'cancelled') return '';
   if (outcome === 'tap-again') return `Your ${kind} is ready. Tap once more to share it.`;
   const saved = outcome === 'downloaded' ? `Your ${kind} is saved. ` : '';
-  if (!linkCopied) return saved + 'The link could not be copied. It is spellful.com/horoscope.';
+  if (!linkCopied) return saved + `The link could not be copied. It is ${home}.`;
   return saved + (platform === 'instagram' ? 'Link copied. Add it to your Story with a link sticker.' : 'Link copied, ready to paste.');
 }
 
 /** Makes the animated reel while a share menu is open. `share` resolves to true when it left the site. */
-export function useHoroscopeReel(horoscope: DailyHoroscope, open: boolean) {
+export function useReel(reel: Reel | null, open: boolean) {
+  const latest = useRef(reel);
+  latest.current = reel;
+  const key = reel?.key;
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    if (!open) return;
+    const wanted = latest.current;
+    if (!open || !key || !wanted) return;
     let current = true;
     setFile(null);
     setFailed(false);
     setMessage('');
-    const work = prepareReel(horoscope, share => { if (current) setProgress(share); });
+    const work = prepareReel(wanted, share => { if (current) setProgress(share); });
     work.file.then(made => { if (current) setFile(made); }, () => { if (current) setFailed(true); });
     return () => { current = false; work.stop(); };
-  }, [open, horoscope]);
+  }, [open, key]);
 
   const share = async (platform: ReelPlatform): Promise<boolean> => {
-    if (!file) return false;
+    if (!file || !reel) return false;
     try {
-      const result = await shareReel(file, horoscope, platform);
-      setMessage(describe(result, platform, file.type === 'video/mp4' ? 'video' : 'picture'));
+      const result = await shareReel(file, reel, platform);
+      setMessage(describe(result, platform, file.type === 'video/mp4' ? 'video' : 'picture', reel.home));
       return result.outcome === 'shared' || result.outcome === 'downloaded';
     } catch {
       setMessage('Sharing did not work. Please try again.');
