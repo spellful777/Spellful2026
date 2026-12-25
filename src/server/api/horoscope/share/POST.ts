@@ -8,7 +8,7 @@ import { db } from '@/server/db/client.js';
 import { sql } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 
-const VALID_PLATFORMS = ['x', 'facebook', 'bluesky', 'threads', 'instagram', 'copy', 'story_download', 'other'];
+const VALID_PLATFORMS = ['x', 'facebook', 'bluesky', 'threads', 'instagram', 'tiktok', 'copy', 'story_download', 'other'];
 const VALID_SIGNS = [
   'Aries','Taurus','Gemini','Cancer','Leo','Virgo',
   'Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces',

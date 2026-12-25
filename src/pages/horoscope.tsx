@@ -16,11 +16,15 @@ import type { DailyHoroscope } from '@/lib/horoscope-engine';
 import { formatHoroscopeDate } from '@/lib/horoscope-date';
 import { useLocalHoroscopeRequest } from '@/lib/use-local-horoscope-request';
 import { horoscope as hc } from 'virtual:content';
+import { prepareHoroscopeCard } from '@/lib/horoscope-card';
+import { useHoroscopeCardShare } from '@/lib/use-horoscope-card-share';
+import { InstagramIcon, TikTokIcon } from '@/components/ShareCardIcons';
 
 // ── Share button ──────────────────────────────────────────────────────────────
 function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const card = useHoroscopeCardShare(horoscope);
 
   const url = horoscopeLink(horoscope.sign);
   const text = `${horoscope.sign} · ${horoscope.headline}\n\n${horoscope.body.slice(0, 120)}…\n\nRead yours at spellful.com`;
@@ -34,10 +38,26 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const shareCard = async (platform: 'instagram' | 'tiktok') => {
+    if (!await card.share()) return;
+    // Counted for members only; the server ignores visitors.
+    void fetch('/api/horoscope/share', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sign: horoscope.sign, platform }),
+    }).catch(() => undefined);
+    setOpen(false);
+  };
+  const toggle = () => {
+    if (!open) void prepareHoroscopeCard(horoscope).catch(() => undefined);
+    setOpen(!open);
+  };
+
   return (
     <div className="relative">
       <button
-        onClick={() => setOpen(v => !v)}
+        onClick={toggle}
+        aria-expanded={open}
         className="flex items-center gap-2 text-sm px-5 py-2.5 rounded-full transition-all duration-200"
         style={{
           background: open ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--muted))',
@@ -57,31 +77,34 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            initial={{ opacity: 0, y: 8, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={{ duration: 0.15 }}
-            className="absolute left-0 top-full mt-2 rounded-2xl overflow-hidden z-20 min-w-[180px]"
+            className="absolute left-0 bottom-full mb-2 w-max min-w-[200px] rounded-2xl overflow-hidden z-20 sm:left-auto sm:right-0"
             style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', boxShadow: '0 8px 32px hsl(var(--background) / 0.8)' }}
           >
             {[
+              { label: 'Instagram', icon: <InstagramIcon />, action: () => shareCard('instagram'), isCard: true },
+              { label: 'TikTok', icon: <TikTokIcon />, action: () => shareCard('tiktok'), isCard: true },
               { label: 'Post on X', icon: (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.253 5.622zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-              ), action: shareX },
+              ), action: shareX, isCard: false },
               { label: 'Share on Facebook', icon: (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-              ), action: shareFacebook },
+              ), action: shareFacebook, isCard: false },
               { label: 'Post on Bluesky', icon: (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 10.8c-1.087-2.114-4.046-6.053-6.798-7.995C2.566.944 1.561 1.266.902 1.565.139 1.908 0 3.08 0 3.768c0 .69.378 5.65.624 6.479.815 2.736 3.713 3.66 6.383 3.364.136-.02.275-.039.415-.056-.138.022-.276.04-.415.056-3.912.58-7.387 2.005-2.83 7.078 5.013 5.19 6.87-1.113 7.823-4.308.953 3.195 2.05 9.271 7.733 4.308 4.267-4.308 1.172-6.498-2.74-7.078a8.741 8.741 0 0 1-.415-.056c.14.017.279.036.415.056 2.67.297 5.568-.628 6.383-3.364.246-.828.624-5.79.624-6.478 0-.69-.139-1.861-.902-2.204-.659-.299-1.664-.62-4.3 1.24C16.046 4.748 13.087 8.687 12 10.8z"/></svg>
-              ), action: shareBluesky },
+              ), action: shareBluesky, isCard: false },
               { label: copied ? 'Copied!' : 'Copy link', icon: (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-              ), action: copyLink },
-            ].map(({ label, icon, action }) => (
+              ), action: copyLink, isCard: false },
+            ].map(({ label, icon, action, isCard }) => (
               <button
                 key={label}
-                onClick={() => { void action(); if (label !== 'Copy link' && label !== 'Copied!') setOpen(false); }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors text-left"
+                onClick={() => { void action(); if (!isCard && label !== 'Copy link' && label !== 'Copied!') setOpen(false); }}
+                disabled={isCard && card.busy}
+                className="w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors text-left disabled:opacity-50"
                 style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}
                 onMouseEnter={e => (e.currentTarget.style.background = 'hsl(var(--muted))')}
                 onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
@@ -90,6 +113,7 @@ function SharePanel({ horoscope }: { horoscope: DailyHoroscope }) {
                 {label}
               </button>
             ))}
+            {card.message && <p role="status" className="max-w-[220px] px-4 py-2 text-xs text-muted-foreground">{card.message}</p>}
           </motion.div>
         )}
       </AnimatePresence>
