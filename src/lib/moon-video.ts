@@ -9,7 +9,7 @@ import skyUrl from '../assets/moon-video/sky.webp?url';
 const FPS = 30;
 const FRAMES = FPS * SECONDS;
 /** Every part of the picture is on screen by now. Used where a video cannot be made. */
-const STILL_AT = 7;
+const STILL_AT = 11.5;
 
 function locate(): Promise<Place | null> {
   if (!navigator.geolocation) return Promise.resolve(null);

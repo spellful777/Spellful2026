@@ -4,7 +4,7 @@ import { CARD_STARS } from './moon-video-stars';
 
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
-export const SECONDS = 8;
+export const SECONDS = 12;
 
 export interface MoonScene {
   moon: MoonPhaseResult;
@@ -18,6 +18,8 @@ export interface MoonScene {
 }
 
 const GOLD = '#c9a54a';
+/** The site's gold, hsl(44 54% 54%). */
+const GLOW = '201,170,74';
 const PALE_GOLD = '#f3dc98';
 const WHITE = '#f6f3ff';
 const LAVENDER = '#b9a5dc';
@@ -32,7 +34,8 @@ const RADIUS = 285;
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const during = (time: number, from: number, to: number) => clamp((time - from) / (to - from));
 const easeOut = (value: number) => 1 - (1 - value) ** 3;
-const easeInOut = (value: number) => value < 0.5 ? 4 * value ** 3 : 1 - (-2 * value + 2) ** 3 / 2;
+/** Gentle at both ends and steady between, so the shadow never rushes. */
+const easeInOut = (value: number) => (1 - Math.cos(Math.PI * value)) / 2;
 
 // ── Moon surface ─────────────────────────────────────────────────────────────
 
@@ -118,8 +121,8 @@ export function createMoon(tilt: number) {
       const shade = surface[i] * (0.8 + 0.2 * z);
       const at = i * 4;
       image.data[at] = 255 * shade * lit + 50 * shade * (1 - lit);
-      image.data[at + 1] = 244 * shade * lit + 35 * shade * (1 - lit);
-      image.data[at + 2] = 220 * shade * lit + 74 * shade * (1 - lit);
+      image.data[at + 1] = 238 * shade * lit + 35 * shade * (1 - lit);
+      image.data[at + 2] = 198 * shade * lit + 74 * shade * (1 - lit);
       image.data[at + 3] = 255 * clamp((1 - Math.sqrt(square)) * RADIUS + 0.5);
     }
     ctx.putImageData(image, 0, 0);
@@ -129,13 +132,13 @@ export function createMoon(tilt: number) {
 
 // ── Sky ──────────────────────────────────────────────────────────────────────
 
-function glow(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string, alpha: number) {
-  const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
-  gradient.addColorStop(0, `rgba(${color},${alpha})`);
-  gradient.addColorStop(0.35, `rgba(${color},${alpha * 0.35})`);
-  gradient.addColorStop(1, `rgba(${color},0)`);
+/** Gold light spreading out from the moon's edge. */
+function halo(ctx: CanvasRenderingContext2D, reach: number, alpha: number) {
+  const outer = RADIUS + reach;
+  const gradient = ctx.createRadialGradient(MOON_X, MOON_Y, RADIUS * 0.9, MOON_X, MOON_Y, outer);
+  for (let step = 0; step <= 8; step++) gradient.addColorStop(step / 8, `rgba(${GLOW},${alpha * (1 - step / 8) ** 2.4})`);
   ctx.fillStyle = gradient;
-  ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  ctx.fillRect(MOON_X - outer, MOON_Y - outer, outer * 2, outer * 2);
 }
 
 function createStar(): HTMLCanvasElement {
@@ -168,7 +171,7 @@ function drawStars(ctx: CanvasRenderingContext2D, star: HTMLCanvasElement, time:
       ctx.fill();
     }
   });
-  const streak = during(time, 5.1, 5.9);
+  const streak = during(time, 9.9, 10.7);
   if (streak > 0 && streak < 1) {
     const x = 90 + 330 * easeOut(streak);
     const y = 150 + 165 * easeOut(streak);
@@ -225,27 +228,29 @@ export function createMoonFrames(ctx: CanvasRenderingContext2D, sky: CanvasImage
     ctx.drawImage(sky, 0, 0, WIDTH, HEIGHT);
     drawStars(ctx, star, time);
 
-    const elongation = start + (end - start) * easeInOut(during(time, 0.4, 3.2));
+    const elongation = start + (end - start) * easeInOut(during(time, 0.6, 7.2));
     const lit = (1 - Math.cos(elongation * Math.PI / 180)) / 2;
-    const breath = 1 + 0.05 * Math.sin(time * 1.6);
+    // The gold glow of the moon in the site's footer: two halos that swell and settle every four seconds.
+    const pulse = (1 - Math.cos(time * TURN / 4)) / 2;
+    const strength = 0.3 + 0.7 * lit;
     ctx.globalCompositeOperation = 'screen';
-    glow(ctx, MOON_X, MOON_Y, 640 * breath, '176,120,240', 0.2 + 0.3 * lit);
-    glow(ctx, MOON_X, MOON_Y, 470 * breath, '255,232,180', 0.62 * lit);
+    halo(ctx, 150 + 130 * pulse, (0.6 + 0.3 * pulse) * strength);
+    halo(ctx, 330 + 190 * pulse, (0.2 + 0.2 * pulse) * strength);
     ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(moon(elongation), MOON_X - RADIUS - 1, MOON_Y - RADIUS - 1);
 
-    write(scene.date, 196, 35, LABEL, LAVENDER, easeOut(during(time, 0.2, 0.9)));
-    if (scene.local) write(scene.local, 250, 35, LABEL, PALE_GOLD, easeOut(during(time, 0.5, 1.2)));
+    write(scene.date, 196, 35, LABEL, LAVENDER, easeOut(during(time, 0.3, 1.3)));
+    if (scene.local) write(scene.local, 250, 35, LABEL, PALE_GOLD, easeOut(during(time, 0.8, 1.8)));
 
     const chrome = ctx.createLinearGradient(0, 1105 - nameSize * 0.7, 0, 1105);
     for (const [stop, color] of [[0, '#ffffff'], [0.45, '#cdb4f2'], [0.55, '#8f6cc4'], [0.75, '#e6d6ff'], [1, '#a98bd6']] as const) chrome.addColorStop(stop, color);
     ctx.shadowColor = 'rgba(170,110,255,.8)';
     ctx.shadowBlur = 26;
-    write(name, 1105, nameSize, TEXT, chrome, easeOut(during(time, 2.9, 3.6)));
+    write(name, 1105, nameSize, TEXT, chrome, easeOut(during(time, 6.7, 7.7)));
     ctx.shadowBlur = 0;
-    write(`${scene.moon.illumination}% illuminated  ·  Moon in ${scene.sign}`, 1172, 36, LABEL, PALE_GOLD, easeOut(during(time, 3.3, 4)));
+    write(`${scene.moon.illumination}% illuminated  ·  Moon in ${scene.sign}`, 1172, 36, LABEL, PALE_GOLD, easeOut(during(time, 7.3, 8.2)));
 
-    const rule = easeOut(during(time, 3.7, 4.4));
+    const rule = easeOut(during(time, 7.8, 8.7));
     if (rule > 0) {
       ctx.fillStyle = GOLD;
       ctx.globalAlpha = 0.6 * rule;
@@ -257,8 +262,8 @@ export function createMoonFrames(ctx: CanvasRenderingContext2D, sky: CanvasImage
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-    whisper.forEach((line, index) => write(line, 1328 + index * 72, 58, ITALIC, WHITE, easeOut(during(time, 4 + index * 0.35, 4.8 + index * 0.35))));
-    write('Discover Your Moon', 1610, 52, TEXT, PALE_GOLD, easeOut(during(time, 5.6, 6.3)));
+    whisper.forEach((line, index) => write(line, 1328 + index * 72, 58, ITALIC, WHITE, easeOut(during(time, 8.2 + index * 0.5, 9.2 + index * 0.5))));
+    write('Discover Your Moon', 1610, 52, TEXT, PALE_GOLD, easeOut(during(time, 9.8, 10.7)));
     write('spellful.com', 1800, 30, LABEL, WHITE, 1);
   };
 }
