@@ -6,7 +6,7 @@ export function cardShareMessage({ outcome, linkCopied }: CardShareResult, platf
   if (outcome === 'cancelled') return '';
   if (outcome === 'tap-again') return 'Your card is ready. Tap once more to share it.';
   const saved = outcome === 'downloaded' ? 'Card saved. ' : '';
-  if (!linkCopied) return saved && 'Card saved. Add it to your post in the app.';
+  if (!linkCopied) return saved + 'The link could not be copied. It is spellful.com/horoscope.';
   return saved + (platform === 'instagram' ? 'Link copied. Add it to your Story with a link sticker.' : 'Link copied, ready to paste.');
 }
 
