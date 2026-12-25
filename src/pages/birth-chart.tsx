@@ -916,13 +916,6 @@ export default function BirthChartPage() {
                 </div>
               </div>
 
-              <div className="mb-6 text-center">
-                <button type="button" onClick={() => {
-                  setActiveTab('connection');
-                  setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-                }} className="inline-flex min-h-11 items-center px-3 text-sm text-accent underline underline-offset-4">♡ Compare with a partner</button>
-              </div>
-
               {/* Tabs */}
               <div ref={tabsRef} className="rounded-2xl overflow-hidden" style={{ border: '1px solid hsl(var(--border))' }}>
                 <div className="flex overflow-x-auto scrollbar-none" style={{ background: 'hsl(var(--background))', borderBottom: '1px solid hsl(var(--border))' }}>
@@ -941,7 +934,7 @@ export default function BirthChartPage() {
                         whiteSpace: 'nowrap',
                         fontWeight: tab === 'connection' ? '600' : '400',
                       }}>
-                      {tab === 'connection' ? '♡ Connection' : tab === 'planets' ? 'Planets' : tab === 'houses' ? 'Houses' : tab === 'aspects' ? 'Aspects' : 'Elements'}
+                      {tab === 'connection' ? '♡ Partner' : tab === 'planets' ? 'Planets' : tab === 'houses' ? 'Houses' : tab === 'aspects' ? 'Aspects' : 'Elements'}
                     </button>
                   ))}
                 </div>
@@ -1690,13 +1683,13 @@ export default function BirthChartPage() {
 
       {/* Share Modal */}
       {showShareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        <div role="dialog" aria-modal="true" aria-label={`Share my ${shareHeading}`} className="fixed inset-0 z-[100] flex items-center justify-center p-4"
           style={{ background: 'hsl(var(--background) / 0.85)', backdropFilter: 'blur(12px)' }}
           onClick={(e) => { if (e.target === e.currentTarget) setShowShareModal(false); }}>
           <div className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl p-6 sm:p-8"
             style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--primary) / 0.3)', boxShadow: '0 0 60px hsl(var(--primary) / 0.15)' }}>
             {/* Close */}
-            <button onClick={() => setShowShareModal(false)} className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition-colors"
+            <button onClick={() => setShowShareModal(false)} aria-label="Close" className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition-colors"
               style={{ color: 'hsl(var(--muted-foreground))', background: 'hsl(var(--background))' }}>
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
@@ -1732,7 +1725,7 @@ export default function BirthChartPage() {
               ))}
             </div>
             <p className="mb-3 mt-5 text-center text-sm text-muted-foreground">Or share a link</p>
-            <div className="grid grid-cols-2 gap-3 mb-4">
+            <div className="grid grid-cols-2 gap-3">
               {/* X / Twitter */}
               <button onClick={shareToX} className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs tracking-wide uppercase transition-all duration-200"
                 style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}
@@ -1752,17 +1745,16 @@ export default function BirthChartPage() {
               </button>
 
               {/* LinkedIn */}
-              <button onClick={shareToLinkedIn} className="col-span-2 flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs tracking-wide uppercase transition-all duration-200"
+              <button onClick={shareToLinkedIn} className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs tracking-wide uppercase transition-all duration-200"
                 style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}
                 onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'hsl(var(--primary) / 0.6)'; }}
                 onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.borderColor = 'hsl(var(--border))'; }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
                 LinkedIn
               </button>
-            </div>
 
             {/* Copy link */}
-            <button onClick={copyLink} className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs tracking-wide uppercase transition-all duration-200"
+            <button onClick={copyLink} className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs tracking-wide uppercase transition-all duration-200"
               style={{ background: copied ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--background))', border: `1px solid ${copied ? 'hsl(var(--primary))' : 'hsl(var(--border))'}`, color: copied ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
               {copied ? (
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
@@ -1771,6 +1763,7 @@ export default function BirthChartPage() {
               )}
               {copied ? 'Link Copied!' : 'Copy Link'}
             </button>
+            </div>
 
             {chart && (
               <div className="mt-3 flex flex-col [&>button]:w-full">
