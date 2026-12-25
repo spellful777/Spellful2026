@@ -2,7 +2,6 @@
 import type { BigThree } from '../big-three-share';
 import { loadCardFonts } from '../horoscope-card';
 import { ZODIAC_SIGNS } from '../zodiac-data';
-import { wrapBalanced } from './layout';
 import { SIGN_ART } from './sign-art';
 import {
   createSignDrawing, drawCall, drawConstellation, drawLogo, drawMeteor, drawStars, ease, FACE, GOLD_LINE, LABEL, LAVENDER, layer, loadLogo, loadSignName,
@@ -43,16 +42,18 @@ export async function createBigThreeScene(signs: BigThree): Promise<ReelScene> {
   const step = signs.rising ? 119 : 150;
   const rows = placements.map((placement, index) => {
     const place = { x: 88, y: first + index * step, scale: 0.84 };
-    const words = ZODIAC_SIGNS.find(({ name }) => name === placement.sign)!.keywords.slice(0, 3).join(', ');
-    const lines = wrapBalanced(words.charAt(0).toUpperCase() + words.slice(1), TEXT_WIDTH, 16.5, 'text', (value, face) => {
-      ctx.font = `100px ${FACE[face]}`;
-      return ctx.measureText(value).width / 100;
-    }) ?? [words];
+    const [one, two, three] = ZODIAC_SIGNS.find(({ name }) => name === placement.sign)!.keywords;
+    const lines = [`${one.charAt(0).toUpperCase()}${one.slice(1)}, ${two},`, three];
     return {
       ...placement, place, lines, art: SIGN_ART[placement.sign], name: names[index], letters: lettersOf(names[index]),
       draw: createSignDrawing(ctx, placement.sign, place), start: -0.35 + index * 1.7,
     };
   });
+
+  // One text size for every row, small enough for the longest pair of words, so no sign ever needs a third line.
+  ctx.font = `100px ${FACE.text}`;
+  const widest = Math.max(...rows.flatMap(({ lines }) => lines.map(line => ctx.measureText(line).width / 100)));
+  const wordSize = Math.min(16.5, TEXT_WIDTH / widest);
 
   return {
     canvas,
@@ -90,7 +91,7 @@ export async function createBigThreeScene(signs: BigThree): Promise<ReelScene> {
             (width + 2 * margin) * NAME_SCALE / SCALE, row.name.naturalHeight * NAME_SCALE / SCALE);
           ctx.globalAlpha = 1;
         }
-        row.lines.forEach((line, number) => write(ctx, line, TEXT_LEFT, y + 26 + number * 17, 16.5, FACE.text, WHITE, 'left', settle(own, 0.9, 0.6)));
+        row.lines.forEach((line, number) => write(ctx, line, TEXT_LEFT, y + 26 + number * 17, wordSize, FACE.text, WHITE, 'left', settle(own, 0.9, 0.6)));
         if (index) {
           const rule = ease(own, 0, 0.6);
           ctx.fillStyle = GOLD_LINE;
