@@ -44,7 +44,7 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
       const r = btnRef.current.getBoundingClientRect();
       const gap = 8;
       const spaceBelow = window.innerHeight - r.bottom;
-      const openAbove = spaceBelow < 320 && r.top > spaceBelow;
+      const openAbove = spaceBelow < 360 && r.top > spaceBelow;
       setMenuPos({
         ...(openAbove ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
         maxHeight: Math.max(0, (openAbove ? r.top : spaceBelow) - 2 * gap),
@@ -87,10 +87,7 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
   const shareThreads  = () => { trackShare('threads');   window.open(`https://www.threads.net/intent/post?text=${encodeURIComponent(postText + '\n' + url)}`, '_blank'); setOpen(false); };
 
   const shareCard = async (platform: 'instagram' | 'tiktok') => {
-    if (await card.share()) {
-      trackShare(platform);
-      setOpen(false);
-    }
+    if (await card.share(platform)) trackShare(platform);
   };
 
   const items = [
@@ -168,7 +165,7 @@ export default function HoroscopeShareMenu({ horoscope }: Props) {
                 <span>{item.label}</span>
               </button>
             ))}
-            {card.message && <p role="status" className="max-w-[220px] px-4 py-2 text-xs text-muted-foreground">{card.message}</p>}
+            <p role="status" className="max-w-[220px] px-4 py-2 text-xs text-muted-foreground">{card.message}</p>
           </motion.div>
         </>
       )}
