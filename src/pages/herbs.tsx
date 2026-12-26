@@ -1,6 +1,7 @@
 import { HerbBridge } from '@/components/LibraryBridge';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { Link, useLoaderData, useSearchParams } from 'react-router';
+import HerbIcon from '@/components/HerbIcon';
 import { HerbSafety } from '@/components/HerbSafety';
 import { herbPath } from '@/lib/herb-page';
 import FolkloreLink from '@/components/FolkloreLink';
@@ -113,23 +114,23 @@ const SPELL_TYPES: Array<{ value: string; label: string }> = [
   { value: 'manifestation', label: 'Manifestation' },
 ];
 
-const LEARNING_PATHS: Array<{ icon: string; level: string; title: string; colorVar: string; paragraphs: string[] }> = [
+const LEARNING_PATHS: Array<{ level: string; title: string; colorVar: string; paragraphs: string[] }> = [
   {
-    icon: '🌱', level: 'Beginner', title: 'Introduction to Magical Herbalism', colorVar: '--secondary',
+    level: 'Beginner', title: 'Introduction to Magical Herbalism', colorVar: '--secondary',
     paragraphs: [
       'Start with the basics of plant identification, safety, and the concept of magical correspondences. Learn why certain herbs are associated with specific intentions and how to work with them respectfully.',
       'Focus on 5–10 common herbs: lavender, rosemary, chamomile, mint, and rose. Understand their dual botanical and magical identities before expanding your practice.',
     ],
   },
   {
-    icon: '🌿', level: 'Intermediate', title: 'Planetary & Elemental Correspondences', colorVar: '--primary',
+    level: 'Intermediate', title: 'Planetary & Elemental Correspondences', colorVar: '--primary',
     paragraphs: [
       'Deepen your practice by exploring the classical system of planetary rulerships (Culpeper, Agrippa) and elemental associations. Understand how Fire, Water, Earth, and Air herbs differ in energy and application.',
       'Learn to craft simple herbal bundles, sachets, and infusions aligned with moon phases and seasonal cycles.',
     ],
   },
   {
-    icon: '🔮', level: 'Advanced', title: 'Source-Critical Magical Herbalism', colorVar: '--accent',
+    level: 'Advanced', title: 'Source-Critical Magical Herbalism', colorVar: '--accent',
     paragraphs: [
       'Develop a discerning practice by tracing claims to their sources. Distinguish between historically documented uses, modern neo-pagan innovations, and unsupported assertions.',
       'Explore the tension between traditional folk medicine and contemporary evidence-based herbalism. Learn to hold both perspectives with integrity.',
@@ -172,16 +173,16 @@ function sourceLabelConfig(label: string): SourceLabelConfig {
 
 // ── Correspondence Explorer data ─────────────────────────────────────────────
 const INTENTIONS = [
-  { value: 'love spell', label: 'Love & Romance', icon: '♥', colorVar: '--herb-venus' },
-  { value: 'protection', label: 'Protection', icon: '⚔', colorVar: '--herb-water' },
-  { value: 'money', label: 'Prosperity', icon: '✦', colorVar: '--herb-verified' },
-  { value: 'healing', label: 'Healing', icon: '✿', colorVar: '--herb-healing' },
-  { value: 'psychic', label: 'Psychic & Divination', icon: '◉', colorVar: '--accent' },
-  { value: 'purification', label: 'Purification', icon: '☽', colorVar: '--herb-moon' },
-  { value: 'manifestation', label: 'Manifestation', icon: '★', colorVar: '--primary' },
-  { value: 'shadow work', label: 'Shadow Work', icon: '◆', colorVar: '--herb-shadow' },
-  { value: 'grounding', label: 'Grounding', icon: '⊕', colorVar: '--herb-earth' },
-  { value: 'dreams', label: 'Dreams & Sleep', icon: '☾', colorVar: '--herb-dreams' },
+  { value: 'love spell', label: 'Love & Romance', colorVar: '--herb-venus' },
+  { value: 'protection', label: 'Protection', colorVar: '--herb-water' },
+  { value: 'money', label: 'Prosperity', colorVar: '--herb-verified' },
+  { value: 'healing', label: 'Healing', colorVar: '--herb-healing' },
+  { value: 'psychic', label: 'Psychic & Divination', colorVar: '--accent' },
+  { value: 'purification', label: 'Purification', colorVar: '--herb-moon' },
+  { value: 'manifestation', label: 'Manifestation', colorVar: '--primary' },
+  { value: 'shadow work', label: 'Shadow Work', colorVar: '--herb-shadow' },
+  { value: 'grounding', label: 'Grounding', colorVar: '--herb-earth' },
+  { value: 'dreams', label: 'Dreams & Sleep', colorVar: '--herb-dreams' },
 ];
 
 // ── Seasonal data ─────────────────────────────────────────────────────────────
@@ -1080,7 +1081,7 @@ export default function HerbsPage() {
                     border: `1px solid ${explorerIntention === int.value ? `hsl(var(${int.colorVar}))` : 'hsl(var(--border))'}`,
                     boxShadow: explorerIntention === int.value ? `0 0 20px hsl(var(${int.colorVar}) / 0.2)` : undefined,
                   }}>
-                  <div className="text-2xl mb-1">{int.icon}</div>
+                  <HerbIcon name={int.value} className="mx-auto mb-2 size-9" />
                   <p className="text-xs" style={{ color: explorerIntention === int.value ? `hsl(var(${int.colorVar}))` : 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{int.label}</p>
                 </button>
               ))}
@@ -1153,7 +1154,7 @@ export default function HerbsPage() {
 
             <div className="rounded-2xl p-6 mb-6" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--primary) / 0.2)' }}>
               <div className="flex items-center gap-3 mb-4">
-                <span className="text-3xl">{season.name === 'Spring' ? '🌸' : season.name === 'Summer' ? '☀' : season.name === 'Autumn' ? '🍂' : '❄'}</span>
+                <HerbIcon name={season.name.toLowerCase()} className="size-11 shrink-0" />
                 <div>
                   <h3 className="text-2xl" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{season.name}</h3>
                   <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{season.dateRange}</p>
@@ -1182,14 +1183,14 @@ export default function HerbsPage() {
             <h3 className="text-xl mb-4" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>All Seasons</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
-                { name: 'Spring', icon: '🌸', dateRange: 'March – May', herbs: ['Violet', 'Dandelion Root', 'Hawthorn', 'Elderflower', 'Vervain', 'Calendula'], sabbats: 'Ostara, Beltane' },
-                { name: 'Summer', icon: '☀', dateRange: 'June – August', herbs: ['St. John\'s Wort', 'Lavender', 'Chamomile', 'Rosemary', 'Yarrow', 'Basil'], sabbats: 'Litha, Lughnasadh' },
-                { name: 'Autumn', icon: '🍂', dateRange: 'September – November', herbs: ['Mugwort', 'Wormwood', 'Valerian Root', 'Sage', 'Myrrh', 'Frankincense'], sabbats: 'Mabon, Samhain' },
-                { name: 'Winter', icon: '❄', dateRange: 'December – February', herbs: ['Mistletoe', 'Cedar', 'Frankincense', 'Myrrh', 'Cinnamon', 'Rosemary'], sabbats: 'Yule, Imbolc' },
+                { name: 'Spring', dateRange: 'March – May', herbs: ['Violet', 'Dandelion Root', 'Hawthorn', 'Elderflower', 'Vervain', 'Calendula'], sabbats: 'Ostara, Beltane' },
+                { name: 'Summer', dateRange: 'June – August', herbs: ['St. John\'s Wort', 'Lavender', 'Chamomile', 'Rosemary', 'Yarrow', 'Basil'], sabbats: 'Litha, Lughnasadh' },
+                { name: 'Autumn', dateRange: 'September – November', herbs: ['Mugwort', 'Wormwood', 'Valerian Root', 'Sage', 'Myrrh', 'Frankincense'], sabbats: 'Mabon, Samhain' },
+                { name: 'Winter', dateRange: 'December – February', herbs: ['Mistletoe', 'Cedar', 'Frankincense', 'Myrrh', 'Cinnamon', 'Rosemary'], sabbats: 'Yule, Imbolc' },
               ].map((s) => (
                 <div key={s.name} className="rounded-2xl p-5" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
                   <div className="flex items-center gap-2 mb-3">
-                    <span className="text-2xl">{s.icon}</span>
+                    <HerbIcon name={s.name.toLowerCase()} className="size-9 shrink-0" />
                     <div>
                       <h4 className="text-lg" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>{s.name}</h4>
                       <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{s.dateRange} · {s.sabbats}</p>
@@ -1226,7 +1227,7 @@ export default function HerbsPage() {
                   <button aria-expanded={openPath === i} onClick={() => setOpenPath(openPath === i ? null : i)}
                     className="w-full flex items-center gap-4 p-5 text-left"
                     style={{ background: 'hsl(var(--card))' }}>
-                    <span className="text-3xl shrink-0">{path.icon}</span>
+                    <HerbIcon name={path.level.toLowerCase()} className="size-11 shrink-0" />
                     <div className="flex-1">
                       <span className="text-xs px-2 py-0.5 rounded-full mr-2"
                         style={{ background: `hsl(var(${path.colorVar}) / 0.15)`, color: `hsl(var(${path.colorVar}))`, fontFamily: 'var(--font-sans)', border: `1px solid hsl(var(${path.colorVar}) / 0.4)` }}>
