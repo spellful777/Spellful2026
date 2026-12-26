@@ -13,19 +13,15 @@ import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import { dailyCheckins } from '@/server/db/schema.js';
 import { eq, and } from 'drizzle-orm';
+import { checkinDay, previousDay } from '@/lib/local-day.js';
 import { getMoonPhase } from '@/lib/moon-phase-engine.js';
-
-function todayDateStr(): string {
-  const d = new Date();
-  return d.toISOString().slice(0, 10); // YYYY-MM-DD UTC
-}
 
 export default async function handler(req: Request, res: Response): Promise<void> {
   const session = await getAuthSession(req);
   if (!session?.user?.id) { res.status(401).json({ error: 'Unauthorized' }); return; }
 
   const userId = session.user.id;
-  const today = todayDateStr();
+  const today = checkinDay(req.query.date);
 
   // Today's check-in
   const [existing] = await db
@@ -34,8 +30,13 @@ export default async function handler(req: Request, res: Response): Promise<void
     .where(and(eq(dailyCheckins.userId, userId), eq(dailyCheckins.checkinDate, today)))
     .limit(1);
 
-  // Current streak: count consecutive days ending today (or yesterday if not yet checked in today)
-  const streak = existing?.streakCount ?? 0;
+  // A streak is still alive until the day ends, so show yesterday's count before today's check-in.
+  const [previous] = existing ? [] : await db
+    .select({ streakCount: dailyCheckins.streakCount })
+    .from(dailyCheckins)
+    .where(and(eq(dailyCheckins.userId, userId), eq(dailyCheckins.checkinDate, previousDay(today))))
+    .limit(1);
+  const streak = existing?.streakCount ?? previous?.streakCount ?? 0;
 
   // Moon phase for greeting
   const moon = getMoonPhase(new Date());

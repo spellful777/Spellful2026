@@ -10,7 +10,7 @@ import { COMMUNITY_CONNECTIONS } from '@/lib/community-navigation';
 const GUIDE: Record<MobileDestination, { title: string; text: string; tip: string }> = {
   Home: {
     title: 'Your day, in one place',
-    text: `I’m ${OWL_NAME}, your resident owl. Home shows replies to you, today’s card, the moon, your horoscope and the Daily Question.`,
+    text: `I’m ${OWL_NAME}, your resident owl. Home shows replies to you, today’s card, the moon, your horoscope, a quick check-in and the Daily Question.`,
     tip: 'Come back tomorrow for a new card. New replies to you always appear at the top.',
   },
   Tools: {

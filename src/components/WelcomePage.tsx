@@ -33,7 +33,7 @@ const personalFeatures = [
   { name: 'Grimoire', description: 'Save your favorite readings, spells and resources.', href: '/grimoire' },
   { name: 'Dream journal', description: 'Record dreams and explore their meaning.', href: '/dream-journal' },
   { name: 'Shadow work', description: 'Make space for guided personal reflection.', href: '/shadow-work' },
-  { name: 'My Altar', description: 'Your personal spiritual dashboard and sanctuary.', href: '/command-center' },
+  { name: 'Daily check-in', description: 'Name how you feel, set an intention and keep your streak.', href: '/signup?redirect=%2F' },
 ] as const;
 
 export default function WelcomePage({ trackView = true, showSeo = true }: {

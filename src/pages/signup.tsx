@@ -24,7 +24,8 @@ function invitation() {
   const chart = peekIntent('chart');
   const reply = peekIntent('reply');
   const vote = peekIntent('vote');
-  return { tarot: tarot && `Where should we keep your ${tarot.title}?`, chart: chart && 'Where should we keep your birth chart?',
+  const reading = peekIntent('reading');
+  return { reading: reading && `Where should we keep your ${reading.entry.title}?`, tarot: tarot && `Where should we keep your ${tarot.title}?`, chart: chart && 'Where should we keep your birth chart?',
     answer: reply && 'One step, then your answer is ready to post', moon: vote && 'One step, then your vote counts' };
 }
 

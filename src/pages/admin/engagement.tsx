@@ -250,7 +250,7 @@ export default function AdminEngagementPage() {
   const role = u?.platformRole ?? (u?.isAdmin ? 'admin' : 'member');
   const isAdmin = role === 'admin' || role === 'owner';
 
-  if (!isPending && (!isAuthenticated || !isAdmin)) return <Navigate to="/dashboard" replace />;
+  if (!isPending && (!isAuthenticated || !isAdmin)) return <Navigate to="/" replace />;
 
   return (
     <>

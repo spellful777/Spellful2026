@@ -14,17 +14,8 @@ import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import { dailyCheckins, grimoireEntries } from '@/server/db/schema.js';
 import { eq, and } from 'drizzle-orm';
+import { checkinDay, previousDay } from '@/lib/local-day.js';
 import { getMoonPhase } from '@/lib/moon-phase-engine.js';
-
-function todayDateStr(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function yesterdayDateStr(): string {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
 
 const VALID_MOODS = [
   'grounded', 'curious', 'restless', 'grateful', 'hopeful',
@@ -40,7 +31,7 @@ export default async function handler(req: Request, res: Response): Promise<void
   if (!session?.user?.id) { res.status(401).json({ error: 'Unauthorized' }); return; }
 
   const userId = session.user.id;
-  const today = todayDateStr();
+  const today = checkinDay((req.body as { date?: unknown })?.date);
 
   const { mood, intention, saveToGrimoire = false } = req.body as {
     mood: string;
@@ -61,7 +52,7 @@ export default async function handler(req: Request, res: Response): Promise<void
   if (existing) { res.json({ checkin: existing, streak: existing.streakCount, alreadyDone: true }); return; }
 
   // Compute streak: did the user check in yesterday?
-  const yesterday = yesterdayDateStr();
+  const yesterday = previousDay(today);
   const [prevCheckin] = await db
     .select({ streakCount: dailyCheckins.streakCount })
     .from(dailyCheckins)

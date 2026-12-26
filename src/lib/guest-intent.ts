@@ -12,7 +12,10 @@ export interface HeldChart {
 /** An answer goes to a known thread, or to the thread for a source such as a tarot card. */
 export interface HeldReply { kind: 'reply'; postId?: number | null; source?: string; body: string; token: string }
 export interface HeldVote { kind: 'vote'; postId: number; choice: number; label: string }
-export type GuestIntent = HeldTarot | HeldChart | HeldReply | HeldVote;
+/** A finished reading, exactly as it will be saved. */
+export interface GrimoireDraft { type: string; title: string; content: string; notes?: string; tags?: string; entryDate?: string; metadata?: Record<string, unknown> }
+export interface HeldReading { kind: 'reading'; entry: GrimoireDraft }
+export type GuestIntent = HeldReading | HeldTarot | HeldChart | HeldReply | HeldVote;
 
 const key = (kind: GuestIntent['kind']) => 'spellful:held:' + kind;
 const lifetime = 24 * 60 * 60 * 1000;

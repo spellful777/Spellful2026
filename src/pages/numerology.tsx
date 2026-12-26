@@ -1,4 +1,7 @@
+import { ReadingBridge } from '@/components/ReadingBridge';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
+import type { GrimoireDraft } from '@/lib/guest-intent';
+import { localDay } from '@/lib/local-day';
 import { numerology } from 'virtual:content';
 /**
  * /numerology — Spellful Numerology Discovery Center
@@ -22,7 +25,6 @@ import { numerology } from 'virtual:content';
  */
 
 import { useState, useRef } from 'react';
-import { useSession } from '@/lib/auth/auth-client';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from '@/components/ui/button';
@@ -285,10 +287,6 @@ export default function NumerologyPage() {
   const [calcError, setCalcError] = useState<string | null>(null);
   const [hasCalculated, setHasCalculated] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const [grimSaving, setGrimSaving] = useState(false);
-  const [grimSaved, setGrimSaved] = useState(false);
-  const [grimError, setGrimError] = useState<string | null>(null);
-  const { data: session } = useSession();
 
   const currentYear = 2026; // from dynamic context: November 24, 2026
 
@@ -336,60 +334,42 @@ export default function NumerologyPage() {
     setNameResult(null);
     setPersonalYearResult(null);
     setCalcError(null);
-    setGrimSaved(false);
-    setGrimError(null);
   }
 
-  async function saveToGrimoire() {
-    if (!session?.user) return;
-    setGrimSaving(true);
-    setGrimError(null);
-    try {
-      const lines: string[] = [];
-      if (lifePathResult && lifePathResult.result > 0) {
-        lines.push('Life Path: ' + lifePathResult.result + ' (' + (MEANINGS[lifePathResult.result]?.archetype ?? '') + ')');
-      }
-      if (nameResult) {
-        lines.push('Expression: ' + nameResult.expression);
-        lines.push('Soul Urge: ' + nameResult.soulUrge);
-        lines.push('Personality: ' + nameResult.personality);
-        if (nameResult.birthday > 0) lines.push('Birthday: ' + nameResult.birthday);
-      }
-      if (personalYearResult) {
-        lines.push('Personal Year ' + currentYear + ': ' + personalYearResult.result);
-      }
-      const modeLabel = calcTab === 'lifepath' ? 'Life Path' : calcTab === 'name' ? 'Name Numbers' : 'Full Reading';
-      const res = await fetch('/api/grimoire', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          type: 'numerology',
-          title: modeLabel + ' Numerology Reading',
-          content: lines.join('\n'),
-          notes: '',
-          tags: 'numerology,' + modeLabel.toLowerCase().replace(/\s/g, '-'),
-          entryDate: new Date().toISOString().split('T')[0],
-          metadata: {
-            mode: calcTab,
-            lifePathNumber: lifePathResult?.result ?? null,
-            expressionNumber: nameResult?.expression ?? null,
-            soulUrgeNumber: nameResult?.soulUrge ?? null,
-            personalityNumber: nameResult?.personality ?? null,
-            birthdayNumber: nameResult?.birthday ?? null,
-            personalYearNumber: personalYearResult?.result ?? null,
-            personalYear: currentYear,
-            convention: 'Modern Pythagorean',
-          },
-        }),
-      });
-      if (!res.ok) throw new Error('Failed to save');
-      setGrimSaved(true);
-    } catch {
-      setGrimError('Could not save to Grimoire. Please try again.');
-    } finally {
-      setGrimSaving(false);
+  function grimoireEntry(): GrimoireDraft {
+    const lines: string[] = [];
+    if (lifePathResult && lifePathResult.result > 0) {
+      lines.push('Life Path: ' + lifePathResult.result + ' (' + (MEANINGS[lifePathResult.result]?.archetype ?? '') + ')');
     }
+    if (nameResult) {
+      lines.push('Expression: ' + nameResult.expression);
+      lines.push('Soul Urge: ' + nameResult.soulUrge);
+      lines.push('Personality: ' + nameResult.personality);
+      if (nameResult.birthday > 0) lines.push('Birthday: ' + nameResult.birthday);
+    }
+    if (personalYearResult) {
+      lines.push('Personal Year ' + currentYear + ': ' + personalYearResult.result);
+    }
+    const modeLabel = calcTab === 'lifepath' ? 'Life Path' : calcTab === 'name' ? 'Name Numbers' : 'Full Reading';
+    return {
+      type: 'numerology',
+      title: modeLabel + ' Numerology Reading',
+      content: lines.join('\n'),
+      notes: '',
+      tags: 'numerology,' + modeLabel.toLowerCase().replace(/\s/g, '-'),
+      entryDate: localDay(),
+      metadata: {
+        mode: calcTab,
+        lifePathNumber: lifePathResult?.result ?? null,
+        expressionNumber: nameResult?.expression ?? null,
+        soulUrgeNumber: nameResult?.soulUrge ?? null,
+        personalityNumber: nameResult?.personality ?? null,
+        birthdayNumber: nameResult?.birthday ?? null,
+        personalYearNumber: personalYearResult?.result ?? null,
+        personalYear: currentYear,
+        convention: 'Modern Pythagorean',
+      },
+    };
   }
 
   // Life Path steps JSX
@@ -720,56 +700,19 @@ export default function NumerologyPage() {
                       />
                     )}
 
-                    {(lifePathResult || nameResult) && <div className="flex flex-wrap gap-2">
-                      {lifePathResult && <ReadingFeedShare reading={{type:'numerology',label:'Life Path',number:lifePathResult.result}} label="Share Life Path to feed"/>}
-                      {nameResult && <ReadingFeedShare reading={{type:'numerology',label:'Expression',number:nameResult.expression}} label="Share Expression to feed"/>}
-                    </div>}
-                    {/* Post-results actions */}
-                    {(lifePathResult || nameResult) && (
-                      <div className="space-y-2 pt-2">
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="outline" size="sm"
-                            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                            style={{ borderColor: 'hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}>
-                            ✏️ Edit Details
-                          </Button>
-                          {session?.user ? (
-                            <Button
-                              onClick={() => void saveToGrimoire()}
-                              disabled={grimSaving || grimSaved}
-                              variant="outline" size="sm"
-                              style={{
-                                borderColor: grimSaved ? 'hsl(var(--success))' : 'hsl(var(--accent) / 0.5)',
-                                color: grimSaved ? 'hsl(var(--success))' : 'hsl(var(--accent))',
-                              }}>
-                              <BookOpen className="w-3.5 h-3.5 mr-1.5" />
-                              {grimSaved ? 'Saved to Grimoire' : grimSaving ? 'Saving...' : 'Save to Grimoire'}
-                            </Button>
-                          ) : (
-                            <a href="/login"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-opacity hover:opacity-80"
-                              style={{ borderColor: 'hsl(var(--accent) / 0.5)', color: 'hsl(var(--accent))' }}>
-                              <BookOpen className="w-3.5 h-3.5" /> Sign in to Save
-                            </a>
-                          )}
-                          <a href="#number-library"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-opacity hover:opacity-80"
-                            style={{ borderColor: 'hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}>
-                            <BookOpen className="w-3.5 h-3.5" /> Explore My Numbers
-                          </a>
-                          <Button
-                            variant="outline" size="sm"
-                            onClick={() => { reset(); setBirthdate(''); setFullName(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                            style={{ borderColor: 'hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}>
-                            <Sparkles className="w-3.5 h-3.5 mr-1.5" /> Start New Reading
-                          </Button>
-                        </div>
-                        {grimError && (
-                          <p className="text-xs" style={{ color: 'hsl(var(--destructive))' }}>{grimError}</p>
-                        )}
+                    {(lifePathResult || nameResult) && <>
+                      <ReadingBridge key={[lifePathResult?.result, nameResult?.expression, personalYearResult?.result, fullName].join()}
+                        title={lifePathResult ? <>Your Life Path is {lifePathResult.result}.</> : <>Your Expression number is {nameResult?.expression}.</>}
+                        note="Does it sound like you?" entry={grimoireEntry}>
+                        {lifePathResult ? <ReadingFeedShare reading={{type:'numerology',label:'Life Path',number:lifePathResult.result}}/>
+                          : nameResult && <ReadingFeedShare reading={{type:'numerology',label:'Expression',number:nameResult.expression}}/>}
+                      </ReadingBridge>
+                      <div className="flex flex-wrap items-center justify-center gap-x-5 text-sm text-primary">
+                        <button type="button" className="inline-flex min-h-11 items-center gap-1.5"
+                          onClick={() => { reset(); setBirthdate(''); setFullName(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Start a new reading</button>
+                        <a href="#number-library" className="inline-flex min-h-11 items-center">Explore my numbers</a>
                       </div>
-                    )}
+                    </>}
                   </motion.div>
                 )}
               </AnimatePresence>

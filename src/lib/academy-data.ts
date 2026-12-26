@@ -67,7 +67,7 @@ export const ACADEMY_TOPICS: Topic[] = [
         meaning: "Learning about spiritual traditions is not about believing everything literally — it is about developing a symbolic language for understanding yourself and the world. Astrology, tarot, and lunar magic are frameworks for reflection, not prediction machines.",
         howToRead: "Move through lessons at your own pace. Each lesson follows the same structure: introduction, history, vocabulary, meaning, how to read or apply it, a real example, and a short quiz. You can bookmark any lesson and track your progress from your Academy dashboard.",
         example: "A beginner might start by learning what the New Moon means symbolically (new beginnings, setting intentions), then practice by writing one intention on the next New Moon. That is the Academy approach: learn, reflect, practice.",
-        relatedTool: { label: 'Your Daily Dashboard', href: '/dashboard' },
+        relatedTool: { label: 'Your Home page', href: '/' },
         quiz: [
           {
             question: "What does 'correspondence' mean in a spiritual context?",
@@ -93,14 +93,14 @@ export const ACADEMY_TOPICS: Topic[] = [
         history: "Integrated spiritual platforms are a modern development, but the traditions they draw from span thousands of years across dozens of cultures. Spellful curates these traditions with care, citing sources and noting where interpretations vary.",
         vocabulary: [
           { term: 'Grimoire', definition: "Your personal Book of Shadows — a private journal for spells, rituals, dreams, herbs, and reflections." },
-          { term: 'Sanctuary', definition: "Your personal hub on Spellful, showing your progress, saved content, and spiritual profile." },
+          { term: 'You', definition: "Your personal hub on Spellful, showing your progress, saved content, and spiritual profile." },
           { term: 'Moon Calendar', definition: "A calendar showing lunar phases, eclipses, and astrologically significant dates." },
           { term: 'Birth Chart', definition: "A map of the sky at the exact moment of your birth, used in astrology to describe personality and life themes." },
         ],
         meaning: "Each Spellful tool is designed to support a different aspect of practice. The Grimoire is for recording and reflecting. The Tarot is for intuitive exploration. The Moon Calendar is for timing. The Birth Chart is for self-understanding.",
-        howToRead: "Visit your Sanctuary to see everything in one place. From there you can access your Grimoire, Dream Journal, Cosmic Timeline, and personalized reminders. The Daily Dashboard gives you a fresh starting point each day.",
-        example: "A typical day on Spellful: check the Daily Dashboard for your Card of the Day and moon phase, log a dream in your Dream Journal, then explore a tarot spread in the evening.",
-        relatedTool: { label: 'My Sanctuary', href: '/sanctuary' },
+        howToRead: "Open You to see everything you have kept in one place. From there you can access your Grimoire, Dream Journal, Cosmic Timeline, and moon emails. Home gives you a fresh starting point each day.",
+        example: "A typical day on Spellful: check Home for your Card of the Day and moon phase, log a dream in your Dream Journal, then explore a tarot spread in the evening.",
+        relatedTool: { label: 'You', href: '/you' },
         quiz: [
           {
             question: "What is a Grimoire on Spellful?",
@@ -484,7 +484,7 @@ export const ACADEMY_TOPICS: Topic[] = [
           { term: 'Waning', definition: 'The moon is shrinking from Full to New. Symbolically associated with release, banishing, and reflection.' },
         ],
         meaning: "The eight phases — New, Waxing Crescent, First Quarter, Waxing Gibbous, Full, Waning Gibbous, Last Quarter, Waning Crescent — each carry distinct symbolic associations. Working with these phases means aligning your intentions and actions with the moon's natural rhythm.",
-        howToRead: "Check the current moon phase on your Moon Calendar or Daily Dashboard. Notice what phase you are in and what that phase traditionally supports. New Moon: plant seeds. Full Moon: harvest and release. Waning phases: let go and reflect.",
+        howToRead: "Check the current moon phase on your Moon Calendar or Home. Notice what phase you are in and what that phase traditionally supports. New Moon: plant seeds. Full Moon: harvest and release. Waning phases: let go and reflect.",
         example: "Setting a new creative project intention on the New Moon, taking concrete action during the Waxing phases, celebrating progress at the Full Moon, and reviewing what is not working during the Waning phases.",
         relatedTool: { label: 'Moon Calendar', href: '/moon-calendar' },
         quiz: [
@@ -809,7 +809,7 @@ export const ACADEMY_TOPICS: Topic[] = [
         meaning: "Crystal properties are symbolic and traditional, not scientifically verified. Their value lies in their role as physical anchors for intention — holding a rose quartz while focusing on self-compassion reinforces that intention through touch, symbolism, and ritual attention.",
         howToRead: "Choose crystals based on your current intention. Research their traditional associations, then trust your intuition about what resonates. Cleanse new crystals before use. Keep them where you will see and interact with them — on your altar, desk, or bedside.",
         example: "For a study session: place clear quartz (clarity, focus) and fluorite (mental organization, concentration) on your desk. Before beginning, hold each stone briefly and set an intention for focused, productive work.",
-        relatedTool: { label: 'Daily Dashboard', href: '/dashboard' },
+        relatedTool: { label: 'Your Home page', href: '/' },
         quiz: [
           {
             question: "What is clear quartz traditionally associated with?",

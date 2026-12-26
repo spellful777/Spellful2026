@@ -104,7 +104,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const ownHeader = communityHome || isPostThread || pathname === '/circles';
   // One top bar on phones. Only pages with their own bar, or a single task to finish, go without it.
   const sharedBar = !ownHeader && !messageInbox && !activityInbox
-    && !/^\/(?:admin|login|signup|command-center|forgot-password|reset-password|verify-email|onboarding)(?:\/|$)/.test(path);
+    && !/^\/(?:admin|login|signup|forgot-password|reset-password|verify-email|onboarding)(?:\/|$)/.test(path);
   const hasFeedHeader = ownHeader || sharedBar;
   const headerVisibleOnMobile = !hasFeedHeader && (isPending || !session);
   return (
@@ -136,7 +136,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
           <HomeSocialMenu community compactHeader hideCommunityHeading visitor={!viewerId} memberId={viewerId}
             username={(session?.user as {username?: string} | undefined)?.username} image={session?.user.image} />
         </div>}
-        {!isPostThread && !messageInbox && !ownHeader && !compactAppHeader && !activityInbox && !home && pathname !== '/command-center' && <Breadcrumbs />}
+        {!isPostThread && !messageInbox && !ownHeader && !compactAppHeader && !activityInbox && !home && <Breadcrumbs />}
         <NativeSession viewerId={viewerId}>{children}</NativeSession>
       </div>
       <>

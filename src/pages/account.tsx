@@ -1794,7 +1794,7 @@ export default function AccountPage() {
               </summary>
               <nav aria-label="Quick links" className="divide-y divide-border border-t border-border">
                 {[
-                  ['My Altar', '/command-center'],
+                  ['What I’ve kept', '/you'],
                   ['Daily horoscope', '/horoscope'],
                   ['My Grimoire', '/grimoire'],
                   ['Weekly ritual', '/circles?view=practice'],

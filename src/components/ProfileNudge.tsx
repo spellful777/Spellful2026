@@ -35,6 +35,13 @@ export default function ProfileNudge({ viewerId, welcoming = false }: { viewerId
         const alone = next.kind === 'avatar' && profile.visibility === 'private' && !visibilityAsked(viewerId);
         // The welcome on Home already asks a new member for a picture.
         if (welcoming && !alone && next.kind === 'avatar') return;
+        if (!alone && next.kind === 'moon') {
+          const consent = await fetch('/api/account/email-consent');
+          if (!consent.ok || !live) return;
+          const { categories } = await consent.json() as { categories: { id: string; consented: boolean }[] };
+          if (categories.some(category => category.id === 'moon_seasonal' && category.consented)) { finishNudge(viewerId, 'moon'); return; }
+          if (!live) return;
+        }
         setUnseen(alone);
         if (!alone && already(next, profile)) { finishNudge(viewerId, next.kind); return; }
         setValue(''); setState('idle'); setChosen((next.topics ?? []).slice(0, 5)); setNudge(next);

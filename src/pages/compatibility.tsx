@@ -3,7 +3,9 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion } from 'motion/react';
 import RelationshipComparison from '@/components/synastry/RelationshipComparison';
 import { Heart } from 'lucide-react';
+import { ReadingBridge } from '@/components/ReadingBridge';
 import ZodiacIcon from '@/components/ZodiacIcon';
+import { localDay } from '@/lib/local-day';
 import compatibilityWordmark from '@/assets/zodiac-compatibility-wordmark.webp';
 
 const SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
@@ -206,6 +208,9 @@ export default function CompatibilityPage() {
                   <p className="text-sm text-foreground">{result.tip}</p>
                 </div>
               </div>
+              <ReadingBridge key={sign1 + sign2} title={<>{sign1} and {sign2}: {result.overall}%</>} note="Is that how it feels between you?"
+                entry={() => ({ type: 'journal', title: `${sign1} and ${sign2} compatibility`, tags: 'compatibility', entryDate: localDay(),
+                  content: [result.summary, 'Overall: ' + result.overall + '%', 'Love: ' + result.love + '%', 'Friendship: ' + result.friendship + '%', 'Communication: ' + result.communication + '%', 'Cosmic tip: ' + result.tip].join('\n') })} />
             </motion.div>
           )}
         </details>

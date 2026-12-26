@@ -26,8 +26,6 @@ const SEGMENT_LABELS: Record<string, string> = {
   'learn':             'Spellful Academy',
   'resources':         'Resources',
   'community':         'Community',
-  'dashboard':         'Daily Dashboard',
-  'sanctuary':         'My Sanctuary',
   'numerology':        'Numerology',
   'runes':             'Runes',
   'compatibility':     'Compatibility',
@@ -37,7 +35,6 @@ const SEGMENT_LABELS: Record<string, string> = {
   'horoscope':         'Horoscope',
   'about':             'About',
   'profile':           'Profile',
-  'reminders':         'Reminders',
   // Sub-segments
   'planets':           'Planets',
   'houses':            'Houses',
