@@ -7,7 +7,7 @@
 export interface HeldTarot { kind: 'tarot'; title: string; spread: string; intention: string; cards: { id: number; reversed: boolean }[] }
 export interface HeldChart {
   kind: 'chart'; unknownTime: boolean;
-  form: Record<'name' | 'year' | 'month' | 'day' | 'hour' | 'minute' | 'city' | 'lat' | 'lon', string> & { utcOffset: number };
+  form: Record<'name' | 'year' | 'month' | 'day' | 'hour' | 'minute' | 'city' | 'lat' | 'lon', string> & { zone?: string; fold?: string } & { utcOffset: number };
 }
 /** An answer goes to a known thread, or to the thread for a source such as a tarot card. */
 export interface HeldReply { kind: 'reply'; postId?: number | null; source?: string; body: string; token: string }
