@@ -49,15 +49,15 @@ final class SpellfulIntegration: XCTestCase {
         defer { withExtendedLifetime(store) {} }
         let ready = try await web.callAsyncJavaScript("""
             const wait = () => new Promise(resolve => setTimeout(resolve, 250));
-            // Visitors reach Plus through the Command Center on the social Home.
-            let openedCenter = false;
+            // Visitors reach Plus from the welcome page. About links to it too.
+            let openedAbout = false;
             for (let attempt = 0; attempt < 200; attempt++) {
               const link = document.querySelector('a[href="/plus"]');
               if (link) { link.click(); break; }
-              const center = document.querySelector('a[href="/command-center"]');
-              if (center && !openedCenter) {
-                openedCenter = true;
-                center.click();
+              const about = document.querySelector('a[href="/about"]');
+              if (about && !openedAbout) {
+                openedAbout = true;
+                about.click();
               }
               await wait();
             }

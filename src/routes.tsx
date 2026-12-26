@@ -35,13 +35,11 @@ const GrimoirePage = lazy(() => import('./pages/grimoire'));
 const TarotPage = lazy(() => import('./pages/tarot'));
 const MoonRitualPage = lazy(() => import('./pages/moon-ritual'));
 const YouPage = lazy(() => import('./pages/you'));
-const DashboardPage = lazy(() => import('./pages/dashboard'));
 const TimelinePage = lazy(() => import('./pages/timeline'));
 const CalendarPage = lazy(() => import('./pages/calendar'));
 const ShadowWorkPage = lazy(() => import('./pages/shadow-work'));
 const DreamSymbolsPage = lazy(() => import('./pages/dream-symbols'));
 const DreamJournalPage = lazy(() => import('./pages/dream-journal'));
-const SanctuaryPage = lazy(() => import('./pages/sanctuary'));
 const SpellsPage = lazy(() => import('./pages/spells/index'));
 const SpellDetailPage = lazy(() => import('./pages/spells/[slug]'));
 const SubmitSpellPage = lazy(() => import('./pages/spells/submit'));
@@ -97,7 +95,6 @@ const AspectsPage = lazy(() => import('./pages/astrology/aspects'));
 const LiveSkyPage = lazy(() => import('./pages/astrology/live-sky'));
 const CosmicConnectionsPage = lazy(() => import('./pages/astrology/cosmic-connections'));
 const CelestialTimeMachinePage = lazy(() => import('./pages/astrology/celestial-time-machine'));
-const RemindersPage = lazy(() => import('./pages/reminders'));
 const AppStoreSubmissionPage = lazy(() => import('./pages/app-store-submission'));
 const AppStoreScreenshotsPage = lazy(() => import('./pages/app-store-screenshots'));
 const AppLaunchKitPage = lazy(() => import('./pages/app-launch-kit'));
@@ -197,10 +194,7 @@ export const routes: RouteObject[] = [
     path: '/account/account-type',
     element: <Lazy><AccountTypePage /></Lazy>,
   },
-  {
-    path: '/sanctuary',
-    element: <Lazy><SanctuaryPage /></Lazy>,
-  },
+  { path: '/sanctuary', loader: () => redirect('/you') },
   {
     path: '/spells',
     element: <Lazy><SpellsPage /></Lazy>,
@@ -288,10 +282,8 @@ export const routes: RouteObject[] = [
     path: '/moon-ritual',
     element: <Lazy><MoonRitualPage /></Lazy>,
   },
-  {
-    path: '/dashboard',
-    element: <Lazy><DashboardPage /></Lazy>,
-  },
+  // Home and You replaced these pages. Old links and bookmarks still arrive somewhere useful.
+  { path: '/dashboard', loader: () => redirect('/') },
   {
     path: '/timeline',
     element: <Lazy><TimelinePage /></Lazy>,
@@ -368,10 +360,7 @@ export const routes: RouteObject[] = [
     errorElement: <ProdNotFoundPage />,
     element: <Lazy><HerbPage /></Lazy>,
   },
-  {
-    path: '/command-center',
-    element: <Lazy><HomePage /></Lazy>,
-  },
+  { path: '/command-center', loader: () => redirect('/') },
   {
     path: '/',
     element: <Lazy><HomePage /></Lazy>,
@@ -471,7 +460,7 @@ export const routes: RouteObject[] = [
     if (!ZODIAC_SIGNS.some(sign => sign.slug === params.sign)) throw new Response('Sign not found', { status: 404 });
     return null;
   }, errorElement: <ProdNotFoundPage />, element: <Lazy><ZodiacSignPage /></Lazy> },
-  { path: '/reminders', element: <Lazy><RemindersPage /></Lazy> },
+  { path: '/reminders', loader: () => redirect('/you#moon-emails') },
   { path: '/app-store-submission', element: <Lazy><AppStoreSubmissionPage /></Lazy> },
   { path: '/app-store-screenshots', element: <Lazy><AppStoreScreenshotsPage /></Lazy> },
   { path: '/app-launch-kit', element: <Lazy><AppLaunchKitPage /></Lazy> },

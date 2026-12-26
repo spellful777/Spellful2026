@@ -79,7 +79,7 @@ const GUIDE_SECTIONS = [
   {
     icon: <Sparkles className="w-6 h-6" />,
     title: 'Explore Spellful',
-    body: 'Open My Altar from Home to see your horoscope and the moon phase. Find your Grimoire in Profile. Choose Weekly ritual on Home to practice together and share a reflection if you like.',
+    body: 'Home shows your horoscope, the moon phase and your daily check-in. Find your Grimoire under You. Choose Weekly ritual on Home to practice together and share a reflection if you like.',
   },
 ];
 

@@ -33,7 +33,7 @@ export function mobileDestination(path: string, search = '', member = true): Mob
   if (path === '/community/new') return 'Post';
   if (belongsTo(path, ['/community/discover', '/community/search'])) return 'Tools';
   if (belongsTo(path, ['/community', '/messages', '/circles'])) return 'Coven';
-  if (belongsTo(path, ['/you', '/account', '/profile', '/u', '/signup', '/plus', '/onboarding', '/command-center',
-    '/grimoire', '/dashboard', '/sanctuary', '/reminders', '/dream-journal', '/timeline', '/journal'])) return 'You';
+  if (belongsTo(path, ['/you', '/account', '/profile', '/u', '/signup', '/plus', '/onboarding',
+    '/grimoire', '/dream-journal', '/timeline', '/journal'])) return 'You';
   return 'Tools';
 }

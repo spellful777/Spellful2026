@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useHomeMoon } from '@/components/HomeMoonCycle';
@@ -10,7 +10,7 @@ import { moonGlyph } from '@/lib/moon-phase-engine';
 import { cardThumb, getCardById, type TarotCard } from '@/lib/tarot-data';
 
 /** What is live today: the card, the moon, the question, and what members said. */
-export default function TodayStrip({ member }: { member?: string } = {}) {
+export default function TodayStrip({ member, children }: { member?: string; children?: ReactNode } = {}) {
   const { data: sign } = useQuery({
     queryKey: ['home-sign', member], enabled: !!member, staleTime: 300_000, retry: 1,
     queryFn: async ({ signal }): Promise<string> => {
@@ -36,6 +36,7 @@ export default function TodayStrip({ member }: { member?: string } = {}) {
         <span aria-hidden="true" className="text-2xl">☉</span>
         <span><span className="block text-xs text-primary">Your horoscope</span><span className="font-heading text-lg leading-tight text-foreground">{sign ? sign + ' today' : 'Read today’s'}</span></span></Link>}
     </div>
+    {children}
     {member ? <><CovenConversation source="daily" label="Daily question" inline answering /><MoonPoll /></>
       : <><MoonPoll /><CovenConversation source="daily" label="Daily question" inline answering /><CommunityVoices /></>}
   </section>;

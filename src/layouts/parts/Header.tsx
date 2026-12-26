@@ -67,12 +67,11 @@ const NAV: NavItem[] = [
     mobileLabel: 'Sanctuary',
     authOnly: true,
     children: [
-      { label: 'My Altar', href: '/command-center', icon: 'dashboard' },
+      { label: 'You', href: '/you', authRequired: true, icon: 'sanctuary' },
       { label: 'Daily horoscope', href: '/horoscope' },
-      { label: 'Daily Dashboard', href: '/dashboard', authRequired: true, icon: 'dashboard' },
-      { label: 'My Sanctuary', href: '/sanctuary', authRequired: true, icon: 'sanctuary' },
       { label: 'My Grimoire', href: '/grimoire', authRequired: true, icon: 'grimoire' },
-      { label: 'Reminders', href: '/reminders', authRequired: true, icon: 'reminders' },
+      { label: 'Dream Journal', href: '/dream-journal', authRequired: true },
+      { label: 'Cosmic Timeline', href: '/timeline', authRequired: true },
     ],
   },
   // ── 4. Coven (auth-gated) ──────────────────────────────────────────────
@@ -105,7 +104,6 @@ const NAV: NavItem[] = [
     mobileLabel: 'Profile',
     authOnly: true,
     children: [
-      { label: 'You', href: '/you', authRequired: true },
       { label: 'My Account', href: '/account', authRequired: true },
       { label: 'About Spellful', href: '/about' },
       { label: 'Privacy Policy', href: '/privacy' },
@@ -173,8 +171,8 @@ interface SectionConfig {
 
 const DROPDOWN_SECTIONS: Record<string, SectionConfig[]> = {
   'My Sanctuary': [
-    { label: 'Personal', hrefs: ['/command-center', '/horoscope', '/dashboard', '/sanctuary'] },
-    { label: 'Tools', hrefs: ['/grimoire', '/reminders'] },
+    { label: 'Personal', hrefs: ['/you', '/horoscope'] },
+    { label: 'Kept by you', hrefs: ['/grimoire', '/dream-journal', '/timeline'] },
   ],
   'Coven': [
     { label: 'Community', hrefs: [COMMUNITY_CONNECTIONS, COMMUNITY_FEED, '/circles', COMMUNITY_GROUPS, SPARK_COMPOSE] },

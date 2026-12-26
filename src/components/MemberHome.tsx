@@ -6,6 +6,9 @@ import { safeActivityHref } from '@/lib/activity-destination';
 import type { CommunityPost } from '@/hooks/useCommunity';
 import { voiceLine } from '@/lib/voice-line';
 import NewMemberWelcome from './NewMemberWelcome';
+import DailyCheckIn from './DailyCheckIn';
+import { ComingUp, TodaysPractice } from './HomeExtras';
+import { PlusLink, PlusNote } from './PlusNote';
 import TodayStrip from './TodayStrip';
 import { bridgePrimary, bridgeSecondary } from './ToolBridge';
 
@@ -60,7 +63,10 @@ export default function MemberHome({ member }: { member: Member }) {
     <h1 className="font-heading text-2xl text-foreground [overflow-wrap:anywhere]">Today{member.username || member.name ? ', ' + (member.username || member.name) : ''}</h1>
     <RepliesToYou viewer={member.id} />
     <NewMemberWelcome />
-    <TodayStrip member={member.id} />
+    <TodayStrip member={member.id}><DailyCheckIn member={member.id} /></TodayStrip>
     <FromTheCoven viewer={member.id} />
+    <TodaysPractice />
+    <ComingUp />
+    <PlusNote className="px-2 text-center">A membership in <PlusLink /> helps keep Spellful’s tarot readings and Academy lessons free.</PlusNote>
   </main>;
 }

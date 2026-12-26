@@ -1,6 +1,6 @@
 import { joinPath } from '@/lib/join-path';
 import type { Ref } from 'react';
-import { ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
+import { BookOpen, ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import AvatarWithFrame from './AvatarWithFrame';
 import CosmicPulse from './CosmicPulse';
@@ -104,8 +104,8 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
     </div>
     {!compactHeader && <div className="flex items-center gap-2">
       <div className="min-w-0 flex-1"><HomeMoonLink community /></div>
-      <Link className="home-social-surface coven-press inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-medium text-primary" to="/command-center">
-        <Compass size={16} aria-hidden="true" />My Altar
+      <Link className="home-social-surface coven-press inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm font-medium text-primary" to="/grimoire">
+        <BookOpen size={16} aria-hidden="true" />My Grimoire
       </Link>
     </div>}
   </header>;

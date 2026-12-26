@@ -75,7 +75,7 @@ it.each(['custom photo', 'default avatar'])('preserves unsaved fields through a 
 it('renders the profile shortcuts without browser storage on a direct page load', () => {
   vi.stubGlobal('localStorage', undefined);
   const html = renderToString(<MemoryRouter initialEntries={['/account']}><AccountPage /></MemoryRouter>);
-  for (const url of ['/command-center', '/horoscope', '/grimoire', '/u/~member']) {
+  for (const url of ['/you', '/horoscope', '/grimoire', '/u/~member']) {
     expect(html).toContain('href="' + url + '"');
   }
 });

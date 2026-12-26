@@ -42,7 +42,7 @@ describe('Navigation structure (Header.tsx)', () => {
     expect(item('Community')).toContain('guestOnly: true');
     expect(item('Coven')).toContain('authOnly: true');
     expect(item('My Sanctuary')).toContain('authOnly: true');
-    expect(item('My Sanctuary')).toContain("href: '/dashboard', authRequired: true");
+    expect(item('My Sanctuary')).toContain("href: '/you', authRequired: true");
     expect(item('Coven')).toContain("href: '/messages', authRequired: true");
   });
 

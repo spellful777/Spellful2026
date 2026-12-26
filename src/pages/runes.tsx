@@ -1,4 +1,7 @@
+import { ReadingBridge } from '@/components/ReadingBridge';
 import { ReadingFeedShare } from '@/components/ReadingFeedShare';
+import type { GrimoireDraft } from '@/lib/guest-intent';
+import { localDay } from '@/lib/local-day';
 /**
  * /runes — Spellful Runes Discovery Center
  *
@@ -24,7 +27,6 @@ import { ReadingFeedShare } from '@/components/ReadingFeedShare';
 import { feel, useSensory } from '@/lib/sensory';
 import { useRitualMotion } from '@/hooks/use-ritual-motion';
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { useSession } from '@/lib/auth/auth-client';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from '@/components/ui/button';
@@ -185,63 +187,42 @@ export default function RunesPage() {
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const [expandedCards, setExpandedCards] = useState<Set<number>>(new Set());
-  const [grimSaving, setGrimSaving] = useState(false);
-  const [grimSaved, setGrimSaved] = useState(false);
-  const [grimError, setGrimError] = useState<string | null>(null);
 
   // Library state
   const [librarySearch, setLibrarySearch] = useState('');
   const [openAett, setOpenAett] = useState<'first' | 'second' | 'third' | null>('first');
 
-  const { data: session } = useSession();
   const spread = SPREADS.find(s => s.id === selectedSpread)!;
 
-  async function saveToGrimoire() {
-    if (!session?.user) return;
-    setGrimSaving(true);
-    setGrimError(null);
-    try {
-      const spreadObj = SPREADS.find(s => s.id === selectedSpread)!;
-      const content = drawn.map((d, i) => {
-        const pos = spreadObj.positions[i] ?? ('Rune ' + (i + 1));
-        const reversedNote = d.reversed ? ' (Reversed)' : '';
-        const meaning = d.reversed ? d.rune.shadow : d.rune.modernMeaning;
-        return pos + ': ' + d.rune.name + reversedNote + '\n' + meaning;
-      }).join('\n\n');
-      const res = await fetch('/api/grimoire', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
-          type: 'rune',
-          title: spreadObj.name + ' Rune Reading',
-          content,
-          notes: intention ? 'Intention: ' + intention : '',
-          tags: 'runes,' + drawn.map(d => d.rune.name.toLowerCase()).join(','),
-          entryDate: new Date().toISOString().split('T')[0],
-          metadata: {
-            spreadId: selectedSpread,
-            spreadName: spreadObj.name,
-            intention,
-            runes: drawn.map((d, i) => ({
-              position: i + 1,
-              positionLabel: spreadObj.positions[i],
-              name: d.rune.name,
-              symbol: d.rune.symbol,
-              reversed: d.reversed,
-              keywords: d.rune.keywords,
-            })),
-          },
-        }),
-      });
-      if (!res.ok) throw new Error('Failed to save');
-      setGrimSaved(true);
-      feel('save');
-    } catch {
-      setGrimError('Could not save to Grimoire. Please try again.');
-    } finally {
-      setGrimSaving(false);
-    }
+  function grimoireEntry(): GrimoireDraft {
+    const spreadObj = SPREADS.find(s => s.id === selectedSpread)!;
+    const content = drawn.map((d, i) => {
+      const pos = spreadObj.positions[i] ?? ('Rune ' + (i + 1));
+      const reversedNote = d.reversed ? ' (Reversed)' : '';
+      const meaning = d.reversed ? d.rune.shadow : d.rune.modernMeaning;
+      return pos + ': ' + d.rune.name + reversedNote + '\n' + meaning;
+    }).join('\n\n');
+    return {
+      type: 'rune',
+      title: spreadObj.name + ' Rune Reading',
+      content,
+      notes: intention ? 'Intention: ' + intention : '',
+      tags: 'runes,' + drawn.map(d => d.rune.name.toLowerCase()).join(','),
+      entryDate: localDay(),
+      metadata: {
+        spreadId: selectedSpread,
+        spreadName: spreadObj.name,
+        intention,
+        runes: drawn.map((d, i) => ({
+          position: i + 1,
+          positionLabel: spreadObj.positions[i],
+          name: d.rune.name,
+          symbol: d.rune.symbol,
+          reversed: d.reversed,
+          keywords: d.rune.keywords,
+        })),
+      },
+    };
   }
 
   const castRunes = useCallback(() => {
@@ -251,8 +232,6 @@ export default function RunesPage() {
     setDrawn([]);
     setRevealed(new Set());
     setExpandedCards(new Set());
-    setGrimSaved(false);
-    setGrimError(null);
     castTimer.current = window.setTimeout(() => {
       castTimer.current = null;
       const shuffled = shuffleArray(ALL_RUNES).slice(0, spread.count);
@@ -642,46 +621,15 @@ export default function RunesPage() {
                           <p className="text-xs italic" style={{ color: 'hsl(var(--muted-foreground) / 0.8)' }}>
                             {runes.cast.readingDisclaimer}
                           </p>
-                          {/* End-of-reading actions */}
-                          <div className="flex flex-wrap gap-2 pt-1">
+                          <ReadingBridge key={drawn.map(d => d.rune.name).join()}
+                            title={drawn.length === 1 ? <>You drew {drawn[0].rune.name}{drawn[0].reversed && ', reversed'}.</> : <>Your {spread.name} is ready.</>}
+                            note="What did you notice first?" entry={grimoireEntry}>
                             <ReadingFeedShare reading={{type:'runes',spread:selectedSpread,stones:drawn.map(({rune,reversed})=>({symbol:rune.symbol,reversed}))}}/>
-                            <Button onClick={castRunes} variant="outline" size="sm"
-                              style={{ borderColor: 'hsl(var(--primary) / 0.4)', color: 'hsl(var(--primary))' }}>
-                              <Sparkles className="w-3.5 h-3.5 mr-1.5" /> Cast Again
-                            </Button>
-                            {session?.user ? (
-                              <Button
-                                onClick={() => void saveToGrimoire()}
-                                disabled={grimSaving || grimSaved}
-                                variant="outline" size="sm"
-                                style={{
-                                  borderColor: grimSaved ? 'hsl(var(--success))' : 'hsl(var(--accent) / 0.5)',
-                                  color: grimSaved ? 'hsl(var(--success))' : 'hsl(var(--accent))',
-                                }}>
-                                <BookOpen className="w-3.5 h-3.5 mr-1.5" />
-                                {grimSaved ? 'Saved to Grimoire' : grimSaving ? 'Saving...' : 'Save to Grimoire'}
-                              </Button>
-                            ) : (
-                              <a href="/login"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-opacity hover:opacity-80"
-                                style={{ borderColor: 'hsl(var(--accent) / 0.5)', color: 'hsl(var(--accent))' }}>
-                                <BookOpen className="w-3.5 h-3.5" /> Sign in to Save
-                              </a>
-                            )}
-                            <a href="#library"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-opacity hover:opacity-80"
-                              style={{ borderColor: 'hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}>
-                              <Search className="w-3.5 h-3.5" /> Explore These Runes
-                            </a>
-                            <a href="#how-to-read"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-xs font-medium transition-opacity hover:opacity-80"
-                              style={{ borderColor: 'hsl(var(--border))', color: 'hsl(var(--muted-foreground))' }}>
-                              <BookOpen className="w-3.5 h-3.5" /> How to Read Runes
-                            </a>
+                          </ReadingBridge>
+                          <div className="flex flex-wrap items-center justify-center gap-x-5 text-sm text-primary">
+                            <button type="button" onClick={castRunes} className="inline-flex min-h-11 items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" aria-hidden="true" />Cast again</button>
+                            <a href="#library" className="inline-flex min-h-11 items-center">Explore these runes</a>
                           </div>
-                          {grimError && (
-                            <p className="text-xs" style={{ color: 'hsl(var(--destructive))' }}>{grimError}</p>
-                          )}
                         </motion.div>
                       )}
                     </AnimatePresence>

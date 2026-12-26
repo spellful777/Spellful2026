@@ -456,7 +456,7 @@ export default function ExplorePage() {
           <Link className="inline-flex min-h-11 items-center" to="/circles">Circles</Link>
           <Link className="inline-flex min-h-11 items-center" to="/circles?view=practice">Weekly ritual</Link>
           <Link className="inline-flex min-h-11 items-center" to="/community?view=forums">Forums</Link>
-          <Link className="inline-flex min-h-11 items-center" to="/command-center">My Altar</Link>
+          <Link className="inline-flex min-h-11 items-center" to="/grimoire">My Grimoire</Link>
         </nav>}
         {!isPending && <div hidden={isSearching}><ExploreSocial key={viewer ?? 'guest'} viewer={viewer} /></div>}
       </main>

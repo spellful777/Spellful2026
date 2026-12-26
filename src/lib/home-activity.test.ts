@@ -5,7 +5,7 @@ import { mobileDestination } from './mobile-navigation';
 
 describe('Home mobile navigation', () => {
   it.each([
-    ['/command-center', '', 'You'], ['/community/new', '?kind=spark', 'Post'],
+    ['/community/new', '?kind=spark', 'Post'],
     ['/community', '?view=friends', 'Coven'], ['/community', '', 'Coven'], ['/', '?view=public', 'Coven'], ['/circles', '', 'Coven'],
     ['/', '', 'Home'], ['/', '?feed=following', 'Coven'], ['/', '?feed=explore', 'Coven'], ['/', '?compose=1', 'Post'],
     ['/explore', '', 'Tools'], ['/community', '?view=groups', 'Coven'],

@@ -11,6 +11,8 @@ import YouPage from './you';
 const { lookup } = vi.hoisted(() => ({ lookup: vi.fn() }));
 vi.mock('@/lib/auth/auth-client', () => ({ useSession: lookup, SessionCheckRetry: () => null }));
 
+vi.mock('@/lib/use-plus-entitlement', () => ({ useEntitlement: () => ({ canExplorePlus: true }) }));
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const reply = (body: unknown, ok = true) => Promise.resolve({ ok, json: async () => body } as Response);
@@ -35,6 +37,7 @@ it('puts what a member kept ahead of settings', async () => {
   expect(screen.getByRole('link', { name: 'Open my Grimoire' })).toHaveAttribute('href', '/grimoire');
   expect(screen.getByRole('link', { name: 'Account settings' })).toHaveAttribute('href', '/account');
   expect(await screen.findByText('☉ Scorpio · ☽ Pisces')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Spellful Plus' })).toHaveAttribute('href', '/plus');
 });
 
 it('offers a first page when nothing is saved, and never calls a failed load empty', async () => {

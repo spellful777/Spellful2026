@@ -1,9 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter } from 'react-router';
 import CommunitySearchPage from './community/search';
 import { ForumDirectory } from '@/components/ForumDirectory';
-import FirstWeekJourney from '@/components/FirstWeekJourney';
 import { GUESTBOOK_LIMIT, validGuestbookText, maySignGuestbook } from '@/lib/guestbook';
 import { suggestPublicTopic } from '@/lib/spark-topics';
 
@@ -46,23 +45,6 @@ it('shows all-joined separately from no matching forums and still searches joine
   expect(screen.getByText('No matching forums.')).toBeVisible();
   fireEvent.click(screen.getByRole('button',{name:'Clear search'}));
   expect(screen.getByText('Herbs')).toBeVisible();
-});
-
-it('keeps the day-seven task open when a profile editor is opened or cancelled', () => {
-  const save=vi.fn();
-  const fetcher=vi.fn();
-  vi.stubGlobal('fetch',fetcher);
-  render(<MemoryRouter initialEntries={['/dashboard']}><Routes>
-    <Route path="/dashboard" element={<FirstWeekJourney interests={['tarot']} onProgressChange={save}
-      savedProgress={{startedAt:new Date(Date.now()-7*86400000).toISOString(), completedDays:[1,2,3,4,5,6],dismissedAt:null}}/>}/>
-    <Route path="/account/edit-profile" element={<h1>Edit profile</h1>}/>
-  </Routes></MemoryRouter>);
-  expect(screen.getByRole('link',{name:'Find people who read tarot'})).toHaveAttribute('href','/explore/people?tab=interests&topic=Tarot');
-  expect(screen.getByRole('button',{name:'Complete by saving your profile'})).toBeDisabled();
-  fireEvent.click(screen.getByRole('link',{name:/Edit profile/}));
-  expect(screen.getByRole('heading',{name:'Edit profile'})).toBeVisible();
-  expect(save).not.toHaveBeenCalled();
-  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it('aligns note length, actor eligibility and legacy guestbook values', () => {

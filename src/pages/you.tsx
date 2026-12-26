@@ -1,12 +1,15 @@
-import type { ReactNode } from 'react';
-import { Link, Navigate } from 'react-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronRight, Compass, Layers, Orbit, PenLine, Settings } from 'lucide-react';
+import { BookOpen, ChevronRight, Layers, Orbit, PenLine, ScrollText, Settings } from 'lucide-react';
 import AvatarWithFrame from '@/components/AvatarWithFrame';
 import { itemLink, itemTitle, type LibraryItem } from '@/components/GrimoireSaved';
+import { PlusLink, PlusNote } from '@/components/PlusNote';
 import { bridgePrimary, bridgeSecondary } from '@/components/ToolBridge';
 import { Switch } from '@/components/ui/switch';
+import { saveGrimoireEntry } from '@/lib/grimoire-entry';
+import { dropIntent, peekIntent } from '@/lib/guest-intent';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -60,7 +63,7 @@ function MoonEmails({ viewer }: { viewer: string }) {
     onSuccess: next => client.setQueryData(key, next),
   });
   if (on === undefined) return null;
-  return <section className="rounded-2xl border border-border bg-card p-4">
+  return <section id="moon-emails" className="scroll-mt-24 rounded-2xl border border-border bg-card p-4">
     <div className="flex items-center gap-4">
       <label htmlFor="moon-emails" className="min-w-0 flex-1"><span className="block text-sm font-medium text-foreground">Moon emails</span>
         <span className="block text-sm text-muted-foreground">A note at the new moon, full moon and sabbats</span></label>
@@ -78,9 +81,43 @@ function Tile({ to, icon, label, note }: { to: string; icon: ReactNode; label: s
   </Link>;
 }
 
+/** Saves the reading a guest asked to keep before they joined. It happens once, and a failure keeps the reading. */
+function KeepHeldReading({ viewer }: { viewer: string }) {
+  const client = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const [state, setState] = useState<'idle' | 'busy' | 'saved' | 'failed'>('idle');
+  const [title, setTitle] = useState('');
+  const started = useRef(false);
+  const asked = params.get('keep') === '1';
+  async function keep() {
+    const held = peekIntent('reading');
+    if (!held) return;
+    setTitle(held.entry.title);
+    setState('busy');
+    try {
+      await saveGrimoireEntry(held.entry);
+      dropIntent('reading');
+      setState('saved');
+      setParams({}, { replace: true });
+      void client.invalidateQueries({ queryKey: ['you-kept', viewer] });
+    } catch { setState('failed'); }
+  }
+  useEffect(() => {
+    if (!asked || started.current) return;
+    started.current = true;
+    void keep();
+  });
+  if (state === 'idle') return null;
+  return <p role={state === 'failed' ? 'alert' : 'status'} className="rounded-2xl border border-primary/40 bg-card p-4 text-sm text-foreground">
+    {state === 'busy' ? 'Saving your reading…' : state === 'saved' ? `Your ${title} is in your Grimoire.`
+      : <>Couldn’t save your {title}. It’s still on this device. <button type="button" className="min-h-11 text-primary underline" onClick={() => void keep()}>Try again</button></>}
+  </p>;
+}
+
 /** Everything a member keeps comes first. Settings live behind the gear. */
 export default function YouPage() {
   const { session, isPending, sessionCheckFailed } = useSession();
+  const [params] = useSearchParams();
   const viewer = session?.user.id ?? '';
   const { data: signs } = useQuery({
     queryKey: ['you-signs', viewer], enabled: !!viewer, staleTime: 300_000, retry: 1,
@@ -90,7 +127,7 @@ export default function YouPage() {
     },
   });
   if (isPending) return <main className="min-h-screen" aria-busy="true" />;
-  if (!session) return sessionCheckFailed ? <SessionCheckRetry /> : <Navigate replace to="/login?redirect=%2Fyou" />;
+  if (!session) return sessionCheckFailed ? <SessionCheckRetry /> : <Navigate replace to={'/login?redirect=' + encodeURIComponent(params.get('keep') === '1' ? '/you?keep=1' : '/you')} />;
   const user = session.user as typeof session.user & { username?: string | null };
   const profile = '/u/' + encodeURIComponent(user.username || '~' + user.id);
   return <main className="mx-auto min-h-screen w-full max-w-2xl space-y-4 px-4 pb-8 pt-2">
@@ -104,13 +141,15 @@ export default function YouPage() {
       <Link to="/account" aria-label="Account settings" title="Account settings"
         className="grid size-11 shrink-0 place-items-center rounded-full border border-border text-foreground"><Settings size={20} aria-hidden="true" /></Link>
     </header>
+    <KeepHeldReading viewer={viewer} />
     <RecentlyKept viewer={viewer} />
     <nav aria-label="Your spaces" className="grid grid-cols-2 gap-3">
       <Tile to="/grimoire?view=saved&type=readings" icon={<Layers size={20} />} label="My readings" note="Tarot, runes and more" />
       <Tile to="/birth-chart" icon={<Orbit size={20} />} label="My birth chart" note={signs || 'See your sun, moon and rising'} />
       <Tile to="/dream-journal" icon={<PenLine size={20} />} label="Dream journal" note="Private and locked" />
-      <Tile to="/command-center" icon={<Compass size={20} />} label="My Altar" note="Your daily guidance" />
+      <Tile to="/timeline" icon={<ScrollText size={20} />} label="Cosmic timeline" note="Your story and the sky" />
     </nav>
     <MoonEmails viewer={viewer} />
+    <PlusNote className="px-2 text-center">A membership in <PlusLink /> helps keep Spellful’s tarot readings and Academy lessons free.</PlusNote>
   </main>;
 }

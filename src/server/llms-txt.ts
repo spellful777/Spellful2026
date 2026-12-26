@@ -123,10 +123,10 @@ export function renderLlmsTxt(opts: RenderLlmsTxtOptions): string {
 		"",
 		"## Personal Dashboard & Tools",
 		"",
-		`- **Daily Dashboard**: Signed-in users get a personalized dashboard with Card of the Day, daily affirmations, crystal of the day (25 crystals), moon phase widget, and 8 additional widgets.`,
+		`- **Home**: Signed-in members see replies, the card of the day, the moon, their horoscope, a daily check-in with a streak, a small practice and upcoming sky events.`,
 		`- **Dream Journal**: Private journal for recording and reflecting on dreams. Entries are stored securely per user.`,
 		`- **Astro Feed / Calendar** (${base}/calendar): Upcoming astrological events including moon phases, planetary ingresses, retrogrades, eclipses, and pagan sabbats — calculated with pure JavaScript math, no external API.`,
-		`- **My Sanctuary**: Personal hub for saved content, bookmarks, and spiritual practice tracking.`,
+		`- **You**: A member’s Grimoire, saved readings, birth chart, dream journal and Cosmic Timeline in one place.`,
 		`- **Reminders**: Push notification opt-in for moon phase reminders and practice prompts.`,
 	);
 
