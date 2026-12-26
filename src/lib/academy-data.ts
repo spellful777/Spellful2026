@@ -46,7 +46,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'start-here',
     title: 'Start Here',
     subtitle: 'Foundations & Orientation',
-    icon: '✨',
+    icon: 'start-here',
     color: 'hsl(var(--primary))',
     description: 'New to Spellful? Begin here. Learn the core concepts, terminology, and how to navigate your spiritual journey with confidence.',
     lessons: [
@@ -116,7 +116,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'astrology',
     title: 'Astrology & Birth Charts',
     subtitle: 'Planets, signs, houses, and aspects',
-    icon: '♈',
+    icon: 'astrology',
     color: 'hsl(var(--astro-sun-color))',
     description: 'Explore the language of the sky. Learn the twelve zodiac signs, ten planets, twelve houses, and how they combine to tell your unique story.',
     lessons: [
@@ -267,7 +267,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'tarot',
     title: 'Tarot & Card Meanings',
     subtitle: 'Major Arcana, Minor Arcana, and spreads',
-    icon: '🃏',
+    icon: 'tarot',
     color: 'hsl(var(--grimoire-tarot))',
     description: 'Learn the 78-card tarot deck from the ground up — symbolism, suits, reversals, and how to conduct meaningful readings.',
     lessons: [
@@ -464,7 +464,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'moon-phases',
     title: 'Moon Phases & Lunar Magic',
     subtitle: 'Eight phases, astronomy, and ritual',
-    icon: '🌙',
+    icon: 'moon-magic',
     color: 'hsl(var(--astro-moon))',
     description: "Understand the eight lunar phases from both an astronomical and symbolic perspective, and learn how to align your practice with the moon's cycle.",
     lessons: [
@@ -593,7 +593,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'numerology',
     title: 'Numerology & Angel Numbers',
     subtitle: 'Calculation, meaning, and interpretation',
-    icon: '🔢',
+    icon: 'numerology',
     color: 'hsl(var(--secondary))',
     description: 'Learn how to calculate and interpret life path numbers, expression numbers, and the significance of repeating number patterns.',
     lessons: [
@@ -674,7 +674,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'witchcraft',
     title: 'Witchcraft & Spellwork',
     subtitle: 'History, ethics, tools, and practice',
-    icon: '🧙',
+    icon: 'witchcraft',
     color: 'hsl(var(--accent))',
     description: 'Explore the history and practice of witchcraft — from ancient folk magic to modern Wicca and eclectic traditions — with attention to ethics and cultural context.',
     lessons: [
@@ -753,7 +753,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'herbs-crystals',
     title: 'Herbs, Crystals & Correspondences',
     subtitle: 'Magical properties, cultural context, and safety',
-    icon: '🌿',
+    icon: 'healing',
     color: 'hsl(var(--grimoire-herb))',
     description: 'Learn the traditional magical associations of herbs and crystals, their cultural origins, and important safety considerations.',
     lessons: [
@@ -831,7 +831,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'dreams',
     title: 'Dreams & Symbolism',
     subtitle: 'Dream journaling, symbols, and interpretation',
-    icon: '💭',
+    icon: 'dreams',
     color: 'hsl(var(--grimoire-dream))',
     description: 'Explore the rich world of dream symbolism, learn how to keep a dream journal, and develop your own personal symbol dictionary.',
     lessons: [
@@ -955,7 +955,7 @@ export const ACADEMY_TOPICS: Topic[] = [
     slug: 'history-origins',
     title: 'History & Origins',
     subtitle: 'Evidence, folklore, and modern practice',
-    icon: '📜',
+    icon: 'history',
     color: 'hsl(var(--grimoire-ritual))',
     description: 'Explore the documented historical roots of astrology, tarot, witchcraft, and related traditions — distinguishing evidence from folklore and modern invention.',
     lessons: [

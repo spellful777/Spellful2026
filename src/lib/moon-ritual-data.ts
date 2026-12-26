@@ -139,12 +139,12 @@ export const MOON_PHASES: MoonPhaseInfo[] = [
 // ── Intention Definitions ─────────────────────────────────────────────────────
 
 export const INTENTIONS: IntentionInfo[] = [
-  { key: 'love',           label: 'Love & Relationships', icon: '💕', color: 'astro-venus' },
-  { key: 'protection',     label: 'Protection & Warding',  icon: '🛡️', color: 'astro-mars' },
-  { key: 'prosperity',     label: 'Prosperity & Abundance', icon: '✨', color: 'primary' },
-  { key: 'confidence',     label: 'Confidence & Courage',  icon: '🔥', color: 'astro-sun' },
-  { key: 'healing',        label: 'Healing & Wellness',    icon: '🌿', color: 'grimoire-herb' },
-  { key: 'new_beginnings', label: 'New Beginnings',        icon: '🌱', color: 'secondary' },
+  { key: 'love',           label: 'Love & Relationships', icon: 'love', color: 'astro-venus' },
+  { key: 'protection',     label: 'Protection & Warding',  icon: 'protection', color: 'astro-mars' },
+  { key: 'prosperity',     label: 'Prosperity & Abundance', icon: 'abundance', color: 'primary' },
+  { key: 'confidence',     label: 'Confidence & Courage',  icon: 'courage', color: 'astro-sun' },
+  { key: 'healing',        label: 'Healing & Wellness',    icon: 'healing', color: 'grimoire-herb' },
+  { key: 'new_beginnings', label: 'New Beginnings',        icon: 'hopeful', color: 'secondary' },
 ];
 
 // ── Ritual Matrix ─────────────────────────────────────────────────────────────

@@ -15,6 +15,7 @@ import {
   Calendar, Globe, Timer, Play, Pause, RotateCcw,
   CheckSquare, Square, Check, X, Pencil,
 } from 'lucide-react';
+import CheckInIcon from './CheckInIcon';
 import type { RitualRecommendation, MoonPhaseKey, IntentionKey } from '@/lib/moon-ritual-data';
 import type { UpcomingPhaseDate } from '@/lib/moon-phase-engine';
 
@@ -126,7 +127,7 @@ export function GuidedRitualMode({ ritual, smokeFree, onComplete, onExit }: Guid
         style={{ background: 'hsl(var(--card-deep))', borderBottom: '1px solid hsl(var(--border))' }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-xl" aria-hidden="true">🕯️</span>
+          <CheckInIcon choice="candle" className="size-6 shrink-0" />
           <div>
             <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
               Guided Ritual Mode
@@ -356,14 +357,14 @@ export function GuidedRitualMode({ ritual, smokeFree, onComplete, onExit }: Guid
 
 // Phase → best intention alignment for ritual suggestions
 const PHASE_ALIGNED_INTENTIONS: Record<string, Array<{ intention: IntentionKey; label: string; icon: string }>> = {
-  new_moon:        [{ intention: 'manifestation', label: 'Manifestation', icon: '✨' }, { intention: 'clarity',       label: 'Clarity',       icon: '🔮' }],
-  waxing_crescent: [{ intention: 'love',          label: 'Love',          icon: '💕' }, { intention: 'abundance',     label: 'Abundance',     icon: '🌿' }],
-  first_quarter:   [{ intention: 'courage',       label: 'Courage',       icon: '🔥' }, { intention: 'manifestation', label: 'Manifestation', icon: '✨' }],
-  waxing_gibbous:  [{ intention: 'abundance',     label: 'Abundance',     icon: '🌿' }, { intention: 'healing',       label: 'Healing',       icon: '💚' }],
-  full_moon:       [{ intention: 'gratitude',     label: 'Gratitude',     icon: '🌕' }, { intention: 'love',          label: 'Love',          icon: '💕' }],
-  waning_gibbous:  [{ intention: 'healing',       label: 'Healing',       icon: '💚' }, { intention: 'clarity',       label: 'Clarity',       icon: '🔮' }],
-  last_quarter:    [{ intention: 'release',       label: 'Release',       icon: '🍂' }, { intention: 'protection',    label: 'Protection',    icon: '🛡️' }],
-  waning_crescent: [{ intention: 'release',       label: 'Release',       icon: '🍂' }, { intention: 'clarity',       label: 'Clarity',       icon: '🔮' }],
+  new_moon:        [{ intention: 'manifestation', label: 'Manifestation', icon: 'candle' }, { intention: 'clarity',       label: 'Clarity',       icon: 'clarity' }],
+  waxing_crescent: [{ intention: 'love',          label: 'Love',          icon: 'love' }, { intention: 'abundance',     label: 'Abundance',     icon: 'abundance' }],
+  first_quarter:   [{ intention: 'courage',       label: 'Courage',       icon: 'courage' }, { intention: 'manifestation', label: 'Manifestation', icon: 'candle' }],
+  waxing_gibbous:  [{ intention: 'abundance',     label: 'Abundance',     icon: 'abundance' }, { intention: 'healing',       label: 'Healing',       icon: 'healing' }],
+  full_moon:       [{ intention: 'gratitude',     label: 'Gratitude',     icon: 'grateful' }, { intention: 'love',          label: 'Love',          icon: 'love' }],
+  waning_gibbous:  [{ intention: 'healing',       label: 'Healing',       icon: 'healing' }, { intention: 'clarity',       label: 'Clarity',       icon: 'clarity' }],
+  last_quarter:    [{ intention: 'release',       label: 'Release',       icon: 'release' }, { intention: 'protection',    label: 'Protection',    icon: 'protection' }],
+  waning_crescent: [{ intention: 'release',       label: 'Release',       icon: 'release' }, { intention: 'clarity',       label: 'Clarity',       icon: 'clarity' }],
 };
 
 // Map UpcomingPhaseDate phase name → moon-ritual-data MoonPhaseKey
@@ -485,7 +486,7 @@ export function LunarJourney({ upcomingPhases, onSelectPhaseIntention }: LunarJo
                                   }}
                                   aria-label={`Plan ${label} ritual for ${p.phase}`}
                                 >
-                                  <span aria-hidden="true">{icon}</span>
+                                  <CheckInIcon choice={icon} className="size-4 shrink-0" />
                                   {label} ritual
                                 </button>
                               ))}
