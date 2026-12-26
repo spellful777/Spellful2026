@@ -5,6 +5,7 @@ import { COMMUNITY_FEED } from '@/lib/community-navigation';
 import { safeActivityHref } from '@/lib/activity-destination';
 import type { CommunityPost } from '@/hooks/useCommunity';
 import { voiceLine } from '@/lib/voice-line';
+import { firstName } from '@/lib/first-name';
 import NewMemberWelcome from './NewMemberWelcome';
 import DailyCheckIn from './DailyCheckIn';
 import { ComingUp, TodaysPractice } from './HomeExtras';
@@ -58,9 +59,10 @@ function FromTheCoven({ viewer }: { viewer: string }) {
 
 /** A member’s own page for today. The feed itself lives under Coven. */
 export default function MemberHome({ member }: { member: Member }) {
+  const greeting = firstName(member.name);
   return <main className="mx-auto min-h-screen w-full max-w-2xl space-y-4 px-4 pb-8 pt-2">
     <Helmet><title>Home | Spellful</title><meta name="robots" content="noindex" /></Helmet>
-    <h1 className="font-heading text-2xl text-foreground [overflow-wrap:anywhere]">Today{member.username || member.name ? ', ' + (member.username || member.name) : ''}</h1>
+    <h1 className="font-heading text-2xl text-foreground [overflow-wrap:anywhere]">Today{greeting ? ', ' + greeting : ''}</h1>
     <RepliesToYou viewer={member.id} />
     <NewMemberWelcome />
     <TodayStrip member={member.id}><DailyCheckIn member={member.id} /></TodayStrip>
