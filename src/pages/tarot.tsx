@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { useSession } from '@/lib/auth/auth-client';
+import { TarotShimmer } from '@/components/TarotShimmer';
 import { ShareBar } from '@/components/ShareBar';
 import ShareTarotModal, { type ShareTarotPayload } from '@/components/ShareTarotModal';
 import {
@@ -131,7 +132,7 @@ function CardFace({ card, reversed }: { card: TarotCard; reversed: boolean }) {
   const suitColor = getSuitColor(card.suit);
   return (
     <div
-      className="w-full h-full rounded-xl overflow-hidden select-none shadow-lg"
+      className="relative w-full h-full rounded-xl overflow-hidden select-none shadow-lg"
       style={{
         transform: reversed ? 'rotate(180deg)' : 'none',
         border: '1px solid hsl(var(--border))',
@@ -167,6 +168,7 @@ function CardFace({ card, reversed }: { card: TarotCard; reversed: boolean }) {
           </p>
         </div>
       )}
+      {card.image && <TarotShimmer name={card.name} fit="contain" />}
     </div>
   );
 }
@@ -174,13 +176,14 @@ function CardFace({ card, reversed }: { card: TarotCard; reversed: boolean }) {
 // ── Card Back ─────────────────────────────────────────────────────────────────
 function CardBack() {
   return (
-    <div className="w-full h-full rounded-xl overflow-hidden">
+    <div className="relative w-full h-full rounded-xl overflow-hidden">
       <img
         src="/airo-assets/images/pages/resources/tarot-card-back"
         alt="Tarot card back"
         className="w-full h-full object-cover"
         draggable={false}
       />
+      <TarotShimmer />
     </div>
   );
 }
@@ -215,8 +218,7 @@ function FlipCard({
       onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       tabIndex={0}
       role="button"
-      aria-label={flipped ? `${card.name}${reversed ? ' reversed' : ''}, position ${index + 1}` : `Card ${index + 1}, tap to reveal`}
-      aria-pressed={flipped}
+      aria-label={flipped ? `${card.name}${reversed ? ' reversed' : ''}, position ${index + 1}, tap to view larger` : `Card ${index + 1}, tap to reveal`}
     >
       {flipped && (
         <motion.div aria-hidden="true" className="absolute pointer-events-none rounded-xl"
@@ -259,6 +261,19 @@ function FlipCard({
 function CardLightbox({ drawn, onClose }: { drawn: DrawnCard; onClose: () => void }) {
   const { card, reversed } = drawn;
   const suitColor = getSuitColor(card.suit);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const [upright, setUpright] = useState(!reversed);
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    closeButton.current?.focus({ preventScroll: true });
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflow;
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -271,43 +286,36 @@ function CardLightbox({ drawn, onClose }: { drawn: DrawnCard; onClose: () => voi
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80"
+      className="tarot-viewer"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={`${card.name} detail`}
     >
+      <button ref={closeButton} type="button" onClick={onClose} className="tarot-viewer-close" aria-label="Close">
+        <X className="w-5 h-5" />
+      </button>
       <motion.div
-        initial={{ scale: 0.85, opacity: 0 }}
+        initial={{ scale: 0.92, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.85, opacity: 0 }}
+        exit={{ scale: 0.92, opacity: 0 }}
         transition={{ duration: 0.3, ease: 'easeOut' as const }}
-        className="relative flex flex-col sm:flex-row gap-6 rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto"
-        style={{ background: 'hsl(var(--card))', border: `1px solid ${suitColor}55` }}
+        className="tarot-viewer-body"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={onClose}
-          className="absolute top-3 right-3 p-1.5 rounded-lg"
-          style={{ color: 'hsl(var(--muted-foreground))', background: 'hsl(var(--muted))' }}
-          aria-label="Close"
-        >
-          <X className="w-4 h-4" />
-        </button>
-
         {card.image && (
-          <div className="flex-shrink-0 mx-auto sm:mx-0" style={{ width: 120, aspectRatio: '5/9' }}>
-            <img
-              src={cardThumb(card)}
-              alt={card.name}
-              className="w-full h-full object-contain rounded-xl"
-              style={{
-                background: 'hsl(var(--card-deep))',
-                transform: reversed ? 'rotate(180deg)' : 'none',
-                border: '1px solid hsl(var(--border))',
-              }}
-              draggable={false}
-            />
+          <div className="tarot-viewer-art">
+            <div className="tarot-viewer-card" style={{ rotate: upright ? '0deg' : '180deg' }}>
+              {/* The phone-sized copy shows at once, then the full-size artwork loads over it. */}
+              <img src={card.image} alt={card.name} draggable={false}
+                style={{ backgroundImage: `url("${cardThumb(card)}")` }} />
+              <TarotShimmer name={card.name} />
+            </div>
+            {reversed && (
+              <button type="button" className="mx-auto mt-2 flex min-h-11 items-center text-sm text-primary" onClick={() => setUpright(value => !value)}>
+                {upright ? 'Show as drawn, reversed' : 'Turn upright to see the artwork'}
+              </button>
+            )}
           </div>
         )}
 
@@ -1283,7 +1291,14 @@ export default function TarotPage() {
   };
 
   const handleFlip = (index: number) => {
-    feel(flippedCards.has(index) ? 'select' : 'reveal');
+    // A card that already shows its face opens large, so people can see the artwork.
+    if (flippedCards.has(index)) {
+      feel('select');
+      setSelectedCard(drawnCards[index]);
+      setLightboxCard(drawnCards[index]);
+      return;
+    }
+    feel('reveal');
     setFlippedCards(prev => {
       const next = new Set(prev);
       next.add(index);
@@ -1749,6 +1764,9 @@ export default function TarotPage() {
                       <p className="text-xs text-center" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                         {drawn.positionLabel}
                       </p>
+                      {flippedCards.has(i) && <button type="button" onClick={() => handleFlip(i)}
+                        className="inline-flex min-h-11 items-center gap-1.5 text-center text-sm text-primary" aria-label={'View ' + drawn.card.name + ' larger'}>
+                        <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />View larger</button>}
                       {flippedCards.has(i) && <Link className="inline-flex min-h-11 items-center text-center text-sm text-primary"
                         aria-label={'Discuss ' + drawn.card.name + ' in Coven'} to={discussionPath('card-' + drawn.card.id)}>Discuss this card</Link>}
                       {!flippedCards.has(i) && (

@@ -63,7 +63,7 @@ export default function LearnPage() {
         <p className="mt-1 text-sm text-muted-foreground">{lessonCount} guided lessons across {ACADEMY_TOPICS.length} topics</p>
         <section aria-label="Featured practice" className="relative my-4 overflow-hidden rounded-2xl border border-primary/35 bg-gradient-to-br from-card via-card to-primary/10 p-4 sm:my-6 sm:p-6">
           <div className="flex items-center gap-4 sm:gap-6">
-            <img src="/assets/media/pages-resources-tarot-card-back-a6b6d055.png" alt="" width="80" height="120"
+            <img src="/assets/media/tarot-celestial/card-back.webp" alt="" width="80" height="120"
               className="h-24 w-16 shrink-0 rounded-md object-cover shadow-lg sm:h-32 sm:w-20" />
             <div>
               <p className="text-sm text-primary">{member ? (progress.length ? 'Continue learning' : 'Begin your learning path') : 'Free sample · 5 minutes'}</p>
