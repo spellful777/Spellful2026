@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, Sparkles, Heart, Briefcase, Leaf } from 'lucide-react';
 import { TAROT_CARDS, cardThumb, cardToSlug, getSuitColor, type TarotCard } from '@/lib/tarot-data';
+import { TarotShimmer } from '@/components/TarotShimmer';
 import { ShareBar } from '@/components/ShareBar';
 import { searchSummary } from '@/lib/search-summary';
 import majorNotes from '@/lib/tarot-major-notes.json';
@@ -163,11 +164,11 @@ export default function TarotCardDetailPage() {
               className="mx-auto w-full max-w-[260px] md:max-w-none"
             >
               <div
-                className="rounded-2xl overflow-hidden shadow-2xl"
+                className="relative rounded-2xl overflow-hidden shadow-2xl"
                 style={{ aspectRatio: '5/9', border: `2px solid ${suitColor || 'hsl(var(--border))'}` }}
               >
                 {card.image ? (
-                  <img src={cardThumb(card)} alt={card.name} className="w-full h-full object-cover" />
+                  <><img src={cardThumb(card)} alt={card.name} className="w-full h-full object-cover" /><TarotShimmer name={card.name} /></>
                 ) : (
                   <div className="w-full h-full flex items-center justify-center" style={{ background: 'hsl(var(--card))' }}>
                     <Sparkles size={48} style={{ color: suitColor || 'hsl(var(--primary))' }} />

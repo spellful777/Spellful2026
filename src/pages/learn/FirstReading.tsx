@@ -8,12 +8,12 @@ import { samplePath, sampleTitle } from '@/lib/academy-catalog';
 import { recordAcademySample } from '@/lib/academy-metrics';
 
 const art = [
-  [0, '/assets/media/tarot-major-arcana-the-fool-228d5a3a.png'],
-  [1, '/assets/media/tarot-major-arcana-the-magician-f28e8c67.png'],
-  [2, '/assets/media/tarot-major-arcana-the-high-priestess-1e96bc02.png'],
-  [8, '/assets/media/tarot-major-arcana-strength-d91a2716.png'],
-  [17, '/assets/media/tarot-major-arcana-the-star-47b8ae69.png'],
-  [19, '/assets/media/tarot-major-arcana-the-sun-23b0f4c3.png'],
+  [0, '/assets/media/tarot-celestial/the-fool.webp'],
+  [1, '/assets/media/tarot-celestial/the-magician.webp'],
+  [2, '/assets/media/tarot-celestial/the-high-priestess.webp'],
+  [8, '/assets/media/tarot-celestial/strength.webp'],
+  [17, '/assets/media/tarot-celestial/the-star.webp'],
+  [19, '/assets/media/tarot-celestial/the-sun.webp'],
 ] as const;
 
 const draftKey = 'spellful.academy.first-reading';
@@ -78,7 +78,7 @@ export default function FirstReading() {
     <p>Think of a question about your day. Draw one card, then look for a color, gesture, or object that holds your attention.</p>
     <section className="my-5 rounded-2xl border border-primary/30 bg-card p-4 sm:p-6">
       <div className="flex items-start gap-4">
-        <img width="104" height="160" src={selected?.[1] ?? '/assets/media/pages-resources-tarot-card-back-a6b6d055.png'}
+        <img width="104" height="160" src={selected?.[1] ?? '/assets/media/tarot-celestial/card-back.webp'}
           className="w-24 shrink-0 rounded-lg object-contain sm:w-32" alt={card ? card.name + '. ' + card.description : 'Face-down tarot card'} />
         <div aria-live="polite">{card ? <><h2 className="font-serif text-2xl">{card.name}</h2>
           <p className="mt-2 text-sm text-muted-foreground">Describe one detail in your own words. How might it connect to the question you brought?</p></>

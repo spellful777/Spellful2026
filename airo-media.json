@@ -1254,1094 +1254,1250 @@
   },
   "pages/resources/tarot-card-back": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/pages-resources-tarot-card-back-a6b6d055.png",
+    "currentUrl": "/airo-assets/uploads/pages-resources-tarot-card-back-ad4773ea.jpg",
     "searchQuery": "mystical pentagram tarot card design",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/pages-resources-tarot-card-back-a6b6d055.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:32:20.716Z",
-    "lastUpdated": "2026-11-18T06:32:20.716Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/pages-resources-tarot-card-back-a6b6d055.png": "9udxg5wm87_1794983532860_file_fyGQWRAA7O.png"
     },
-    "uploadContentHash": "e5a64654c4f11195e2b50c44849330a336de95983afb4ec6408b752290f0898d",
+    "uploadContentHash": "ad4773ea539efc0810ad45597ea0a88f2ae66f1efba917ab45d718fcfa5d6de5",
     "caption": "mystical pentagram tarot card design"
   },
   "tarot/major-arcana/death": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-death-6eae30d9.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-death-e67ee190.jpg",
     "searchQuery": "death tarot card skeleton reaper horse",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-death-6eae30d9.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:06.053Z",
-    "lastUpdated": "2026-11-18T06:55:06.053Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-death-6eae30d9.png": "9udxg5wm87_1794984877915_file_wQVdkrePc-.png"
     },
-    "uploadContentHash": "74bcce682112a0c6e4832be28134c2e84176e5093f577711be9c1d38088d1254",
+    "uploadContentHash": "e67ee190bb4e54aa0af47f8cb615c1374faa1905350a08c2c22637e6737ce734",
     "caption": "death tarot card skeleton reaper horse"
   },
   "tarot/major-arcana/the-star": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-star-47b8ae69.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-star-ad620454.jpg",
     "searchQuery": "mystical woman gazing at stars night",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-star-47b8ae69.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:07.039Z",
-    "lastUpdated": "2026-11-18T06:55:07.039Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-star-47b8ae69.png": "9udxg5wm87_1794984877922_file_TvK4ScjqyI.png"
     },
-    "uploadContentHash": "f27676ac89d699cb5ec055bd3bd6a7dedf3f72621b3ee901926a3207dca64079",
+    "uploadContentHash": "ad62045440a35330c6da1b8bbfab26df06d5f0ac75793e602bbbd4c2bf289776",
     "caption": "mystical woman gazing at stars night"
   },
   "tarot/major-arcana/the-hanged-man": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-hanged-man-21b019e8.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-hanged-man-018a799c.jpg",
     "searchQuery": "woman hanging upside down tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-hanged-man-21b019e8.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:08.150Z",
-    "lastUpdated": "2026-11-18T06:55:08.150Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-hanged-man-21b019e8.png": "9udxg5wm87_1794984877926_file_2BhZCOREc8.png"
     },
-    "uploadContentHash": "2c6bfa1783714e26b1f763cb9ac4364d3b98d311353595c09f1f6a4ab907da98",
+    "uploadContentHash": "018a799ce9a2bfaaa011a51570ed9358131efeab7f2ee9851bfa37ee32f1bd45",
     "caption": "woman hanging upside down tarot card"
   },
   "tarot/major-arcana/the-tower": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-tower-886343e5.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-tower-4169de48.jpg",
     "searchQuery": "figure falling from crumbling tower",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-tower-886343e5.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:09.157Z",
-    "lastUpdated": "2026-11-18T06:55:09.157Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-tower-886343e5.png": "9udxg5wm87_1794984877919_file_QKAxM9WtcS.png"
     },
-    "uploadContentHash": "d3c5bc0e0e5e27be04143c5f20a050fc9b1a8040efbb466eadba91841f689c37",
+    "uploadContentHash": "4169de48b3bf6861b80ee6692abde4a7ca270bf2ed18d56af157f4eb8cc18abb",
     "caption": "figure falling from crumbling tower"
   },
   "tarot/major-arcana/temperance": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-temperance-f768cb2f.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-temperance-3b92f390.jpg",
     "searchQuery": "winged fairy pouring water tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-temperance-f768cb2f.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:09.956Z",
-    "lastUpdated": "2026-11-18T06:55:09.956Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-temperance-f768cb2f.png": "9udxg5wm87_1794984877929_file_M-mqizibRY.png"
     },
-    "uploadContentHash": "166a8abc596bec0af45fcef275c3d3b455668cb6dce67ffd613af1c8d5ec6b2e",
+    "uploadContentHash": "3b92f390497085ac22d257c64a273ac5ea04211ed381d0173bd9d60300e286f2",
     "caption": "winged fairy pouring water tarot card"
   },
   "tarot/major-arcana/the-devil": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-devil-3a0dee1f.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-devil-58303027.jpg",
     "searchQuery": "demonic figure tarot card illustration dark",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-devil-3a0dee1f.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:10.880Z",
-    "lastUpdated": "2026-11-18T06:55:10.880Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-devil-3a0dee1f.png": "9udxg5wm87_1794984880041_file_y5hNwdXwhx.png"
     },
-    "uploadContentHash": "8e6467e5182308c74b55dceeea57fdb719d66b1a7b29b81ee7e764a222c11453",
+    "uploadContentHash": "583030271473dbd28f831b2906dae8ea900e0472fb924994bbd47a774007a4b6",
     "caption": "demonic figure tarot card illustration dark"
   },
   "tarot/major-arcana/the-sun": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-sun-23b0f4c3.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-sun-7f92eb04.jpg",
     "searchQuery": "woman riding white horse under eclipse",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-sun-23b0f4c3.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:11.837Z",
-    "lastUpdated": "2026-11-18T06:55:11.837Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-sun-23b0f4c3.png": "9udxg5wm87_1794984880054_file_jidIHfxOoR.png"
     },
-    "uploadContentHash": "4e025724ca3e806339ede5045b83b785ad5c641726268b83e0f8b8fa09b32e2a",
+    "uploadContentHash": "7f92eb0467af0309374a2037e8e115e0e55acb861102a8064860d7699cbe01c6",
     "caption": "woman riding white horse under eclipse"
   },
   "tarot/major-arcana/the-moon": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-moon-935f7008.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-moon-ab5ff505.jpg",
     "searchQuery": "witch walking forest path moonlit night",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-moon-935f7008.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:12.918Z",
-    "lastUpdated": "2026-11-18T06:55:12.918Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-moon-935f7008.png": "9udxg5wm87_1794984880047_file_XHVAScqDEG.png"
     },
-    "uploadContentHash": "ad8310d53703627a99d24028f5911bcc87e91eaec8ef5fae796f15efb8d33b8b",
+    "uploadContentHash": "ab5ff505e4791cf289c7ed45f25b6dfa5642d8367208e5dcca738f03880b7a3c",
     "caption": "witch walking forest path moonlit night"
   },
   "tarot/major-arcana/judgement": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-judgement-67637598.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-judgement-62f4cbe1.jpg",
     "searchQuery": "tarot card judgement resurrection cemetery winged figure",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-judgement-67637598.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T06:55:13.886Z",
-    "lastUpdated": "2026-11-18T06:55:13.886Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-judgement-67637598.png": "9udxg5wm87_1794984880051_file_w-cPbLyrfk.png"
     },
-    "uploadContentHash": "7ab1f28e4a1fda7ffead8eb5dac6fb6e4f7596bd4b8f2b93f63eaccde0e6493b",
+    "uploadContentHash": "62f4cbe196d7cd63f6f3acd39cf279efcbe2fa0539c1a8dd3516052a721628ce",
     "caption": "tarot card judgement resurrection cemetery winged figure"
   },
   "tarot/major-arcana/wheel-of-fortune": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-wheel-of-fortune-f43882db.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-wheel-of-fortune-d309d0a9.jpg",
     "searchQuery": "wheel of fortune tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-wheel-of-fortune-f43882db.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:00:31.518Z",
-    "lastUpdated": "2026-11-18T07:37:25.009Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-wheel-of-fortune-f43882db.png": "9udxg5wm87_1794985203246_file_8mTagb7lic.png"
     },
-    "uploadContentHash": "d9c3ba8060585c9d021c905d6a24f799b9ce41448f98c952fed33650fb32e21e",
+    "uploadContentHash": "d309d0a90d9bbb139e05ca40f799fef9a16db9f96ac5597e11c0417ae81da052",
     "caption": "wheel of fortune tarot card illustration"
   },
   "tarot/major-arcana/the-magician": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-magician-f28e8c67.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-magician-1653a2a3.jpg",
     "searchQuery": "witch performing dark ritual tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-magician-f28e8c67.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:00:32.468Z",
-    "lastUpdated": "2026-11-18T07:00:32.468Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-magician-f28e8c67.png": "9udxg5wm87_1794985203260_file_fYvZrDJ9gZ.png"
     },
-    "uploadContentHash": "5aa32f82245a45549c3e5c54919e27ec0396bca1c619fad8bf6871161f241b04",
+    "uploadContentHash": "1653a2a32555b9aec842e16fe628fee495277e7ace8022c035533a40c9021956",
     "caption": "witch performing dark ritual tarot card"
   },
   "tarot/major-arcana/justice": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-justice-e8fb2c10.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-justice-5200a3cd.jpg",
     "searchQuery": "justice tarot card blindfolded woman sword",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-justice-e8fb2c10.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:00:33.440Z",
-    "lastUpdated": "2026-11-18T07:38:19.220Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-justice-e8fb2c10.png": "9udxg5wm87_1794985205755_file_qoH7bNJml0.png"
     },
-    "uploadContentHash": "2737737bd777eb104654fc179b7c858947ca06bfeeefcd50789f37d03d3afa68",
+    "uploadContentHash": "5200a3cd3283b132a99a335d2f0900b054f3f6959434fcbdacf190045b1cd2b6",
     "caption": "justice tarot card blindfolded woman sword"
   },
   "tarot/cups/ace-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-ace-of-cups-a995c86a.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-ace-of-cups-c9785380.jpg",
     "searchQuery": "mystical hands pouring water into cup",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-ace-of-cups-a995c86a.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:24.128Z",
-    "lastUpdated": "2026-11-18T07:19:24.128Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-ace-of-cups-a995c86a.png": "9udxg5wm87_1794986336517_file_IHE9Va4XMf.png"
     },
-    "uploadContentHash": "4ad447ecc5aea3466470a73d897260bb05ffce8dbdd4c6db0659690f85101b94",
+    "uploadContentHash": "c9785380f597b5447e210af8eea500c3fedbffb4a41ec8e777cd0e1a63e3c5cd",
     "caption": "mystical hands pouring water into cup"
   },
   "tarot/cups/page-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-page-of-cups-2189f6ad.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-page-of-cups-0a345679.jpg",
     "searchQuery": "witch holding glowing fish tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-page-of-cups-2189f6ad.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:25.409Z",
-    "lastUpdated": "2026-11-18T07:19:25.409Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-page-of-cups-2189f6ad.png": "9udxg5wm87_1794986336523_file_hkoiy-FEyr.png"
     },
-    "uploadContentHash": "40c158caf92fab0c4ebe2c1b845d79633fc602261dcb4f81e54265bb26df4e7e",
+    "uploadContentHash": "0a345679a110d7c4e32555c5011deb7aa825b102283f6242c4709e4074a81740",
     "caption": "witch holding glowing fish tarot card"
   },
   "tarot/cups/queen-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-queen-of-cups-63526faf.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-queen-of-cups-cd0b7e66.jpg",
     "searchQuery": "witch holding glowing orb beach throne",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-queen-of-cups-63526faf.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:26.269Z",
-    "lastUpdated": "2026-11-18T07:19:26.269Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-queen-of-cups-63526faf.png": "9udxg5wm87_1794986336520_file_PkBamhQoWr.png"
     },
-    "uploadContentHash": "ac121533e721084675eb725a307abec3779ff679008261444186b4e220544892",
+    "uploadContentHash": "cd0b7e66358a39d0b05de2728b6a63c6b9f0a5b9218671ea65f0c7fb4c7157b3",
     "caption": "witch holding glowing orb beach throne"
   },
   "tarot/cups/seven-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-seven-of-cups-64396678.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-seven-of-cups-00673fd2.jpg",
     "searchQuery": "witch summoning mystical cups tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-seven-of-cups-64396678.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:27.143Z",
-    "lastUpdated": "2026-11-18T07:19:27.143Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-seven-of-cups-64396678.png": "9udxg5wm87_1794986336510_file_Dt4BerweVX.png"
     },
-    "uploadContentHash": "a0c16e2ce8acc3fda5e9e40f0300637314c1251766b450333aa849d2e64d4ca5",
+    "uploadContentHash": "00673fd2b404c06cc785926748cee384d87d68c0359b1e4fb6a695cf701eca1e",
     "caption": "witch summoning mystical cups tarot card"
   },
   "tarot/pentacles/five-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-five-of-pentacles-48d24015.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-five-of-pentacles-d2a8cc53.jpg",
     "searchQuery": "cloaked figures approaching illuminated gothic window",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-five-of-pentacles-48d24015.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:27.962Z",
-    "lastUpdated": "2026-11-18T07:19:27.962Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-five-of-pentacles-48d24015.png": "9udxg5wm87_1794986338200_file_mJqNutS1Bi.png"
     },
-    "uploadContentHash": "07d24439353dbd1e2a58facc89035d6f010bc631bf4175641d861fd9c313622e",
+    "uploadContentHash": "d2a8cc53c1dc15a9776eb70fcd6d9b325f92dd8ed82e89005323e43699090446",
     "caption": "cloaked figures approaching illuminated gothic window"
   },
   "tarot/cups/ten-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-ten-of-cups-2de17d09.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-ten-of-cups-43604460.jpg",
     "searchQuery": "three witches tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-ten-of-cups-2de17d09.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:28.809Z",
-    "lastUpdated": "2026-11-18T07:19:28.809Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-ten-of-cups-2de17d09.png": "9udxg5wm87_1794986338190_file_LxcVar2OPX.png"
     },
-    "uploadContentHash": "65802a96240800813997f5a60fb7cb259b87680f3b1f208721a9240be7835ef6",
+    "uploadContentHash": "436044602c77db2beccae6f580ff973e27060b643d0a2ad7ca057ee26636798f",
     "caption": "three witches tarot card illustration"
   },
   "tarot/cups/king-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-king-of-cups-e6382c17.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-king-of-cups-7e48c231.jpg",
     "searchQuery": "bearded wizard king seated water tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-king-of-cups-e6382c17.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:29.629Z",
-    "lastUpdated": "2026-11-18T07:19:29.629Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-king-of-cups-e6382c17.png": "9udxg5wm87_1794986338193_file_x-mksW89cC.png"
     },
-    "uploadContentHash": "f9512b3ff54eb088dbe074d04edc109e08a9f464425faac92adaa36e4ae2f2db",
+    "uploadContentHash": "7e48c23119852b67e21852ac6c2ff1a30b08e0343f7102d8734cba6ee1bdac34",
     "caption": "bearded wizard king seated water tarot card"
   },
   "tarot/cups/knight-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-knight-of-cups-506644e7.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-knight-of-cups-6c3cb5df.jpg",
     "searchQuery": "hooded knight on white horse moonlit river",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-knight-of-cups-506644e7.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:30.430Z",
-    "lastUpdated": "2026-11-18T07:19:30.430Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-knight-of-cups-506644e7.png": "9udxg5wm87_1794986336526_file_gxKye9TcdJ.png"
     },
-    "uploadContentHash": "338d76bd6fbface86319de1124abc134ed58f3b6945b2a32af290af507798360",
+    "uploadContentHash": "6c3cb5df7c28e25eae98ad5dadec87522602182935a5972f25d73340a1b96976",
     "caption": "hooded knight on white horse moonlit river"
   },
   "tarot/pentacles/four-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-four-of-pentacles-4075be22.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-four-of-pentacles-f30ada7a.jpg",
     "searchQuery": "gothic witch tarot card pentacles",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-four-of-pentacles-4075be22.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:19:31.305Z",
-    "lastUpdated": "2026-11-18T07:19:31.305Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-four-of-pentacles-4075be22.png": "9udxg5wm87_1794986338197_file_bmcZKPo7Ro.png"
     },
-    "uploadContentHash": "4cb38e00c3853a6ab781a9f6d7f9ddf316c0431722bb7df1206dc456a06a7bd2",
+    "uploadContentHash": "f30ada7a393aab07517d24e6f1d1a6f6385a5b8e8a315e65bd91de42508b7ad5",
     "caption": "gothic witch tarot card pentacles"
   },
   "tarot/pentacles/six-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-six-of-pentacles-1fcc1ecb.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-six-of-pentacles-ea171053.jpg",
     "searchQuery": "witch holding scales distributing coins",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-six-of-pentacles-1fcc1ecb.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:22:26.715Z",
-    "lastUpdated": "2026-11-18T07:22:26.715Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-six-of-pentacles-1fcc1ecb.png": "9udxg5wm87_1794986525419_file_bw4Lma8C0h.png"
     },
-    "uploadContentHash": "622d961c2caf58bfad7f2879e2da4b399cabbd05cfdd38a1eb5505fa0c20eb4e",
+    "uploadContentHash": "ea171053e4357e61ffd0aed435e66454a5fad702ca7fa7c577d93a7b77db5dce",
     "caption": "witch holding scales distributing coins"
   },
   "tarot/pentacles/seven-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-seven-of-pentacles-f7f93806.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-seven-of-pentacles-90b59fdd.jpg",
     "searchQuery": "witch holding staff pentacle tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-seven-of-pentacles-f7f93806.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:22:35.711Z",
-    "lastUpdated": "2026-11-18T07:22:35.711Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-seven-of-pentacles-f7f93806.png": "9udxg5wm87_1794986525424_file_SQx9r861sv.png"
     },
-    "uploadContentHash": "0c0713ce6d1698303651727a6cd3881f860573f39094c20c5d77b870cc4b83dc",
+    "uploadContentHash": "90b59fdd182a3b16f6e8b67926251ae5423acb843d2e7055e8f79e0f9f1526f5",
     "caption": "witch holding staff pentacle tarot card"
   },
   "tarot/pentacles/knight-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-knight-of-pentacles-91b5eec3.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-knight-of-pentacles-0ebf5337.jpg",
     "searchQuery": "woman on horse holding pentacle symbol",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-knight-of-pentacles-91b5eec3.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:22:44.331Z",
-    "lastUpdated": "2026-11-18T07:22:44.331Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-knight-of-pentacles-91b5eec3.png": "9udxg5wm87_1794986525427_file_PKBRADgVMH.png"
     },
-    "uploadContentHash": "d862d5c2df45048387abb043104ce4b55954fa2513d0a56ef323002621e09749",
+    "uploadContentHash": "0ebf5337d6e57f4acf2d704fd04f84247055c3d32c025ea1077c709561292c82",
     "caption": "woman on horse holding pentacle symbol"
   },
   "tarot/pentacles/nine-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-nine-of-pentacles-7af937c6.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-nine-of-pentacles-86d0c544.jpg",
     "searchQuery": "witch tarot card nine pentacles",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-nine-of-pentacles-7af937c6.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:22:52.791Z",
-    "lastUpdated": "2026-11-18T07:22:52.791Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-nine-of-pentacles-7af937c6.png": "9udxg5wm87_1794986525430_file_ZJZb_F6-9a.png"
     },
-    "uploadContentHash": "a2245efc2a74a4d8b4acc34d53413de1c2b35442e434b5d5df99db9bd6f89999",
+    "uploadContentHash": "86d0c544ddc5aafb60869a786ca39dc2ec78336b04142da44c42481d52d2d519",
     "caption": "witch tarot card nine pentacles"
   },
   "tarot/pentacles/ten-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-ten-of-pentacles-7c092b9e.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-ten-of-pentacles-3247d746.jpg",
     "searchQuery": "tarot card ten of pentacles mystical",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-ten-of-pentacles-7c092b9e.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:23:02.804Z",
-    "lastUpdated": "2026-11-18T07:23:02.804Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-ten-of-pentacles-7c092b9e.png": "9udxg5wm87_1794986525433_file_rfY4xyR5uw.png"
     },
-    "uploadContentHash": "5f0b64eb81e615016c7df3acb68850abb39dae0a8dfae5dba009590f910a56b1",
+    "uploadContentHash": "3247d746e5144183f435b6d24c104d612626aeca2dfca50dcdaea49d76a9e42d",
     "caption": "tarot card ten of pentacles mystical"
   },
   "tarot/pentacles/queen-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-queen-of-pentacles-49231b8c.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-queen-of-pentacles-3bfe694d.jpg",
     "searchQuery": "queen of pentacles tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-queen-of-pentacles-49231b8c.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:23:12.080Z",
-    "lastUpdated": "2026-11-18T07:23:12.080Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-queen-of-pentacles-49231b8c.png": "9udxg5wm87_1794986527063_file_au6PbpzRck.png"
     },
-    "uploadContentHash": "b581aea96729eddfe885ad7508876a38c4e9805d1d06f896be9d9a163443873c",
+    "uploadContentHash": "3bfe694d74805798b040327c6a241f765fb3b84a066448b9e695235990ed50f7",
     "caption": "queen of pentacles tarot card illustration"
   },
   "tarot/pentacles/eight-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-eight-of-pentacles-7ae60c22.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-eight-of-pentacles-780c309e.jpg",
     "searchQuery": "witch drawing pentagram tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-eight-of-pentacles-7ae60c22.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:23:23.013Z",
-    "lastUpdated": "2026-11-18T07:23:23.013Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-eight-of-pentacles-7ae60c22.png": "9udxg5wm87_1794986527069_file_yM4fK_EWza.png"
     },
-    "uploadContentHash": "f73ae8a71529536f8b0d722f40653596eb7c94ce2b1eb5a21f2edd84f31dad2b",
+    "uploadContentHash": "780c309e7a44b5af23c2a06e7f15e7e5fa9ba4bab6142077eabcbf017bd8a13f",
     "caption": "witch drawing pentagram tarot card"
   },
   "tarot/pentacles/king-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-king-of-pentacles-8b02cd42.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-king-of-pentacles-916b05c6.jpg",
     "searchQuery": "king of pentacles tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-king-of-pentacles-8b02cd42.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:23:31.817Z",
-    "lastUpdated": "2026-11-18T07:23:31.817Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-king-of-pentacles-8b02cd42.png": "9udxg5wm87_1794986527071_file_f_R2usr56L.png"
     },
-    "uploadContentHash": "892e54f6a82dc73a077b0dddfa5c3f5776759b5d9da37cc278933a2e14747e11",
+    "uploadContentHash": "916b05c6330e0e7f627de2deb8bc38fe83660ecfe18f3a294bc849ed63c7130a",
     "caption": "king of pentacles tarot card illustration"
   },
   "tarot/pentacles/ace-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-ace-of-pentacles-69618db2.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-ace-of-pentacles-9fe32f58.jpg",
     "searchQuery": "witch holding glowing pentacle tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-ace-of-pentacles-69618db2.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:23:42.129Z",
-    "lastUpdated": "2026-11-18T07:23:42.129Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-ace-of-pentacles-69618db2.png": "9udxg5wm87_1794986527073_file_GLLK2cg3jJ.png"
     },
-    "uploadContentHash": "e1ebcc025452e2d7cb8952457a76b04b161b87f2631798fb0e076ed7cf56e53b",
+    "uploadContentHash": "9fe32f582be381ebce65214cc5a355635fa6b5ba4bcef33cfd0f1959973304ca",
     "caption": "witch holding glowing pentacle tarot card"
   },
   "tarot/pentacles/page-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-page-of-pentacles-52376abf.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-page-of-pentacles-9f5233b5.jpg",
     "searchQuery": "mystical figure holding pentacle tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-page-of-pentacles-52376abf.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:23:50.745Z",
-    "lastUpdated": "2026-11-18T07:23:50.745Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-page-of-pentacles-52376abf.png": "9udxg5wm87_1794986527076_file_QaS3T31wi6.png"
     },
-    "uploadContentHash": "a4649b4d09596d49ba7ab836fa9a04cc3f65e17130ee655836ee9f383f7c7f54",
+    "uploadContentHash": "9f5233b5fa1166069f9158f5b0f6d15676b607b5706813a849113859964b9aa4",
     "caption": "mystical figure holding pentacle tarot card"
   },
   "tarot/wands/ten-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-ten-of-wands-1e13a88e.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-ten-of-wands-f5718e71.jpg",
     "searchQuery": "figure carrying wands walking moonlit path",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-ten-of-wands-1e13a88e.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:26:46.675Z",
-    "lastUpdated": "2026-11-18T07:26:46.675Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-ten-of-wands-1e13a88e.png": "9udxg5wm87_1794986783515_file_qyWS5gUjdb.png"
     },
-    "uploadContentHash": "63170667a5ebd011d547ab9310e381b288e0aeae3445fe3b290c7d7abc36bdd7",
+    "uploadContentHash": "f5718e71aaa32ee5c282d593535bc5c5bd8f13afb21fae9d7340361321ef4ca3",
     "caption": "figure carrying wands walking moonlit path"
   },
   "tarot/wands/four-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-four-of-wands-6c1f20ce.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-four-of-wands-a7a32db4.jpg",
     "searchQuery": "witches holding hands by campfire tarot",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-four-of-wands-6c1f20ce.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:26:56.367Z",
-    "lastUpdated": "2026-11-18T07:26:56.367Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-four-of-wands-6c1f20ce.png": "9udxg5wm87_1794986783519_file_kOvJgbxwyE.png"
     },
-    "uploadContentHash": "6e91bb6836c3ca2f0aeae2e5628520c9cd2925f7dac87d83d4d3ee7edb8aec68",
+    "uploadContentHash": "a7a32db471f42f1fe1e38e40942ca3d82431e672d0d5bcbf00332795b3ed7807",
     "caption": "witches holding hands by campfire tarot"
   },
   "tarot/wands/three-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-three-of-wands-ec595181.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-three-of-wands-51045df9.jpg",
     "searchQuery": "hooded figure watching spiky creatures ocean",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-three-of-wands-ec595181.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:27:08.132Z",
-    "lastUpdated": "2026-11-18T07:27:08.132Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-three-of-wands-ec595181.png": "9udxg5wm87_1794986783522_file_Iv5kKCxkTz.png"
     },
-    "uploadContentHash": "5edd90ca78e703a36de69d3615dbc079f01aa46d49b662e332b95cfbae2a28cc",
+    "uploadContentHash": "51045df9c11356b4050a2195f96359cc39d97ca139bb3d68379dcdb895336293",
     "caption": "hooded figure watching spiky creatures ocean"
   },
   "tarot/wands/queen-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-queen-of-wands-3b91ee26.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-queen-of-wands-632c53e5.jpg",
     "searchQuery": "gothic queen tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-queen-of-wands-3b91ee26.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:27:18.034Z",
-    "lastUpdated": "2026-11-18T07:27:18.034Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-queen-of-wands-3b91ee26.png": "9udxg5wm87_1794986783524_file_D1phZK-9EQ.png"
     },
-    "uploadContentHash": "2dd7037ff27f8607b6cee90f43f5f353f5fc5d1ff71aae29e244bd7ce718697d",
+    "uploadContentHash": "632c53e5de157bf53070594448fa318fb382748fbc02dd941e9ef2aa05aede7f",
     "caption": "gothic queen tarot card illustration"
   },
   "tarot/wands/nine-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-nine-of-wands-4a91b7d0.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-nine-of-wands-b111a16d.jpg",
     "searchQuery": "tarot card nine of wands illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-nine-of-wands-4a91b7d0.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:27:27.447Z",
-    "lastUpdated": "2026-11-18T07:27:27.447Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-nine-of-wands-4a91b7d0.png": "9udxg5wm87_1794986783526_file_uvqVTJxW_v.png"
     },
-    "uploadContentHash": "8fdd4e02bff3c79aa634ace359505241cd1a3627ae8724d67f181aa9e527be53",
+    "uploadContentHash": "b111a16d1895b3f9e057d38ebd4f0d7b135adb540b2b6ed661a1a30f0a092923",
     "caption": "tarot card nine of wands illustration"
   },
   "tarot/wands/two-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-two-of-wands-8cb2d53f.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-two-of-wands-77be9d8d.jpg",
     "searchQuery": "wizard casting spell from cliff tower",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-two-of-wands-8cb2d53f.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:27:35.746Z",
-    "lastUpdated": "2026-11-18T07:27:35.746Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-two-of-wands-8cb2d53f.png": "9udxg5wm87_1794986785373_file_wkccHI8rCM.png"
     },
-    "uploadContentHash": "880832641d3697e31a8d27787f1cdc73aa1b1798fa96e14ff379297cc788c7cd",
+    "uploadContentHash": "77be9d8d372512710ed1c753c2f922375f3655c6ca1194e1e5ff096148ea9391",
     "caption": "wizard casting spell from cliff tower"
   },
   "tarot/wands/six-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-six-of-wands-3dd412ff.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-six-of-wands-8ec1af53.jpg",
     "searchQuery": "crowned figure on horse leading procession tarot",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-six-of-wands-3dd412ff.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:27:44.674Z",
-    "lastUpdated": "2026-11-18T07:27:44.674Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-six-of-wands-3dd412ff.png": "9udxg5wm87_1794986785378_file_ufaA8IVLm5.png"
     },
-    "uploadContentHash": "d2c69188eb8a04af49c3802bb5e90446a1441456e880de7baff73f6d9d48877f",
+    "uploadContentHash": "8ec1af53949e8de779e1f3cf2395660917d84ef9308dc4e54365d9806dcfc08d",
     "caption": "crowned figure on horse leading procession tarot"
   },
   "tarot/wands/eight-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-eight-of-wands-0c814171.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-eight-of-wands-53d0c82f.jpg",
     "searchQuery": "tarot card eight of wands illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-eight-of-wands-0c814171.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:27:54.409Z",
-    "lastUpdated": "2026-11-18T07:27:54.409Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-eight-of-wands-0c814171.png": "9udxg5wm87_1794986785381_file_z7Sgi-NR5I.png"
     },
-    "uploadContentHash": "f9df72a079c153ef434e91a6dd3cdf434a5f5eff78a97c42cf89974052f82dfa",
+    "uploadContentHash": "53d0c82f2d172e44f873cbdd21fad7b21dc463ac2dcccfb5248ac5af70dcb924",
     "caption": "tarot card eight of wands illustration"
   },
   "tarot/wands/ace-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-ace-of-wands-130ff1ef.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-ace-of-wands-fb1ea6af.jpg",
     "searchQuery": "ace of wands tarot card gothic",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-ace-of-wands-130ff1ef.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:28:03.936Z",
-    "lastUpdated": "2026-11-18T07:28:03.936Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-ace-of-wands-130ff1ef.png": "9udxg5wm87_1794986785384_file_QtrkzdLNdV.png"
     },
-    "uploadContentHash": "1574f2ae726a62c2fd49697ecf35c062719e6094a368b837a20bbfce0d52ec81",
+    "uploadContentHash": "fb1ea6afc94d7dc659c4b8815b92bbf43efbf367ca131108c79d98b0d9e0d1a8",
     "caption": "ace of wands tarot card gothic"
   },
   "tarot/wands/knight-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-knight-of-wands-c95e3158.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-knight-of-wands-700fa366.jpg",
     "searchQuery": "knight on horseback wielding magical wand",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-knight-of-wands-c95e3158.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:29:50.615Z",
-    "lastUpdated": "2026-11-18T07:29:50.615Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-knight-of-wands-c95e3158.png": "9udxg5wm87_1794986977032_file_qiza8gheMl.png"
     },
-    "uploadContentHash": "71268d5eaa45f736f96f8bb25a19cf2746191cf05236335dfaf133a5dc390b7f",
+    "uploadContentHash": "700fa3665c06462cfa9fb6e7571bb7130e7c7ee3a4328913282573cb2c4722e3",
     "caption": "knight on horseback wielding magical wand"
   },
   "tarot/wands/page-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-page-of-wands-1ce8405c.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-page-of-wands-d8f4becb.jpg",
     "searchQuery": "elf holding glowing wand in forest",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-page-of-wands-1ce8405c.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:29:51.858Z",
-    "lastUpdated": "2026-11-18T07:29:51.858Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-page-of-wands-1ce8405c.png": "9udxg5wm87_1794986977046_file_3L2ySnV81l.png"
     },
-    "uploadContentHash": "90414d7c9df9119e1c512ab3d0c21ef890042cb68277e070a700c6d0ef9a25f4",
+    "uploadContentHash": "d8f4becbfd309da957f27a894502bcbe181eac324fb567d4b76e4f44bbe5c83a",
     "caption": "elf holding glowing wand in forest"
   },
   "tarot/wands/seven-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-seven-of-wands-f68458c5.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-seven-of-wands-2ff19dc7.jpg",
     "searchQuery": "dark witch holding wand tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-seven-of-wands-f68458c5.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:29:53.010Z",
-    "lastUpdated": "2026-11-18T07:29:53.010Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-seven-of-wands-f68458c5.png": "9udxg5wm87_1794986977039_file_90fXAlgoDu.png"
     },
-    "uploadContentHash": "52860eb041eadc63c4b931c0a50a5440752a51c26da2073e590a6df9d1174890",
+    "uploadContentHash": "2ff19dc7181a737f06d7f8ad5ff93fa4a7ba13e44c641ec52407e08246f4014b",
     "caption": "dark witch holding wand tarot card"
   },
   "tarot/wands/five-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-five-of-wands-65127c6c.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-five-of-wands-4775f3fa.jpg",
     "searchQuery": "witches performing ritual in dark forest",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-five-of-wands-65127c6c.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:29:54.027Z",
-    "lastUpdated": "2026-11-18T07:29:54.027Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-five-of-wands-65127c6c.png": "9udxg5wm87_1794986977043_file_TuhkiWfzl3.png"
     },
-    "uploadContentHash": "7f7fc0eeaff8684c478ccdb8b36ff07f5f8794f0ae17774924f1232a03a475cf",
+    "uploadContentHash": "4775f3fa358b7ad56c9e52d9de7723aace733f96a1aab55de9275bd7ba066a4e",
     "caption": "witches performing ritual in dark forest"
   },
   "tarot/wands/king-of-wands": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-wands-king-of-wands-5f92619b.png",
+    "currentUrl": "/airo-assets/uploads/tarot-wands-king-of-wands-d879ed45.jpg",
     "searchQuery": "bearded wizard holding staff magical flames",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-wands-king-of-wands-5f92619b.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:31:19.582Z",
-    "lastUpdated": "2026-11-18T07:31:19.582Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-wands-king-of-wands-5f92619b.png": "9udxg5wm87_1794987070187_file_5cPU9Ezmzb.png"
     },
-    "uploadContentHash": "a873042d1d489eca351b6c6d077a7bcfa1a4f47277e0f300b3eb8795a3189eaf",
+    "uploadContentHash": "d879ed45a32601a8e6e32222237f731bfbe1ea5ac11cf75b69aab354b76cec7b",
     "caption": "bearded wizard holding staff magical flames"
   },
   "tarot/cups/nine-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-nine-of-cups-20920be7.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-nine-of-cups-5daf4188.jpg",
     "searchQuery": "witch sitting at table with cups",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-nine-of-cups-20920be7.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:32:48.292Z",
-    "lastUpdated": "2026-11-18T07:32:48.292Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-nine-of-cups-20920be7.png": "9udxg5wm87_1794985640923_file_omp4SbZPyd.png"
     },
-    "uploadContentHash": "4cad770eedf44bfac260ac6b3890585481845233109025108728faac70335314",
+    "uploadContentHash": "5daf4188b9df73c282475e77176fcbf2a5012399f749ac5498b46579a9d9b210",
     "caption": "witch sitting at table with cups"
   },
   "tarot/cups/five-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-five-of-cups-ec4e0751.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-five-of-cups-1eecd015.jpg",
     "searchQuery": "hooded figure tarot card gothic castle",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-five-of-cups-ec4e0751.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:34:21.147Z",
-    "lastUpdated": "2026-11-18T07:34:21.147Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-five-of-cups-ec4e0751.png": "9udxg5wm87_1794985640919_file_pr36437KoA.png"
     },
-    "uploadContentHash": "c2552d4a6234241702b6114c05ef5821fa7657ebb8a4af7cf00285b867e1e813",
+    "uploadContentHash": "1eecd015940997f29487b3faec81fe8dba84464a59bf7ebd5e9d4a4be88e647a",
     "caption": "hooded figure tarot card gothic castle"
   },
   "tarot/cups/eight-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-eight-of-cups-f5a6e901.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-eight-of-cups-1dd38463.jpg",
     "searchQuery": "wizard standing moonlit wetland eight cups",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-eight-of-cups-f5a6e901.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:34:25.210Z",
-    "lastUpdated": "2026-11-18T07:34:25.210Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-eight-of-cups-f5a6e901.png": "9udxg5wm87_1794985640927_file_Ig1QOZg_29.png"
     },
-    "uploadContentHash": "3287d8f41744e68c8f19aa0d4906619f57056d9fdbbf8caec654aa154925a67a",
+    "uploadContentHash": "1dd3846358bb943b05f1510e6c29b6ac75112a2a4c2f7530f7e34f807f8c9247",
     "caption": "wizard standing moonlit wetland eight cups"
   },
   "tarot/cups/two-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-two-of-cups-c06d33bb.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-two-of-cups-bc68267e.jpg",
     "searchQuery": "witches holding cups tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-two-of-cups-c06d33bb.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:34:28.609Z",
-    "lastUpdated": "2026-11-18T07:34:28.609Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-two-of-cups-c06d33bb.png": "9udxg5wm87_1794985640933_file_uLPOIu1q2w.png"
     },
-    "uploadContentHash": "5d06f96f2723222d090748d30d7d3ec238051581d83b6bd765de6400f3ef1668",
+    "uploadContentHash": "bc68267e67a1dff714fb3d3e7c82cfc1bc713ff30cb45947cf346342a21f41eb",
     "caption": "witches holding cups tarot card"
   },
   "tarot/cups/six-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-six-of-cups-1cf4358c.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-six-of-cups-8680ee4c.jpg",
     "searchQuery": "witch and ghost exchanging flowers tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-six-of-cups-1cf4358c.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:34:32.052Z",
-    "lastUpdated": "2026-11-18T07:34:32.052Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-six-of-cups-1cf4358c.png": "9udxg5wm87_1794985640937_file_EyCjg2mz3t.png"
     },
-    "uploadContentHash": "56efb85b7a67805b4103881a14ee8f4635d5d0934305de29e0664f4713e45edd",
+    "uploadContentHash": "8680ee4c556b4c2a9bd38a4523aa03892dcaf13be007d265396a536c3845a7a5",
     "caption": "witch and ghost exchanging flowers tarot card"
   },
   "tarot/major-arcana/the-empress": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-empress-7468e3bb.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-empress-6573263f.jpg",
     "searchQuery": "woman with roots holding fruit tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-empress-7468e3bb.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:36:57.459Z",
-    "lastUpdated": "2026-11-21T03:50:12.495Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-empress-7468e3bb.png": "9udxg5wm87_1795233000490_file_sRap9t3h8I.png"
     },
-    "uploadContentHash": "31697da1f4da3c426450101ff902b73422877f795d99919059caef5fe98f127d",
+    "uploadContentHash": "6573263f19779f5c2dc6d8718de89de1811f5b7b4ebcdd96ca441832e7a0b8ca",
     "caption": "woman with roots holding fruit tarot card"
   },
   "tarot/major-arcana/the-emperor": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-emperor-86a4fa27.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-emperor-4abb819a.jpg",
     "searchQuery": "dark wizard emperor tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-emperor-86a4fa27.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:37:11.588Z",
-    "lastUpdated": "2026-11-21T03:50:11.978Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-emperor-86a4fa27.png": "9udxg5wm87_1795233000493_file_JIVaJ3MWof.png"
     },
-    "uploadContentHash": "5f954ca4484d4fc00266a4c4fdaf11a0931eb6a1e53abda82da166ac39867070",
+    "uploadContentHash": "4abb819ab4f448c5831b3bd9e3d75f81c009e3b5955fd947b6b25254bb024a85",
     "caption": "dark wizard emperor tarot card illustration"
   },
   "tarot/major-arcana/strength": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-strength-d91a2716.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-strength-59ea07ee.jpg",
     "searchQuery": "woman with wolf tarot strength card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-strength-d91a2716.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:37:38.383Z",
-    "lastUpdated": "2026-11-18T07:37:38.383Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-strength-d91a2716.png": "9udxg5wm87_1794987395391_file_U52Ohmro2m.png"
     },
-    "uploadContentHash": "e8f8f6f95c648d6f811984afc85818ebe291f941acbb02380767ade3830b2fd8",
+    "uploadContentHash": "59ea07eeed7c028df810fc2a3103fcaafe67274f82e9812f79df498833ab9f52",
     "caption": "woman with wolf tarot strength card"
   },
   "tarot/major-arcana/the-lovers": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-lovers-658c7e0b.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-lovers-dad295d4.jpg",
     "searchQuery": "two women holding hands moonlit forest tarot",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-lovers-658c7e0b.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:37:53.089Z",
-    "lastUpdated": "2026-11-18T07:37:53.089Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-lovers-658c7e0b.png": "9udxg5wm87_1794987395399_file_4EStZLsToA.png"
     },
-    "uploadContentHash": "841ab6c84e34dd4a2f968d375014127d68afff07a49db16e02e6e668d436264f",
+    "uploadContentHash": "dad295d4a46280bd37e3dafa6edc6655315a244e7a637b44b3c7a1d842087c12",
     "caption": "two women holding hands moonlit forest tarot"
   },
   "tarot/major-arcana/the-hierophant": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-hierophant-9980cb2c.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-hierophant-0941f9d5.jpg",
     "searchQuery": "hooded figure altar tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-hierophant-9980cb2c.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:38:05.442Z",
-    "lastUpdated": "2026-11-18T07:38:05.442Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-hierophant-9980cb2c.png": "9udxg5wm87_1794987398348_file_SQvamy-Mmi.png"
     },
-    "uploadContentHash": "d6a841dbe99c5edf6d1cdd248e2ce392e49a9db693d32770c1c1754a3865b08f",
+    "uploadContentHash": "0941f9d5e367bf5f74235e669f2e0a9560a0696d6e4c49c85d8e650dd0f3097d",
     "caption": "hooded figure altar tarot card illustration"
   },
   "tarot/major-arcana/the-chariot": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-chariot-93a82a0a.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-chariot-bd059905.jpg",
     "searchQuery": "dark witch riding mystical chariot with wolves",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-chariot-93a82a0a.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:38:33.082Z",
-    "lastUpdated": "2026-11-18T07:38:33.082Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-chariot-93a82a0a.png": "9udxg5wm87_1794987398357_file_rIlyIM-l2l.png"
     },
-    "uploadContentHash": "46dcf85244efae6be88160c3c2d3472adf9737d156e467997b8e6fda5aeb0a97",
+    "uploadContentHash": "bd05990577b42d4da43695b3a9b19aa8fb5b73873e7b551619c2101534e6b3d3",
     "caption": "dark witch riding mystical chariot with wolves"
   },
   "tarot/major-arcana/the-hermit": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-hermit-a58342fd.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-hermit-d0ea5772.jpg",
     "searchQuery": "hooded figure holding lantern in rain",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-hermit-a58342fd.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:38:46.833Z",
-    "lastUpdated": "2026-11-18T07:38:46.833Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-hermit-a58342fd.png": "9udxg5wm87_1794987398361_file_1GUq_AVmo3.png"
     },
-    "uploadContentHash": "f29d90f87682ee16d1ea51eda853952aac80e21431417e890c6870c705be4cca",
+    "uploadContentHash": "d0ea57721e13ffeb3c3cbc4f5346298bc4f00d6771fd67bcd7e72accca1ed54e",
     "caption": "hooded figure holding lantern in rain"
   },
   "tarot/major-arcana/the-fool": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-fool-228d5a3a.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-fool-a2c16fbb.jpg",
     "searchQuery": "witch tarot card the fool arcana",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-fool-228d5a3a.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:41:52.968Z",
-    "lastUpdated": "2026-11-18T07:41:52.968Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-fool-228d5a3a.png": "9udxg5wm87_1794987699858_file_XBnw1AltDC.png"
     },
-    "uploadContentHash": "8edeb0b42859644dca9463f3552b04da0af0dfb94f2d9a7db1c65ba52f5665b3",
+    "uploadContentHash": "a2c16fbb51341594d9a441af443fad3e3214e329b31403c7e8cd4f484c90a7ef",
     "caption": "witch tarot card the fool arcana"
   },
   "tarot/cups/four-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-four-of-cups-e294c2eb.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-four-of-cups-815d89a4.jpg",
     "searchQuery": "witch sitting with four cups tarot",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-four-of-cups-e294c2eb.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:42:00.899Z",
-    "lastUpdated": "2026-11-18T07:42:00.899Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-four-of-cups-e294c2eb.png": "9udxg5wm87_1794987699866_file_0RH-n2QeJ8.png"
     },
-    "uploadContentHash": "95ccf80de9f704a19ebd30124544219a9abe8bbcb30c046a016bbb7abdbc508e",
+    "uploadContentHash": "815d89a4d5ef85cc4c29ea1de0a76f8c2b9dc785449aed73068d292ce71ada7e",
     "caption": "witch sitting with four cups tarot"
   },
   "tarot/cups/three-of-cups": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-cups-three-of-cups-9238c6a4.png",
+    "currentUrl": "/airo-assets/uploads/tarot-cups-three-of-cups-b15f2599.jpg",
     "searchQuery": "three witches holding cups moonlit cottage",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-cups-three-of-cups-9238c6a4.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:42:07.625Z",
-    "lastUpdated": "2026-11-18T07:42:07.625Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-cups-three-of-cups-9238c6a4.png": "9udxg5wm87_1794987699869_file_q29lc3GXQO.png"
     },
-    "uploadContentHash": "5e30b7ab25b1011ae3cd752feb13240574711be337a514daca562468f7ad7dea",
+    "uploadContentHash": "b15f2599b699e54b5b271917b15fbbabef2a3f48b761d8f465c0cd5b4c2d5e0c",
     "caption": "three witches holding cups moonlit cottage"
   },
   "tarot/pentacles/two-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-two-of-pentacles-21aaf711.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-two-of-pentacles-22b619c9.jpg",
     "searchQuery": "witch conjuring pentacles over ocean",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-two-of-pentacles-21aaf711.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:42:15.295Z",
-    "lastUpdated": "2026-11-18T07:42:15.295Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-two-of-pentacles-21aaf711.png": "9udxg5wm87_1794987699873_file_lOaZ0dBYSs.png"
     },
-    "uploadContentHash": "bd253a19d514a313f5cf8df575e38d88384089fb1ffa4efa3065a1d26956d4a4",
+    "uploadContentHash": "22b619c9656441c51a6628dff56e8119466a35994bc2e7a658fc71047263a3dc",
     "caption": "witch conjuring pentacles over ocean"
   },
   "tarot/pentacles/three-of-pentacles": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-pentacles-three-of-pentacles-9e61a40f.png",
+    "currentUrl": "/airo-assets/uploads/tarot-pentacles-three-of-pentacles-c2554da1.jpg",
     "searchQuery": "witches studying pentacle scroll gothic tower",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-pentacles-three-of-pentacles-9e61a40f.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:42:22.132Z",
-    "lastUpdated": "2026-11-18T07:42:22.132Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-pentacles-three-of-pentacles-9e61a40f.png": "9udxg5wm87_1794987699877_file_qN_k31Rjn7.png"
     },
-    "uploadContentHash": "3fbcbc24e009eba63219c7d194389ef25d1c6b544cf4e46a9585b8b2fc07e0d6",
+    "uploadContentHash": "c2554da11deb6d2b3fc724384a87748b58378242cca6ed67dadf75bf8e0dacb0",
     "caption": "witches studying pentacle scroll gothic tower"
   },
   "tarot/swords/five-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-five-of-swords-53be5e02.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-five-of-swords-a8e06d52.jpg",
     "searchQuery": "witch holding swords tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-five-of-swords-53be5e02.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:44:12.973Z",
-    "lastUpdated": "2026-11-18T07:44:12.973Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-five-of-swords-53be5e02.png": "9udxg5wm87_1794985407033_file_ZBLnMxrVxj.png"
     },
-    "uploadContentHash": "5423c1c5cf6151888ebf65bc1f7105f3adc6e2b1251999fc51dd552cbaf02b2c",
+    "uploadContentHash": "a8e06d52b57c7bd4cd05f418880835caa8b152ee616b8cd55c0866264fd86df2",
     "caption": "witch holding swords tarot card illustration"
   },
   "tarot/swords/two-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-two-of-swords-33df7383.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-two-of-swords-64efb17e.jpg",
     "searchQuery": "witch holding crossed swords moonlit tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-two-of-swords-33df7383.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:44:20.669Z",
-    "lastUpdated": "2026-11-18T07:44:20.669Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-two-of-swords-33df7383.png": "9udxg5wm87_1794985407030_file_FG_Q1LHVBK.png"
     },
-    "uploadContentHash": "882d95bdd30cac163bc6234e39de39e0b4fac2704b3cdcfc9b8422d4ab10009d",
+    "uploadContentHash": "64efb17e6d695da96ba85014c2d02164fa893d22faaca69c2d9a74bc21e440a4",
     "caption": "witch holding crossed swords moonlit tarot card"
   },
   "tarot/swords/nine-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-nine-of-swords-39fc6dba.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-nine-of-swords-e1d74874.jpg",
     "searchQuery": "tarot card nine of swords illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-nine-of-swords-39fc6dba.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:44:27.912Z",
-    "lastUpdated": "2026-11-18T07:44:27.912Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-nine-of-swords-39fc6dba.png": "9udxg5wm87_1794985407026_file_fGGOVuFrrx.png"
     },
-    "uploadContentHash": "8548f4a9c8ba077528148acbd21a09a516f3c5713474a6a4d3288abb51549564",
+    "uploadContentHash": "e1d74874bdbbfe5e618d12c25fb272a1b9a2f3d52ac0c012da25cfcfb90aa2b8",
     "caption": "tarot card nine of swords illustration"
   },
   "tarot/swords/ten-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-ten-of-swords-f523b399.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-ten-of-swords-7de37fcc.jpg",
     "searchQuery": "tarot card ten of swords dark",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-ten-of-swords-f523b399.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:44:36.857Z",
-    "lastUpdated": "2026-11-18T07:44:36.857Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-ten-of-swords-f523b399.png": "9udxg5wm87_1794985407035_file_52GMMUzhm6.png"
     },
-    "uploadContentHash": "a8fe5432775e218d7e16c57612cd6e963755f18dd73bb132e2aeeecd333b4c02",
+    "uploadContentHash": "7de37fcc2c97978335e970fda355c1253047bf7a1087068b73a13ea958c35e61",
     "caption": "tarot card ten of swords dark"
   },
   "tarot/swords/three-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-three-of-swords-9ff0aada.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-three-of-swords-61b85725.jpg",
     "searchQuery": "figure kneeling beneath heart tree swords",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-three-of-swords-9ff0aada.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:44:45.229Z",
-    "lastUpdated": "2026-11-18T07:44:45.229Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-three-of-swords-9ff0aada.png": "9udxg5wm87_1794985409051_file_ODBXKdFsmP.png"
     },
-    "uploadContentHash": "4857ac73242fd203687ea75399cc87525d812832cfc08799ca08d42cc6a1c74b",
+    "uploadContentHash": "61b857253c7084ab7d8476be85eb709d6aaf6521ee98a3380689f2912d559915",
     "caption": "figure kneeling beneath heart tree swords"
   },
   "tarot/swords/six-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-six-of-swords-b8d14f95.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-six-of-swords-3594d186.jpg",
     "searchQuery": "tarot card six swords boat journey",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-six-of-swords-b8d14f95.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:44:54.130Z",
-    "lastUpdated": "2026-11-18T07:44:54.130Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-six-of-swords-b8d14f95.png": "9udxg5wm87_1794985409055_file_LaqmgFaXYp.png"
     },
-    "uploadContentHash": "4c4db15ffe38e770764c9726090c77da81dd5a1c1b8871cc5ac2b8acf59dfedc",
+    "uploadContentHash": "3594d186ba3f64076932ce19574baed044846295b86484056d2cc6d8778465bf",
     "caption": "tarot card six swords boat journey"
   },
   "tarot/swords/ace-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-ace-of-swords-892148e6.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-ace-of-swords-bbf99c99.jpg",
     "searchQuery": "ace of swords tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-ace-of-swords-892148e6.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:45:02.505Z",
-    "lastUpdated": "2026-11-18T07:45:02.505Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-ace-of-swords-892148e6.png": "9udxg5wm87_1794985409062_file_p_jscfvVkd.png"
     },
-    "uploadContentHash": "cb1a40c1f335771ff80758a08cc7c4952168c3a971448242a55b4058ea1698e7",
+    "uploadContentHash": "bbf99c997bfba824f34662bc08b98dba3ffa6093b72d2c099a53c445f868d9d7",
     "caption": "ace of swords tarot card illustration"
   },
   "tarot/swords/four-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-four-of-swords-1ceaed85.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-four-of-swords-1ab58fef.jpg",
     "searchQuery": "tarot card four swords rest peace",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-four-of-swords-1ceaed85.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:45:09.687Z",
-    "lastUpdated": "2026-11-18T07:45:09.687Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-four-of-swords-1ceaed85.png": "9udxg5wm87_1794985409059_file_jFki8ZIfEJ.png"
     },
-    "uploadContentHash": "83cab06e53ef8ae0902501c4599eaa68bb1f66131ca1b52f60c61ffb9b0a7e8a",
+    "uploadContentHash": "1ab58fef63c8bfa70f4b3e71cc1e75695304b74ef6d303d81617134989008624",
     "caption": "tarot card four swords rest peace"
   },
   "tarot/swords/king-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-king-of-swords-66dca738.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-king-of-swords-76a41f70.jpg",
     "searchQuery": "dark king on throne holding sword tarot",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-king-of-swords-66dca738.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:45:17.721Z",
-    "lastUpdated": "2026-11-18T07:45:17.721Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-king-of-swords-66dca738.png": "9udxg5wm87_1794985638824_file_R8HrznZ9JA.png"
     },
-    "uploadContentHash": "eb0c9b1a869acf3270e85c2b71eaf08ea33bf6cecf40595b76e2493cffbd49e1",
+    "uploadContentHash": "76a41f706d92244bfff4ba2f10cfa5839d613df54b3e91e9ded884632e1a1912",
     "caption": "dark king on throne holding sword tarot"
   },
   "tarot/swords/knight-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-knight-of-swords-c29037dd.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-knight-of-swords-5f2d2a17.jpg",
     "searchQuery": "knight on horseback wielding sword rain",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-knight-of-swords-c29037dd.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:45:27.298Z",
-    "lastUpdated": "2026-11-18T07:45:27.298Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-knight-of-swords-c29037dd.png": "9udxg5wm87_1794985638831_file_0KWtXsscp2.png"
     },
-    "uploadContentHash": "264c1e1a6b11e22e6ff273443af972cafea06071b8e9d4f9f0abe039f95f57bf",
+    "uploadContentHash": "5f2d2a17daa03453060e1c55ae012898a6f03e5e0c6d6287534f65d9d0ed6bb9",
     "caption": "knight on horseback wielding sword rain"
   },
   "tarot/swords/queen-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-queen-of-swords-7cf6eca4.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-queen-of-swords-ade20367.jpg",
     "searchQuery": "queen of swords tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-queen-of-swords-7cf6eca4.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:45:35.717Z",
-    "lastUpdated": "2026-11-18T07:45:35.717Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-queen-of-swords-7cf6eca4.png": "9udxg5wm87_1794985638835_file_4Hi9EBklGS.png"
     },
-    "uploadContentHash": "118dbdb44e18aadc47df301b1d98c513546e55f7550e9c2a61208c0f40d4ed0d",
+    "uploadContentHash": "ade203674bab28b79d007a319e2e04858dcabcea7641ec70b226fa143271021e",
     "caption": "queen of swords tarot card illustration"
   },
   "tarot/swords/eight-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-eight-of-swords-dc982d7f.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-eight-of-swords-87e0eed1.jpg",
     "searchQuery": "bound figure surrounded by swords tarot",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-eight-of-swords-dc982d7f.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:45:43.533Z",
-    "lastUpdated": "2026-11-18T07:45:43.533Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-eight-of-swords-dc982d7f.png": "9udxg5wm87_1794985638839_file_-UbzDTzuQx.png"
     },
-    "uploadContentHash": "33c8c3a3d050ec745f0deb76c6bd2e3fb27df602be2fcf9cde45f830d9362ddf",
+    "uploadContentHash": "87e0eed13bab84a392acc39539efa7c44c4c403cfb594fd0eba8c2bc423487aa",
     "caption": "bound figure surrounded by swords tarot"
   },
   "tarot/major-arcana/the-world": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-world-2be55a2a.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-world-f38b507b.jpg",
     "searchQuery": "witch surrounded by dark mystical creatures",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-world-2be55a2a.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:49:24.738Z",
-    "lastUpdated": "2026-11-18T07:49:24.738Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-world-2be55a2a.png": "9udxg5wm87_1794988149225_file_WRPPcsps2N.png"
     },
-    "uploadContentHash": "5add26d70953c0313fe10b372f72d050ae78de16d380afb24ec01dcbaf12b312",
+    "uploadContentHash": "f38b507b9ddff5ec0d0d7a3e848bbf7745d65b0e1eae2404e31f1c9272a908a9",
     "caption": "witch surrounded by dark mystical creatures"
   },
   "tarot/swords/seven-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-seven-of-swords-a3a6e019.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-seven-of-swords-d03eade9.jpg",
     "searchQuery": "witch carrying seven swords tarot card",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-seven-of-swords-a3a6e019.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:49:25.750Z",
-    "lastUpdated": "2026-11-18T07:49:25.750Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-seven-of-swords-a3a6e019.png": "9udxg5wm87_1794985638845_file__Ysc00-wo3.png"
     },
-    "uploadContentHash": "024cdd0c1be5f02e291885cccf77a2d0d3108b865fefb7f63a9fa9b69c78da0e",
+    "uploadContentHash": "d03eade92f2fae2fa093d9c8312aa487186a7fafab2825a51d1b9420e51da54d",
     "caption": "witch carrying seven swords tarot card"
   },
   "tarot/swords/page-of-swords": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-swords-page-of-swords-0ca212f7.png",
+    "currentUrl": "/airo-assets/uploads/tarot-swords-page-of-swords-a0de4239.jpg",
     "searchQuery": "warrior wielding sword with raven companion",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-swords-page-of-swords-0ca212f7.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-18T07:49:26.608Z",
-    "lastUpdated": "2026-11-18T07:49:26.608Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-swords-page-of-swords-0ca212f7.png": "9udxg5wm87_1794985409066_file_FcVN2O4yit.png"
     },
-    "uploadContentHash": "cb8cb91eb8a02897c09ff0f3a3ce1475ca96292d8ee6e261533658a4f54e3c45",
+    "uploadContentHash": "a0de4239755878634b797a6e0774b63086483e019a8233eb3ffd253e5aca77dd",
     "caption": "warrior wielding sword with raven companion"
   },
   "avatars/default-hat-black": {
@@ -2676,16 +2832,18 @@
   },
   "tarot/major-arcana/the-high-priestess": {
     "mediaType": "image",
-    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-high-priestess-1e96bc02.png",
+    "currentUrl": "/airo-assets/uploads/tarot-major-arcana-the-high-priestess-709403f8.jpg",
     "searchQuery": "mystical priestess tarot card illustration",
-    "alternatives": [],
+    "alternatives": [
+      "/airo-assets/uploads/tarot-major-arcana-the-high-priestess-1e96bc02.png"
+    ],
     "userModified": true,
     "createdAt": "2026-11-21T03:53:02.605Z",
-    "lastUpdated": "2026-11-21T03:53:02.605Z",
+    "lastUpdated": "2026-12-26T21:51:28.000Z",
     "uploadSources": {
       "/airo-assets/uploads/tarot-major-arcana-the-high-priestess-1e96bc02.png": "9udxg5wm87_1795233138715_file_bfbEoj2FG4.png"
     },
-    "uploadContentHash": "534e2253007a6d66f7712f11773e7200240a49b5b96047fad2d3ab6fe099f1c8",
+    "uploadContentHash": "709403f8725604927f35cfc803bbce766a528037186beb5a1931f54f6bdf384d",
     "caption": "mystical priestess tarot card illustration"
   },
   "pages/welcome/hero-banner": {
