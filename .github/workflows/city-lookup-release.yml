@@ -11,7 +11,7 @@ concurrency:
 jobs:
   verify-and-package:
     # One-time release, scoped to this branch and the main it was reviewed against.
-    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'city-lookup' && github.event.pull_request.base.sha == '732ca02b3fd3cefe9b0f9a31942e21377302485e'
+    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'city-lookup' && github.event.pull_request.base.sha == 'f6a82dbe504f7ed1411fa45c073a76c3e36fa51b'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
