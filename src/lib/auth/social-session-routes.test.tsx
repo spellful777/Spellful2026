@@ -106,10 +106,10 @@ it.each(['/', '/?utm_source=search'])('welcomes a signed-out visitor at %s witho
 });
 
 it('gives a member their own page at / instead of the feed', async () => {
-  lookup.mockReturnValue({ data: { user: { id: 'reader', username: 'reader' } }, isPending: false });
+  lookup.mockReturnValue({ data: { user: { id: 'reader', username: 'reader777', name: 'Juniper Vale' } }, isPending: false });
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ posts: [], notifications: [] })));
   openPage('/');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Today, reader' })).toBeVisible();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Today, Juniper' })).toBeVisible();
   expect(screen.getByRole('link', { name: 'Open the Coven feed' })).toHaveAttribute('href', '/community');
   expect(screen.queryByRole('navigation', { name: 'Community' })).toBeNull();
 });
