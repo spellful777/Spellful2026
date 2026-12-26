@@ -1,6 +1,7 @@
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
 import { RelatedSeoGuides } from '@/components/RelatedSeoGuides';
 import FolkloreLink from '@/components/FolkloreLink';
+import CheckInIcon from '@/components/CheckInIcon';
 import { moon_ritual } from 'virtual:content';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -166,7 +167,7 @@ function IntentionSelector({
               border: `1px solid ${isSelected ? 'hsl(var(--primary))' : 'hsl(var(--border))'}`,
             }}
           >
-            <span className="text-2xl">{intention.icon}</span>
+            <CheckInIcon choice={intention.icon} className="size-8 shrink-0" />
             <p
               className="text-sm font-medium leading-tight"
               style={{
@@ -223,7 +224,7 @@ function RitualCard({
     {
       id: 'steps',
       label: moon_ritual.ritualSection.stepsLabel,
-      icon: '📋',
+      icon: 'steps',
       content: (
         <>
           {smokeFree && hasFlameSteps && (
@@ -270,7 +271,7 @@ function RitualCard({
     {
       id: 'affirmations',
       label: moon_ritual.ritualSection.affirmationsLabel,
-      icon: '✨',
+      icon: 'affirmations',
       content: (
         <div className="space-y-3">
           {ritual.affirmations.map((aff, i) => (
@@ -294,7 +295,7 @@ function RitualCard({
     {
       id: 'journal',
       label: moon_ritual.ritualSection.journalLabel,
-      icon: '📖',
+      icon: 'journal',
       content: (
         <div className="space-y-3">
           {ritual.journalPrompts.map((prompt, i) => (
@@ -330,7 +331,7 @@ function RitualCard({
             <span className="text-3xl">{phaseInfo.glyph}</span>
             <div>
               <p className="text-xs mb-0.5" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                {phaseInfo.name} · {intentionInfo.icon} {intentionInfo.label}
+                {phaseInfo.name} · <CheckInIcon choice={intentionInfo.icon} className="mr-1 inline size-4 align-text-bottom" />{intentionInfo.label}
               </p>
               <h3
                 className="text-2xl md:text-3xl"
@@ -355,10 +356,10 @@ function RitualCard({
         style={{ background: 'hsl(var(--border))' }}
       >
         {[
-          { label: moon_ritual.ritualSection.herbsLabel, items: ritual.herbs, icon: '🌿' },
-          { label: moon_ritual.ritualSection.crystalsLabel, items: ritual.crystals, icon: '💎' },
-          { label: moon_ritual.ritualSection.candleLabel, items: [ritual.candle], icon: '🕯️' },
-          { label: moon_ritual.ritualSection.bestTimeLabel, items: [ritual.bestTime], icon: '🌙' },
+          { label: moon_ritual.ritualSection.herbsLabel, items: ritual.herbs, icon: 'hopeful' },
+          { label: moon_ritual.ritualSection.crystalsLabel, items: ritual.crystals, icon: 'crystals' },
+          { label: moon_ritual.ritualSection.candleLabel, items: [ritual.candle], icon: 'candle' },
+          { label: moon_ritual.ritualSection.bestTimeLabel, items: [ritual.bestTime], icon: 'moon' },
         ].map((col) => (
           <div
             key={col.label}
@@ -369,7 +370,7 @@ function RitualCard({
               className="text-xs mb-2 font-semibold"
               style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.08em' }}
             >
-              {col.icon} {col.label}
+              <CheckInIcon choice={col.icon} className="mr-1.5 inline size-4 align-text-bottom" />{col.label}
             </p>
             <div className="flex flex-wrap gap-1">
               {col.items.map((item) => (
@@ -408,7 +409,7 @@ function RitualCard({
                   className="font-semibold text-sm"
                   style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)', fontSize: '1rem' }}
                 >
-                  {section.icon} {section.label}
+                  <CheckInIcon choice={section.icon} className="mr-2 inline size-5 align-text-bottom" />{section.label}
                 </span>
                 {isOpen
                   ? <ChevronUp className="w-4 h-4" style={{ color: 'hsl(var(--muted-foreground))' }} />
@@ -534,7 +535,7 @@ function SavedRituals({
                     className="text-xs"
                     style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}
                   >
-                    {date} · {intentionInfo?.icon} {intentionInfo?.label}
+                    {date} · {intentionInfo && <CheckInIcon choice={intentionInfo.icon} className="mr-1 inline size-4 align-text-bottom" />}{intentionInfo?.label}
                     {ritual.scheduledDate && (
                       <span className="ml-2" style={{ color: 'hsl(var(--accent))' }}>
                         <Calendar className="w-3 h-3 inline mr-1" />
@@ -578,7 +579,7 @@ function SavedRituals({
                           className="text-xs mb-1 font-semibold"
                           style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.08em' }}
                         >
-                          🌿 Herbs
+                          <CheckInIcon choice="hopeful" className="mr-1.5 inline size-4 align-text-bottom" />Herbs
                         </p>
                         <div className="flex flex-wrap gap-1">
                           {ritual.herbs.map(h => (
@@ -591,7 +592,7 @@ function SavedRituals({
                           className="text-xs mb-1 font-semibold"
                           style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.08em' }}
                         >
-                          💎 Crystals
+                          <CheckInIcon choice="crystals" className="mr-1.5 inline size-4 align-text-bottom" />Crystals
                         </p>
                         <div className="flex flex-wrap gap-1">
                           {ritual.crystals.map(c => (
@@ -606,7 +607,7 @@ function SavedRituals({
                           className="text-xs mb-2 font-semibold"
                           style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.08em' }}
                         >
-                          ✨ Affirmations
+                          <CheckInIcon choice="affirmations" className="mr-1.5 inline size-4 align-text-bottom" />Affirmations
                         </p>
                         {ritual.affirmations.map((aff, i) => (
                           <p key={i} className="text-sm italic mb-1" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-heading)', fontSize: '0.9rem' }}>
@@ -621,7 +622,7 @@ function SavedRituals({
                         className="text-xs mb-2 font-semibold"
                         style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', textTransform: 'uppercase', letterSpacing: '0.08em' }}
                       >
-                        📖 My Grimoire Notes
+                        <CheckInIcon choice="journal" className="mr-1.5 inline size-4 align-text-bottom" />My Grimoire Notes
                       </p>
                       <GrimoireNoteEditor
                         ritualId={ritual.id}
@@ -1047,7 +1048,7 @@ export default function MoonRitualPage() {
                   fontFamily: 'var(--font-sans)',
                 }}
               >
-                🕯️ Begin Guided Ritual
+                <CheckInIcon choice="candle" className="size-5 shrink-0" />Begin Guided Ritual
               </button>
             </div>
           )}

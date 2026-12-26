@@ -1,6 +1,6 @@
 import { searchSummary } from '@/lib/search-summary';
 import { ResourceFeedShare } from '@/components/ResourceFeedShare';
-import ZodiacIcon from '@/components/ZodiacIcon';
+import SpellIcon from '@/components/SpellIcon';
 import { samplePath, sampleTitle } from '@/lib/academy-catalog';
 import { Link, useParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
@@ -57,10 +57,10 @@ export default function AcademyTopicPage() {
 
             <div className="flex items-start gap-4">
               <div
-                className="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl shrink-0"
+                className="w-16 h-16 rounded-2xl flex items-center justify-center shrink-0"
                 style={{ background: 'hsl(var(--muted))' }}
               >
-                {topic.slug === 'astrology' ? <ZodiacIcon sign="Aries" size={40} /> : topic.icon}
+                <SpellIcon name={topic.icon} className="size-11" />
               </div>
               <div>
                 <h1 className="text-4xl md:text-5xl mb-2" style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}>

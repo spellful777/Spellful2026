@@ -6,6 +6,7 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSession } from '@/lib/auth/auth-client';
 import { getMoonPhase } from '@/lib/moon-phase-engine';
+import CheckInIcon from '@/components/CheckInIcon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -86,25 +87,25 @@ interface DecryptedDream extends DreamEntry {
 // ─── Dream type + mood options ────────────────────────────────────────────────
 
 const DREAM_TYPES = [
-  { value: 'ordinary', label: 'Ordinary', emoji: '🌙' },
-  { value: 'lucid', label: 'Lucid', emoji: '✨' },
-  { value: 'nightmare', label: 'Nightmare', emoji: '🌑' },
-  { value: 'recurring', label: 'Recurring', emoji: '🔄' },
-  { value: 'prophetic', label: 'Prophetic', emoji: '🔮' },
-  { value: 'visitation', label: 'Visitation', emoji: '👁️' },
-  { value: 'hypnagogic', label: 'Hypnagogic', emoji: '🌀' },
+  { value: 'ordinary', label: 'Ordinary', icon: 'moon' },
+  { value: 'lucid', label: 'Lucid', icon: 'curious' },
+  { value: 'nightmare', label: 'Nightmare', icon: 'nightmare' },
+  { value: 'recurring', label: 'Recurring', icon: 'recurring' },
+  { value: 'prophetic', label: 'Prophetic', icon: 'clarity' },
+  { value: 'visitation', label: 'Visitation', icon: 'visitation' },
+  { value: 'hypnagogic', label: 'Hypnagogic', icon: 'restless' },
 ];
 
 const MOODS = [
-  { value: 'peaceful', label: 'Peaceful', emoji: '🕊️' },
-  { value: 'joyful', label: 'Joyful', emoji: '☀️' },
-  { value: 'curious', label: 'Curious', emoji: '🔍' },
-  { value: 'awe', label: 'Awe', emoji: '🌌' },
-  { value: 'anxious', label: 'Anxious', emoji: '🌊' },
-  { value: 'fearful', label: 'Fearful', emoji: '🌑' },
-  { value: 'confused', label: 'Confused', emoji: '🌫️' },
-  { value: 'sad', label: 'Sad', emoji: '🌧️' },
-  { value: 'neutral', label: 'Neutral', emoji: '⚖️' },
+  { value: 'peaceful', label: 'Peaceful', icon: 'peace' },
+  { value: 'joyful', label: 'Joyful', icon: 'joyful' },
+  { value: 'curious', label: 'Curious', icon: 'curious' },
+  { value: 'awe', label: 'Awe', icon: 'awe' },
+  { value: 'anxious', label: 'Anxious', icon: 'anxious' },
+  { value: 'fearful', label: 'Fearful', icon: 'fearful' },
+  { value: 'confused', label: 'Confused', icon: 'confused' },
+  { value: 'sad', label: 'Sad', icon: 'sad' },
+  { value: 'neutral', label: 'Neutral', icon: 'neutral' },
 ];
 
 const DreamSymbolLibrary = lazy(() => import('@/components/DreamSymbolLibrary'));
@@ -113,7 +114,7 @@ const DreamSymbolLibrary = lazy(() => import('@/components/DreamSymbolLibrary'))
 
 interface ShadowPrompt {
   category: string;
-  emoji: string;
+  icon: string;
   prompts: string[];
   connection?: string;
 }
@@ -121,7 +122,7 @@ interface ShadowPrompt {
 const SHADOW_PROMPTS: ShadowPrompt[] = [
   {
     category: 'Confidence & Self-Worth',
-    emoji: '✨',
+    icon: 'confidence',
     prompts: [
       'What do you most fear others will discover about you? What would it mean if they did?',
       'When do you feel most like a fraud? What belief underlies that feeling?',
@@ -132,7 +133,7 @@ const SHADOW_PROMPTS: ShadowPrompt[] = [
   },
   {
     category: 'Boundaries & Relationships',
-    emoji: '🌊',
+    icon: 'protection',
     prompts: [
       'Where in your life do you say yes when you mean no? What are you afraid will happen if you say no?',
       'Who in your life drains your energy? What keeps you in that dynamic?',
@@ -143,7 +144,7 @@ const SHADOW_PROMPTS: ShadowPrompt[] = [
   },
   {
     category: 'Emotions & Inner Life',
-    emoji: '💜',
+    icon: 'grateful',
     prompts: [
       'What emotion do you find hardest to feel or express? When did you learn to suppress it?',
       'What are you grieving that you haven\'t fully acknowledged?',
@@ -154,7 +155,7 @@ const SHADOW_PROMPTS: ShadowPrompt[] = [
   },
   {
     category: 'Purpose & Direction',
-    emoji: '🌟',
+    icon: 'purpose',
     prompts: [
       'What dream have you abandoned that still calls to you?',
       'What would you regret not having tried at the end of your life?',
@@ -165,7 +166,7 @@ const SHADOW_PROMPTS: ShadowPrompt[] = [
   },
   {
     category: 'Body & Instinct',
-    emoji: '🌿',
+    icon: 'instinct',
     prompts: [
       'Where in your body do you hold tension or pain? What might it be carrying?',
       'When did you last feel fully at home in your body?',
@@ -547,12 +548,12 @@ function DreamCard({ entry, onEdit, onDelete }: DreamCardProps) {
                 <span className="text-xs text-muted-foreground">{entry.moonPhase}</span>
               )}
               {dreamTypeInfo && (
-                <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
-                  {dreamTypeInfo.emoji} {dreamTypeInfo.label}
+                <span className="inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+                  <CheckInIcon choice={dreamTypeInfo.icon} className="size-3.5 shrink-0" />{dreamTypeInfo.label}
                 </span>
               )}
               {moodInfo && (
-                <span className="text-xs text-muted-foreground">{moodInfo.emoji}</span>
+                <span role="img" aria-label={moodInfo.label} title={moodInfo.label}><CheckInIcon choice={moodInfo.icon} className="size-3.5" /></span>
               )}
               {entry.encrypted && (
                 <LockKeyhole size={11} style={{ color: 'hsl(var(--accent))' }} aria-label="Encrypted" />
@@ -720,8 +721,8 @@ function DreamForm({ open, onClose, onSave, editing }: DreamFormProps) {
             </div>
             {moonPhase && (
               <div className="flex items-end pb-2">
-                <p className="text-xs text-muted-foreground">
-                  🌙 <span style={{ color: 'hsl(var(--accent))' }}>{moonPhase}</span>
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <CheckInIcon choice="moon" className="size-4 shrink-0" /><span style={{ color: 'hsl(var(--accent))' }}>{moonPhase}</span>
                 </p>
               </div>
             )}
@@ -736,13 +737,13 @@ function DreamForm({ open, onClose, onSave, editing }: DreamFormProps) {
                   key={dt.value}
                   type="button"
                   onClick={() => setDreamType(dt.value)}
-                  className={`px-2.5 py-1 rounded-full text-xs transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all ${
                     dreamType === dt.value
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-muted text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {dt.emoji} {dt.label}
+                  <CheckInIcon choice={dt.icon} className={`size-4 shrink-0 ${dreamType === dt.value ? 'brightness-0' : ''}`} />{dt.label}
                 </button>
               ))}
             </div>
@@ -757,13 +758,13 @@ function DreamForm({ open, onClose, onSave, editing }: DreamFormProps) {
                   key={m.value}
                   type="button"
                   onClick={() => setMood(m.value)}
-                  className={`px-2.5 py-1 rounded-full text-xs transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-all ${
                     mood === m.value
                       ? 'bg-primary text-primary-foreground'
                       : 'bg-muted text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {m.emoji} {m.label}
+                  <CheckInIcon choice={m.icon} className={`size-4 shrink-0 ${mood === m.value ? 'brightness-0' : ''}`} />{m.label}
                 </button>
               ))}
             </div>
@@ -853,13 +854,13 @@ function ShadowWorkTab() {
           <button
             key={cat.category}
             onClick={() => setActiveCategory(i)}
-            className={`px-3 py-1.5 rounded-full text-sm transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm transition-all ${
               activeCategory === i
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-muted text-muted-foreground hover:text-foreground'
             }`}
           >
-            {cat.emoji} {cat.category}
+            <CheckInIcon choice={cat.icon} className={`size-[18px] shrink-0 ${activeCategory === i ? 'brightness-0' : ''}`} />{cat.category}
           </button>
         ))}
       </div>
@@ -907,7 +908,7 @@ function ShadowWorkTab() {
                 {['Ashwagandha', 'Chamomile', 'Lavender', 'Valerian', 'Passionflower'].map((herb) => (
                   <Link key={herb} to="/herbs">
                     <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
-                      🌿 {herb}
+                      <CheckInIcon choice="hopeful" className="size-3.5 shrink-0" />{herb}
                       <ExternalLink size={10} />
                     </span>
                   </Link>

@@ -8,6 +8,7 @@ import { useSession } from '@/lib/auth/auth-client';
 import { useCommunitySubmission } from '@/lib/use-community-submission';
 import { CommunityPostBody } from '@/components/CommunityPostBody';
 import WeeklyRitual from '@/components/WeeklyRitual';
+import SpellIcon from '@/components/SpellIcon';
 
 interface Circle {
   id: number;
@@ -24,6 +25,8 @@ const forums = new Map([
   ['herbalists-circle', 'herbs-crystals-nature'], ['tarot-study-circle', 'tarot-divination'],
   ['lunar-practice-circle', 'moon-magic-rituals'], ['beginners-coven', 'beginner-witchcraft'],
 ]);
+/** Spellful's own circles. Circles that members host share one icon. */
+const icons = new Map([['herbalists-circle', 'healing'], ['tarot-study-circle', 'tarot'], ['lunar-practice-circle', 'moon-magic'], ['beginners-coven', 'witchcraft']]);
 const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-60';
 const field = 'mt-1 block min-h-12 w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-base';
 
@@ -117,11 +120,16 @@ function CircleCard({ circle, viewer, origin }: { circle: Circle; viewer?: strin
     finally { setBusy(false); }
   }
   return <article className="min-w-0 space-y-2 rounded-2xl border border-primary/20 bg-card p-4 [overflow-wrap:anywhere]">
-    <div className="flex items-center gap-2 text-xs text-primary">
-      <Users size={15} aria-hidden="true" />{Number(circle.member_count) >= 5 ? circle.member_count + ' members' : 'New circle'}
-      {joined && <span className="ml-auto">Joined</span>}
+    <div className="flex items-center gap-3">
+      <SpellIcon name={icons.get(circle.slug) ?? 'circle'} className="size-10 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-xs text-primary">
+          <Users size={15} aria-hidden="true" />{Number(circle.member_count) >= 5 ? circle.member_count + ' members' : 'New circle'}
+          {joined && <span className="ml-auto">Joined</span>}
+        </div>
+        <h3 className="font-heading text-xl"><Link {...discussionLink('title')} to={target}>{circle.name}</Link></h3>
+      </div>
     </div>
-    <h3 className="font-heading text-xl"><Link {...discussionLink('title')} to={target}>{circle.name}</Link></h3>
     {circle.starts_at && <p className="flex items-center gap-2 text-sm text-primary">
       <CalendarDays size={16}/><time dateTime={circle.starts_at}>{new Date(circle.starts_at).toLocaleString(undefined, { dateStyle:'medium', timeStyle:'short' })}</time>
     </p>}

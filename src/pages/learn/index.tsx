@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { BookOpen, Search } from 'lucide-react';
 import { authClient } from '@/lib/auth/auth-client';
+import SpellIcon from '@/components/SpellIcon';
 import { ACADEMY_TOPICS } from '@/lib/academy-data';
 import { useAcademy } from '@/hooks/useAcademy';
 
@@ -92,12 +93,13 @@ export default function LearnPage() {
         </section> : <section aria-labelledby="academy-topics">
           <h2 id="academy-topics" className="mb-3 font-serif text-2xl">Browse topics</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ACADEMY_TOPICS.map(topic =>
-            <Link key={topic.slug} to={'/learn/' + topic.slug} className="rounded-xl border border-border bg-card p-4 hover:border-primary/60">
-              <h3 className="font-serif text-xl">{topic.title}</h3>
+            <Link key={topic.slug} to={'/learn/' + topic.slug} className="flex items-center gap-4 rounded-xl border border-border bg-card p-4 hover:border-primary/60">
+              <SpellIcon name={topic.icon} className="size-11 shrink-0" />
+              <div className="min-w-0"><h3 className="font-serif text-xl">{topic.title}</h3>
               <p className="my-1 text-sm text-muted-foreground">{topic.subtitle}</p>
               <span className="flex items-center gap-2 text-sm text-primary"><BookOpen aria-hidden="true" size={15} />
                 {topic.lessons.length} lessons{member && ' · ' + topicProgress(topic.slug, topic.lessons.length) + '% complete'}
-              </span>
+              </span></div>
             </Link>)}</div>
         </section>}
         {!isPending && !isSignedIn && <p className="mt-6 text-sm text-muted-foreground">A free account saves your progress and unlocks every lesson. <Link to="/login?redirect=%2Flearn" className="text-primary underline">Sign in</Link></p>}
