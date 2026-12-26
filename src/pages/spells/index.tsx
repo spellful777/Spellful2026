@@ -7,6 +7,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight, Sparkles, PenLine, Clock, Star, BookOpen, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import CheckInIcon from '@/components/CheckInIcon';
+import SpellIcon from '@/components/SpellIcon';
 import SpellCard, { type SpellCardData } from '@/components/SpellCard';
 import { useSession } from '@/lib/auth/auth-client';
 import { spells as spellsContent } from 'virtual:content';
@@ -383,7 +385,7 @@ export default function SpellsPage() {
                       transform: isActive ? 'translateY(-2px)' : 'translateY(0)',
                     }}
                   >
-                    <span className="text-2xl" aria-hidden="true">{item.glyph}</span>
+                    <SpellIcon name={item.glyph} className="size-10 shrink-0" />
                     <span
                       className="text-sm font-medium leading-tight"
                       style={{ fontFamily: 'var(--font-heading)', color: isActive ? 'hsl(var(--primary))' : 'hsl(var(--foreground))' }}
@@ -545,12 +547,12 @@ export default function SpellsPage() {
             aria-label="Quick filters"
           >
             {[
-              { label: '✨ Beginner', difficulty: 'beginner', intention: '' },
-              { label: '🌕 Full Moon', difficulty: '', intention: '', moonPhase: 'full_moon' },
-              { label: '💛 Abundance', difficulty: '', intention: 'abundance' },
-              { label: '💜 Clarity', difficulty: '', intention: 'clarity' },
-              { label: '🌿 Healing', difficulty: '', intention: 'healing' },
-              { label: '🛡 Protection', difficulty: '', intention: 'protection' },
+              { label: 'Beginner', icon: 'hopeful', difficulty: 'beginner', intention: '' },
+              { label: 'Full Moon', icon: 'full moon', difficulty: '', intention: '', moonPhase: 'full_moon' },
+              { label: 'Abundance', icon: 'abundance', difficulty: '', intention: 'abundance' },
+              { label: 'Clarity', icon: 'clarity', difficulty: '', intention: 'clarity' },
+              { label: 'Healing', icon: 'healing', difficulty: '', intention: 'healing' },
+              { label: 'Protection', icon: 'protection', difficulty: '', intention: 'protection' },
             ].map((chip) => {
               const isActive = (chip.difficulty && difficulty === chip.difficulty) ||
                 (chip.intention && intention === chip.intention) ||
@@ -563,7 +565,7 @@ export default function SpellsPage() {
                     if (chip.intention) setParam('intention', isActive ? '' : chip.intention);
                     if ('moonPhase' in chip && chip.moonPhase) setParam('moonPhase', isActive ? '' : chip.moonPhase);
                   }}
-                  className="text-xs px-3 py-1.5 rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   style={{
                     background: isActive ? 'hsl(var(--primary))' : 'hsl(var(--card))',
                     borderColor: isActive ? 'hsl(var(--primary))' : 'hsl(var(--border))',
@@ -572,7 +574,7 @@ export default function SpellsPage() {
                   }}
                   aria-pressed={!!isActive}
                 >
-                  {chip.label}
+                  <CheckInIcon choice={chip.icon} className={`size-4 shrink-0 ${isActive ? 'brightness-0' : ''}`} />{chip.label}
                 </button>
               );
             })}
@@ -1031,7 +1033,7 @@ export default function SpellsPage() {
                       aria-expanded={isOpen}
                     >
                       <div className="flex items-center gap-3">
-                        <span className="text-2xl shrink-0" aria-hidden="true">{topic.glyph}</span>
+                        <SpellIcon name={topic.glyph} className="size-9 shrink-0" />
                         <span
                           className="text-base font-medium"
                           style={{ fontFamily: 'var(--font-heading)', color: 'hsl(var(--foreground))' }}

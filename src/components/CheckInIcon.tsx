@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 const LINE = '#E6C88F';
 const STAR = '#B9A8F0';
 
-/** Each mood and intention is a gold line drawing with one lavender star, centred in a 24px frame. */
+/** Each mood and intention, and the full moon, is a gold line drawing with one lavender star, centred in a 24px frame. */
 const ART: Record<string, ReactNode> = {
   grounded: <g transform="translate(0.213 0.902) scale(0.983)" strokeWidth="1.526"><ellipse cx="12" cy="19" rx="8" ry="2.75"/><ellipse cx="12" cy="13.7" rx="5.75" ry="2.5"/><ellipse cx="12" cy="9" rx="3.5" ry="2.1"/><path d="M12 0.3999999999999999Q12.46 2.64 14.7 3.1Q12.46 3.56 12 5.800000000000001Q11.54 3.56 9.3 3.1Q11.54 2.64 12 0.3999999999999999Z" fill={STAR} stroke={STAR} strokeWidth="0.610"/></g>,
   curious: <g transform="translate(-0.309 0.975) scale(1.027)" strokeWidth="1.461"><path d="M2 13.5Q12 3.5 22 13.5Q12 23.5 2 13.5Z"/><path d="M12 3V5M5.3 5L6.5 6.8M18.7 5L17.5 6.8"/><path d="M12 10.1Q12.58 12.92 15.4 13.5Q12.58 14.08 12 16.9Q11.42 14.08 8.6 13.5Q11.42 12.92 12 10.1Z" fill={STAR} stroke={STAR} strokeWidth="0.584"/></g>,
@@ -25,6 +25,7 @@ const ART: Record<string, ReactNode> = {
   growth: <g transform="translate(-1.346 0.992) scale(0.965)" strokeWidth="1.555"><path d="M12 21.5V7.5M12 13.2L15.2 10.2M12 11.2L9.2 8.6M7 21.5H17"/><circle cx="12" cy="9.6" r="6.9"/><path d="M20.4 0.8999999999999999Q20.86 3.14 23.099999999999998 3.6Q20.86 4.06 20.4 6.300000000000001Q19.94 4.06 17.7 3.6Q19.94 3.14 20.4 0.8999999999999999Z" fill={STAR} stroke={STAR} strokeWidth="0.622"/></g>,
   peace: <g transform="translate(1.231 2.509) scale(0.898)" strokeWidth="1.670"><path d="M12 7C8.8 10 8.2 14.4 12 20C15.8 14.4 15.2 10 12 7ZM8.9 11.2C7.2 10.2 5.7 9.9 4.6 10C4.4 15 7 19 12 20C17 19 19.6 15 19.4 10C18.3 9.9 16.8 10.2 15.1 11.2M4.8 13.8C3.5 13.8 2.4 14.1 1.6 14.6C3.6 19.4 7.6 21.2 12 20C16.4 21.2 20.4 19.4 22.4 14.6C21.6 14.1 20.5 13.8 19.2 13.8"/><path d="M12 0.2999999999999998Q12.46 2.54 14.7 3Q12.46 3.46 12 5.7Q11.54 3.46 9.3 3Q11.54 2.54 12 0.2999999999999998Z" fill={STAR} stroke={STAR} strokeWidth="0.668"/></g>,
   courage: <g transform="translate(-0.556 -0.544) scale(1.047)" strokeWidth="1.432"><path d="M12.4 2.2C12.6 6.2 19.2 8.6 19.2 14.6A7.2 7.2 0 0 1 4.8 14.6C4.8 11.8 6.2 9.8 7.7 8.3C8 9.8 8.8 10.8 9.9 11.2C9.4 7.6 10.2 4.4 12.4 2.2Z"/><path d="M12 12.2Q12.54 14.86 15.2 15.4Q12.54 15.94 12 18.6Q11.46 15.94 8.8 15.4Q11.46 14.86 12 12.2Z" fill={STAR} stroke={STAR} strokeWidth="0.573"/></g>,
+  'full moon': <><circle cx="12" cy="12" r="9"/><path d="M7.6 9.4h.01M15.6 16.2h.01" stroke={STAR} strokeWidth="2.6"/><path d="M13 7.2Q13.6 10.4 16.8 11Q13.6 11.6 13 14.8Q12.4 11.6 9.2 11Q12.4 10.4 13 7.2Z" fill={STAR} stroke="none"/></>,
 };
 
 export default function CheckInIcon({ choice, className }: { choice: string; className?: string }) {
