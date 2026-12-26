@@ -21,42 +21,42 @@
         "id": "1",
         "label": "Protection",
         "value": "protection",
-        "glyph": "🛡",
+        "glyph": "protection",
         "description": "Shield yourself and your space"
       },
       {
         "id": "2",
         "label": "Self-Love",
         "value": "love",
-        "glyph": "🌹",
+        "glyph": "self-love",
         "description": "Nurture your heart and worth"
       },
       {
         "id": "3",
         "label": "Abundance",
         "value": "abundance",
-        "glyph": "✨",
+        "glyph": "abundance",
         "description": "Invite prosperity and flow"
       },
       {
         "id": "4",
         "label": "Peace",
         "value": "healing",
-        "glyph": "🕊",
+        "glyph": "peace",
         "description": "Restore calm and balance"
       },
       {
         "id": "5",
         "label": "Moon Magic",
         "value": "divination",
-        "glyph": "🌙",
+        "glyph": "moon-magic",
         "description": "Work with lunar cycles"
       },
       {
         "id": "6",
         "label": "New Beginnings",
         "value": "clarity",
-        "glyph": "🌱",
+        "glyph": "new-beginnings",
         "description": "Clear the path and start fresh"
       }
     ]
@@ -71,25 +71,25 @@
     "topics": [
       {
         "id": "1",
-        "glyph": "📜",
+        "glyph": "history",
         "title": "History of Spellwork",
         "body": "Spellwork draws from folk magic, ceremonial traditions, and indigenous practices spanning thousands of years. Modern Wicca, popularized in the mid-20th century by Gerald Gardner, synthesized many of these threads — though witchcraft itself predates any single tradition. Practices vary widely across cultures and should be approached with respect for their origins."
       },
       {
         "id": "2",
-        "glyph": "🕯",
+        "glyph": "manifestation",
         "title": "Common Tools & Their Roles",
         "body": "Candles represent elemental fire and focused intention. Herbs carry traditional correspondences rooted in folk medicine and sympathetic magic. Crystals are used for their symbolic associations rather than proven physical properties. Sigils are personal symbols charged with meaning. None of these tools are required — intention and attention are the foundation of any practice."
       },
       {
         "id": "3",
-        "glyph": "⚖️",
+        "glyph": "ethics",
         "title": "Ethics & Consent",
         "body": "Most contemporary witchcraft traditions emphasize personal responsibility and the importance of consent. Spells intended to influence another person without their knowledge raise ethical questions many practitioners take seriously. The Wiccan Rede — 'An it harm none, do what ye will' — reflects a widely held principle, though interpretations vary. Reflect on your intentions before beginning any working."
       },
       {
         "id": "4",
-        "glyph": "🔥",
+        "glyph": "safety",
         "title": "Safety & Practical Notes",
         "body": "Never leave candles unattended. Keep flames away from flammable materials, children, and pets. Some herbs are toxic if ingested or cause skin irritation — research any plant before handling. LED candles and battery-operated alternatives work equally well for most rituals. Spellful offers safe alternatives throughout the library. Spiritual practice is not a substitute for medical, legal, or professional advice."
       }
