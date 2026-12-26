@@ -6,6 +6,7 @@ import MemberHome from './MemberHome';
 
 vi.mock('@dr.pogodin/react-helmet', () => ({ Helmet: () => null }));
 vi.mock('./TodayStrip', () => ({ default: () => null }));
+vi.mock('@/lib/use-plus-entitlement', () => ({ useEntitlement: () => ({ canExplorePlus: true }) }));
 vi.mock('./NewMemberWelcome', () => ({ default: () => null }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -23,6 +24,7 @@ it('shows the words of an unread reply with a way to answer', async () => {
   expect(screen.getByRole('link', { name: 'Answer' })).toHaveAttribute('href', '/community/post/4#reply-9');
   expect(await screen.findByText('What’s on your altar?')).toBeInTheDocument();
   expect(screen.queryByText('My own post')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Spellful Plus' })).toHaveAttribute('href', '/plus');
 });
 it('leaves out replies that are read, unavailable or point outside Spellful', async () => {
   show([{ ...reply, isRead: true }, { ...reply, id: 2, href: null }, { ...reply, id: 3, href: 'https://example.com' }]);

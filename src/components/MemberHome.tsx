@@ -8,6 +8,7 @@ import { voiceLine } from '@/lib/voice-line';
 import NewMemberWelcome from './NewMemberWelcome';
 import DailyCheckIn from './DailyCheckIn';
 import { ComingUp, TodaysPractice } from './HomeExtras';
+import { PlusLink, PlusNote } from './PlusNote';
 import TodayStrip from './TodayStrip';
 import { bridgePrimary, bridgeSecondary } from './ToolBridge';
 
@@ -66,5 +67,6 @@ export default function MemberHome({ member }: { member: Member }) {
     <FromTheCoven viewer={member.id} />
     <TodaysPractice />
     <ComingUp />
+    <PlusNote className="px-2 text-center">A membership in <PlusLink /> helps keep Spellful’s tarot readings and Academy lessons free.</PlusNote>
   </main>;
 }

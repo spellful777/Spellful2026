@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, ChevronRight, Layers, Orbit, PenLine, ScrollText, Settings } from 'lucide-react';
 import AvatarWithFrame from '@/components/AvatarWithFrame';
 import { itemLink, itemTitle, type LibraryItem } from '@/components/GrimoireSaved';
+import { PlusLink, PlusNote } from '@/components/PlusNote';
 import { bridgePrimary, bridgeSecondary } from '@/components/ToolBridge';
 import { Switch } from '@/components/ui/switch';
 import { saveGrimoireEntry } from '@/lib/grimoire-entry';
@@ -149,5 +150,6 @@ export default function YouPage() {
       <Tile to="/timeline" icon={<ScrollText size={20} />} label="Cosmic timeline" note="Your story and the sky" />
     </nav>
     <MoonEmails viewer={viewer} />
+    <PlusNote className="px-2 text-center">A membership in <PlusLink /> helps keep Spellful’s tarot readings and Academy lessons free.</PlusNote>
   </main>;
 }

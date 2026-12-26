@@ -39,7 +39,14 @@ test('T01 · empty feeds, incoming invite, failed load and profile completion', 
   await expect(button(a,'Start a Conversation')).toBeVisible();
   await expect(a.getByRole('link',{name:'Discover Members',exact:true}).first()).toBeVisible();
   await a.goto('/dashboard');
-  const open = a.getByRole('link',{name:/Edit profile/}).filter({hasText:'Edit profile'});
+  await expect(a).toHaveURL(url => url.pathname === '/');
+  await a.goto('/sanctuary');
+  await expect(a).toHaveURL(url => url.pathname === '/you');
+  await a.goto('/account/edit-profile');
+  await a.getByPlaceholder('Tell your story…').fill('Synthetic reader ' + randomUUID().slice(0,8));
+  await button(a,'Save Changes').click();
+  await expect(button(a,'Saved')).toBeVisible();
+});
   const task = a.locator('a[href="/account/edit-profile"]').filter({hasText:'Edit profile'});
   await expect(open.first()).toBeVisible();
   await task.first().click();

@@ -13,6 +13,7 @@ import { ReadingBridge } from './ReadingBridge';
 
 const { lookup } = vi.hoisted(() => ({ lookup: vi.fn() }));
 vi.mock('@/lib/auth/auth-client', () => ({ useSession: lookup, SessionCheckRetry: () => null }));
+vi.mock('@/lib/use-plus-entitlement', () => ({ useEntitlement: () => ({ canExplorePlus: false }) }));
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
