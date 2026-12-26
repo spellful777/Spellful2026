@@ -5,6 +5,7 @@ import AiroErrorBoundary from '../export-plugins/AiroErrorBoundary';
 import { AiroRouterProvider } from '../export-plugins/AiroRouterProvider';
 import { createAiroBrowserRouter } from '../export-plugins/router-contract';
 import RootLayout from './layouts/RootLayout';
+import PageError from './components/PageError';
 import Spinner from './components/Spinner';
 import { routes } from './routes';
 import { reportPublicPage } from './lib/web-analytics';
@@ -41,7 +42,7 @@ const routeTree: RouteObject[] = [
       ) : (
         rootElement
       ),
-    children: routes,
+    children: [{ errorElement: <PageError />, children: routes }],
   },
 ];
 

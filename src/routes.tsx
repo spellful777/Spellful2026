@@ -34,6 +34,7 @@ const AccountTypePage = lazy(() => import('./pages/account/account-type'));
 const GrimoirePage = lazy(() => import('./pages/grimoire'));
 const TarotPage = lazy(() => import('./pages/tarot'));
 const MoonRitualPage = lazy(() => import('./pages/moon-ritual'));
+const YouPage = lazy(() => import('./pages/you'));
 const DashboardPage = lazy(() => import('./pages/dashboard'));
 const TimelinePage = lazy(() => import('./pages/timeline'));
 const CalendarPage = lazy(() => import('./pages/calendar'));
@@ -159,6 +160,7 @@ export const routes: RouteObject[] = [
     path: '/forgot-password',
     element: <Lazy><ForgotPasswordPage /></Lazy>,
   },
+  { path: '/you', element: <Lazy><YouPage /></Lazy> },
   {
     path: '/account',
     element: <Lazy><AccountPage /></Lazy>,

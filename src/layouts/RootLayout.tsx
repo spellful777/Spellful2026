@@ -100,7 +100,7 @@ function RootLayoutInner({ children }: RootLayoutProps) {
   const exploreHome = pathname === '/explore';
   const messageInbox = path === '/messages';
   const activityInbox = path === '/community/notifications' || path.startsWith('/community/notifications/');
-  const compactAppHeader = /^\/(?:explore|learn|herbs|numerology|account)(?:\/|$)/.test(path);
+  const compactAppHeader = /^\/(?:explore|learn|herbs|numerology|account|you)(?:\/|$)/.test(path);
   const ownHeader = communityHome || isPostThread || pathname === '/circles';
   // One top bar on phones. Only pages with their own bar, or a single task to finish, go without it.
   const sharedBar = !ownHeader && !messageInbox && !activityInbox

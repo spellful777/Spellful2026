@@ -259,7 +259,7 @@ function TarotWidget({ data, compact }: { data: DailyData; compact?: boolean }) 
         </div>
       </div>
       <div className="mt-3">
-        <Link to="/tarot">
+        <Link to="/tarot?daily=1#reading">
           <Button size="sm" variant="outline" className="gap-1.5 text-xs h-7">
             <Star className="w-3 h-3" /> Full Reading
           </Button>
