@@ -290,6 +290,8 @@ export default function SanctuaryPage() {
   const location = useLocation();
   const [summary, setSummary] = useState<SanctuarySummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [moonPhase, setMoonPhase] = useState<{ name: string; glyph: string } | null>(null);
 
   // Moon phase for greeting
@@ -306,12 +308,13 @@ export default function SanctuaryPage() {
   useEffect(() => {
     if (!session) return;
     setLoading(true);
+    setFailed(false);
     fetch('/api/sanctuary')
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error('Unavailable'); return r.json(); })
       .then((data: SanctuarySummary) => setSummary(data))
-      .catch(() => setSummary(null))
+      .catch(() => { setSummary(null); setFailed(true); })
       .finally(() => setLoading(false));
-  }, [session]);
+  }, [session, attempt]);
 
   // useId must be called unconditionally — before any early returns — to keep
   // the hook count stable across session state changes (avoids React error #310).
@@ -631,7 +634,12 @@ export default function SanctuaryPage() {
             >
               <SectionHeading>{sanctuary.recentSection}</SectionHeading>
 
-              {!hasAnyContent ? (
+              {failed ? (
+                <div role="alert" className="rounded-2xl border border-border bg-card p-6 text-center">
+                  <p className="text-foreground">Couldn’t load your recent activity. Everything you saved is safe.</p>
+                  <Button className="mt-3" variant="outline" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+                </div>
+              ) : !hasAnyContent ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div
                     className="flex flex-col items-center justify-center gap-3 py-10 rounded-2xl text-center"

@@ -13,7 +13,7 @@ describe('Home mobile navigation', () => {
     ['/community/discover', '', 'Tools'], ['/community/post/17', '', 'Coven'],
     ['/community', '?view=coven&tab=requests', 'Coven'], ['/messages', '', 'Coven'],
     ['/dream-journal', '', 'You'], ['/grimoire', '?sparks=favorite', 'You'],
-    ['/account/profile', '', 'You'], ['/u/member', '?tab=about', 'You'],
+    ['/account/profile', '', 'You'], ['/you', '', 'You'], ['/u/member', '?tab=about', 'You'],
     ['/login', '?redirect=%2Fcommunity%3Fview%3Dcoven', 'Coven'],
     ['/login', '?redirect=%2F%3Ffeed%3Dfollowing', 'Coven'],
   ])('uses the parent destination for %s %s', (path, search, tab) => expect(mobileDestination(path, search)).toBe(tab));

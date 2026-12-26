@@ -105,6 +105,7 @@ const NAV: NavItem[] = [
     mobileLabel: 'Profile',
     authOnly: true,
     children: [
+      { label: 'You', href: '/you', authRequired: true },
       { label: 'My Account', href: '/account', authRequired: true },
       { label: 'About Spellful', href: '/about' },
       { label: 'Privacy Policy', href: '/privacy' },
@@ -447,7 +448,7 @@ export default function Header({ hideOnMobile = false }: { hideOnMobile?: boolea
           {/* Auth pill */}
           {session ? (
             <Link
-              to="/account"
+              to="/you"
               className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               style={{
                 borderColor: 'hsl(var(--primary) / 0.4)',
@@ -751,7 +752,7 @@ export default function Header({ hideOnMobile = false }: { hideOnMobile?: boolea
 
               {session ? (
                 <Link
-                  to="/account"
+                  to="/you"
                   className="flex items-center justify-center gap-2.5 w-full py-3 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   style={{
                     ...NAV_STYLE,

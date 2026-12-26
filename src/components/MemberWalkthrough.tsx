@@ -30,7 +30,7 @@ const GUIDE: Record<MobileDestination, { title: string; text: string; tip: strin
   },
   You: {
     title: 'Make yourself at home',
-    text: 'Edit your profile and privacy settings, revisit saved posts in your Grimoire or open My Altar for your daily guidance.',
+    text: 'Open your Grimoire, saved readings, birth chart and dream journal here. The gear holds your profile and privacy settings.',
     tip: 'To take this tour again, choose “Take the Spellful tour” in your account.',
   },
 };

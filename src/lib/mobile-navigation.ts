@@ -10,7 +10,7 @@ export const MEMBER_TABS = [
   { label: 'Tools', href: '/explore', guest: '/explore', Icon: Search },
   { label: 'Post', href: PUBLIC_COMPOSE, guest: GUEST_POST, Icon: SquarePen },
   { label: 'Coven', href: COMMUNITY_FEED, guest: COMMUNITY_FEED, Icon: Users },
-  { label: 'You', href: '/account', guest: joinPath(null, 'tab'), Icon: User },
+  { label: 'You', href: '/you', guest: joinPath(null, 'tab'), Icon: User },
 ] as const;
 export type MobileDestination = typeof MEMBER_TABS[number]['label'];
 
@@ -33,7 +33,7 @@ export function mobileDestination(path: string, search = '', member = true): Mob
   if (path === '/community/new') return 'Post';
   if (belongsTo(path, ['/community/discover', '/community/search'])) return 'Tools';
   if (belongsTo(path, ['/community', '/messages', '/circles'])) return 'Coven';
-  if (belongsTo(path, ['/account', '/profile', '/u', '/signup', '/plus', '/onboarding', '/command-center',
+  if (belongsTo(path, ['/you', '/account', '/profile', '/u', '/signup', '/plus', '/onboarding', '/command-center',
     '/grimoire', '/dashboard', '/sanctuary', '/reminders', '/dream-journal', '/timeline', '/journal'])) return 'You';
   return 'Tools';
 }

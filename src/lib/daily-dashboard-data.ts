@@ -4,7 +4,8 @@
  * Every value is stable for the entire calendar day.
  */
 
-import { TAROT_CARDS } from './tarot-data';
+import { getCardById, TAROT_CARDS } from './tarot-data';
+import { dailyTarotId } from './daily-tarot';
 import { getMoonPhaseInfo, MOON_PHASES } from './moon-ritual-data';
 import { getMoonPhase } from './moon-phase-engine';
 
@@ -27,9 +28,8 @@ function pickByDate<T>(arr: T[], date: Date, offset = 0): T {
 
 // ── Daily Tarot ───────────────────────────────────────────────────────────────
 export function getDailyCard(date: Date) {
-  const card = pickByDate(TAROT_CARDS, date, 1);
-  const reversed = seededRandom(dateKey(date), 99) > 0.7; // 30% reversed
-  return { card, reversed };
+  // The same upright card that Home and the tarot page show for this day.
+  return { card: getCardById(dailyTarotId(date)) ?? TAROT_CARDS[0], reversed: false };
 }
 
 // ── Daily Affirmations ────────────────────────────────────────────────────────

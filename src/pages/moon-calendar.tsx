@@ -360,7 +360,6 @@ export default function MoonCalendarPage() {
   );
 
   // ── Lunar Path (auth) ─────────────────────────────────────────────────────
-  const [pathOpen, setPathOpen] = useState(false);
 
   // ── Formatted display values ──────────────────────────────────────────────
   const displayDate = formatInTz(now, timezone, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -1099,7 +1098,7 @@ export default function MoonCalendarPage() {
                     Create a free account to save your entries across cycles.
                   </p>
                   <Link
-                    to="/sign-up"
+                    to="/signup?redirect=%2Fmoon-calendar"
                     className="text-xs px-4 py-2 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--primary) / 0.12)',
@@ -1300,43 +1299,20 @@ export default function MoonCalendarPage() {
                   Your Moon Memory
                 </h2>
 
-                <button
-                  onClick={() => setPathOpen((o) => !o)}
-                  className="w-full flex items-center justify-between gap-4 p-5 rounded-2xl text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}
-                  aria-expanded={pathOpen}
-                >
-                  <div>
-                    <p className="text-base" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-heading)' }}>
-                      Lunar preferences & reminders
-                    </p>
-                    <p className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                      Choose which moon events to follow and set optional reminders.
-                    </p>
-                  </div>
-                  {pathOpen
-                    ? <ChevronUp className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} aria-hidden="true" />
-                    : <ChevronDown className="w-4 h-4 shrink-0" style={{ color: 'hsl(var(--muted-foreground))' }} aria-hidden="true" />
-                  }
-                </button>
-
-                <AnimatePresence>
-                  {pathOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.25 }}
-                      className="overflow-hidden"
-                    >
-                      <div className="mt-3 p-5 rounded-2xl" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
-                        <p className="text-sm" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                          Lunar preferences and Moon Memory Timeline are coming soon. Your intention journal entries will appear here once the Grimoire API is connected.
-                        </p>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[
+                    { to: '/grimoire?view=entries', label: 'My moon journal', note: 'Read the intentions you saved here.' },
+                    { to: '/you', label: 'Moon emails', note: 'Choose a note at each new and full moon.' },
+                  ].map(({ to, label, note }) => (
+                    <Link key={to} to={to} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                      <span className="flex-1">
+                        <span className="block font-heading text-base text-foreground">{label}</span>
+                        <span className="mt-0.5 block text-sm text-muted-foreground">{note}</span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
               </div>
             ) : (
               /* Guests: benefit-led invitation, never a forced modal */
@@ -1357,11 +1333,11 @@ export default function MoonCalendarPage() {
                   The Moon Is Always Here.<br />Your Journey Can Be, Too.
                 </h2>
                 <p className="text-sm mb-6 max-w-md mx-auto" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
-                  Create a free Spellful account to save your lunar intentions, revisit your Moon Memory Timeline, and set gentle reminders for the phases that matter to you.
+                  Create a free Spellful account to save your lunar intentions, revisit them in your Grimoire, and get a note at each new and full moon if you’d like one.
                 </p>
                 <div className="flex flex-wrap gap-3 justify-center">
                   <Link
-                    to="/sign-up"
+                    to="/signup?redirect=%2Fmoon-calendar"
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--primary))',
@@ -1372,7 +1348,7 @@ export default function MoonCalendarPage() {
                     Create Free Account
                   </Link>
                   <Link
-                    to="/sign-in"
+                    to="/login?redirect=%2Fmoon-calendar"
                     className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     style={{
                       background: 'hsl(var(--muted))',

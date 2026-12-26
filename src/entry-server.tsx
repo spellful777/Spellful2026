@@ -12,6 +12,7 @@ import {
   type RouteObject,
 } from 'react-router';
 
+import PageError from './components/PageError';
 import RootLayout from './layouts/RootLayout';
 import { completeSocialHead } from './lib/seo-document';
 import Spinner from './components/Spinner';
@@ -44,7 +45,7 @@ const routeTree: RouteObject[] = [
         </RootLayout>
       </Suspense>
     ),
-    children: routes,
+    children: [{ errorElement: <PageError />, children: routes }],
   },
 ];
 
