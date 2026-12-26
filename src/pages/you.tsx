@@ -135,7 +135,7 @@ export default function YouPage() {
     <header className="flex items-center gap-3">
       <AvatarWithFrame size={56} src={user.image} alt="" />
       <div className="min-w-0 flex-1">
-        <h1 className="truncate font-heading text-2xl text-foreground">{user.username || user.name || 'You'}</h1>
+        <h1 className="truncate font-heading text-2xl lining-nums text-foreground">{user.username ? '@' + user.username : user.name || 'You'}</h1>
         <Link to={profile} className="inline-flex min-h-11 items-center gap-1 text-sm text-primary">View my profile<ChevronRight size={14} aria-hidden="true" /></Link>
       </div>
       <Link to="/account" aria-label="Account settings" title="Account settings"
