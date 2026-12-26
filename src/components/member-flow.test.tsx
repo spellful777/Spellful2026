@@ -40,7 +40,7 @@ it('keeps a guest’s reading through joining, then saves it once', async () => 
   signIn(false);
   show(<ReadingBridge title="You drew Algiz." entry={() => entry} />);
   fireEvent.click(screen.getByRole('button', { name: 'Save to Grimoire' }));
-  expect(screen.getByText('/signup?redirect=%2Fyou%3Fkeep%3D1')).toBeInTheDocument();
+  expect(screen.getByText('/signup?from=reading&redirect=%2Fyou%3Fkeep%3D1')).toBeInTheDocument();
   expect(peekIntent('reading')?.entry).toEqual(entry);
   cleanup();
 

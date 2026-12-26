@@ -4,7 +4,6 @@ import { useSession } from '@/lib/auth/auth-client';
 import { holdIntent, type GrimoireDraft } from '@/lib/guest-intent';
 import { saveGrimoireEntry } from '@/lib/grimoire-entry';
 import { joinPath } from '@/lib/join-path';
-import { queueNudge } from '@/lib/profile-nudge';
 import { ToolBridge, bridgePrimary, bridgeSecondary } from './ToolBridge';
 
 const LOUNGE = '/community/new?kind=spark&forum=witches-lounge';
@@ -20,7 +19,7 @@ export function ReadingBridge({ title, note, entry, children }: {
     if (state === 'busy' || state === 'saved') return;
     if (!isAuthenticated) {
       // The reading waits on this device while they join, then opens in their Grimoire.
-      if (holdIntent({ kind: 'reading', entry: entry() })) navigate(joinPath('/you?keep=1'));
+      if (holdIntent({ kind: 'reading', entry: entry() })) navigate(joinPath('/you?keep=1', 'reading'));
       else setState('failed');
       return;
     }
@@ -28,7 +27,6 @@ export function ReadingBridge({ title, note, entry, children }: {
     try {
       await saveGrimoireEntry(entry());
       setState('saved');
-      queueNudge({ kind: 'moon' });
     } catch { setState('failed'); }
   }
   return <ToolBridge title={title} note={note}>
