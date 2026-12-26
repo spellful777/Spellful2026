@@ -34,6 +34,8 @@ import SynastryNarrative from '@/components/synastry/SynastryNarrative';
 import { useSession } from '@/lib/auth/auth-client';
 import { InstagramIcon, TikTokIcon } from '@/components/ShareCardIcons';
 import { bigThreeReel, type ReelPlatform } from '@/lib/horoscope-reel/share';
+import { BirthCityField } from '@/components/BirthCityField';
+import { birthDate, birthTime, emptyBirthForm, settleBirth, type BirthForm } from '@/lib/birth-form';
 import { useReel } from '@/lib/use-reel';
 import { bigThreeHeading, bigThreeImage, bigThreeLink, bigThreeList, parseBigThree } from '@/lib/big-three-share';
 
@@ -50,35 +52,6 @@ interface SavedPartner {
   summary: string;
   createdAt: string;
 }
-
-const TIMEZONES = [
-  { label: 'UTC-12:00 (Baker Island)', value: -12 },
-  { label: 'UTC-11:00 (Samoa)', value: -11 },
-  { label: 'UTC-10:00 (Hawaii)', value: -10 },
-  { label: 'UTC-09:00 (Alaska)', value: -9 },
-  { label: 'UTC-08:00 (Pacific Time)', value: -8 },
-  { label: 'UTC-07:00 (Mountain Time)', value: -7 },
-  { label: 'UTC-06:00 (Central Time)', value: -6 },
-  { label: 'UTC-05:00 (Eastern Time)', value: -5 },
-  { label: 'UTC-04:00 (Atlantic Time)', value: -4 },
-  { label: 'UTC-03:00 (Buenos Aires)', value: -3 },
-  { label: 'UTC-02:00 (Mid-Atlantic)', value: -2 },
-  { label: 'UTC-01:00 (Azores)', value: -1 },
-  { label: 'UTC+00:00 (London / GMT)', value: 0 },
-  { label: 'UTC+01:00 (Paris / Berlin)', value: 1 },
-  { label: 'UTC+02:00 (Cairo / Athens)', value: 2 },
-  { label: 'UTC+03:00 (Moscow / Istanbul)', value: 3 },
-  { label: 'UTC+04:00 (Dubai)', value: 4 },
-  { label: 'UTC+05:00 (Karachi)', value: 5 },
-  { label: 'UTC+05:30 (India)', value: 5.5 },
-  { label: 'UTC+06:00 (Dhaka)', value: 6 },
-  { label: 'UTC+07:00 (Bangkok)', value: 7 },
-  { label: 'UTC+08:00 (Beijing / Singapore)', value: 8 },
-  { label: 'UTC+09:00 (Tokyo / Seoul)', value: 9 },
-  { label: 'UTC+10:00 (Sydney)', value: 10 },
-  { label: 'UTC+11:00 (Solomon Islands)', value: 11 },
-  { label: 'UTC+12:00 (Auckland)', value: 12 },
-];
 
 const normalizeAngle = (value:number) => ((value % 360) + 360) % 360;
 const PLANET_KEYS = ['sun','moon','mercury','venus','mars','jupiter','saturn','uranus','neptune','pluto'] as const;
@@ -228,13 +201,9 @@ function currentReading(chart: ChartData | null, partner: SavedPartner): Pick<Sa
 }
 
 export default function BirthChartPage() {
-  const [form, setForm] = useState({
-    name: '', year: '', month: '', day: '',
-    hour: '12', minute: '0', city: '', lat: '', lon: '', utcOffset: -7,
-  });
+  const [form, setForm] = useState<BirthForm>(emptyBirthForm);
   const [chart, setChart] = useState<ChartData | null>(null);
   const [geocoding, setGeocoding] = useState(false);
-  const [geocodeError, setGeocodeError] = useState('');
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState<'planets' | 'houses' | 'aspects' | 'elements' | 'connection'>('planets');
   const [expandedPlanet, setExpandedPlanet] = useState<string | null>(null);
@@ -242,13 +211,9 @@ export default function BirthChartPage() {
   const tabsRef = useRef<HTMLDivElement>(null);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [partnerForm, setPartnerForm] = useState({
-    name: '', year: '', month: '', day: '',
-    hour: '12', minute: '0', city: '', lat: '', lon: '', utcOffset: -7,
-  });
+  const [partnerForm, setPartnerForm] = useState<BirthForm>(emptyBirthForm);
   const [partnerChart, setPartnerChart] = useState<ChartData | null>(null);
   const [partnerGeocoding, setPartnerGeocoding] = useState(false);
-  const [partnerGeocodeError, setPartnerGeocodeError] = useState('');
   const [partnerError, setPartnerError] = useState('');
   const [synastry, setSynastry] = useState<SynastryResult | null>(null);
 
@@ -296,8 +261,8 @@ export default function BirthChartPage() {
     try {
       const body = {
         partnerName: partnerForm.name || 'Partner',
-        birthDate: `${partnerForm.year}-${String(partnerForm.month).padStart(2,'0')}-${String(partnerForm.day).padStart(2,'0')}`,
-        birthTime: `${String(partnerForm.hour).padStart(2,'0')}:${String(partnerForm.minute).padStart(2,'0')}`,
+        birthDate: birthDate(partnerForm),
+        birthTime: birthTime(partnerForm),
         birthCity: partnerForm.city,
         lat: partnerForm.lat,
         lon: partnerForm.lon,
@@ -399,49 +364,20 @@ export default function BirthChartPage() {
   }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+    setForm(f => ({ ...f, fold: '', [e.target.name]: e.target.value }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    setGeocodeError('');
-    const year = parseInt(form.year);
-    const month = parseInt(form.month);
-    const day = parseInt(form.day);
-    const hour = unknownTime ? 12 : parseInt(form.hour);
-    const minute = unknownTime ? 0 : parseInt(form.minute);
-    if (!year || !month || !day || !form.city.trim()) {
-      setError('Please fill in date and birth city.');
-      return;
-    }
-    if (month < 1 || month > 12 || day < 1 || day > 31) {
-      setError('Please enter a valid date.');
-      return;
-    }
     setGeocoding(true);
-    let lat: number;
-    let lon: number;
-    try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(form.city)}&format=json&limit=1`,
-        { referrerPolicy: 'origin' }); // OpenStreetMap asks callers to identify their site.
-      const data = await res.json() as { lat: string; lon: string }[];
-      if (!data || data.length === 0) {
-        setGeocodeError(`Could not find "${form.city}". Try adding the country, e.g. "Paris, France".`);
-        setGeocoding(false);
-        return;
-      }
-      lat = parseFloat(data[0].lat);
-      lon = parseFloat(data[0].lon);
-      setForm(f => ({ ...f, lat: String(lat.toFixed(4)), lon: String(lon.toFixed(4)) }));
-    } catch {
-      setGeocodeError('Location lookup failed. Please check your connection and try again.');
-      setGeocoding(false);
-      return;
-    }
+    const { form: settled, problem } = await settleBirth(unknownTime ? { ...form, hour: '12', minute: '0' } : form);
     setGeocoding(false);
+    setForm(f => ({ ...settled, hour: f.hour, minute: f.minute }));
+    if (problem) { setError(problem); return; }
     try {
-      const result = calculateChart(year, month, day, hour, minute, lat, lon, Number(form.utcOffset));
+      const result = calculateChart(Number(settled.year), Number(settled.month), Number(settled.day), Number(settled.hour), Number(settled.minute),
+        Number(settled.lat), Number(settled.lon), settled.utcOffset);
       setChart(result);
       setKeeping('idle');
       countTool('chart');
@@ -484,7 +420,7 @@ export default function BirthChartPage() {
     try {
       const cast = calculateChart(Number(values.year), Number(values.month), Number(values.day), held.unknownTime ? 12 : Number(values.hour),
         held.unknownTime ? 0 : Number(values.minute), Number(values.lat), Number(values.lon), Number(values.utcOffset));
-      setForm(values); setUnknownTime(held.unknownTime); setChart(cast);
+      setForm({ ...emptyBirthForm, ...values }); setUnknownTime(held.unknownTime); setChart(cast);
       setTimeout(() => chartRef.current?.scrollIntoView({ block: 'start' }), 100);
       void keepChart(cast, held.unknownTime);
     } catch { setError('We couldn’t reopen your chart. Please enter your details again.'); }
@@ -791,23 +727,9 @@ export default function BirthChartPage() {
                     </div>
                   )}
                 </div>
-                <div>
-                  <label className="block text-xs tracking-widest uppercase mb-2" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}>Timezone *</label>
-                  <select name="utcOffset" value={form.utcOffset} onChange={handleChange} className="w-full px-4 py-3 rounded-lg text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>
-                    {TIMEZONES.map(tz => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs tracking-widest uppercase mb-2" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.15em' }}>Birth City *</label>
-                  <input name="city" value={form.city} onChange={handleChange} placeholder="e.g. New York, London, Sydney" className="w-full px-4 py-3 rounded-lg text-sm outline-none" style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }} />
-                  <p className="text-xs mt-2" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>Include country for smaller cities, e.g. "Cork, Ireland"</p>
-                  {geocodeError && (
-                    <p className="text-xs mt-2" style={{ color: 'hsl(var(--astro-error))', fontFamily: 'var(--font-sans)' }}>{geocodeError}</p>
-                  )}
-                  {form.lat && form.lon && (
-                    <p className="text-xs mt-1" style={{ color: 'hsl(var(--accent))', fontFamily: 'var(--font-sans)' }}>Located: {parseFloat(form.lat).toFixed(4)}°, {parseFloat(form.lon).toFixed(4)}°</p>
-                  )}
-                </div>
+                <BirthCityField form={form} change={patch => { setError(''); setForm(f => ({ ...f, ...patch })); }} label="Birth City *"
+                  labelClass="mb-2 block text-xs uppercase tracking-[0.15em] text-primary"
+                  inputClass="w-full rounded-lg border border-border bg-background px-4 py-3 text-base text-foreground" />
                 {error && (
                   <p className="text-sm text-center py-3 rounded-lg" style={{ color: 'hsl(var(--astro-error))', background: 'hsl(var(--background))', border: '1px solid hsl(var(--astro-error))', fontFamily: 'var(--font-sans)' }}>{error}</p>
                 )}
@@ -815,7 +737,7 @@ export default function BirthChartPage() {
                   style={{ background: 'hsl(var(--primary) / 0.15)', border: '1px solid hsl(var(--primary) / 0.5)', color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)', letterSpacing: '0.2em' }}
                   onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'hsl(var(--primary) / 0.25)'; (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 0 24px hsl(var(--primary) / 0.3)'; }}
                   onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = 'hsl(var(--primary) / 0.15)'; (e.currentTarget as HTMLButtonElement).style.boxShadow = 'none'; }}>
-                  {geocoding ? 'Locating city…' : 'Reveal My Chart'}
+                  {geocoding ? 'Finding your city…' : 'Reveal My Chart'}
                 </button>
               </form>
             </div>
@@ -1196,77 +1118,49 @@ export default function BirthChartPage() {
                             placeholder="e.g. Alex" className="w-full px-4 py-3 rounded-xl text-sm bg-card border border-border text-foreground"
                             style={{ fontFamily: 'var(--font-sans)' }} />
                         </div>
-                        <div>
-                          <label className="block text-xs mb-1.5 font-medium" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>Birth City</label>
-                          <input name="city" value={partnerForm.city} onChange={e => setPartnerForm(f => ({ ...f, city: e.target.value }))}
-                            placeholder="e.g. New York, USA" className="w-full px-4 py-3 rounded-xl text-sm bg-card border border-border text-foreground"
-                            style={{ fontFamily: 'var(--font-sans)' }} />
-                        </div>
+                        <BirthCityField form={partnerForm} change={patch => { setPartnerError(''); setPartnerForm(f => ({ ...f, ...patch })); }} label="Birth City"
+                          labelClass="mb-1.5 block text-xs font-medium text-foreground"
+                          inputClass="w-full rounded-xl border border-border bg-card px-4 py-3 text-base text-foreground" />
                       </div>
                       <div className="grid grid-cols-3 gap-3 mb-4">
                         {(['month','day','year'] as const).map(field => (
                           <div key={field}>
                             <label className="block text-xs mb-1.5 font-medium" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>{field.charAt(0).toUpperCase() + field.slice(1)}</label>
                             {/* eslint-disable-next-line security/detect-object-injection */}
-                            <input value={partnerForm[field]} onChange={e => setPartnerForm(f => ({ ...f, [field]: e.target.value }))}
+                            <input value={partnerForm[field]} onChange={e => setPartnerForm(f => ({ ...f, fold: '', [field]: e.target.value }))}
                               placeholder={field === 'month' ? 'MM' : field === 'day' ? 'DD' : 'YYYY'} type="number"
                               className="w-full px-4 py-3 rounded-xl text-sm bg-card border border-border text-foreground"
                               style={{ fontFamily: 'var(--font-sans)' }} />
                           </div>
                         ))}
                       </div>
-                      <div className="grid grid-cols-3 gap-3 mb-5">
+                      <div className="grid grid-cols-2 gap-3 mb-5">
                         <div>
                           <label className="block text-xs mb-1.5 font-medium" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>Hour</label>
-                          <input value={partnerForm.hour} onChange={e => setPartnerForm(f => ({ ...f, hour: e.target.value }))}
+                          <input value={partnerForm.hour} onChange={e => setPartnerForm(f => ({ ...f, fold: '', hour: e.target.value }))}
                             placeholder="HH" type="number" min="0" max="23"
                             className="w-full px-4 py-3 rounded-xl text-sm bg-card border border-border text-foreground"
                             style={{ fontFamily: 'var(--font-sans)' }} />
                         </div>
                         <div>
                           <label className="block text-xs mb-1.5 font-medium" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>Minute</label>
-                          <input value={partnerForm.minute} onChange={e => setPartnerForm(f => ({ ...f, minute: e.target.value }))}
+                          <input value={partnerForm.minute} onChange={e => setPartnerForm(f => ({ ...f, fold: '', minute: e.target.value }))}
                             placeholder="MM" type="number" min="0" max="59"
                             className="w-full px-4 py-3 rounded-xl text-sm bg-card border border-border text-foreground"
                             style={{ fontFamily: 'var(--font-sans)' }} />
                         </div>
-                        <div>
-                          <label className="block text-xs mb-1.5 font-medium" style={{ color: 'hsl(var(--foreground))', fontFamily: 'var(--font-sans)' }}>UTC Offset</label>
-                          <select value={partnerForm.utcOffset} onChange={e => setPartnerForm(f => ({ ...f, utcOffset: Number(e.target.value) }))}
-                            className="w-full px-4 py-3 rounded-xl text-sm bg-card border border-border text-foreground"
-                            style={{ fontFamily: 'var(--font-sans)' }}>
-                            {TIMEZONES.map(tz => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
-                          </select>
-                        </div>
                       </div>
-                      {partnerGeocodeError && <p className="text-xs mb-3 text-destructive" style={{ fontFamily: 'var(--font-sans)' }}>{partnerGeocodeError}</p>}
                       {partnerError && <p className="text-xs mb-3 text-destructive" style={{ fontFamily: 'var(--font-sans)' }}>{partnerError}</p>}
                       <button
                         onClick={async () => {
                           setPartnerError('');
-                          setPartnerGeocodeError('');
-                          const year = parseInt(partnerForm.year);
-                          const month = parseInt(partnerForm.month);
-                          const day = parseInt(partnerForm.day);
-                          const hour = parseInt(partnerForm.hour);
-                          const minute = parseInt(partnerForm.minute);
-                          if (!year || !month || !day || !partnerForm.city.trim()) {
-                            setPartnerError('Please fill in date and birth city.');
-                            return;
-                          }
                           setPartnerGeocoding(true);
-                          try {
-                            const res = await fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(partnerForm.city) + '&format=json&limit=1', { referrerPolicy: 'origin' });
-                            const data = await res.json() as { lat: string; lon: string }[];
-                            if (!data || data.length === 0) {
-                              setPartnerGeocodeError('Could not find "' + partnerForm.city + '". Try adding the country.');
-                              setPartnerGeocoding(false);
-                              return;
-                            }
-                            const lat = parseFloat(data[0].lat);
-                            const lon = parseFloat(data[0].lon);
-                            setPartnerForm(f => ({ ...f, lat: String(lat.toFixed(4)), lon: String(lon.toFixed(4)) }));
-                            const result = calculateChart(year, month, day, hour, minute, lat, lon, Number(partnerForm.utcOffset));
+                          const { form: settled, problem } = await settleBirth(partnerForm);
+                          setPartnerForm(settled);
+                          if (problem) setPartnerError(problem);
+                          else try {
+                            const result = calculateChart(Number(settled.year), Number(settled.month), Number(settled.day), Number(settled.hour), Number(settled.minute),
+                              Number(settled.lat), Number(settled.lon), settled.utcOffset);
                             setPartnerChart(result);
                             if (chart) setSynastry(calculateSynastry(chart, result));
                           } catch {
