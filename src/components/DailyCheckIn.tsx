@@ -2,15 +2,14 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Flame } from 'lucide-react';
 import { localDay } from '@/lib/local-day';
-import MoodIcon from './MoodIcon';
+import CheckInIcon from './CheckInIcon';
 import { bridgePrimary } from './ToolBridge';
 
 interface Checkin { mood: string; intention: string; streakCount: number }
 interface CheckinState { completed: boolean; checkin: Checkin | null; streak: number; moonPhase: string }
 
 const MOODS = ['grounded', 'curious', 'restless', 'grateful', 'hopeful', 'tender', 'energised', 'reflective', 'playful', 'weary'] as const;
-const INTENTIONS = [['clarity', '🔮'], ['healing', '🧿'], ['creativity', '🖌'], ['protection', '🛡'], ['abundance', '💫'], ['love', '🧡'],
-  ['release', '🍃'], ['growth', '🌿'], ['peace', '🕊'], ['courage', '🔥']] as const;
+const INTENTIONS = ['clarity', 'healing', 'creativity', 'protection', 'abundance', 'love', 'release', 'growth', 'peace', 'courage'] as const;
 const GREETINGS: Record<string, string> = {
   'New Moon': 'A new cycle begins. Set your intentions.',
   'Waxing Crescent': 'The light grows. What are you calling in?',
@@ -24,23 +23,12 @@ const GREETINGS: Record<string, string> = {
 const name = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 /** Two even rows of five, or five slim rows of two on the narrowest phones. */
-function Moods({ value, onPick }: { value: string; onPick: (id: string) => void }) {
-  return <fieldset className="mt-3">
-    <legend className="mb-2 text-sm font-medium text-foreground">How are you feeling?</legend>
-    <div className="grid grid-cols-2 gap-1.5 min-[380px]:grid-cols-5">{MOODS.map(id => <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}
-      className="flex h-9 min-w-0 items-center justify-center gap-[7px] rounded-[14px] border border-border text-[13px] leading-none text-foreground aria-pressed:border-primary aria-pressed:bg-primary/15 focus-visible:outline focus-visible:outline-primary min-[380px]:h-14 min-[380px]:flex-col min-[380px]:gap-[5px] min-[380px]:text-[clamp(11px,2.8vw,12px)]">
-      <MoodIcon mood={id} className="size-5 shrink-0 min-[380px]:size-6" />{name(id)}</button>)}</div>
-  </fieldset>;
-}
-
-function Choices({ legend, options, value, onPick }: {
-  legend: string; options: readonly (readonly [string, string])[]; value: string; onPick: (id: string) => void;
-}) {
+function Choices({ legend, options, value, onPick }: { legend: string; options: readonly string[]; value: string; onPick: (id: string) => void }) {
   return <fieldset className="mt-3">
     <legend className="mb-2 text-sm font-medium text-foreground">{legend}</legend>
-    <div className="flex flex-wrap gap-2">{options.map(([id, emoji]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}
-      className="min-h-11 rounded-full border border-border px-3 text-sm text-foreground aria-pressed:border-primary aria-pressed:bg-primary/15 focus-visible:outline focus-visible:outline-primary">
-      <span aria-hidden="true">{emoji}</span> {name(id)}</button>)}</div>
+    <div className="grid grid-cols-2 gap-1.5 min-[390px]:grid-cols-5 min-[390px]:gap-1">{options.map(id => <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}
+      className="flex h-9 min-w-0 items-center justify-center gap-[7px] rounded-[14px] border border-border text-[13px] leading-none text-foreground aria-pressed:border-primary aria-pressed:bg-primary/15 focus-visible:outline focus-visible:outline-primary min-[390px]:h-14 min-[390px]:flex-col min-[390px]:gap-[5px] min-[390px]:text-[clamp(11px,2.8vw,12px)] min-[390px]:tracking-[-0.03em]">
+      <CheckInIcon choice={id} className="size-5 shrink-0 min-[390px]:size-6" />{name(id)}</button>)}</div>
   </fieldset>;
 }
 
@@ -88,7 +76,7 @@ export default function DailyCheckIn({ member }: { member: string }) {
   return <section aria-label="Daily check-in" className="rounded-2xl border border-primary/25 bg-card p-4">
     <div className="flex items-center gap-3"><h2 className="font-heading text-xl text-foreground">Daily check-in</h2><Streak days={data.streak} /></div>
     <p className="text-sm text-muted-foreground">{GREETINGS[data.moonPhase]}</p>
-    <Moods value={mood} onPick={setMood} />
+    <Choices legend="How are you feeling?" options={MOODS} value={mood} onPick={setMood} />
     {mood && <><Choices legend="Set your intention" options={INTENTIONS} value={intention} onPick={setIntention} />
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" className={bridgePrimary} disabled={!intention || state === 'busy'} onClick={() => void submit()}>{state === 'busy' ? 'Saving…' : 'Check in'}</button>
