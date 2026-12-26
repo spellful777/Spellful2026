@@ -11,7 +11,7 @@ concurrency:
 jobs:
   verify-and-package:
     # One-time release, scoped to this branch and the main it was reviewed against.
-    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'intention-icons' && github.event.pull_request.base.sha == '9d54d627bc1c62162510f2c0617706966f39f759'
+    if: github.repository == 'spellful777/Spellful2026' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'intention-icons' && github.event.pull_request.base.sha == '024d1f0a56eba70ac00da027a10027adeab50b44'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
