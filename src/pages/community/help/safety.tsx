@@ -8,14 +8,20 @@ import { OWL_NAME, OWL_PROFILE, OWL_TAG } from '@/lib/owl-identity';
 import { Link } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import {
-  Shield, Flag, EyeOff, Lock, UserX, ArrowLeft, ChevronRight,
+  Shield, ShieldCheck, Flag, EyeOff, Lock, UserX, ArrowLeft, ChevronRight,
 } from 'lucide-react';
 
 const SECTIONS = [
   {
+    icon: <ShieldCheck className="w-5 h-5" />,
+    title: 'What’s not allowed',
+    body: 'We don’t tolerate objectionable content or abusive members. No harassment, threats, hate speech or slurs, sexually explicit content, scams, spam, harmful misinformation, or sharing someone’s private information. You must be 13 or older. We check some text before it’s posted, but not everything is caught, so please report what you see. We may remove content, restrict an account or close it.',
+    action: { label: 'Read the Terms of Use', href: '/terms' },
+  },
+  {
     icon: <Flag className="w-5 h-5" />,
     title: 'Reporting Content',
-    body: `Every post, comment, and member profile has a report option in the three-dot menu. You can also reply “${OWL_TAG} report this” on a post or comment. Your report goes privately to the moderation team, and ${OWL_NAME} confirms it in community notifications. You can report harassment, hate speech, spam, scams, harmful misinformation, inappropriate content, and privacy violations.`,
+    body: `Every post, comment, and member profile has a report option in the three-dot menu. You can also reply “${OWL_TAG} report this” on a post or comment. Your report goes privately to the moderation team, and ${OWL_NAME} confirms it in community notifications. You can report harassment, threats, hate speech, sexual content, child safety concerns, spam, scams, harmful misinformation, and privacy violations.`,
     action: { label: `Meet ${OWL_NAME} (${OWL_TAG})`, href: OWL_PROFILE },
   },
   {

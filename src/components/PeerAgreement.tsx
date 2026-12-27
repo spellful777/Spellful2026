@@ -25,7 +25,7 @@ export function PeerAgreement(){
    <DialogContent overlayClassName="z-[250]" className="z-[251] w-[92vw] max-w-md max-h-[88dvh] overflow-y-auto">
     <DialogTitle>Before you contribute</DialogTitle>
     <DialogDescription>We keep Spellful kind, so everyone agrees to a few rules before their first post. Nothing has been published yet. When you accept, we’ll finish what you started.</DialogDescription>
-    <p>Respect consent and privacy. No harassment, threats, scams, hate, exploitation or child sexual abuse material. Use Report to flag unsafe content and Block to stop contact.</p>
+    <p>Respect consent and privacy. No harassment, threats, hate, sexually explicit content, scams, spam, harmful misinformation, exploitation or child sexual abuse material. We don’t tolerate objectionable content or abusive members. You must be 13 or older. Use Report to flag unsafe content and Block to stop contact.</p>
     <div className="flex flex-wrap gap-4 underline"><a target="_blank" rel="noreferrer" href="/terms">Terms of Use</a><a target="_blank" rel="noreferrer" href="/community/help/safety">Community Rules</a></div>
     <p>Accepting does not sign you up for marketing or analytics. You can still browse, report abuse or delete your account without accepting.</p>
     {error&&<p role="alert">Could not confirm acceptance. Please retry.</p>}

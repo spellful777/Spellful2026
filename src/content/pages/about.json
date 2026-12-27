@@ -238,12 +238,12 @@
           {
             "id": "faq-fs1",
             "question": "Can I use Spellful on my phone?",
-            "answer": "Yes — Spellful works in any modern mobile browser. Native apps for iPhone and Android are planned but not yet available."
+            "answer": "Yes. Spellful works in any modern mobile browser."
           },
           {
             "id": "faq-fs2",
             "question": "How do I contact support or report a problem?",
-            "answer": "You can reach us through the community forum at spellful.com/community, or by using the contact link in the site footer. We read every message."
+            "answer": "Email support@spellful.com. To report a post, comment or member, use Report in its three-dot menu."
           }
         ]
       }
@@ -251,19 +251,19 @@
   },
   "mobile": {
     "heading": "Spellful on the Go",
-    "description": "Spellful works in any modern mobile browser right now. Native apps for iPhone and Android are planned — we'll share updates when they're closer to release.",
+    "description": "Spellful works in any modern mobile browser, so your readings and community go where you do.",
     "platforms": [
       {
         "id": "mp1",
         "platform": "apple",
         "label": "iPhone & iPad",
-        "status": "Planned"
+        "status": "Works in Safari"
       },
       {
         "id": "mp2",
         "platform": "android",
         "label": "Android",
-        "status": "Planned"
+        "status": "Works in Chrome"
       }
     ]
   },

@@ -34,6 +34,9 @@ it('goes from email to code to name, then back to the held reading', async () =>
   expect(await screen.findByRole('heading', { name: 'Where should we keep your Four of Wands?' })).toBeVisible();
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }));
+  expect(auth.send).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('checkbox', { name: /13 or older/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }));
   expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeVisible();
   expect(auth.send).toHaveBeenCalledWith({ email: 'reader@example.com', type: 'sign-in' });
   fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });

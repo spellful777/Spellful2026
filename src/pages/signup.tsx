@@ -46,6 +46,7 @@ export default function SignupPage() {
   const returnTo = toSafeInternalPath(params.get('redirect') ?? params.get('return') ?? resumed?.redirect) ?? '/';
   const from = params.get('from') ?? resumed?.from ?? null;
   const [step, setStep] = useState<Step>('email');
+  const [oldEnough, setOldEnough] = useState(false);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -162,6 +163,10 @@ export default function SignupPage() {
         <p className="text-sm text-muted-foreground">We’ll email you a 6-digit code. No password needed. Already a member? The same code signs you in.</p>
         <div className="space-y-2"><Label htmlFor="email">Email</Label>
           <Input ref={emailField} id="email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" className="min-h-12 text-base" /></div>
+        <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-foreground">
+          <input type="checkbox" required checked={oldEnough} onChange={event => setOldEnough(event.target.checked)} className="mt-1 size-4 shrink-0 accent-[hsl(var(--primary))]" />
+          <span>I’m 13 or older. If I’m under 18, my parent or guardian agrees to the Terms.</span>
+        </label>
         <button className={bridgePrimary + ' w-full'} disabled={busy || !ready}>{busy ? 'Sending…' : 'Email me a code'}</button>
         <p className="text-xs text-muted-foreground">By joining you agree to the <Link className="underline" to="/terms">Terms</Link> and <Link className="underline" to="/privacy">Privacy Policy</Link>. We won’t send marketing unless you ask for it.</p>
         <p className="text-sm text-muted-foreground">Prefer a password? <Link className="inline-flex min-h-11 items-center text-primary underline" to={login}>Sign in</Link></p>

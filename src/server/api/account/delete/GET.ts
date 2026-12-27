@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
 import { db } from '@/server/db/client.js';
 import { user } from '@/server/db/schema.js';
+import { deletionMethod } from '@/server/lib/account-deletion-code.js';
 
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -16,5 +17,5 @@ export default async function handler(req: Request, res: Response) {
   const scheduledDeletionAt = member.requestedAt
     ? new Date(member.requestedAt.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
     : null;
-  return res.json({ scheduledDeletionAt });
+  return res.json({ scheduledDeletionAt, method: await deletionMethod(session.user.id) });
 }

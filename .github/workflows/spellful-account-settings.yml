@@ -29,4 +29,4 @@ jobs:
       - run: npm ci --include=optional
       - run: npm run type-check
       - name: Verify navigation, account profile saves, and account deletion
-        run: npx vitest run --maxWorkers=2 src/pages/account-avatar.test.tsx src/pages/account-save-feedback.test.tsx src/pages/account/deletion.test.tsx
+        run: npx vitest run --maxWorkers=2 src/pages/account-avatar.test.tsx src/pages/account-save-feedback.test.tsx src/pages/account/deletion.test.tsx src/pages/signup.test.tsx src/pages/privacy.test.tsx src/components/PeerAgreement.test.tsx src/server/lib/community-filter.test.ts src/server/lib/account-deletion-code.test.ts src/lib/__tests__/native-api.test.ts
