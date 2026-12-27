@@ -5,7 +5,8 @@ import { lazy, Suspense, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog';
 import { MEANINGS } from '@/lib/number-meanings';
 import { ALL_RUNES, SPREADS } from '@/lib/rune-data';
-import { PLANET_INTERPRETATIONS,SIGN_INTERPRETATIONS } from '@/lib/astro-interpretations';
+import { PLANET_INTERPRETATIONS } from '@/lib/astro-interpretations';
+import { planetMeaning } from '@/lib/placement-meanings';
 import { projectTarot } from '@/lib/shared-reading';
 import { parseSparkReading, type SparkReading } from '@/lib/spark-reading';
 
@@ -55,7 +56,7 @@ function ReadingCard({ reading, postId, expanded }: ReadingProps & { expanded?: 
       })}</ol></figure>;
   }
   if (reading.type === 'planet') return <figure className="number-reading"><figcaption>Astrology · {PLANET_INTERPRETATIONS[reading.planet].title} in {reading.sign}</figcaption>
-    <p>{SIGN_INTERPRETATIONS[reading.sign].description}</p></figure>;
+    <p>{planetMeaning(reading.planet, reading.sign)}</p></figure>;
   if (reading.type === 'numerology') return <figure className="number-reading">
     <figcaption>Numerology · {reading.label}</figcaption><strong>{reading.number}</strong><p>{MEANINGS[reading.number]?.archetype} · {MEANINGS[reading.number]?.keywords.join(' · ')}</p></figure>;
   if (reading.type === 'horoscope') {
