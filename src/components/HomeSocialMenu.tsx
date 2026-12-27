@@ -1,6 +1,6 @@
 import { joinPath } from '@/lib/join-path';
 import type { Ref } from 'react';
-import { BookOpen, ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail } from 'lucide-react';
+import { BookOpen, ChevronRight, Bell, Compass, Pencil, Star, User, Users, Search, Mail, Settings, Wand2, Crown } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import AvatarWithFrame from './AvatarWithFrame';
 import CosmicPulse from './CosmicPulse';
@@ -9,6 +9,8 @@ import socialLogo from '@/assets/spellful-social.webp';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
 import { MoonCycleStrip, useHomeMoon } from './HomeMoonCycle';
 import { moonGlyph } from '@/lib/moon-phase-engine';
+import { useSession } from '@/lib/auth/auth-client';
+import { staffTools } from '@/lib/staff-tools';
 import { useSocialSummary } from '@/hooks/useSocialSummary';
 import SparkItLink from '@/components/SparkItLink';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -67,6 +69,8 @@ interface HomeSocialMenuProps {
 export default function HomeSocialMenu({ visitor, username, memberId, image, sparkRef, floatingSpark, community, hideCommunityHeading, compactHeader }: HomeSocialMenuProps) {
   const pendingRequests = useSocialSummary(!visitor)?.pendingRequests ?? 0;
   const location = useLocation();
+  const { session } = useSession();
+  const staff = staffTools(session?.user);
   const slug = username || (memberId && '~' + memberId);
   const profile = slug ? '/u/' + encodeURIComponent(slug) : '/account/edit-profile';
   if (community) return <header className="space-y-2">
@@ -97,6 +101,10 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
               <DropdownMenuItem asChild><Link to="/horoscope">Daily horoscope</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to={profile}><User aria-hidden="true" />View my profile</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to="/account/edit-profile"><Pencil aria-hidden="true" />Edit my profile</Link></DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild><Link to="/account"><Settings aria-hidden="true" />Settings</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/account/account-type"><Wand2 aria-hidden="true" />Creator account</Link></DropdownMenuItem>
+              {staff && <DropdownMenuItem asChild><Link to={staff.to}><Crown aria-hidden="true" />{staff.label}</Link></DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </>}
@@ -146,6 +154,9 @@ export default function HomeSocialMenu({ visitor, username, memberId, image, spa
               <DropdownMenuSeparator />
               {username && <DropdownMenuItem asChild><Link to={profile}><User aria-hidden="true" />View my profile</Link></DropdownMenuItem>}
               <DropdownMenuItem asChild><Link to="/account/edit-profile"><Pencil aria-hidden="true" />{username ? 'Edit my profile' : 'Set up my profile'}</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/account"><Settings aria-hidden="true" />Settings</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/account/account-type"><Wand2 aria-hidden="true" />Creator account</Link></DropdownMenuItem>
+              {staff && <DropdownMenuItem asChild><Link to={staff.to}><Crown aria-hidden="true" />{staff.label}</Link></DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>}
           <SparkItLink iconOnly linkRef={sparkRef} inactive={floatingSpark} />
