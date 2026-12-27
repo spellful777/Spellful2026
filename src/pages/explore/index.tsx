@@ -324,6 +324,8 @@ export default function ExplorePage() {
   const recentItems = (!isPending && recent.key === recentKey ? recent.paths : [])
     .map((href) => ALL_ITEMS.find((item) => item.href === href))
     .filter((item): item is ExploreItem => item !== undefined);
+  // Full rows of two, so nothing scrolls sideways or sits alone.
+  const shortcuts = recentItems.slice(0, recentItems.length >= 4 ? 4 : Math.min(recentItems.length, 2));
 
   const isSearching = query.trim().length > 0;
   
@@ -410,12 +412,12 @@ export default function ExplorePage() {
                 </div>
               </section>
 
-              {recentItems.length > 0 && <section aria-labelledby="explore-shortcut-title">
+              {shortcuts.length > 0 && <section aria-labelledby="explore-shortcut-title">
                 <h2 id="explore-shortcut-title" className="explore-section-title">Continue your journey</h2>
-                <div className="explore-shortcut-rail" aria-label="Recently used tools">
-                  {recentItems.map(item => <Link key={item.href} className="explore-shortcut-card" to={item.href}
+                <div className="explore-shortcut-grid" role="group" aria-label="Recently used tools">
+                  {shortcuts.map(item => <Link key={item.href} className="explore-shortcut-card" to={item.href}
                     onClick={() => handleNavigate(item.href)}>
-                    <span aria-hidden="true">{item.icon}</span>{item.label}
+                    <span aria-hidden="true">{item.icon}</span><span className="truncate">{item.label}</span>
                   </Link>)}
                 </div>
               </section>}
@@ -450,13 +452,13 @@ export default function ExplorePage() {
             </>
           )}
         </div>
-        {!isSearching && <nav aria-label="Discover community" className="mx-auto flex max-w-2xl flex-wrap justify-center gap-x-5 px-3 text-sm font-medium text-primary">
-          <Link className="inline-flex min-h-11 items-center" to="/community/discover">People</Link>
-          {viewer && <Link className="inline-flex min-h-11 items-center" to="/community/discover?settings=interests">Interests</Link>}
-          <Link className="inline-flex min-h-11 items-center" to="/circles">Circles</Link>
-          <Link className="inline-flex min-h-11 items-center" to="/circles?view=practice">Weekly ritual</Link>
-          <Link className="inline-flex min-h-11 items-center" to="/community?view=forums">Forums</Link>
-          <Link className="inline-flex min-h-11 items-center" to="/grimoire">My Grimoire</Link>
+        {!isSearching && <nav aria-label="Discover community" className="mx-auto grid max-w-2xl grid-cols-3 px-3 text-center text-sm font-medium text-primary">
+          <Link className="inline-flex min-h-11 items-center justify-center" to="/community/discover">People</Link>
+          {viewer && <Link className="inline-flex min-h-11 items-center justify-center" to="/community/discover?settings=interests">Interests</Link>}
+          <Link className="inline-flex min-h-11 items-center justify-center" to="/circles">Circles</Link>
+          <Link className="inline-flex min-h-11 items-center justify-center" to="/circles?view=practice">Weekly ritual</Link>
+          <Link className="inline-flex min-h-11 items-center justify-center" to="/community?view=forums">Forums</Link>
+          <Link className="inline-flex min-h-11 items-center justify-center" to="/grimoire">My Grimoire</Link>
         </nav>}
         {!isPending && <div hidden={isSearching}><ExploreSocial key={viewer ?? 'guest'} viewer={viewer} /></div>}
       </main>

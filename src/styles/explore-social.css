@@ -187,11 +187,12 @@
 .explore-page .explore-browse-topics { min-height: 44px; font-size: .78rem; margin: 0; }
 .explore-page .explore-topic-list { margin-bottom: .5rem; }
 .explore-page .explore-redesign-content { gap: 1.15rem; padding: .3rem 1rem 1rem; }
-.explore-shortcut-rail { display:flex; gap:.5rem; overflow-x:auto; overscroll-behavior-x:contain;
-  scrollbar-width:thin; scrollbar-color:hsl(var(--border)) transparent; padding:3px 3px 5px; margin-inline:-3px; }
-.explore-shortcut-card { flex:none; display:inline-flex; align-items:center; gap:.4rem; min-height:44px; padding:.4rem .65rem;
+.explore-shortcut-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:.5rem; }
+.explore-shortcut-card { display:flex; min-width:0; align-items:center; gap:.5rem; min-height:44px; padding:.4rem .75rem;
   border-radius:.7rem; border:1px solid hsl(var(--border)); background:hsl(var(--card)); color:hsl(var(--foreground));
-  white-space:nowrap; font:500 .79rem/1.25 var(--font-sans); }
+  font:500 .8125rem/1.25 var(--font-sans); }
+.explore-shortcut-card:only-child { grid-column:1 / -1; }
+.explore-shortcut-card > :first-child { flex:none; }
 .explore-shortcut-card svg { width:1rem; height:1rem; color:hsl(var(--primary)); }
 .explore-folklore-feature { display:flex; position:relative; isolation:isolate; align-items:center; gap:.6rem; padding:1rem;
   border:1px solid hsl(var(--primary)/.36); border-radius:1rem;

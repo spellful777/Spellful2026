@@ -90,7 +90,7 @@ export default function AccountPage() {
   const navigate = useNavigate();
   const { session, isPending, refetch } = useSession();
   const { hash } = useLocation();
-  const privacyTarget = hash === '#restricted-members' || hash === '#your-data';
+  const privacyTarget = ['#notifications', '#restricted-members', '#your-data'].includes(hash);
   useEffect(() => {
     if (isPending || !session?.user || !privacyTarget) return;
     const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' }));
@@ -638,7 +638,7 @@ export default function AccountPage() {
             </header>
 
             {/* ── Tabs ── */}
-            <Tabs key={hash} defaultValue={privacyTarget ? 'privacy' : 'profile'}>
+            <Tabs key={hash} defaultValue={privacyTarget ? 'privacy' : hash === '#security' ? 'security' : 'profile'}>
               <TabsList aria-label="Account settings"
                 className="mb-4 flex h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
                 {([
@@ -1541,6 +1541,7 @@ export default function AccountPage() {
                 </SettingsCard>
 
                 {/* Notification Preferences */}
+                <div id="notifications" className="scroll-mt-24" />
                 <SettingsCard>
                   <CardHeading icon={Bell}>Notification Preferences</CardHeading>
                   <p className="text-sm mb-4" style={{ color: 'hsl(var(--muted-foreground))' }}>

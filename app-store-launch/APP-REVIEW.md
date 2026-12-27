@@ -1,47 +1,64 @@
-# Spellful App Review guide
+# Spellful Social App Review guide
 
-Use the walkthrough below after testing the selected archive against its deployed backend. The release checklist and shot list are for the team. Keep demo credentials in the private App Review Information fields in App Store Connect.
+Use this walkthrough only after testing the selected iOS archive against its deployed backend. This guide is a release-preparation document, not a statement that the app is approved or ready to submit. Keep demo credentials in the private App Review Information fields in App Store Connect.
+
+## App positioning
+
+Spellful Social is a community-first social networking app. Its primary value is helping people discover one another, publish posts, follow conversations, form mutual connections, participate in topic communities, message one another and organize gatherings. Astrology, tarot, witchcraft and spiritual practice are interest areas within the community—not the app's sole purpose.
 
 ## Suggested reviewer notes
 
-Spellful connects people who study witchcraft and spiritual traditions. Members share short posts called Sparks, choose who can respond, organize gatherings in Coven Circles and practice together. The same weekly prompt connects a personal exercise to a public discussion. Members control whether to share a reflection. Tarot and astrology are optional tools for entertainment and reflection.
+Spellful Social helps people find and connect with a community around shared interests. Members can browse public discussions, discover and follow other members, create posts with audience and reply controls, participate in topic forums, use private and group messaging, and organize gatherings with RSVP polls. Members can also form mutual Coven connections and save useful community posts to a personal Grimoire. Spiritual practices, astrology and tarot are optional interest areas and are not required to use the social features.
 
-On the welcome page, **Browse the public community** opens guest discussions. Sign in with the demo login in App Review Information. On iPhone, **Profile** opens sign-in when signed out. The following actions use a free account.
+On the welcome page, **Browse the public community** opens guest discussions. Sign in with the demo login supplied in App Review Information. The following actions use a free account. Exact labels and paths below must be checked against the submitted binary; update this guide if the UI differs.
 
-1. Open **Coven → Coven Circles → Weekly ritual**. Choose **Light now → Start breathing**. Watch the four-second inhale and six-second exhale prompts. Pause and resume, or use **Finish** to see the reflection question. Mark any checklist step and observe the total out of seven. Return to the page to see the saved checkmark.
-2. Select **Jump to the discussion**. This opens the public conversation for that week. Checking a step or completing the timer does not publish a reply. Choose **Open my Grimoire** to visit your personal collection.
-3. In **Coven → Coven Circles**, open a scheduled gathering with **Discuss & RSVP**. **Host** opens the form where a gathering time adds an RSVP poll. You can inspect the form without publishing a circle.
-4. In **Home**, open a Spark from another member. Use the bookmark button and tap **View** on the save confirmation to see the post in your Grimoire. The heart is a separate reaction. Use **Post** to try composing a Spark. Open the audience control, choose **Coven only** and inspect the reply settings before deciding whether to publish.
-5. In **Coven**, use **Find people** to discover members, **Forums** for topic discussions, **Messages** for private conversations and **Activity** for replies and mentions.
-6. On another member’s Spark, use the three-dot menu → **Report post**. Open that member’s profile menu → **Block** to inspect blocking. **Profile → Privacy → Restricted Members** lists restricted accounts. **Profile → Security → Delete account** opens the account deletion controls. Tap **Request account deletion** to inspect the confirmation. Members with a password enter it. Members who joined with an email code or a sign-in provider receive an emailed code. Confirmed requests allow 30 days to cancel.
-7. In **Profile → Quick links → My Grimoire → Offline guides**, tap **Save offline** beside **Major Arcana**. Turn off the network and expand a card under **Saved offline**. Only selected public guides appear here. Anyone using this device can see the guide choices. Tap **Remove** to clear the selection and reconnect.
-8. **Profile → Quick links → Sensory experience** controls touch feedback, sound and motion. The optional monthly Spellful Plus subscription offers profile customization. To review the optional purchase flow, start on the signed-out welcome page and select **About Spellful Plus → Sign in to subscribe or restore purchases**. Sign in with the free demo account. The iOS offer displays **Restore Purchases** and shows the monthly price when the store product loads.
+1. Open **Discover** and browse member profiles and public community content while signed in. Follow a member and inspect the feed's following/community views.
+2. Open **Post**. Compose a short test post, inspect the audience selector and reply controls, and publish only using the prepared fictional demo account. Verify the post appears in the intended feed and not in a restricted audience.
+3. Open **Coven** and demonstrate member discovery, mutual connection requests, topic forums and activity. Explain that followers and mutual Coven connections are separate relationships if the current build exposes both.
+4. Open **Messages** and demonstrate a private conversation and a group conversation using prepared demo accounts. Verify a newly sent message appears on both test accounts.
+5. Open a scheduled community gathering and use **Discuss & RSVP**. If the current build permits hosting, inspect the gathering form and RSVP poll using fictional test data.
+6. On another member's post, use its menu → **Report**. Open that member's profile menu → **Block**. Verify the reported item reaches the moderation queue and that blocked members cannot continue unwanted contact or view restricted interactions. Use **Profile → Privacy → Restricted Members** if present to inspect restricted accounts.
+7. Open **Profile → Security → Delete account** and inspect the account deletion flow. Members with a password enter it. Members who joined with an email code or a sign-in provider receive an emailed code. Use a disposable test account for a confirmed deletion test; verify the stated cancellation window and final purge behavior against the backend.
+8. Optionally demonstrate a weekly community ritual, guided breathing, personal progress checklist and Grimoire. Completing a private exercise must not publish personal information without the member's action.
+9. If the optional monthly Spellful Plus product is enabled in the submitted build, demonstrate the purchase and restore flow with an Apple sandbox account. Verify the displayed price, subscription duration, terms and restore behavior. Do not imply that core community features require Plus.
 
-Support is available at https://spellful.com/about#support and the privacy policy is at https://spellful.com/privacy.
+Support: https://spellful.com/about#support  
+Privacy policy: https://spellful.com/privacy  
+Community safety: https://spellful.com/community/help/safety
 
-## Guideline 4.3(b) context
+## Guideline 4.3(b) differentiation
 
-If Apple asks about differentiation, demonstrate the weekly ritual first. A member can practice privately, see progress without publishing personal information, then visit the same week’s discussion and choose what to share. A host can bring people together with a scheduled gathering and RSVP poll. A participant can save a community post to their own Grimoire and return to it later. These connected activities can be evaluated without opening a horoscope or drawing a card.
+Lead the review with the social network itself: member discovery, public and following feeds, member-created posts, audience and reply controls, mutual connections, forums, private and group messaging, gatherings and RSVP polls. Demonstrate a complete social loop: discover a member, follow or connect, join a discussion, publish a post to a chosen audience, and continue the conversation. Spiritual tools and content enrich the community but are not the primary reason the app exists.
 
-## Before using the notes
+Do not describe a feature as available unless it is present and working in the submitted archive and deployed backend. Avoid screenshots or promotional language that make the app appear to be only a tarot, horoscope or single-purpose spiritual utility.
 
-- Record the version, build, source revision, backend and tested devices privately. Confirm the selected build contains each described flow. Keep the backend and a verified, non-expiring demo login available throughout review. Test a clean sign-in without dependence on staff to deliver codes. Supply a reachable contact privately.
-- Prepare fictional profiles, one accepted Coven connection, an accessible Spark with a reply, a future gathering with an open RSVP poll, a weekly discussion and a test conversation. Recheck dates at submission and after a weekly rollover. Confirm messaging works on a fresh device with newly sent messages. Use a separate disposable account for blocking and deletion tests.
-- Verify filtering, reports reaching a staffed moderation queue, blocking, unblocking, data export and the cancellation and purge process. Check the [support page](https://spellful.com/about#support), [privacy policy](https://spellful.com/privacy), [community safety](https://spellful.com/community/help/safety) and [Plus offer](https://spellful.com/plus) from outside a logged-in session. Confirm the in-app purchase and restoration in sandbox, current subscription terms and an accurate subscription review screenshot.
-- Match the public listing, categories, age rating, privacy answers and permissions to the selected build. Use [en-US.json](metadata/en-US.json) for the proposed listing and [What to Test](testflight-what-to-test.txt) for TestFlight. Verify offline guides with airplane mode in the installed app. If the storefront name stays Spellful, use the alternate keyword field alone. No listing or submission status is implied here.
-- For native extras, check [the scheme and device instructions](../ios/App/COMPANIONS.md). Only describe widgets, the Live Activity and the Watch app if the submitted archive includes those targets and they passed device tests. In that case, add instructions to start breathing and lock the phone, add the weekly Home Screen widget and reopen the practice, or open Spellful on Apple Watch and choose **Breathe · 1 min**. Explain any hardware and OS requirements in the notes. The weekly widget can show the total completed count after it is added.
+## Release blockers and pre-submission verification
 
-## Capture plan
+- **User-generated content safety:** Verify that objectionable material is filtered before it is posted, that users can report content and receive timely moderation, that abusive users can be blocked, and that published contact information is reachable. Test posts, replies, profiles, bios, forums, group messages, direct messages and every other user-generated surface.
+- **Photo and video moderation:** The existing account-rules change documents that text is filtered but uploaded photos and videos are not screened. Do not submit with unrestricted user media uploads unless effective pre-publication media moderation is implemented and tested. Otherwise disable photo/video uploads and verify the controls are unavailable in the submitted binary and backend. Do not rely on a report button as a substitute for pre-publication filtering.
+- **Moderation operations:** Verify reports reach a staffed moderation queue, response ownership and escalation are defined, prohibited content is removed, repeat offenders can be restricted, and appeals/contact paths work. Test block, unblock and restricted-member behavior across all relevant surfaces.
+- **Account lifecycle:** Test account deletion from inside the app, identity confirmation, cancellation window, final deletion/purge and any retained data disclosures. Confirm the flow works for accounts without a password where applicable.
+- **Privacy and age:** Confirm the age gate, privacy policy, terms, community rules, data collection, third-party SDK disclosures, tracking answers, permissions and App Store privacy labels match the exact binary and production backend.
+- **Core social functionality:** Test guest browsing, signup/sign-in, member discovery, follow/unfollow, mutual connection requests, feeds, posting, audience controls, replies, forums, private/group messaging, gatherings, RSVP, notifications, reporting and blocking on clean test accounts.
+- **Store listing:** Confirm the app name is **Spellful Social** in App Store Connect and in the installed app where the platform displays it. Confirm subtitle, description, keywords, screenshots, preview, primary category (**Social Networking**), secondary category (**Lifestyle**, if appropriate), age rating and support URL match the product. Check current Apple character limits and screenshot specifications.
+- **Purchases:** If Plus is included, test purchase, restore, cancellation messaging, current price and subscription terms in sandbox. Core community participation must remain available without a subscription if that is the product promise.
+- **Build and service:** Record the exact version, build number, source commit, iOS scheme, backend environment and tested devices. Test the release archive—not only a web preview—and keep the production backend, demo account and reviewer support contact available throughout review. Check crash-free launch, sign-in, session persistence, network failures and server load.
+- **Native extras:** Only mention widgets, Live Activities, Siri shortcuts or Apple Watch support if the submitted archive includes those targets and they have passed real-device tests. See [the scheme and device instructions](../ios/App/COMPANIONS.md).
 
-Capture the running release app with fictional account data. Recreate each scene separately on iPhone and iPad. The earlier web mockups are design references. These are route references for the capture team, with no assertion that public web pages match the binary.
+Use [en-US.json](metadata/en-US.json) for the proposed listing and [What to Test](testflight-what-to-test.txt) for the TestFlight plan. No App Store submission or approval is implied by this document.
 
-| Order | Entry | Show in the actual capture |
+## Screenshot and preview plan
+
+Capture the actual running release app with fictional demo accounts. Prioritize social networking rather than tarot or astrology.
+
+| Order | Screen | Show in the actual capture |
 | --- | --- | --- |
-| 01 | [Home](https://spellful.com/) after sign-in | A demo Spark with a meaningful discussion and visible reactions |
-| 02 | [Coven → Find people](https://spellful.com/community/discover) | Fictional profiles with overlapping interests |
-| 03 | [Post](https://spellful.com/?compose=1) | A short draft with the audience selector open |
-| 04 | [Coven Circles](https://spellful.com/circles) | A future gathering and its Discuss & RSVP action |
-| 05 | [Weekly ritual](https://spellful.com/circles?view=practice) | The candle, active timer and progress count |
-| 06 | [Grimoire](https://spellful.com/grimoire?saved=posts) | The saved Spark from the first scene |
+| 01 | Home / community feed | Member-created posts, meaningful discussion and visible interactions |
+| 02 | Discover | Member profiles and shared interests |
+| 03 | Post | Composer with audience and reply controls visible |
+| 04 | Coven | Mutual connections and community discovery |
+| 05 | Forums or Messages | A real topic discussion or private/group conversation using demo data |
+| 06 | Gatherings | A future gathering with its RSVP poll |
+| 07 | Optional practice | Weekly ritual or Grimoire as a supporting feature, not the lead |
 
-Check [Apple’s current screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) for every supported device family. If distributing the Watch app, capture its breathing prompt and reminder controls on watchOS. Exclude test logins, personal data, private messages and notification banners. Review the actual screenshots against [Guideline 2.3.3](https://developer.apple.com/help/app-review/guideline-reference/2-3-3-screenshots) and check [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) sections 1.2, 2.1, 2.3, 4.3(b) and 5.1.1 before submission.
+Check [Apple's current screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) for each supported device family. Exclude test logins, personal data, private messages and notification banners. Review screenshots against [Guideline 2.3.3](https://developer.apple.com/help/app-review/guideline-reference/2-3-3-screenshots) and check [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) before submission.
