@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from '@dr.pogodin/react-helmet';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import PageError from '@/components/PageError';
@@ -16,8 +16,8 @@ vi.mock('@/lib/use-plus-entitlement', () => ({ useEntitlement: () => ({ canExplo
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const reply = (body: unknown, ok = true) => Promise.resolve({ ok, json: async () => body } as Response);
-function open({ items = [] as unknown[], savedOk = true, member = true } = {}) {
-  lookup.mockReturnValue({ session: member ? { user: { id: 'm1', name: 'Luna', username: 'lunavale', image: null } } : null, isPending: false });
+function open({ items = [] as unknown[], savedOk = true, member = true, role = 'member' } = {}) {
+  lookup.mockReturnValue({ session: member ? { user: { id: 'm1', name: 'Luna', username: 'lunavale', image: null, platformRole: role } } : null, isPending: false });
   const request = vi.fn((url: string, init?: RequestInit) => {
     if (url.startsWith('/api/grimoire/saved')) return reply({ items }, savedOk);
     if (url === '/api/account/email-consent') return reply(init?.method === 'POST' ? { ok: true } : { categories: [{ id: 'moon_seasonal', consented: false }] });
@@ -78,4 +78,14 @@ it('replaces a crashed page with a way back', async () => {
   render(<RouterProvider router={createMemoryRouter([{ errorElement: <PageError />, children: [{ path: '/broken', element: <Broken /> }] }], { initialEntries: ['/broken'] })} />);
   expect(await screen.findByRole('heading', { name: 'This page didn’t load' })).toBeInTheDocument();
   expect(screen.queryByText(/boom/)).toBeNull();
+});
+
+it('links to each settings area, and to site tools only for staff', async () => {
+  open();
+  const settings = await screen.findByRole('region', { name: 'Settings' });
+  const links = () => within(settings).getAllByRole('link').map(link => link.getAttribute('href'));
+  expect(links()).toEqual(['/account#notifications', '/account#security', '/account/privacy', '/account/account-type', '/account']);
+  cleanup();
+  open({ role: 'owner' });
+  expect(await screen.findByRole('link', { name: /Owner tools/ })).toHaveAttribute('href', '/admin/command-center');
 });

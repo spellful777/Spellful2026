@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronRight, Layers, Orbit, PenLine, ScrollText, Settings } from 'lucide-react';
+import { Bell, BookOpen, ChevronRight, Crown, Eye, Layers, LockKeyhole, Orbit, PenLine, ScrollText, Settings, Wand2 } from 'lucide-react';
 import AvatarWithFrame from '@/components/AvatarWithFrame';
 import { itemLink, itemTitle, type LibraryItem } from '@/components/GrimoireSaved';
 import { PlusLink, PlusNote } from '@/components/PlusNote';
@@ -10,6 +10,7 @@ import { bridgePrimary, bridgeSecondary } from '@/components/ToolBridge';
 import { Switch } from '@/components/ui/switch';
 import { saveGrimoireEntry } from '@/lib/grimoire-entry';
 import { dropIntent, peekIntent } from '@/lib/guest-intent';
+import { staffTools } from '@/lib/staff-tools';
 import { SessionCheckRetry, useSession } from '@/lib/auth/auth-client';
 
 async function read<T>(url: string, signal: AbortSignal): Promise<T> {
@@ -81,6 +82,26 @@ function Tile({ to, icon, label, note }: { to: string; icon: ReactNode; label: s
   </Link>;
 }
 
+function SettingsLinks({ staff }: { staff: ReturnType<typeof staffTools> }) {
+  const rows = [
+    { to: '/account#notifications', icon: Bell, label: 'Email and notifications', note: 'What Spellful sends you' },
+    { to: '/account#security', icon: LockKeyhole, label: 'Password and security', note: 'Password, sign-in and devices' },
+    { to: '/account/privacy', icon: Eye, label: 'Privacy', note: 'Who can see and message you' },
+    { to: '/account/account-type', icon: Wand2, label: 'Creator account', note: 'Your status and application' },
+    ...(staff ? [{ to: staff.to, icon: Crown, label: staff.label, note: 'Manage the Spellful site' }] : []),
+    { to: '/account', icon: Settings, label: 'All settings', note: 'Profile, accessibility and more' },
+  ];
+  return <section aria-labelledby="you-settings">
+    <h2 id="you-settings" className="mb-2 font-heading text-xl text-foreground">Settings</h2>
+    <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">{rows.map(({ to, icon: Icon, label, note }) => <li key={label}>
+      <Link to={to} className="flex min-h-14 items-center gap-3 px-4 py-2">
+        <Icon size={18} className="shrink-0 text-primary" aria-hidden="true" />
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-foreground">{label}</span>
+          <span className="block text-xs text-muted-foreground">{note}</span></span>
+        <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" /></Link></li>)}</ul>
+  </section>;
+}
+
 /** Saves the reading a guest asked to keep before they joined. It happens once, and a failure keeps the reading. */
 function KeepHeldReading({ viewer }: { viewer: string }) {
   const client = useQueryClient();
@@ -114,7 +135,7 @@ function KeepHeldReading({ viewer }: { viewer: string }) {
   </p>;
 }
 
-/** Everything a member keeps comes first. Settings live behind the gear. */
+/** Everything a member keeps comes first, then their settings. */
 export default function YouPage() {
   const { session, isPending, sessionCheckFailed } = useSession();
   const [params] = useSearchParams();
@@ -150,6 +171,7 @@ export default function YouPage() {
       <Tile to="/timeline" icon={<ScrollText size={20} />} label="Cosmic timeline" note="Your story and the sky" />
     </nav>
     <MoonEmails viewer={viewer} />
+    <SettingsLinks staff={staffTools(user)} />
     <PlusNote className="px-2 text-center">A membership in <PlusLink /> helps keep Spellful’s tarot readings and Academy lessons free.</PlusNote>
   </main>;
 }
