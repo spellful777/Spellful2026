@@ -1,6 +1,5 @@
 /** What each sign means in each place, so two placements in the same sign never read the same. */
 import type { ZodiacSign } from './big-three-share';
-import { ZODIAC_SIGNS } from './zodiac-data';
 
 type BySign<T> = Record<ZodiacSign, T>;
 export type BigThreePlace = 'sun' | 'moon' | 'rising';
@@ -9,56 +8,82 @@ type Lines = readonly [string, string];
 
 export const BIG_THREE_LINES: Record<BigThreePlace, BySign<Lines>> = {
   sun: {
-    Aries: ['First to leap,', 'then find the way'],
-    Taurus: ['Steady, patient', 'and hard to rush'],
-    Gemini: ['Endlessly curious,', 'never just one thing'],
-    Cancer: ['Keeper of home', 'and everyone in it'],
-    Leo: ['Big-hearted', 'and made to create'],
-    Virgo: ['Quietly devoted', 'to doing it well'],
-    Libra: ['Seeker of beauty', 'and fair play'],
-    Scorpio: ['All in or not at all,', 'never surface-level'],
-    Sagittarius: ['Always chasing', 'the next horizon'],
-    Capricorn: ['Playing the long game,', 'one step at a time'],
-    Aquarius: ['Proudly different,', 'already in the future'],
-    Pisces: ['A dreamer with', 'an ocean inside'],
+    Aries: ['I become myself', 'by walking into the fire'],
+    Taurus: ['What I love, I tend', 'until it outlives me'],
+    Gemini: ['I hold two truths', 'and live in the question'],
+    Cancer: ['I give the shelter', 'I once went looking for'],
+    Leo: ['I burn so others', 'remember their own light'],
+    Virgo: ['I find the sacred', 'in what needs mending'],
+    Libra: ['I learn who I am', 'in who I stand beside'],
+    Scorpio: ['I’ve buried old selves', 'and kept their wisdom'],
+    Sagittarius: ['I’d rather be lost', 'than stop searching'],
+    Capricorn: ['I carry the mountain', 'I’m also climbing'],
+    Aquarius: ['I stand outside the circle', 'to widen it'],
+    Pisces: ['I have no clear edge', 'between me and the sea'],
   },
   moon: {
-    Aries: ['Feelings hit fast', 'and pass just as fast'],
-    Taurus: ['Calmest with comfort', 'and familiar things'],
-    Gemini: ['I talk it out', 'to work it out'],
-    Cancer: ['Deep tides, long memory,', 'soft under the shell'],
-    Leo: ['Warm, proud', 'and needing to be seen'],
-    Virgo: ['I soothe my worries', 'by being useful'],
-    Libra: ['Uneasy until there’s', 'peace between us'],
-    Scorpio: ['I feel it all deeply', 'and show very little'],
-    Sagittarius: ['Happiest with room', 'to roam and laugh'],
-    Capricorn: ['I hold it together', 'and open up slowly'],
-    Aquarius: ['I need space to know', 'what I’m feeling'],
-    Pisces: ['I soak up every', 'mood in the room'],
+    Aries: ['My anger is often', 'a hurt that moved first'],
+    Taurus: ['I grieve slowly,', 'the same way I love'],
+    Gemini: ['I explain my feelings', 'before I let them land'],
+    Cancer: ['I still feel the rooms', 'I left years ago'],
+    Leo: ['I laugh the loudest', 'when I most need holding'],
+    Virgo: ['I tidy the house', 'when my heart is a mess'],
+    Libra: ['I keep the peace', 'and swallow the storm'],
+    Scorpio: ['I forgive in silence', 'and forget nothing'],
+    Sagittarius: ['I make a joke, then', 'grieve it miles away'],
+    Capricorn: ['I say I’m fine in', 'a voice that took years'],
+    Aquarius: ['I study my heart', 'from a safe distance'],
+    Pisces: ['I cry for things', 'that never happened to me'],
   },
   rising: {
-    Aries: ['Direct, quick', 'and ready to go'],
-    Taurus: ['Calm, warm', 'and easy to trust'],
-    Gemini: ['Chatty, bright', 'and full of questions'],
-    Cancer: ['Gentle at first,', 'caring once I know you'],
-    Leo: ['Hard to miss,', 'easy to warm to'],
-    Virgo: ['Composed, observant', 'and always prepared'],
-    Libra: ['Graceful, charming', 'and good with people'],
-    Scorpio: ['Intense, private,', 'a little mysterious'],
-    Sagittarius: ['Open, funny', 'and up for anything'],
-    Capricorn: ['Serious at first,', 'dry wit underneath'],
-    Aquarius: ['Friendly, original,', 'a little offbeat'],
-    Pisces: ['Soft-spoken, dreamy,', 'hard to pin down'],
+    Aries: ['They see the armor', 'before the tender part'],
+    Taurus: ['They lean on my calm', 'and miss what it costs'],
+    Gemini: ['They hear the wit,', 'not the 3 a.m. thoughts'],
+    Cancer: ['They feel safe with me', 'before I feel safe'],
+    Leo: ['The room turns to me', 'and I hide the shaking'],
+    Virgo: ['I look put together.', 'I know every loose thread'],
+    Libra: ['I make it look easy,', 'the endless weighing'],
+    Scorpio: ['They sense a locked door', 'and want the key'],
+    Sagittarius: ['They see the wanderer,', 'not what I carry'],
+    Capricorn: ['They see the stone,', 'not the years that cut it'],
+    Aquarius: ['They find me strange,', 'then find themselves'],
+    Pisces: ['They tell me secrets', 'and never know why'],
   },
 };
 
 export const bigThreeLine = (place: BigThreePlace, sign: ZodiacSign) => BIG_THREE_LINES[place][sign].join(' ');
 
-type OtherPlanet = 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto';
-export type ChartPlanet = 'sun' | 'moon' | OtherPlanet;
+export type ChartPlanet = 'sun' | 'moon' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto';
 
-/** The Sun and Moon already have their own text on the sign pages. */
-const PLANET_MEANINGS: Record<OtherPlanet, BySign<string>> = {
+const PLANET_MEANINGS: Record<ChartPlanet, BySign<string>> = {
+  sun: {
+    Aries: 'You find out who you are by beginning. Waiting for permission dims you, and the deeper work is learning that you still matter when there is nothing to win.',
+    Taurus: 'You build a self the way a tree does, ring by ring. Your steadiness is a gift to others, and the hard part is telling devotion apart from fear of change.',
+    Gemini: 'You contain more than one person, and all of them are honest. Your life opens up when you stop choosing between them and let the conversation be the identity.',
+    Cancer: 'You measure a life by who felt safe in it. You may have learned to care for others before anyone asked what you needed, and answering that is part of becoming whole.',
+    Leo: 'There is a real fire in you, and it was never vanity. You come alive when you make something true, and you grow when you can love it without the applause.',
+    Virgo: 'You show devotion through attention. You see what could be better in everything, including yourself, and your freedom begins when you treat your own flaws as tenderly as you treat other people’s work.',
+    Libra: 'You understand yourself through relationship. You can feel both sides so clearly that your own goes quiet, and becoming yourself means letting it speak, even when it disturbs the peace.',
+    Scorpio: 'You have ended and begun again more than once. Surface answers leave you restless, because you know what survives the dark, and your strength is letting someone see you before you have finished changing.',
+    Sagittarius: 'You are faithful to the search. Meaning matters more to you than comfort, and the deepest journey may be staying long enough to learn what you were about to leave.',
+    Capricorn: 'You were probably trusted with weight early, and you became good at carrying it. Your life’s work is worth building, and so is the part of you that has nothing to prove.',
+    Aquarius: 'You see the pattern everyone else is standing inside. That distance can be lonely, and it is also how you find the door for people who thought there wasn’t one.',
+    Pisces: 'You feel the thread that runs through everything. The world’s borders look thin to you, and your task is to keep a shore of your own to come back to.',
+  },
+  moon: {
+    Aries: 'Your feelings arrive as heat, and you act before you know what they are. Underneath the anger there is usually something that wanted protecting.',
+    Taurus: 'You need love you can touch and count on. Change can feel like loss even when it is good, so you grieve quietly and let go one finger at a time.',
+    Gemini: 'You put words around a feeling to keep it from swallowing you. Relief comes when someone listens past the clever version and waits for the true one.',
+    Cancer: 'Memory lives in your body. A song or a smell can return you to a kitchen that no longer exists, and part of your healing is mothering yourself the way you mother everyone else.',
+    Leo: 'You need to know that you are loved for more than your brightness. When you are hurt you may perform being fine, hoping one person will notice the show.',
+    Virgo: 'You turn worry into work. When something hurts you fix, clean or plan, and rest asks you to believe that you are worth caring for even when you are no use to anyone.',
+    Libra: 'Conflict lands in your body before a word is spoken. You soothe the room first and find out what you felt much later, so your own anger deserves a seat at the table.',
+    Scorpio: 'You feel everything at full depth and let very little of it show. Betrayal stays with you, and the bravest thing you do is hand someone the truth without testing them first.',
+    Sagittarius: 'You reach for the horizon when your heart is heavy. Hope is real medicine for you, though some sorrows only leave after you sit still beside them.',
+    Capricorn: 'You learned to hold yourself together, and you do it beautifully. Being comforted can feel like losing control, and the people who love you are waiting to be let in.',
+    Aquarius: 'You step back from a feeling to see it clearly, and then wonder why it seems far away. You care for the whole world, and closeness is the more daring experiment.',
+    Pisces: 'You feel what others are hiding, sometimes before they do. Solitude is how you find out which of the feelings were yours.',
+  },
   mercury: {
     Aries: 'You think out loud and decide quickly. Blunt honesty comes easily, and waiting for someone to finish a sentence may not.',
     Taurus: 'You take an idea in slowly and keep it for good. Once you’ve made up your mind, it takes solid evidence to move you.',
@@ -173,7 +198,4 @@ const PLANET_MEANINGS: Record<OtherPlanet, BySign<string>> = {
   },
 };
 
-export function planetMeaning(planet: ChartPlanet, sign: ZodiacSign): string {
-  if (planet === 'sun' || planet === 'moon') return ZODIAC_SIGNS.find(({ name }) => name === sign)!.placements[planet];
-  return PLANET_MEANINGS[planet][sign];
-}
+export const planetMeaning = (planet: ChartPlanet, sign: ZodiacSign) => PLANET_MEANINGS[planet][sign];

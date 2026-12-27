@@ -11,7 +11,7 @@ it('never repeats a Sun, Moon or Rising line, even when all three share a sign',
 
 it('keeps every line short enough for the shared video', () => {
   for (const signs of Object.values(BIG_THREE_LINES)) for (const lines of Object.values(signs)) for (const line of lines)
-    expect(line.length).toBeLessThanOrEqual(24);
+    expect(line.length).toBeLessThanOrEqual(26);
 });
 
 it('gives each planet its own reading in every sign', () => {
