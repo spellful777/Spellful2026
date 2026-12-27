@@ -28,9 +28,9 @@ function lettersOf(image: HTMLImageElement): { left: number; width: number } {
 
 export async function createBigThreeScene(signs: BigThree): Promise<ReelScene> {
   const placements: { place: BigThreePlace; label: string; meaning: string; sign: BigThree['sun'] }[] = [
-    { place: 'sun', label: 'SUN', meaning: 'who I am', sign: signs.sun },
-    { place: 'moon', label: 'MOON', meaning: 'how I feel', sign: signs.moon },
-    ...(signs.rising ? [{ place: 'rising' as const, label: 'RISING', meaning: 'how I’m seen', sign: signs.rising }] : []),
+    { place: 'sun', label: 'SUN', meaning: 'core self', sign: signs.sun },
+    { place: 'moon', label: 'MOON', meaning: 'inner world', sign: signs.moon },
+    ...(signs.rising ? [{ place: 'rising' as const, label: 'RISING', meaning: 'outer self', sign: signs.rising }] : []),
   ];
   const [logo, , ...names] = await Promise.all([loadLogo(), loadCardFonts(), ...placements.map(({ sign }) => loadSignName(sign))]);
   const [canvas, ctx] = layer(REEL_WIDTH, REEL_HEIGHT);

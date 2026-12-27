@@ -9,6 +9,11 @@ it('never repeats a Sun, Moon or Rising line, even when all three share a sign',
   expect(new Set(lines).size).toBe(36);
 });
 
+it('never speaks in the first person', () => {
+  for (const signs of Object.values(BIG_THREE_LINES)) for (const lines of Object.values(signs))
+    expect(lines.join(' ')).not.toMatch(/\b(?:I|me|my|mine|myself)\b/i);
+});
+
 it('keeps every line short enough for the shared video', () => {
   for (const signs of Object.values(BIG_THREE_LINES)) for (const lines of Object.values(signs)) for (const line of lines)
     expect(line.length).toBeLessThanOrEqual(26);
