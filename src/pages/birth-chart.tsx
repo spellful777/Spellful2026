@@ -37,7 +37,8 @@ import { bigThreeReel, type ReelPlatform } from '@/lib/horoscope-reel/share';
 import { BirthCityField } from '@/components/BirthCityField';
 import { birthDate, birthTime, emptyBirthForm, settleBirth, type BirthForm } from '@/lib/birth-form';
 import { useReel } from '@/lib/use-reel';
-import { bigThreeHeading, bigThreeImage, bigThreeLink, bigThreeList, parseBigThree } from '@/lib/big-three-share';
+import { bigThreeHeading, bigThreeImage, bigThreeLink, bigThreeList, parseBigThree, type ZodiacSign } from '@/lib/big-three-share';
+import { bigThreeLine, planetMeaning, type BigThreePlace } from '@/lib/placement-meanings';
 
 interface SavedPartner {
   id: number;
@@ -56,6 +57,9 @@ interface SavedPartner {
 const normalizeAngle = (value:number) => ((value % 360) + 360) % 360;
 const PLANET_KEYS = ['sun','moon','mercury','venus','mars','jupiter','saturn','uranus','neptune','pluto'] as const;
 type PlanetKey = typeof PLANET_KEYS[number];
+/** Notes about the sign itself appear once, on its first planet, instead of repeating for every planet there. */
+const firstInSign = (chart: Record<PlanetKey, { sign: string }>, planet: PlanetKey) =>
+  PLANET_KEYS.find(key => chart[key].sign === chart[planet].sign) === planet;
 
 // All colors via CSS variables
 const SIGN_COLOR_VARS: Record<string, string> = {
@@ -494,8 +498,8 @@ export default function BirthChartPage() {
       lines.push(`== ${interp.title} in ${pos.sign} ==`);
       lines.push(interp.meaning);
       lines.push('');
-      lines.push(`${pos.sign}: ${signInterp.description}`);
-      if (signInterp.shadow) lines.push(`Shadow: ${signInterp.shadow}`);
+      lines.push(planetMeaning(k, pos.sign as ZodiacSign));
+      if (signInterp.shadow && firstInSign(chart, k)) lines.push(`Shadow: ${signInterp.shadow}`);
       lines.push('');
     });
     lines.push('--- ASPECTS ---', '');
@@ -768,26 +772,21 @@ export default function BirthChartPage() {
               {/* Big 3: rows on a phone, so all three and the share button fit one screen */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6 mb-6">
                 {([
-                  { label: 'Sun Sign', pos: chart.sun, desc: 'Your core identity' },
-                  { label: 'Moon Sign', pos: chart.moon, desc: 'Your emotional nature' },
-                  { label: 'Rising Sign', pos: chart.ascendant, desc: 'How the world sees you' },
-                ] as { label: string; pos: PlanetPosition; desc: string }[])
+                  { place: 'sun', label: 'Sun Sign', pos: chart.sun, desc: 'Your core identity' },
+                  { place: 'moon', label: 'Moon Sign', pos: chart.moon, desc: 'Your emotional nature' },
+                  { place: 'rising', label: 'Rising Sign', pos: chart.ascendant, desc: 'How the world sees you' },
+                ] as { place: BigThreePlace; label: string; pos: PlanetPosition; desc: string }[])
                 .filter((_, idx) => idx < 2 || !unknownTime)
-                .map(({ label, pos, desc }) => {
+                .map(({ place, label, pos, desc }) => {
                   const signColor = SIGN_COLOR_VARS[pos.sign] || 'hsl(var(--foreground))';
-                  const signInterp = SIGN_INTERPRETATIONS[pos.sign];
                   return (
                     <div key={label} className="flex items-center gap-4 rounded-2xl border border-border bg-background p-4 text-left md:block md:p-6 md:text-center">
                       <ZodiacIcon sign={pos.sign} size={48} className="block shrink-0 md:mx-auto md:mb-2" />
                       <div className="min-w-0">
                         <p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
                         <h3 className="font-heading text-2xl md:mb-1 md:text-3xl" style={{ color: signColor }}>{pos.sign}</h3>
-                        <p className="text-sm text-muted-foreground">{desc}</p>
-                        <div className="mt-3 hidden flex-wrap justify-center gap-1 md:flex">
-                          {signInterp?.keywords.slice(0, 3).map(kw => (
-                            <span key={kw} className="rounded-full bg-card px-2 py-1 text-xs text-muted-foreground">{kw}</span>
-                          ))}
-                        </div>
+                        <p className="hidden text-sm text-muted-foreground md:block">{desc}</p>
+                        <p className="text-sm text-foreground md:mt-2">{bigThreeLine(place, pos.sign as ZodiacSign)}</p>
                       </div>
                     </div>
                   );
@@ -895,8 +894,8 @@ export default function BirthChartPage() {
                                   <h4 className="text-sm font-medium mb-2" style={{ color: 'hsl(var(--primary))', fontFamily: 'var(--font-sans)' }}>What {interp.title} Represents</h4>
                                   <p className="text-sm leading-relaxed mb-4" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{interp.meaning}</p>
                                   <h4 className="text-sm font-medium mb-2" style={{ color: signColor, fontFamily: 'var(--font-sans)' }}>{interp.title} in {pos.sign}</h4>
-                                  <p className="text-sm leading-relaxed mb-3" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{signInterp?.description}</p>
-                                  {signInterp?.shadow && (
+                                  <p className="text-sm leading-relaxed mb-3" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>{planetMeaning(k, pos.sign as ZodiacSign)}</p>
+                                  {signInterp?.shadow && firstInSign(chart, k) && (
                                     <div className="rounded-lg p-3 mb-3" style={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}>
                                       <p className="text-xs" style={{ color: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-sans)' }}>
                                         <span style={{ color: 'hsl(var(--accent))' }}>Shadow work: </span>{signInterp.shadow}
@@ -904,7 +903,7 @@ export default function BirthChartPage() {
                                     </div>
                                   )}
                                   <div className="flex flex-wrap gap-2 mb-5">
-                                    {signInterp?.keywords.map(kw => (
+                                    {firstInSign(chart, k) && signInterp?.keywords.map(kw => (
                                       <span key={kw} className="text-xs px-3 py-1 rounded-full" style={{ background: 'hsl(var(--card))', color: 'hsl(var(--muted-foreground))', border: '1px solid hsl(var(--border))', fontFamily: 'var(--font-sans)' }}>{kw}</span>
                                     ))}
                                   </div>

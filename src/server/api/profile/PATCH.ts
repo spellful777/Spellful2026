@@ -8,6 +8,7 @@ import { db } from '@/server/db/client.js';
 import { user, communityPosts, profilePlaylists } from '@/server/db/schema.js';
 import { and, eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+import { blockedName } from '@/server/lib/community-filter.js';
 import { validateUsernameFormat, normalizeUsername, usernameErrorMessage } from '@/server/lib/username-rules.js';
 
 import { ARTWORK_FRAME_DEFS } from '@/lib/avatar-frames';
@@ -140,6 +141,8 @@ export default async function handler(req: Request, res: Response) {
       const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.usernameNormalized, normalized)).limit(1);
       if (existing && existing.id !== session.user.id)
         return res.status(409).json({ error: usernameErrorMessage('taken'), code: 'taken' });
+      // The profile form resends the current name, so only a new one is checked.
+      if (!existing && blockedName(username)) return res.status(400).json({ error: 'Choose a different username.', code: 'not_allowed' });
     }
 
     if (profileTheme !== undefined && !VALID_THEMES.includes(profileTheme))

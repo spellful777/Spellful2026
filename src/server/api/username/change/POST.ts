@@ -9,6 +9,7 @@ import { db } from '@/server/db/client.js';
 import { user, usernameHistory } from '@/server/db/schema.js';
 import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+import { blockedName } from '@/server/lib/community-filter.js';
 import {
   validateUsernameFormat,
   normalizeUsername,
@@ -28,6 +29,8 @@ export default async function handler(req: Request, res: Response) {
   // Format validation
   const formatErr = validateUsernameFormat(username);
   if (formatErr) return res.status(400).json({ error: usernameErrorMessage(formatErr), code: formatErr });
+
+  if (blockedName(username)) return res.status(400).json({ error: 'Choose a different username.', code: 'not_allowed' });
 
   const normalized = normalizeUsername(username);
 

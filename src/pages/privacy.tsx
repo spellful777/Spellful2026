@@ -14,7 +14,7 @@ This notice covers the Spellful website, app and companion features. What we rec
 
 **Community and messages.** We store posts, comments, uploaded media, reactions, connections and privacy choices. Your profile and posts can be public, depending on your settings and audience. When you join, you choose Public or Private before your profile is shown to anyone. Public is selected to begin with. Others can copy or reshare what they see. Your device encrypts one-to-one text before sending it. We store the encrypted text, participant IDs and timestamps. Group messages, shared cards and system notices are readable by Spellful. Optional inbox notes are also readable by Spellful. We show them to eligible Coven friends for up to 24 hours and regularly remove expired notes. Unread reminders you set are stored on this device. When you report a message, staff receive your reason, any details you provide and information identifying the message and participants.
 
-**Groups and safety.** Group messages and guestbook entries are readable by the service. A report can share the selected item, its author, your identity and your notes with authorized reviewers. A one-to-one message report uses the message reference and the details you choose to provide. To report safety issues, contact support@spellful.com.
+**Groups and safety.** Group messages and guestbook entries are readable by the service. A report can share the selected item, its author, your identity and your notes with authorized reviewers. A one-to-one message report uses the message reference and the details you choose to provide. Before posting, our server checks some text for threats, slurs, sexual solicitation and scams. To report safety issues, contact support@spellful.com.
 
 **Moving private messages.** Your browser stores a messaging key for your account. Before you change devices or clear browser data, go to Messages → Settings → Back up messaging key. Save the encrypted backup and recovery code separately. Use both to link a new device. Resetting the key changes it across your account and can make older messages unreadable for both participants. Anyone with both can read your private messages if they also obtain the encrypted history. Spellful cannot recover a lost private key.
 
@@ -54,7 +54,7 @@ You can manage cookies in your browser. Clearing local data may sign you out and
 ## Your choices
 
 - In [My Account](/account), open **Privacy** to change marketing email preferences or download a copy of selected account data. The export includes profile, post, reply and connection data. You may still receive account and security messages.
-- To [request account deletion](/account/security?manage=deletion), select **Request account deletion** and confirm with your password. You can cancel during the 30-day grace period. When deletion is finalized, shared direct message threads disappear for both participants. Copies saved by others outside Spellful can remain. Deleting a message just for yourself leaves the other participant’s copy available. Contact us if you cannot use this option. Manage any App Store subscription separately through Apple.
+- To [request account deletion](/account/security?manage=deletion), select **Request account deletion** and confirm with your password. If you don’t have a password, we email you a code instead. You can cancel during the 30-day grace period. When deletion is finalized, shared direct message threads disappear for both participants. Copies saved by others outside Spellful can remain. Deleting a message just for yourself leaves the other participant’s copy available. Contact us if you cannot use this option. Manage any App Store subscription separately through Apple.
 - Review [profile visibility and messaging permissions](/account/privacy) and choose the audience before posting.
 - Open [Sensory experience](/account/sensory) to change motion and sound settings and, on supported devices, the privacy lock, reminders and community alerts. You can also review permissions in your device settings.
 
@@ -84,7 +84,7 @@ We make reasonable efforts to protect your information by using administrative, 
 We comply with the Children's Online Privacy Protection Act (COPPA), in addition to other US privacy laws, with respect to any Personal Information we collect or use from children under the age of 13. If you have questions about how we handle children's data, you can contact us at <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
 </span>
 <span data-section="children" data-section-when="false">
-We do not knowingly collect, maintain, or use information from children under 13 years of age, and no part of our Services are directed toward children. If you learn that a child has provided us with information in violation of this Privacy Notice, then you may alert us at <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
+Spellful is for people 13 and older, and no part of our Services is directed toward children. We ask you to confirm your age when you join. We do not knowingly collect, maintain, or use information from children under 13. If we learn that a child under 13 has an account, we close it and delete its information. To tell us about one, contact us at <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
 </span>
 
 ## International Visitors
@@ -97,7 +97,7 @@ We will post any adjustments to the Privacy Notice on this page, and the revised
 
 ## Account deletion
 
-You can request deletion of your Spellful account from the [account settings on our website](https://spellful.com/account) or in the app. Open the Privacy section and choose Delete Account. If you cannot sign in, [email the privacy team to request account deletion](mailto:legal@spellful.com?subject=Spellful%20account%20deletion). The app explains a 30-day cancellation period. After that period, the account becomes eligible for the scheduled deletion process.
+You can request deletion of your Spellful account from the [account settings on our website](https://spellful.com/account) or in the app. Open **Security** and choose **Request account deletion**. If you cannot sign in, [email the privacy team to request account deletion](mailto:legal@spellful.com?subject=Spellful%20account%20deletion). The app explains a 30-day cancellation period. After that period, the account becomes eligible for the scheduled deletion process.
 
 Cancel a Google Play subscription in [Google Play subscriptions](https://play.google.com/store/account/subscriptions). Cancel an App Store subscription in your Apple subscription settings. Deleting your Spellful account and canceling a store subscription are separate actions.
 
@@ -105,7 +105,7 @@ Cancel a Google Play subscription in [Google Play subscriptions](https://play.go
 
 For questions about this notice, help with your account, or requests about your information, email <span data-field="email" data-type="email" data-editable="true">legal@spellful.com</span>.
 
-Last updated December 21, 2026
+Last updated December 26, 2026
 `;
 
 const components = {

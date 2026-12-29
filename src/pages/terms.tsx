@@ -19,6 +19,14 @@ We may now or in the future offer multiple platforms (the "<span data-field="bus
 
 PLEASE READ THE TERMS OF USE CAREFULLY. BY ACCESSING ANY PAGES ON THE SITES; CREATING AN ACCOUNT; USING ANY SERVICES MADE AVAILABLE THROUGH THE SITES; POSTING, SUBMITTING, TRANSMITTING, OR UPLOADING ANY INFORMATION OR CONTENT THROUGH THE SITES; OR USING ANY PLATFORM, YOU EXPRESSLY AGREE THAT YOU<span data-section="children" data-section-when="true" data-hidden="true" style="display:none">, OR YOUR PARENT OR LEGAL GUARDIAN FOR USERS UNDER THE AGE OF 18,</span> HAVE READ, UNDERSTAND, AND AGREE TO THE TERMS OF USE AND ANY APPLICABLE POLICIES AND DISCLAIMERS REFERENCED HEREIN OR ON THE SITES. DO NOT USE THE SITES IF YOU DO NOT AGREE TO THE TERMS OF USE AND ALL APPLICABLE POLICIES AND DISCLAIMERS.
 
+## Who can use Spellful
+
+You must be at least 13 years old to create an account or use the Services. If you are 13 to 17, a parent or legal guardian must read and agree to these Terms of Use. We close accounts we learn belong to anyone under 13.
+
+## Closing your account
+
+You can request deletion at any time in [Account security](/account/security?manage=deletion). You can cancel within 30 days. After that, your account is permanently deleted. Deleting your account does not cancel a subscription bought through Apple or Google. Cancel it with the store where you bought it.
+
 ## Changes to the Terms of Use
 
 As stated above, <span data-field="businessName" data-type="text" data-editable="true">Spellful</span> reserves the right to update or modify the Terms of Use at any time, with or without prior notice. Any such changes will become effective upon the earlier of (i) the first time you use the Sites or Services with actual notice of the change(s), or (ii) 30 days after the change(s) are publicly posted on the Sites. Disputes arising under these Terms will be resolved in accordance with the version of the Terms of Use in place at the time the dispute arose. We use reasonable efforts to ensure that the Terms of Use identify the last date of update.
@@ -45,6 +53,8 @@ The Sites may include content provided by persons or entities other than <span d
 
 ## Content Standards
 
+**No tolerance for objectionable content or abuse.** <span data-field="businessName" data-type="text" data-editable="true">Spellful</span> does not tolerate objectionable content or abusive members. We check some text for clear threats, slurs, sexual solicitation and scams before it is posted. These checks do not catch everything. Every post, comment and member profile can be reported, and you can block other members. We review reports and may remove content, restrict an account or close it.
+
 **Child safety and reporting.** We prohibit child sexual abuse and exploitation, including grooming, sexual solicitation of minors, sextortion and child sexual abuse material. Report suspected violations using Report or contact support@spellful.com. Do not send or forward illegal images. We remove confirmed prohibited material, restrict offending accounts and report confirmed child sexual abuse material to the appropriate authorities as required. See the [Community Rules](/community/help/safety).
 
 You agree that you will not post any User Content that (a) infringes on or violates any intellectual property rights, (b) fails to comply with applicable laws and regulations, or (c) contains any expressions of hate, abuse, offensive images or conduct, or any similar content. Without limiting the foregoing, User Content must not:
@@ -56,6 +66,8 @@ You agree that you will not post any User Content that (a) infringes on or viola
 - misrepresent your identity or affiliation or the identity or affiliation of any other entity;
 - appear as if it is posted by or endorsed by <span data-field="businessName" data-type="text" data-editable="true">Spellful</span> or any other person or entity, if this is not the case;
 - be likely to or designed to deceive any person or entity;
+- contain spam, scams or harmful misinformation;
+- share another person's private information without permission;
 - contain any material that is unlawful or could result in civil or criminal liability;
 - incite, advocate, promote, contribute to, enable, or assist any illegal or unlawful activity;
 - involve commercial activities or sales, such as contests, sweepstakes, and other sales promotions, barter or advertising, other than as conducted by <span data-field="businessName" data-type="text" data-editable="true">Spellful</span> in its operation of the Sites; or
@@ -65,7 +77,7 @@ You agree that you will not post any User Content that (a) infringes on or viola
 
 You agree that all matters relating to the Sites and these Terms of Use and any dispute or claim arising therefrom or related thereto (in each case, including non-contractual disputes or claims), shall be governed by and construed in accordance with the internal laws of the State of <span data-field="jurisdiction" data-type="us_states" data-editable="true">Arizona</span> without giving effect to any choice or conflict of law provision or rule (whether of the State of <span data-field="jurisdiction" data-type="us_states" data-editable="true">Arizona</span> or any other jurisdiction).
 
-Last updated: November 17, 2026
+Last updated: December 26, 2026
 `;
 
 const components = {

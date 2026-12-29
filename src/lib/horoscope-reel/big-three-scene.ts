@@ -1,7 +1,7 @@
 /** The animated Big Three: Sun, Moon and Rising arriving one after another. It shows signs only, never a name, date or place. */
 import type { BigThree } from '../big-three-share';
 import { loadCardFonts } from '../horoscope-card';
-import { ZODIAC_SIGNS } from '../zodiac-data';
+import { BIG_THREE_LINES, type BigThreePlace } from '../placement-meanings';
 import { SIGN_ART } from './sign-art';
 import {
   createSignDrawing, drawCall, drawConstellation, drawLogo, drawMeteor, drawStars, ease, FACE, GOLD_LINE, LABEL, LAVENDER, layer, loadLogo, loadSignName,
@@ -27,10 +27,10 @@ function lettersOf(image: HTMLImageElement): { left: number; width: number } {
 }
 
 export async function createBigThreeScene(signs: BigThree): Promise<ReelScene> {
-  const placements = [
-    { label: 'SUN', meaning: 'who I am', sign: signs.sun },
-    { label: 'MOON', meaning: 'how I feel', sign: signs.moon },
-    ...(signs.rising ? [{ label: 'RISING', meaning: 'how I’m seen', sign: signs.rising }] : []),
+  const placements: { place: BigThreePlace; label: string; meaning: string; sign: BigThree['sun'] }[] = [
+    { place: 'sun', label: 'SUN', meaning: 'core self', sign: signs.sun },
+    { place: 'moon', label: 'MOON', meaning: 'inner world', sign: signs.moon },
+    ...(signs.rising ? [{ place: 'rising' as const, label: 'RISING', meaning: 'outer self', sign: signs.rising }] : []),
   ];
   const [logo, , ...names] = await Promise.all([loadLogo(), loadCardFonts(), ...placements.map(({ sign }) => loadSignName(sign))]);
   const [canvas, ctx] = layer(REEL_WIDTH, REEL_HEIGHT);
@@ -41,16 +41,16 @@ export async function createBigThreeScene(signs: BigThree): Promise<ReelScene> {
   const first = signs.rising ? 160 : 202;
   const step = signs.rising ? 119 : 150;
   const rows = placements.map((placement, index) => {
-    const place = { x: 88, y: first + index * step, scale: 0.84 };
-    const [one, two, three] = ZODIAC_SIGNS.find(({ name }) => name === placement.sign)!.keywords;
-    const lines = [`${one.charAt(0).toUpperCase()}${one.slice(1)}, ${two},`, three];
+    const spot = { x: 88, y: first + index * step, scale: 0.84 };
+    // Written for the place as well as the sign, so a shared sign never repeats itself.
+    const lines = BIG_THREE_LINES[placement.place][placement.sign];
     return {
-      ...placement, place, lines, art: SIGN_ART[placement.sign], name: names[index], letters: lettersOf(names[index]),
-      draw: createSignDrawing(ctx, placement.sign, place), start: -0.35 + index * 1.7,
+      ...placement, spot, lines, art: SIGN_ART[placement.sign], name: names[index], letters: lettersOf(names[index]),
+      draw: createSignDrawing(ctx, placement.sign, spot), start: -0.35 + index * 1.7,
     };
   });
 
-  // One text size for every row, small enough for the longest pair of words, so no sign ever needs a third line.
+  // One text size for every row, small enough for the longest line, so no sign ever needs a third.
   ctx.font = `100px ${FACE.text}`;
   const widest = Math.max(...rows.flatMap(({ lines }) => lines.map(line => ctx.measureText(line).width / 100)));
   const wordSize = Math.min(16.5, TEXT_WIDTH / widest);
@@ -75,7 +75,7 @@ export async function createBigThreeScene(signs: BigThree): Promise<ReelScene> {
       write(ctx, signs.rising ? 'My Big Three' : 'My Sun and Moon', 180, 83, 35, FACE.hook, PALE_GOLD, 'center');
       rows.forEach((row, index) => {
         const own = time - row.start;
-        const { x, y } = row.place;
+        const { x, y } = row.spot;
         drawConstellation(ctx, row.art, own, { x, y, scale: 0.6 });
         row.draw(own);
         // The first row is already there on the opening frame, so the cover says something.

@@ -1,5 +1,5 @@
 // Bump the immutable version whenever the public terms or bundled safety rules change.
-export const peerVersion='2026-12-22.1';
+export const peerVersion='2026-12-26.1';
 export const productEvents=['signup_verified','discovery_viewed','empty_state_shown','discovery_search_completed',
   'discovery_result_opened','profile_viewed','follow_confirmed','coven_request_sent','coven_request_accepted',
   'membership_joined','reply_published','reaction_saved','dm_request_sent','dm_request_accepted','dm_first_sent',

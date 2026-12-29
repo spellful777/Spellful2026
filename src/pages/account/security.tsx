@@ -274,6 +274,8 @@ export function AccountDeletion() {
   const [revision, setRevision] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const [password, setPassword] = useState('');
+  const [byCode, setByCode] = useState(false);
+  const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [cancelled, setCancelled] = useState(false);
@@ -283,9 +285,9 @@ export function AccountDeletion() {
     fetch(endpoint, { credentials: 'include', cache: 'no-store', signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw Error();
-        const { scheduledDeletionAt } = await response.json();
+        const { scheduledDeletionAt, method } = await response.json();
         if (scheduledDeletionAt !== null && !validDate(scheduledDeletionAt)) throw Error();
-        if (!controller.signal.aborted) setSchedule(scheduledDeletionAt);
+        if (!controller.signal.aborted) { setSchedule(scheduledDeletionAt); setByCode(method === 'code'); }
       })
       .catch(() => { if (!controller.signal.aborted) setError('Couldn’t check your deletion status.'); });
     return () => controller.abort();
@@ -296,8 +298,27 @@ export function AccountDeletion() {
     setError('');
     setConfirm(false);
     setPassword('');
+    setCodeSent(false);
     setCancelled(false);
     setRevision(value => value + 1);
+  }
+
+  async function sendCode() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sendCode: true }),
+      });
+      const data = await response.json().catch(() => null);
+      if (response.status === 409) { reload(); return; }
+      if (!response.ok || data?.codeSent !== true) { setError(typeof data?.error === 'string' ? data.error : 'We couldn’t send your code. Try again.'); return; }
+      setPassword('');
+      setCodeSent(true);
+    } catch {
+      setError('We couldn’t send your code. Try again.');
+    } finally { setBusy(false); }
   }
 
   async function changeSchedule(method: 'POST' | 'DELETE') {
@@ -308,7 +329,7 @@ export function AccountDeletion() {
     try {
       const response = await fetch(endpoint, {
         method, credentials: 'include',
-        ...(method === 'POST' && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) }),
+        ...(method === 'POST' && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(byCode ? { code: password } : { password }) }),
       });
       if (method === 'POST' && response.status === 409) { reload(); return; }
       if (!response.ok) {
@@ -321,6 +342,7 @@ export function AccountDeletion() {
       setSchedule(method === 'POST' ? data.scheduledDeletionAt : null);
       setCancelled(method === 'DELETE');
       setConfirm(false);
+      setCodeSent(false);
       setPassword('');
     } catch {
       setError('Couldn’t confirm the change. Check your deletion status before trying again.');
@@ -342,14 +364,24 @@ export function AccountDeletion() {
       {cancelled && <p role="status">Deletion cancelled. Your account will stay active.</p>}
       <p>After 30 days your account will be permanently deleted. You can cancel here during that time.</p>
       {confirm ? <form className="space-y-3" onSubmit={event => { event.preventDefault(); void changeSchedule('POST'); }}>
-        <Label htmlFor="delete-password">Current Spellful password</Label>
-        <Input id="delete-password" type="password" autoComplete="current-password" required disabled={busy}
-          value={password} onChange={event => setPassword(event.target.value)} />
-        <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-primary underline">Set or reset your password by email</Link>
+        {!byCode ? <>
+          <Label htmlFor="delete-password">Current Spellful password</Label>
+          <Input id="delete-password" type="password" autoComplete="current-password" required disabled={busy}
+            value={password} onChange={event => setPassword(event.target.value)} />
+          <Link to="/forgot-password" className="inline-flex min-h-11 items-center text-primary underline">Reset your password by email</Link>
+        </> : <>
+          <p role="status">{codeSent ? 'We emailed you an 8-digit code. It works for 10 minutes.' : 'We’ll email you a code to confirm it’s you.'}</p>
+          {codeSent && <>
+            <Label htmlFor="delete-code">8-digit code</Label>
+            <Input id="delete-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required disabled={busy}
+              value={password} onChange={event => setPassword(event.target.value.replace(/\D/g, ''))} />
+          </>}
+          <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void sendCode()}>{codeSent ? 'Send a new code' : 'Email me a code'}</Button>
+        </>}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" className="min-h-11" variant="destructive" disabled={!password || busy}>{busy ? 'Requesting…' : 'Confirm deletion'}</Button>
+          {(!byCode || codeSent) && <Button type="submit" className="min-h-11" variant="destructive" disabled={(byCode ? password.length !== 8 : !password) || busy}>{busy ? 'Requesting…' : 'Confirm deletion'}</Button>}
           <Button type="button" className="min-h-11" variant="ghost" disabled={busy}
-            onClick={() => { setConfirm(false); setPassword(''); setError(''); }}>Cancel</Button>
+            onClick={() => { setConfirm(false); setCodeSent(false); setPassword(''); setError(''); }}>Cancel</Button>
         </div>
       </form> : <Button type="button" variant="outline" className="min-h-11 text-destructive"
         onClick={() => { setConfirm(true); setCancelled(false); }}><Trash2 size={16} aria-hidden />Request account deletion</Button>}

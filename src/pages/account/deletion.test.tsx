@@ -54,3 +54,21 @@ it('does not present an unreadable deletion status as an active account', async 
   fireEvent.click(screen.getByRole('button', { name: 'Check deletion status' }));
   await screen.findByRole('button', { name: /Request account deletion/ });
 });
+
+it('lets a member without a password confirm with an emailed code', async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(reply({ scheduledDeletionAt: null, method: 'code' }))
+    .mockResolvedValueOnce(reply({ ok: true, codeSent: true }))
+    .mockResolvedValueOnce(reply({ ok: true, scheduledDeletionAt }));
+  vi.stubGlobal('fetch', request);
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: /Request account deletion/ }));
+  expect(screen.queryByLabelText('Current Spellful password')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Confirm deletion' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }));
+  fireEvent.change(await screen.findByLabelText('8-digit code'), { target: { value: '12345678' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm deletion' }));
+  await screen.findByRole('button', { name: 'Cancel deletion' });
+  expect(request).toHaveBeenNthCalledWith(2, '/api/account/delete', expect.objectContaining({ method: 'POST', body: JSON.stringify({ sendCode: true }) }));
+  expect(request).toHaveBeenNthCalledWith(3, '/api/account/delete', expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: '12345678' }) }));
+});
