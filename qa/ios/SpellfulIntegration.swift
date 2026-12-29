@@ -49,16 +49,11 @@ final class SpellfulIntegration: XCTestCase {
         defer { withExtendedLifetime(store) {} }
         let ready = try await web.callAsyncJavaScript("""
             const wait = () => new Promise(resolve => setTimeout(resolve, 250));
-            // Visitors reach Plus from the welcome page. About links to it too.
-            let openedAbout = false;
+            // Visitors reach Plus from the welcome page. The menus and footer appear first,
+            // so wait for the page itself. Following another link leaves for a page without one.
             for (let attempt = 0; attempt < 200; attempt++) {
               const link = document.querySelector('a[href="/plus"]');
               if (link) { link.click(); break; }
-              const about = document.querySelector('a[href="/about"]');
-              if (about && !openedAbout) {
-                openedAbout = true;
-                about.click();
-              }
               await wait();
             }
             for (let attempt = 0; attempt < 200; attempt++) {
