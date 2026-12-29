@@ -13,7 +13,7 @@ This checklist is intentionally strict. A green code workflow does not prove tha
 
 ## Required before the next archive
 
-1. In the deployed backend environment for the exact App Review build, set `SPARK_MEDIA_UPLOADS_ENABLED=false`.
+1. In the deployed backend environment for the exact App Review build, set `SPARK_MEDIA_UPLOADS_ENABLED=false` and `AVATAR_UPLOADS_ENABLED=false`. The first turns off post media. The second turns off new profile and gallery photos.
 2. Restart/redeploy the backend and verify `GET /api/community/spark-media/config` returns `enabled: false`.
 3. Verify the Post composer hides or disables photo/video attachment when that config is false.
 4. Verify an authenticated direct `PUT /api/community/spark-media/:id?kind=photo` and video upload is rejected with HTTP 503 and no media row or file is created.

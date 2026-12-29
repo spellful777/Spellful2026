@@ -22,13 +22,17 @@ export async function peerTerms(req:Request,res:Response){
  }
  return res.json({version:peerVersion,accepted:await accepted(member)});
 }
+// Everything here is shown to other members on a profile, group, guestbook or shared item.
+const textFields=['bio','name','username','description','text','content','review','caption','title','altText',
+ 'location','pronouns','profileStatus','witchPath','value','interestTags','practiceLabels'];
+const contributedText=(body:Record<string,unknown>)=>textFields.flatMap(field=>body[field]);
 export async function peerTermsGuard(req:Request,res:Response,next:NextFunction){
  if(!requiresPeerTerms(req.method,req.path,req.body))return next();
  const id=(await getAuthSession(req))?.user?.id;
  if(!id)return res.sendStatus(401);
  if(!await accepted(id))return res.status(428).json({error:'Review and accept the Terms and Community Rules before contributing.',version:peerVersion});
  const b=req.body??{};
- if(blockedText(b.bio,b.name,b.description,b.text,b.content,b.review,b.caption))
+ if(blockedText(...contributedText(b)))
    return res.status(422).json({error:filterMessage});
  next();
 }

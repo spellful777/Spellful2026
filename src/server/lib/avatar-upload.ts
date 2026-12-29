@@ -14,6 +14,10 @@ export class AvatarUploadError extends Error {
   constructor(message: string, public readonly status: number) { super(message); }
 }
 
+/** Turn off new photos while they cannot be reviewed first. Saved photos and Spellful artwork keep working. */
+export const avatarUploadsEnabled = () => process.env.AVATAR_UPLOADS_ENABLED !== 'false';
+export const AVATAR_UPLOADS_OFF = 'New photos are turned off right now. You can choose Spellful artwork instead.';
+
 /** Configure an absolute persistent directory outside a replaceable build. */
 export function avatarDirectory(): string {
   const configured = process.env.AVATAR_UPLOAD_DIR;

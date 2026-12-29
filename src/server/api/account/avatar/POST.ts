@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import {
-  AvatarUploadError, avatarDirectory, normalizeAvatar, readAvatarUpload,
+  AVATAR_UPLOADS_OFF, AvatarUploadError, avatarDirectory, avatarUploadsEnabled, normalizeAvatar, readAvatarUpload,
 } from '@/server/lib/avatar-upload.js';
 
 // Image decoding can be memory intensive. Keep one upload per member and at
@@ -27,6 +27,7 @@ export default async function handler(req: Request, res: Response): Promise<void
   try {
     const session = await getAuthSession(req);
     if (!session?.user?.id) { res.status(401).json({ error: 'Unauthorized' }); return; }
+    if (!avatarUploadsEnabled()) throw new AvatarUploadError(AVATAR_UPLOADS_OFF, 503);
     if (!db) throw new AvatarUploadError('Profile photo uploads are temporarily unavailable. Please try again.', 503);
 
     const image = await readAvatarUpload(req);

@@ -27,7 +27,7 @@ export function requiresPeerTerms(method:string,path:string,body:Record<string,u
  if(path==='/messaging/notes')return body?.text!==null;
  if(/^\/messages\/[^/]+$/.test(path))return body?.status==='sent'||body?.ciphertext!=null;
  if(/^\/conversations\/[^/]+\/messages$/.test(path))return body?.status!=='draft';
- if(path==='/profile'||path==='/account/profile')return Object.keys(body??{}).some(k=>['name','username','bio','location','interestTags','witchPath','socialLinks','image'].includes(k));
+ if(path==='/profile'||path==='/account/profile')return Object.keys(body??{}).some(k=>['name','username','bio','location','interestTags','witchPath','socialLinks','image','pronouns','profileStatus','practiceLabels'].includes(k));
  return [
  /^\/community\/(?:conversation|suggestions|spark-media\/[^/]+|posts(?:\/[^/]+(?:\/(?:replies|share|reshare))?)?|replies\/[^/]+(?:\/reshare)?)$/,
  /^\/(?:groups(?:\/[^/]+\/messages)?|circles|share|birth-chart\/share|horoscope\/share|tarot\/shares|account\/avatar(?:\/default)?)$/,

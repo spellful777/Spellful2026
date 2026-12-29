@@ -72,6 +72,15 @@ describe('device avatar uploads', { timeout: 20_000 }, () => {
     expect(await readdir(directory)).toEqual([result.body.url.split('/').at(-1)]);
   });
 
+  it('accepts no new photos while uploads are off', async () => {
+    vi.stubEnv('AVATAR_UPLOADS_ENABLED', 'false');
+    const result = await request(app).post('/api/account/avatar').attach('avatar', photo, 'photo.png');
+    expect(result.status).toBe(503);
+    expect(result.body.error).toContain('Spellful artwork');
+    expect(mocks.set).not.toHaveBeenCalled();
+    expect(await readdir(directory)).toEqual([]);
+  });
+
   it('lets a free member replace a photo with a fresh URL and clears the old preset', async () => {
     const first = await request(app).post('/api/account/avatar').attach('avatar', photo, 'first.png').expect(200);
     const next = await request(app).post('/api/account/avatar').attach('avatar', photo, 'second.png').expect(200);
