@@ -9,6 +9,7 @@ import { db } from '@/server/db/client.js';
 import { user, usernameHistory } from '@/server/db/schema.js';
 import { eq } from 'drizzle-orm';
 import { getAuthSession } from '@/server/lib/auth-session.js';
+import { blockedName } from '@/server/lib/community-filter.js';
 import {
   validateUsernameFormat,
   normalizeUsername,
@@ -65,6 +66,8 @@ export default async function handler(req: Request, res: Response) {
 
       // No-op if unchanged
       if (normalized !== me.usernameNormalized) {
+        if (blockedName(newUsername)) return res.status(400).json({ error: 'Choose a different username.', code: 'not_allowed' });
+
         // Cooldown only applies when the user already has a username set
         if (me.username && me.usernameChangedAt) {
           const elapsed = Date.now() - new Date(me.usernameChangedAt).getTime();
